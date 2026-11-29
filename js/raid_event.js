@@ -2412,7 +2412,7 @@
     sigma:{name:'テスト',line:'―これより、調査を開始する。',lobbyBg:'images/bg_raid_01.webp',lobbyImage:'images/raid_enemy_01_battle.webp',banner:'images/raid_banner_sigma.webp',enemyId:'shooting_raid_test',pieceImage:'images/raid_piece_test.webp',
       // build2137: RAID INFO のギミック説明
       gimmicks:[
-        {name:'弾幕レーザー',desc:'扇状の弾幕に、ときどき直線の緑のレーザーを混ぜて撃ってくる。'},
+        {name:'弾幕レーザー',desc:'扇状の弾幕に、ときどき赤紫の直線の即死レーザーを混ぜて撃ってくる。当たると即戦闘不能。'},
         {name:'降機',desc:'PHASE3で飛行船を降り、本体が高速で動き回る。3方向レーザー、突進、上空からの強襲を使い、乗り捨てた飛行船も極太レーザーで追ってくる。'},
       ]},
     shien:{name:'シエン',line:'霞の果てで、待つ。',lobbyBg:'images/bg_raid_02.webp?v=1572',lobbyImage:'images/raid_enemy_02_battle.webp',banner:'images/raid_banner_shien.webp',enemyId:'shooting_raid_shien',pieceImage:'images/raid_piece_shien.webp',

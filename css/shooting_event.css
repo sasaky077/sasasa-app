@@ -17464,3 +17464,16 @@ html body #shooting-event-root #shooting-result[aria-hidden="false"] .shooting-r
 @media (prefers-reduced-motion:reduce){html body #shooting-event-root #shooting-result .shooting-result-rank{animation:none !important}}
 html body #shooting-event-root #shooting-result[aria-hidden="false"] .shooting-result-rank.memory-rank-upgrade,
 html body #shooting-event-root #shooting-result .shooting-result-rank.memory-rank-upgrade{animation:memoryRankUpgrade .6s cubic-bezier(.2,.9,.3,1.3) both}
+
+/* build2253: レイド「テスト」の直線レーザーは即死。DOMで描かれる時（Canvas非対応時の予備）も即死弾と同じ赤紫に */
+#shooting-event-root[data-shooting-stage="shooting_raid_test"] .shooting-raid-green-laser.shooting-raid-lethal-laser{
+  background:linear-gradient(90deg,rgba(196,18,111,0),rgba(196,18,111,.9) 12%,#ffd3e9 55%,#c4126f 90%,rgba(196,18,111,0))!important;
+  box-shadow:0 0 0 1px rgba(34,0,22,.85),0 0 8px rgba(214,24,120,.9),0 0 18px rgba(214,24,120,.55)!important;
+}
+#shooting-event-root[data-shooting-stage="shooting_raid_test"] .shooting-raid-green-laser.shooting-raid-lethal-laser::before{
+  background:linear-gradient(90deg,transparent,rgba(214,24,120,.3),transparent)!important;
+}
+#shooting-event-root[data-shooting-stage="shooting_raid_test"] .shooting-raid-green-laser.shooting-raid-lethal-laser::after{
+  background:rgba(255,236,246,.96)!important;
+  box-shadow:0 0 5px rgba(255,200,230,.95)!important;
+}

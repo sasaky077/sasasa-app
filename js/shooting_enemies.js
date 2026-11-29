@@ -699,7 +699,7 @@
       uiScale: 1.12,
       // build2137: レイドのギミック説明（raid_event.js RAID_BOSS_DEFS と同じ文言）
       raidGimmicks: Object.freeze([
-        Object.freeze({ name: '弾幕レーザー', desc: '扇状の弾幕に、ときどき直線の緑のレーザーを混ぜて撃ってくる。' }),
+        Object.freeze({ name: '弾幕レーザー', desc: '扇状の弾幕に、ときどき赤紫の直線の即死レーザーを混ぜて撃ってくる。当たると即戦闘不能。' }),
         Object.freeze({ name: '降機', desc: 'PHASE3で飛行船を降り、本体が高速で動き回る。3方向レーザー、突進、上空からの強襲を使い、乗り捨てた飛行船も極太レーザーで追ってくる。' }),
       ]),
       // build1643: 3ゲージ目（PHASE3）から立ち絵を差し替え。大きさは自キャラと同じ。

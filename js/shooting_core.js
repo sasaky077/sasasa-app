@@ -8712,12 +8712,14 @@
       const nowMs = performance.now();
       const flicker = 0.9 + 0.1 * Math.sin(nowMs / 45);
       for (const p of lasers) {
-        const key = getEnemyProjectileElement(p);
-        const lance = canvasSpriteMode === 'vector' ? null : safeEnemySprite(() => getRaidLaserSprite(ENEMY_PROJECTILE_ELEMENT_VISUAL[key] ? key : 'neutral', dpr)); // build1981/1983
-        const head = lance && safeEnemySprite(() => getRaidLaserHeadSprite(ENEMY_PROJECTILE_ELEMENT_VISUAL[key] ? key : 'neutral', dpr));
+        // build2253: 即死レーザーは属性に関係なく赤紫（RAID_LETHAL_LASER_VISUAL）
+        const ek = getEnemyProjectileElement(p);
+        const key = p.raidLethal ? 'lethal' : (ENEMY_PROJECTILE_ELEMENT_VISUAL[ek] ? ek : 'neutral');
+        const lance = canvasSpriteMode === 'vector' ? null : safeEnemySprite(() => getRaidLaserSprite(key, dpr)); // build1981/1983
+        const head = lance && safeEnemySprite(() => getRaidLaserHeadSprite(key, dpr));
         if (!lance || !head) {
           const ang = Math.atan2(Number(p.vy || 0), Number(p.vx || 0)), x0 = Number(p.x || 0), y0 = Number(p.y || 0);
-          ctx.save(); ctx.strokeStyle = (ENEMY_PROJECTILE_ELEMENT_VISUAL[key] || ENEMY_PROJECTILE_ELEMENT_VISUAL.neutral).main; ctx.lineWidth = 5;
+          ctx.save(); ctx.strokeStyle = getRaidLaserPalette(key).main; ctx.lineWidth = 5;
           ctx.beginPath(); ctx.moveTo(x0 - Math.cos(ang) * 135, y0 - Math.sin(ang) * 135); ctx.lineTo(x0 + Math.cos(ang) * 135, y0 + Math.sin(ang) * 135); ctx.stroke(); ctx.restore();
           continue;
         }
@@ -8799,11 +8801,17 @@
     return c;
   }
 
+  // build2253: 即死レーザーの色（即死弾 WARNING と同じ赤紫＋暗い縁）
+  const RAID_LETHAL_LASER_VISUAL = Object.freeze({ main:'#c4126f', core:'#ffd3e9', halo:'rgba(214,24,120,.42)', edge:'rgba(34,0,22,.92)' });
+  function getRaidLaserPalette(element) {
+    if (element === 'lethal') return RAID_LETHAL_LASER_VISUAL;
+    return ENEMY_PROJECTILE_ELEMENT_VISUAL[element] || ENEMY_PROJECTILE_ELEMENT_VISUAL.neutral;
+  }
   function getRaidLaserSprite(element, dpr) {
     const key = 'rl|' + element + '|' + dpr;
     let sprite = ENEMY_BULLET_SPRITE_CACHE.get(key);
     if (sprite) return sprite;
-    const pal = ENEMY_PROJECTILE_ELEMENT_VISUAL[element] || ENEMY_PROJECTILE_ELEMENT_VISUAL.neutral;
+    const pal = getRaidLaserPalette(element);
     const L = 135, H = 13;          // 半長・半幅（当たり判定は従来どおり）
     const c = document.createElement('canvas');
     c.width = Math.ceil((L * 2 + 8) * dpr); c.height = Math.ceil((H * 2) * dpr);
@@ -8821,6 +8829,14 @@
     g.moveTo(-L, 0); g.quadraticCurveTo(0, -H, L, -H * 0.85);
     g.lineTo(L, H * 0.85); g.quadraticCurveTo(0, H, -L, 0);
     g.fill();
+    // build2253: 即死レーザーは本体の外側に暗い縁（即死弾と同じ「暗い縁＋赤紫」で見分けやすく）
+    if (pal.edge) {
+      g.fillStyle = pal.edge;
+      g.beginPath();
+      g.moveTo(-L * 0.92, 0); g.quadraticCurveTo(0, -H * 0.62, L + 2, -H * 0.6);
+      g.lineTo(L + 2, H * 0.6); g.quadraticCurveTo(0, H * 0.62, -L * 0.92, 0);
+      g.fill();
+    }
     // 本体（先端に向かって太くなる槍）
     const bodyG = g.createLinearGradient(-L, 0, L, 0);
     bodyG.addColorStop(0, 'rgba(255,255,255,0)');
@@ -8856,7 +8872,7 @@
     const key = 'rh|' + element + '|' + dpr;
     let sprite = ENEMY_BULLET_SPRITE_CACHE.get(key);
     if (sprite) return sprite;
-    const pal = ENEMY_PROJECTILE_ELEMENT_VISUAL[element] || ENEMY_PROJECTILE_ELEMENT_VISUAL.neutral;
+    const pal = getRaidLaserPalette(element);
     const R = 13;
     const { c, g } = makeSpriteCanvas(R + 1, dpr);
     const glow = g.createRadialGradient(0, 0, 0, 0, 0, R);
@@ -22457,8 +22473,10 @@
     const offset = phase >= 3 ? (state.boss.patternTick % 2 ? -0.22 : 0.22) : sway;
     const angle = baseAngle + offset;
     const laserSpeed = Math.max(360, Number(speed || 248) * 1.62);
+    // build2253: レイド「テスト」の直線レーザーは即死。形（流線形の槍）はそのまま、色は即死弾と同じ赤紫。
+    const lethal = !!(selectedStage && selectedStage.id === SHOOTING_STAGE_ID.RAID_TEST);
     const projectile = makeProjectile(
-      'shooting-enemy-bullet shooting-raid-green-laser',
+      'shooting-enemy-bullet shooting-raid-green-laser' + (lethal ? ' shooting-raid-lethal-laser' : ''),
       state.boss.x, state.boss.y + 40,
       Math.cos(angle) * laserSpeed,
       Math.sin(angle) * laserSpeed,
@@ -22467,6 +22485,7 @@
     if (!projectile) return;
     projectile.el.style.setProperty('--raid-laser-angle', `${angle}rad`);
     projectile.raidLaser = true;
+    if (lethal) projectile.raidLethal = true;
     state.enemyBullets.push(projectile);
   }
 
@@ -24227,6 +24246,7 @@
     if (el.classList.contains('shooting-danger-bullet')) return 'lethal';
     // build1712: 残響の塔（絶望）19F（律動）の弾列も即死。弾列は専用の描き方なので見た目はそのまま。
     if (selectedStage && selectedStage.despairLethal && el.classList.contains('shooting-rhythm-bar')) return 'lethal';
+    if (el.classList.contains('shooting-raid-lethal-laser')) return 'lethal'; // build2253: テストの即死レーザー
     if (el.classList.contains('shooting-raid-green-laser')) return 'raid-laser';
     if (el.classList.contains('shooting-mini-enemy-bullet')) return 'normal';
     if (el.classList.contains('shooting-violence-boss-heavy')) return 'boss-heavy';
