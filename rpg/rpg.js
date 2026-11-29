@@ -35,6 +35,8 @@ const placeEl=$('place'), questEl=$('quest'), dialog=$('dialog'), speaker=$('spe
 let W=360,H=640,dpr=1,clock=0,last=0,enabled=false,dialogQueue=[],dialogEnd=null,toastUntil=0;
 let joystick={x:0,y:0}, route=null, tapMark=null;
 let debug=/[?&]debug=1/.test(location.search), noclip=false;
+let cutscene=0, autoDirty=true; // build2256: cutscene＝イベント実行中（>0 の間は操作できない）／autoDirty＝自動イベントを調べ直す
+const fade={a:0,from:0,to:0,t:0,dur:1,color:'#000',done:null,hold:false}; // イベントの暗転
 
 /* ---------- images ---------- */
 const ready=im=>im&&im.complete&&im.naturalWidth>0;
@@ -123,15 +125,32 @@ function buildGrid(){
 }
 const cell=(tx,ty)=>(grid&&grid[ty]&&grid[ty][tx]!==undefined)?grid[ty][tx]:'#';
 const tileCenter=n=>(n+.5)*T, tileIndex=v=>Math.floor(v/T);
-const npcList=()=>M.npcs||(M.npc?[M.npc]:[]);
-const npcTile=n=>({x:tileIndex(n.x),y:tileIndex(n.y)});
+const allNpcs=()=>M.npcs||(M.npc?[M.npc]:[]);   // 章データのキャラ全員（出ていない人も含む）
+/* build2256: キャラの「今の状態」（位置・向き・表示）。章データは書き換えず、ここに持つ。
+   イベントで動かした位置・向き・表示はセーブ（save.npcs）に残る。配置エディタ中はセーブより章データを優先 */
+const npcRT=new Map();
+function rtOf(n){ let r=npcRT.get(n); if(r) return r;
+  const st=(!debug&&n.id&&save.npcs&&save.npcs[mapName]&&save.npcs[mapName][n.id])||{};
+  const tx=Number.isInteger(st.tx)?st.tx:tileIndex(n.x), ty=Number.isInteger(st.ty)?st.ty:tileIndex(n.y);
+  r={tx,ty,x:tileCenter(tx),y:tileCenter(ty),dir:st.dir||n.dir||'down',hidden:st.hidden!==undefined?!!st.hidden:!!n.hidden,
+     path:null,step:null,speed:1,anim:0,animT:0,done:null};
+  npcRT.set(n,r); return r; }
+function saveNpc(n){ if(!n.id) return; const r=rtOf(n); save.npcs=save.npcs||{}; const m=save.npcs[mapName]=save.npcs[mapName]||{};
+  m[n.id]={tx:r.tx,ty:r.ty,dir:r.dir,hidden:r.hidden}; }
+const npcVisible=n=>!rtOf(n).hidden&&cond(n.when);
+const npcList=()=>allNpcs().filter(npcVisible);      // 今マップにいるキャラ
+const npcById=id=>allNpcs().find(n=>n.id===id)||null;
+const npcTile=n=>{ const r=rtOf(n); return {x:r.tx,y:r.ty}; };
+const npcPos=n=>{ const r=rtOf(n); return {x:r.x,y:r.y}; };
 const npcAt=(tx,ty)=>npcList().find(n=>{ const t=npcTile(n); return t.x===tx&&t.y===ty; });
 function walkableTile(tx,ty){ if(npcAt(tx,ty)) return false; if(cell(tx,ty)==='G'){ const g=gates.find(g=>g.tx===tx&&g.ty===ty); if(g&&gateLocked(g)) return false; } if(noclip) return tx>=0&&ty>=0&&tx<COLS&&ty<ROWS; return cell(tx,ty)!=='#'; }
 function nearestWalkable(tx,ty){ for(let r=0;r<8;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){ if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue; if(walkableTile(tx+dx,ty+dy)&&cell(tx+dx,ty+dy)!=='G') return {x:tx+dx,y:ty+dy}; } return {x:tx,y:ty}; }
 
 /* ---------- player / save ---------- */
-let save={map:START_MAP,tx:null,ty:null,met:false,quest:0};
+const freshSave=()=>({map:START_MAP,tx:null,ty:null,met:false,quest:0,flags:{},items:{},done:{},npcs:{}});
+let save=freshSave();
 try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); if(s&&MAPS[s.map]) save={...save,...s}; }catch(_){}
+for(const k of ['flags','items','done','npcs']) if(!save[k]||typeof save[k]!=='object') save[k]={};
 const player={tx:0,ty:0,x:0,y:0,dir:'down',move:false,animTimer:0,animStepIndex:0};
 let tileMotion=null;
 function placePlayer(tx,ty){ player.tx=tx; player.ty=ty; player.x=tileCenter(tx); player.y=tileCenter(ty); tileMotion=null; }
@@ -153,13 +172,14 @@ function fitPlace(){
 }
 window.addEventListener('resize',()=>{ try{ fitPlace(); }catch(_){} });
 function loadMap(name,arriveFrom){
-  mapName=name; M=mapData(name); applyTheme(); buildGrid();
+  mapName=name; M=mapData(name); npcRT.clear(); applyTheme(); buildGrid();
   let p;
   if(arriveFrom){ const g=gates.find(g=>g.target===arriveFrom)||gates[0]; p=g?nearestWalkable(g.tx,g.ty+2):null; }
   if(!p) p=nearestWalkable(tileIndex(M.start[0]),tileIndex(M.start[1]));
   placePlayer(p.x,p.y);
   placeEl.textContent=M.place; fitPlace(); showQuest(false); cam.ready=false; route=null;
   queueAreaTitle(M.place);
+  autoDirty=true; // このマップの自動イベントを調べ直す
 }
 const cam={x:0,y:0,s:1,ready:false};
 loadMap(save.map);
@@ -230,23 +250,33 @@ function advanceQuest(){
 function isQuestNpc(npc){ const q=questNow(); return !!(q&&q.type==='talk'&&q.npc===npc.id&&q.map===mapName); }
 // 門：目的が「その門へ行く」に来るまでは通れない（戻る方向の門は常に通れる）
 function gateLocked(g){
+  if(g.obj.when&&!cond(g.obj.when)) return true; // build2256: 門に条件（when）がある時は、満たすまで通れない
   const i=QUESTS.findIndex(q=>q.type==='gate'&&q.to===g.target&&q.map===mapName);
   return i>=0&&(Number(save.quest)||0)<i;
 }
+// build2256: talks（条件ごとの会話）の中から、今の状況に合うものを選ぶ。なければ talk / do
+function npcScene(n){ if(Array.isArray(n.talks)){ const v=n.talks.find(v=>cond(v.when)); if(v) return v; } return {talk:n.talk,do:n.do}; }
 function talkToNpc(npc){
   npc=npc||nearby(); if(!npc) return; face(npcTile(npc));
-  playTalk(npc, isQuestNpc(npc)?advanceQuest:null);
+  if(npc.turn!==false){ const r=rtOf(npc), dx=player.tx-r.tx, dy=player.ty-r.ty; // 話しかけられたらこちらを向く
+    r.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'); }
+  const sc=npcScene(npc), quest=isQuestNpc(npc), list=[];
+  if(sc.talk&&sc.talk.length) list.push({talk:sc.talk,key:npc.id});
+  if(Array.isArray(sc.do)) list.push(...sc.do);
+  if(!list.length){ if(quest) advanceQuest(); return; }
+  runScript(list,{npc}).then(ok=>{ if(ok&&quest) advanceQuest(); });
 }
 /* 会話は本編のノベル画面(StoryNovel)で再生。単体起動時(親ページなし)のみRPG内の簡易版を使う */
 function parentNovel(){ return parentFn('playZeraphiaRPGNovel','playZeraphiaCh10Novel'); }
-function playTalk(npc,onEnd){
-  const entries=(npc.talk||[]).map(e=>({location:M.scene||CH.scene||'',...e}));
-  if(!entries.length) return;
+function playTalk(npc,onEnd){ playEntries(npc.id||'talk',npc.talk,onEnd); }
+function playEntries(key,list,onEnd){
+  const entries=(list||[]).map(e=>({location:M.scene||CH.scene||'',...e}));
+  if(!entries.length){ if(onEnd) onEnd(); return; }
   route=null; joystick.x=joystick.y=0; setKnob(0,0); updateAnimation(0,0,0);
   const play=parentNovel();
   if(play){
     novel.active=true; novel.external=true;
-    const ok=play(npc.id||'talk',{chapter:CH_NO,chapterTitle:CH_TITLE,stageNo:M.stageNo||1,stageTitle:M.place,entries},()=>{ novel.active=false; novel.external=false; updateAnimation(0,0,0); saveNow(); if(onEnd) onEnd(); });
+    const ok=play(key,{chapter:CH_NO,chapterTitle:CH_TITLE,stageNo:M.stageNo||1,stageTitle:M.place,entries},()=>{ novel.active=false; novel.external=false; updateAnimation(0,0,0); saveNow(); if(onEnd) onEnd(); });
     if(ok) return;
     novel.active=false; novel.external=false;
   }
@@ -256,8 +286,9 @@ function interact(){
   if(enc.phase) return;
   if(!dialog.hidden){ nextLine(); return; }
   if(novel.active){ advanceNovel(); return; }
-  if(!enabled||!overlay.hidden||tileMotion) return;
+  if(!enabled||!overlay.hidden||tileMotion||cutscene) return;
   const nb=nearby(); if(nb){ talkToNpc(nb); return; }
+  const ae=actionEventHere(); if(ae){ runEvent(ae); return; }
   const g=gates.find(g=>manhattan(here(),{x:g.tx,y:g.ty})<=1); if(g){ if(gateLocked(g)){ pop('今は まだ 進めないようだ……'); return; } portal(g); return; }
   pop(npcList().some(n=>manhattan(here(),npcTile(n))<=3)?'隣のマスから話しかけてください':'ここには何もないようだ');
 }
@@ -271,6 +302,251 @@ function portal(g){
   const from=mapName; loadMap(g.target,from); player.dir='down'; updateAnimation(0,0,0);
   saveNow();
   if(passQuest) advanceQuest();
+}
+
+/* =====================================================================
+   build2256: イベント・条件・持ち物・フラグ・キャラの移動
+   書き方は README.md の「イベント」を参照。
+   ・条件 when：{ flag, notFlag, item, notItem, done, notDone, quest, questBefore, questIs }（書いたものを全部満たす時）
+   ・マップの events：step（踏む）／auto（マップに入ったら自動）／action（調べる）で do のアクションを順に実行
+   ・キャラ：talks（条件ごとの会話）／do（話した後の動き）／when（出てくる条件）／dir（向き）／hidden（最初は隠す）
+   ===================================================================== */
+/* ---------- 条件 ---------- */
+function questIndex(v){ if(typeof v==='number') return v; const i=QUESTS.findIndex(q=>q.id===v); return i; }
+function cond(c){
+  if(!c) return true;
+  if(Array.isArray(c)) return c.every(cond);
+  const arr=v=>Array.isArray(v)?v:[v], qi=Number(save.quest)||0;
+  const fl=k=>!!(save.flags&&save.flags[k]), it=k=>(save.items&&save.items[k])>0, dn=k=>!!(save.done&&save.done[k]);
+  if(c.flag!==undefined&&!arr(c.flag).every(fl)) return false;
+  if(c.notFlag!==undefined&&arr(c.notFlag).some(fl)) return false;
+  if(c.item!==undefined&&!arr(c.item).every(it)) return false;
+  if(c.notItem!==undefined&&arr(c.notItem).some(it)) return false;
+  if(c.done!==undefined&&!arr(c.done).every(dn)) return false;
+  if(c.notDone!==undefined&&arr(c.notDone).some(dn)) return false;
+  if(c.quest!==undefined&&qi<questIndex(c.quest)) return false;          // その目的まで進んでいる
+  if(c.questBefore!==undefined&&qi>=questIndex(c.questBefore)) return false; // その目的より前
+  if(c.questIs!==undefined&&qi!==questIndex(c.questIs)) return false;    // ちょうどその目的
+  return true;
+}
+/* ---------- 目的の自動達成（flag / item / event / battle / cond） ---------- */
+function questDone(q){
+  if(!q) return false;
+  if(q.type==='flag') return cond({flag:q.flag});
+  if(q.type==='item') return cond({item:q.item});
+  if(q.type==='event') return cond({done:q.event});
+  if(q.type==='battle') return cond({flag:'battle:'+q.stage});
+  if(q.type==='cond') return cond(q.when);
+  return false;
+}
+function checkQuests(){
+  let moved=false;
+  while((Number(save.quest)||0)<QUESTS.length-1&&questDone(questNow())){ save.quest=(Number(save.quest)||0)+1; moved=true; }
+  if(moved){ saveNow(); showQuest(true); pop('目的が更新された',2200); }
+}
+function setQuest(v){
+  const cur=Number(save.quest)||0;
+  const n=v==='next'?cur+1:questIndex(v);
+  if(!(n>=0)) return;
+  save.quest=Math.min(n,QUESTS.length-1); saveNow(); showQuest(true); if(save.quest!==cur) pop('目的が更新された',2200);
+}
+/* ---------- マップのイベント ---------- */
+const evList=()=>(M&&M.events)||[];
+const evId=ev=>ev.id||(mapName+'#'+evList().indexOf(ev));
+const evTrigger=ev=>ev.trigger||'step';
+// 一度きりか：step / auto は最初から一度きり、action（調べる）は何度でも。once で変えられる
+function evAvailable(ev){ const once=ev.once!==undefined?!!ev.once:evTrigger(ev)!=='action'; return cond(ev.when)&&!(once&&save.done[evId(ev)]); }
+function evCovers(ev,tx,ty){ const a=ev.at||[0,0], s=ev.size||[1,1]; return tx>=a[0]&&tx<a[0]+s[0]&&ty>=a[1]&&ty<a[1]+s[1]; }
+function runEvent(ev){
+  const id=evId(ev);
+  return runScript(ev.do||[],{key:id}).then(ok=>{
+    if(ok){ save.done[id]=true; saveNow(); checkQuests(); autoDirty=true; }
+    return ok;
+  });
+}
+function checkStepEvents(){ // 1歩進むごとに呼ぶ。始まったら true
+  if(cutscene) return false;
+  const ev=evList().find(e=>evTrigger(e)==='step'&&evCovers(e,player.tx,player.ty)&&evAvailable(e));
+  if(!ev) return false; runEvent(ev); return true;
+}
+function actionEventHere(){ // 向いているマス → 足元 の順に「調べる」イベントを探す
+  const d=DIRV[player.dir], spots=[[player.tx+d[0],player.ty+d[1]],[player.tx,player.ty]];
+  for(const [x,y] of spots){ const ev=evList().find(e=>evTrigger(e)==='action'&&evCovers(e,x,y)&&evAvailable(e)); if(ev) return ev; }
+  return null;
+}
+function tryAutoEvents(){
+  if(!autoDirty||cutscene||!enabled||novel.active||enc.phase||!overlay.hidden||!dialog.hidden||document.getElementById('boot-cover')) return;
+  autoDirty=false;
+  const ev=evList().find(e=>evTrigger(e)==='auto'&&evAvailable(e));
+  if(ev) runEvent(ev);
+}
+/* ---------- アクションを順に実行 ---------- */
+const ABORT={abort:true};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function runScript(list,ctx={}){
+  cutscene++; route=null; joystick.x=joystick.y=0; setKnob(0,0); keys.clear(); updateAnimation(0,0,0);
+  let ok=true;
+  try{ for(const a of (list||[])) await doAction(a,ctx); }
+  catch(e){ ok=false; if(e!==ABORT) console.error('[rpg event]',e); }
+  finally{
+    cutscene=Math.max(0,cutscene-1);
+    if(!cutscene&&fade.a>0&&!fade.hold) await fadeTo(0,350);
+    if(!cutscene){ holdAfterPortal=true; }
+    saveNow(); if(ok) checkQuests(); autoDirty=true;
+  }
+  return ok;
+}
+const itemName=id=>((CH.items||{})[id]&&(CH.items||{})[id].name)||id;
+function findActor(who){ if(who==='player') return 'player'; const n=npcById(who); if(!n) console.warn('[rpg event] キャラが見つかりません:',who); return n; }
+async function doAction(a,ctx){
+  if(!a||typeof a!=='object') return;
+  if('if' in a){ const l=cond(a.if)?a.then:a.else; for(const b of (l||[])) await doAction(b,ctx); return; }
+  if(a.talk){ await new Promise(r=>playEntries(a.key||ctx.key||(ctx.npc&&ctx.npc.id)||'event',a.talk,r)); return; }
+  if(a.battle){ const res=await scriptBattle(a); if(!res||(res.outcome!=='win'&&!res.skipped)) throw ABORT; save.flags['battle:'+a.battle]=true; return; }
+  if(a.give){ const n=Math.max(1,a.count||1); save.items[a.give]=(save.items[a.give]||0)+n;
+    if(a.silent!==true) pop(`「${a.name||itemName(a.give)}」を手に入れた`+(n>1?` ×${n}`:''),2400); await sleep(a.wait!==undefined?a.wait:500); return; }
+  if(a.take){ const n=Math.max(1,a.count||1); save.items[a.take]=Math.max(0,(save.items[a.take]||0)-n); if(!save.items[a.take]) delete save.items[a.take];
+    if(a.silent===false||a.name) pop(`「${a.name||itemName(a.take)}」を渡した`,2000); return; }
+  if(a.flag!==undefined){ if(typeof a.flag==='string') save.flags[a.flag]=a.value!==undefined?a.value:true; else Object.assign(save.flags,a.flag); return; }
+  if(a.unflag){ for(const k of (Array.isArray(a.unflag)?a.unflag:[a.unflag])) delete save.flags[k]; return; }
+  if(a.quest!==undefined){ setQuest(a.quest); return; }
+  if(a.move){ const n=findActor(a.move); if(!n) return; const p=moveNpc(n,a); if(a.wait!==false) await p; return; }
+  if(a.movePlayer){ await movePlayer(a.movePlayer); return; }
+  if(a.face){ faceActor(a.face,a.dir); return; }
+  if(a.show){ const n=findActor(a.show); if(!n||n==='player') return; const r=rtOf(n); r.hidden=false;
+    if(a.at){ r.tx=a.at[0]; r.ty=a.at[1]; r.x=tileCenter(r.tx); r.y=tileCenter(r.ty); } if(a.dir) r.dir=a.dir; saveNpc(n); return; }
+  if(a.hide){ const n=findActor(a.hide); if(!n||n==='player') return; rtOf(n).hidden=true; saveNpc(n); return; }
+  if(a.wait!==undefined&&Object.keys(a).length===1){ await sleep(a.wait); return; }
+  if(a.fade){ const to=a.fade==='out'?1:0; fade.hold=to===1&&a.hold===true; await fadeTo(to,a.ms||500,a.color); return; } // hold:true＝イベントが終わっても暗いまま
+  if(a.shake){ shake.until=performance.now()+(a.shake===true?600:a.shake); shake.power=a.power||8; shake.len=a.shake===true?600:a.shake; return; }
+  if(a.popup){ pop(a.popup,a.ms||2200); return; }
+  if(a.emote){ emote(a.emote,a.mark||'!',a.ms||900); if(a.wait!==false) await sleep(Math.min(a.ms||900,700)); return; }
+  if(a.warp){ const w=a.warp; if(!MAPS[w.map]){ console.warn('[rpg event] マップがありません:',w.map); return; }
+    loadMap(w.map,w.from||null); if(w.at){ const p=nearestWalkable(w.at[0],w.at[1]); placePlayer(p.x,p.y); } if(w.dir) player.dir=w.dir;
+    cam.ready=false; saveNow(); return; }
+  console.warn('[rpg event] 知らないアクション:',a);
+}
+function scriptBattle(a){
+  return new Promise(res=>{
+    startEncounter({stage:a.battle,name:a.name||'',scripted:true,lose:a.lose||'stay',partyScreen:a.party!==undefined?!!a.party:true});
+    enc.onDone=res;
+  });
+}
+/* ---------- 向き ---------- */
+function dirToward(from,to){ const dx=to.x-from.x, dy=to.y-from.y; return Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':(dy<0?'up':null)); }
+function faceActor(who,dir){
+  const actorTile=w=>w==='player'?{x:player.tx,y:player.ty}:(npcById(w)?npcTile(npcById(w)):null);
+  const target=d=>{ if(['up','down','left','right'].includes(d)) return d; const from=actorTile(who), to=actorTile(d); return from&&to?dirToward(from,to):null; };
+  const d=target(dir||'player'); if(!d) return;
+  if(who==='player'){ player.dir=d; return; }
+  const n=findActor(who); if(!n) return; rtOf(n).dir=d; saveNpc(n);
+}
+/* ---------- 歩かせる（マス単位。to＝目的のマス／by＝今の位置からのずれ／path＝ずれの並び） ---------- */
+function buildPath(from,a){
+  const out=[]; let x=from.x, y=from.y;
+  const seg=(dx,dy,first)=>{ const stepX=()=>{ while(x!==tx){ x+=Math.sign(tx-x); out.push({x,y}); } }, stepY=()=>{ while(y!==ty){ y+=Math.sign(ty-y); out.push({x,y}); } };
+    const tx=x+dx, ty=y+dy; if(first==='y'){ stepY(); stepX(); } else { stepX(); stepY(); } };
+  if(Array.isArray(a.path)) for(const [dx,dy] of a.path) seg(dx,dy,a.first);
+  else if(a.to) seg(a.to[0]-x,a.to[1]-y,a.first);
+  else if(a.by) seg(a.by[0],a.by[1],a.first);
+  return out;
+}
+const NPC_STEP=.28;
+function moveNpc(n,a){
+  const r=rtOf(n), path=buildPath({x:r.tx,y:r.ty},a);
+  if(!path.length) return Promise.resolve();
+  r.hidden=false; r.speed=a.speed||1; r.path=path; r.step=null;
+  return new Promise(res=>{ const prev=r.done; r.done=()=>{ if(prev) prev(); res(); }; });
+}
+function updateNpcs(dt){
+  if(!M) return;
+  for(const n of allNpcs()){ const r=npcRT.get(n); if(!r||(!r.step&&!(r.path&&r.path.length))) continue;
+    if(!r.step){ const nx=r.path.shift(); r.dir=dirToward({x:r.tx,y:r.ty},nx)||r.dir;
+      r.step={fx:r.x,fy:r.y,tx:tileCenter(nx.x),ty:tileCenter(nx.y),t:0,dur:NPC_STEP/(r.speed||1)}; r.tx=nx.x; r.ty=nx.y; }
+    const s=r.step; s.t=Math.min(s.dur,s.t+dt); const k=s.t/s.dur;
+    r.x=s.fx+(s.tx-s.fx)*k; r.y=s.fy+(s.ty-s.fy)*k;
+    r.animT+=dt; while(r.animT>=ANIM_INTERVAL){ r.animT-=ANIM_INTERVAL; r.anim=(r.anim+1)%WALK_SEQUENCE.length; }
+    if(k>=1){ r.step=null; if(!r.path||!r.path.length){ r.path=null; r.anim=0; r.animT=0; saveNpc(n); const cb=r.done; r.done=null; if(cb) cb(); } }
+  }
+}
+function movePlayer(a){
+  const path=buildPath({x:player.tx,y:player.ty},a);
+  if(!path.length) return Promise.resolve();
+  return new Promise(res=>{ player.script={path,done:res,speed:a.speed||1}; });
+}
+function scriptedPlayerStep(dt){
+  const sc=player.script;
+  if(!tileMotion){ const nx=sc.path.shift();
+    if(!nx){ player.script=null; updateAnimation(0,0,0); saveNow(); sc.done(); return; }
+    const dx=nx.x-player.tx, dy=nx.y-player.ty;
+    tileMotion={fromX:player.x,fromY:player.y,toX:tileCenter(nx.x),toY:tileCenter(nx.y),tx:nx.x,ty:nx.y,elapsed:0,dx,dy}; }
+  const m=tileMotion, dur=TILE_DURATION/(sc.speed||1); m.elapsed=Math.min(dur,m.elapsed+dt); const t=m.elapsed/dur;
+  player.x=m.fromX+(m.toX-m.fromX)*t; player.y=m.fromY+(m.toY-m.fromY)*t; updateAnimation(m.dx,m.dy,dt);
+  if(t>=1){ player.tx=m.tx; player.ty=m.ty; player.x=m.toX; player.y=m.toY; tileMotion=null; }
+}
+/* ---------- 暗転・揺れ・吹き出し ---------- */
+function fadeTo(to,ms,color){
+  return new Promise(res=>{ if(color) fade.color=color; fade.from=fade.a; fade.to=to; fade.t=0; fade.dur=Math.max(.01,(ms||0)/1000); const prev=fade.done; fade.done=()=>{ if(prev) prev(); res(); }; });
+}
+function updateFade(dt){
+  if(fade.a===fade.to&&!fade.done) return;
+  fade.t+=dt; const k=Math.min(1,fade.t/fade.dur); fade.a=fade.from+(fade.to-fade.from)*k;
+  if(k>=1){ fade.a=fade.to; if(fade.to===0) fade.hold=false; const cb=fade.done; fade.done=null; if(cb) cb(); }
+}
+const shake={until:0,power:0,len:1};
+function updateShake(){
+  if(enc.phase) return;
+  const left=shake.until-performance.now();
+  enc.shake=left>0?shake.power*Math.min(1,left/Math.max(1,shake.len)*1.5):0;
+}
+const emotes=[];
+function emote(who,mark,ms){ emotes.push({who,mark,until:performance.now()+ms,start:performance.now()}); }
+function drawEmotes(){
+  const now=performance.now();
+  for(let i=emotes.length-1;i>=0;i--){ const e=emotes[i]; if(now>e.until){ emotes.splice(i,1); continue; }
+    let x, y; if(e.who==='player'){ x=player.x; y=player.y-SPRITE.player.size*.86-30; }
+    else { const n=npcById(e.who); if(!n||!npcVisible(n)) continue; const p=npcPos(n); x=p.x; y=p.y-SPRITE.npc.size*.86-30; }
+    const k=Math.min(1,(now-e.start)/120);
+    ctx.save(); ctx.translate(x,y-(1-k)*16); ctx.scale(k,k);
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#2a2f45'; ctx.lineWidth=4;
+    ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(-34,-40,68,64,14); else ctx.rect(-34,-40,68,64); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8,22); ctx.lineTo(0,38); ctx.lineTo(8,22); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillRect(-7,18,14,7);
+    ctx.fillStyle=e.mark==='!'?'#c8323c':'#2a2f45'; ctx.font='900 44px Georgia,"Noto Serif JP",serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(e.mark,0,-6); ctx.restore(); ctx.textBaseline='alphabetic';
+  }
+}
+/* ---------- 「調べる」場所のきらめき ---------- */
+function drawSpotMarks(){
+  if(cutscene||!overlay.hidden||!dialog.hidden||novel.active) return;
+  for(const ev of evList()){ if(evTrigger(ev)!=='action'||ev.mark===false||!evAvailable(ev)) continue;
+    const a=ev.at||[0,0], s=ev.size||[1,1], x=tileCenter(a[0]+(s[0]-1)/2), y=tileCenter(a[1]+(s[1]-1)/2)-10;
+    if(!inView(x-40,y-40,80,80)) continue;
+    const p=.5+.5*Math.sin(clock*3+a[0]), r=10+p*5;
+    ctx.save(); ctx.translate(x,y); ctx.globalAlpha=.55+.4*p;
+    const g=ctx.createRadialGradient(0,0,0,0,0,r*2.4); g.addColorStop(0,'rgba(255,246,214,.9)'); g.addColorStop(1,'rgba(255,236,180,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r*2.4,0,7); ctx.fill();
+    ctx.fillStyle='#fffaf0'; ctx.beginPath(); for(let i=0;i<8;i++){ const an=-Math.PI/2+i*Math.PI/4, rr=i%2?r*.25:r; ctx.lineTo(Math.cos(an)*rr,Math.sin(an)*rr); } ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawEventAreas(){ // 配置エディタ（?debug=1）でイベントの範囲を表示
+  ctx.save(); ctx.lineWidth=2/cam.s; ctx.font=`700 ${14/cam.s+6}px sans-serif`; ctx.textBaseline='top';
+  for(const ev of evList()){ const a=ev.at||[0,0], s=ev.size||[1,1], t=evTrigger(ev);
+    const col=t==='auto'?'160,60,220':t==='action'?'40,170,90':'230,120,20';
+    ctx.fillStyle=`rgba(${col},${evAvailable(ev)?.22:.08})`; ctx.strokeStyle=`rgba(${col},.9)`;
+    ctx.fillRect(a[0]*T,a[1]*T,s[0]*T,s[1]*T); ctx.strokeRect(a[0]*T,a[1]*T,s[0]*T,s[1]*T);
+    ctx.fillStyle=`rgb(${col})`; ctx.fillText(`${t}:${evId(ev)}`,a[0]*T+3,a[1]*T+3); }
+  ctx.restore(); ctx.textBaseline='alphabetic';
+}
+/* ---------- 持ち物 ---------- */
+function openItems(){
+  const sheet=$('items-sheet'), list=$('items-list'); if(!sheet||!list) return;
+  const ids=Object.keys(save.items||{}).filter(k=>save.items[k]>0);
+  const defs=CH.items||{};
+  list.innerHTML=ids.length?ids.map(id=>{ const d=defs[id]||{}; const n=save.items[id];
+    return `<div class="item-row">${d.icon?`<img src="${esc(d.icon)}" alt="">`:'<i class="item-dot"></i>'}<div><b>${esc(d.name||id)}${n>1?` <small>×${n}</small>`:''}</b>${d.desc?`<p>${esc(d.desc)}</p>`:''}</div></div>`; }).join('')
+    :'<p class="items-empty">持ち物はありません</p>';
+  menuSheet.hidden=true; partySheet.hidden=true; sheet.hidden=false;
 }
 
 /* ---------- drawing (world座標で描く) ---------- */
@@ -308,9 +584,27 @@ function drawSprite(img,x,y,spec,flip,bounce){
   const size=spec.size, top=y-size*spec.foot+bounce, c=scaled(img.src,img,size,size,flip);
   if(c) ctx.drawImage(c,x-size/2,top,size,size);
 }
+/* build2256: キャラの向き・歩きの画像。sprite が images/chara_05_down_idle.webp なら、
+   images/chara_05_<down|up|left|right>_<idle|walk1|walk2>.webp を探して使う。
+   無い画像は自動で代わりを使う：右向き→左向きを反転／歩き→その向きの立ち＋上下の揺れ／向き→正面 */
+const frameBases=new WeakMap();
+function npcFrameImg(n,dir,anim){
+  let base=frameBases.get(n);
+  if(base===undefined){ const m=/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(n.sprite||''); base=m?m[1]:null; frameBases.set(n,base); }
+  const front=()=>({img:npcImg(n.sprite),flip:!!n.flip});
+  if(!base) return front();
+  const get=(d,a)=>{ const im=npcImg(base+d+'_'+a+'.webp'); return ready(im)?im:null; };
+  let im=get(dir,anim), flip=false;
+  if(!im&&dir==='right'){ im=get('left',anim); flip=!!im; }
+  if(!im&&anim!=='idle'){ im=get(dir,'idle'); if(!im&&dir==='right'){ im=get('left','idle'); flip=!!im; } }
+  if(!im) return front();
+  if(dir==='down'&&n.flip) flip=!flip;
+  return {img:im,flip};
+}
 function drawNpc(n){
-  const x=tileCenter(tileIndex(n.x)), y=tileCenter(tileIndex(n.y));
-  if(n.sprite){ const im=npcImg(n.sprite); drawShadow(x,y+2,44,12,.22); if(ready(im)) drawSprite(im,x,y,SPRITE.npc,!!n.flip,0); return; }
+  const r=rtOf(n), x=r.x, y=r.y;
+  if(n.sprite){ const moving=!!(r.step||r.path), frame=moving?WALK_SEQUENCE[r.anim]:'idle', f=npcFrameImg(n,r.dir,frame);
+    drawShadow(x,y+2,44,12,.22); if(ready(f.img)) drawSprite(f.img,x,y,SPRITE.npc,f.flip,moving&&frame!=='idle'?STEP_BOUNCE:0); return; }
   const p=.6+.3*Math.sin(clock*3), cy=y-60; const grd=ctx.createRadialGradient(x,cy,0,x,cy,46); grd.addColorStop(0,`rgba(235,240,255,${p})`); grd.addColorStop(1,'rgba(200,210,255,0)'); ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(x,cy,46,0,7); ctx.fill();
 }
 function drawPlayer(){
@@ -346,6 +640,13 @@ function drawGateLabels(){ // 門の名前（近くにいる時）
 function questTarget(){
   const q=questNow(); if(!q||q.type==='end') return null;
   const gateTo=map=>gates.find(g=>g.target===map);
+  if(q.type!=='talk'&&q.type!=='gate'){ // build2256: flag / item / event / battle / cond の目的
+    if(q.map&&q.map!==mapName){ const g=gateTo(q.map); return g?{ ...gateCenter(g), label:gateLabel(g) }:null; }
+    if(q.npc){ const n=npcList().find(n=>n.id===q.npc); if(n){ const p=npcPos(n); return { x:p.x, y:p.y-120, label:n.name, npc:n }; } }
+    const ev=q.event&&evList().find(e=>evId(e)===q.event), at=q.at||(ev&&ev.at);
+    if(at){ const sz=(ev&&ev.size)||[1,1]; return { x:tileCenter(at[0]+(sz[0]-1)/2), y:tileCenter(at[1]+(sz[1]-1)/2)-40, label:q.label||q.text }; }
+    return null;
+  }
   if(q.type==='talk'){
     if(q.map===mapName){ const n=npcList().find(n=>n.id===q.npc); if(!n) return null; const t=npcTile(n);
       return { x:tileCenter(t.x), y:tileCenter(t.y)-120, label:n.name, npc:n }; }
@@ -356,8 +657,11 @@ function questTarget(){
 }
 function drawQuestMark(){ // 目的のキャラの頭上に浮かぶ★
   if(!overlay.hidden||!dialog.hidden||novel.active||enc.phase) return;
-  const t=questTarget(); if(!t||!t.npc) return;
-  const tile=npcTile(t.npc), x=tileCenter(tile.x), y=tileCenter(tile.y)-SPRITE.npc.size*.86-(nearby()===t.npc?92:50)+Math.sin(clock*3)*6;
+  const t=questTarget(); if(!t) return;
+  let x, y;
+  if(t.npc){ const p=npcPos(t.npc); x=p.x; y=p.y-SPRITE.npc.size*.86-(nearby()===t.npc?92:50)+Math.sin(clock*3)*6; }
+  else if(t.label&&!gates.some(g=>{ const c=gateCenter(g); return c.x===t.x&&c.y===t.y; })){ x=t.x; y=t.y-30+Math.sin(clock*3)*6; } // 場所の目的
+  else return;
   ctx.save(); ctx.translate(x,y);
   const glow=ctx.createRadialGradient(0,0,0,0,0,40); glow.addColorStop(0,'rgba(255,236,180,.75)'); glow.addColorStop(1,'rgba(255,236,180,0)');
   ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,0,40,0,7); ctx.fill();
@@ -389,11 +693,11 @@ function drawTapMark(){
 }
 // 近く（8マス以内）のキャラの頭上に名前を出す。遠いほど薄く
 function drawNpcNames(){
-  if(!overlay.hidden||!dialog.hidden||novel.active) return;
+  if(!overlay.hidden||!dialog.hidden||novel.active||cutscene) return;
   ctx.font='700 34px "Noto Serif JP","Yu Mincho",serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
   for(const n of npcList()){ if(!n.sprite) continue;
     const t=npcTile(n), d=Math.abs(t.x-player.tx)+Math.abs(t.y-player.ty); if(d>8) continue;
-    const x=tileCenter(t.x), y=tileCenter(t.y)-SPRITE.npc.size*.86-(nearby()===n?44:0), w=ctx.measureText(n.name).width+36;
+    const p=npcPos(n), x=p.x, y=p.y-SPRITE.npc.size*.86-(nearby()===n?44:0), w=ctx.measureText(n.name).width+36;
     ctx.globalAlpha=Math.min(1,(9-d)/3);
     ctx.fillStyle='rgba(30,40,64,.82)'; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x-w/2,y-24,w,48,14); else ctx.rect(x-w/2,y-24,w,48); ctx.fill();
     ctx.strokeStyle='rgba(235,217,181,.7)'; ctx.lineWidth=1.5; ctx.stroke();
@@ -402,9 +706,9 @@ function drawNpcNames(){
   ctx.globalAlpha=1; ctx.textBaseline='alphabetic';
 }
 function drawNpcMark(){
-  const n=nearby(); if(!n||!overlay.hidden||!dialog.hidden||novel.active) return;
+  const n=nearby(); if(!n||!overlay.hidden||!dialog.hidden||novel.active||cutscene) return;
   const top=n.sprite?SPRITE.npc.size*.86:110;
-  const x=tileCenter(tileIndex(n.x)), y=tileCenter(tileIndex(n.y))-top+Math.sin(clock*4)*3;
+  const p=npcPos(n), x=p.x, y=p.y-top+Math.sin(clock*4)*3;
   ctx.font='700 40px Georgia,serif'; ctx.textAlign='center'; ctx.lineWidth=4; ctx.strokeStyle='rgba(255,250,236,.9)'; ctx.strokeText('!',x,y); ctx.fillStyle='#a8873f'; ctx.fillText('!',x,y);
 }
 function render(){
@@ -419,7 +723,7 @@ function render(){
   drawTapMark();
   // 奥→手前の順（足元のyでソート）に描く
   const items=[{y:player.y+.1,d:drawPlayer}];
-  for(const n of npcList()){ const nx=tileCenter(tileIndex(n.x)), ny=tileCenter(tileIndex(n.y)); if(inView(nx-150,ny-300,300,330)) items.push({y:ny,d:()=>drawNpc(n)}); }
+  for(const n of npcList()){ const p=npcPos(n); if(inView(p.x-150,p.y-300,300,330)) items.push({y:p.y,d:()=>drawNpc(n)}); }
   for(const o of visObjs){ const parts=partCanvases(o.type,o.flip); if(!parts) continue; const g=geom(o.type,o.flip);
     for(const p of parts) items.push({y:o.y+p.base,d:()=>ctx.drawImage(p.c,o.x+g.ox,o.y+g.oy,g.w,g.h)}); }
   for(const g of gates) items.push({y:g.obj.y+1,d:()=>drawGateGlow(g)});
@@ -428,8 +732,10 @@ function render(){
   drawQuestMark();
   drawGateLabels();
   drawNpcMark();
+  drawSpotMarks();
+  drawEmotes();
   if(enc.phase==='alert'||enc.phase==='flash') drawAlertBubble();
-  if(debug) drawDebug();
+  if(debug){ drawDebug(); drawEventAreas(); }
   screenTransform();
   if(M.tint){ ctx.fillStyle=M.tint; ctx.fillRect(0,0,W,H); }
   drawGateArrows();
@@ -477,7 +783,8 @@ function beginTileStep(dir){
   tileMotion={fromX:player.x,fromY:player.y,toX:tileCenter(tx),toY:tileCenter(ty),tx,ty,elapsed:0,dx:dir.dx,dy:dir.dy}; return true;
 }
 function move(dt){
-  if(!enabled||!overlay.hidden||!dialog.hidden||novel.active||enc.phase){ if(!tileMotion) updateAnimation(0,0,dt); return; }
+  if(player.script&&!novel.active&&!enc.phase){ scriptedPlayerStep(dt); return; }
+  if(!enabled||!overlay.hidden||!dialog.hidden||novel.active||enc.phase||cutscene){ if(!tileMotion) updateAnimation(0,0,dt); return; }
   if(!tileMotion){ const dir=inputDirection(); if(!dir||!beginTileStep(dir)){ updateAnimation(0,0,dt); return; } }
   const m=tileMotion; m.elapsed=Math.min(TILE_DURATION,m.elapsed+dt); const t=m.elapsed/TILE_DURATION;
   player.x=m.fromX+(m.toX-m.fromX)*t; player.y=m.fromY+(m.toY-m.fromY)*t; updateAnimation(m.dx,m.dy,dt);
@@ -485,6 +792,7 @@ function move(dt){
     player.tx=m.tx; player.ty=m.ty; player.x=m.toX; player.y=m.toY; tileMotion=null;
     const g=gates.find(g=>g.tx===player.tx&&g.ty===player.ty); if(g&&!noclip){ portal(g); return; }
     saveNow();
+    if(checkStepEvents()) return;
     if(checkEncounter()) return;
     if(route&&!route.path.length){ const cb=route.onArrive; route=null; if(cb) cb(); }
     if(!route&&!inputDirection()) updateAnimation(0,0,0);
@@ -524,7 +832,8 @@ function launchBattle(){
   const done=res=>{ enc.result=res||{}; enc.from='#f7f4ee'; enc.steps=0; last=0;
     if(Array.isArray(enc.result.party)){ save.partyHp=enc.result.party; saveNow(); } // 次の段階（HP持ち越し）で使う
     enc.phase=enc.result.outcome==='lose'?'down':'return'; enc.t=0; };
-  if(start&&start(info.stage,{partyScreen:!!(M.encounter&&M.encounter.partyScreen)},done)) return;
+  const partyScreen=info.partyScreen!==undefined?!!info.partyScreen:!!(M.encounter&&M.encounter.partyScreen);
+  if(start&&start(info.stage,{partyScreen},done)) return;
   // 単体起動（本編なし）の時は戦闘を省略して戻る
   setTimeout(()=>done({outcome:'win',skipped:true}),900);
 }
@@ -535,13 +844,18 @@ function updateEncounter(dt){
   else if(enc.phase==='flash'){ if(enc.t>=ENC_T.flash){ enc.phase='wipe'; enc.t=0; } }
   else if(enc.phase==='wipe'){ if(enc.t>=ENC_T.wipe) launchBattle(); } // 白に覆われたらそのままバトルイン
   else if(enc.phase==='title'){ if(enc.t>=ENC_T.title) launchBattle(); }
-  else if(enc.phase==='down'){ if(enc.t>=ENC_T.down){ // 全滅：光の門の前で目を覚ます
-    const rs=CH.respawn||{}; loadMap(MAPS[rs.map]?rs.map:START_MAP, rs.from||null); player.dir='up'; updateAnimation(0,0,0); saveNow(); cam.ready=false;
+  else if(enc.phase==='down'){ if(enc.t>=ENC_T.down){ // 全滅：光の門の前で目を覚ます（イベントの戦闘は、lose:'respawn' の時だけ）
+    const scripted=enc.info&&enc.info.scripted;
+    if(!scripted||enc.info.lose==='respawn'){ const rs=CH.respawn||{}; loadMap(MAPS[rs.map]?rs.map:START_MAP, rs.from||null); player.dir='up'; }
+    updateAnimation(0,0,0); saveNow(); cam.ready=false;
     enc.phase='return'; enc.t=0;
   } }
   else if(enc.phase==='return'){ if(enc.t>=ENC_T.ret){
-    const r=enc.result||{}; enc.phase=null; enc.info=null;
-    const msg=(r.skipped?'（単体起動のため戦闘は省略しました）':r.outcome==='win'?'':r.outcome==='lose'?((CH.respawn&&CH.respawn.message)||'気がつくと、見覚えのある場所にいた……'):'うまく逃げきれた……'); if(msg) pop(msg,2400);
+    const r=enc.result||{}, scripted=enc.info&&enc.info.scripted, loseMode=enc.info&&enc.info.lose; enc.phase=null; enc.info=null;
+    let msg=(r.skipped?'（単体起動のため戦闘は省略しました）':r.outcome==='win'?'':r.outcome==='lose'?((CH.respawn&&CH.respawn.message)||'気がつくと、見覚えのある場所にいた……'):'うまく逃げきれた……');
+    if(scripted&&r.outcome!=='win'&&!r.skipped&&loseMode!=='respawn') msg=r.outcome==='lose'?'態勢を立て直して、もう一度挑もう':'戦いを避けた……';
+    if(msg) pop(msg,2400);
+    const cb=enc.onDone; enc.onDone=null; if(cb) cb(r);
   } }
 }
 function drawAlertBubble(){ // エリの頭上の「！」（ポケモン風）
@@ -556,8 +870,11 @@ function drawAlertBubble(){ // エリの頭上の「！」（ポケモン風）
 }
 let fxDirty=false;
 function renderFx(){ // UIより上のキャンバスに演出を描く
-  if(!enc.phase){ if(fxDirty){ fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fx.width,fx.height); fxDirty=false; } return; }
-  const main=ctx; ctx=fctx; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); drawEncounterOverlay(); ctx=main; fxDirty=true;
+  if(!enc.phase&&fade.a<=0){ if(fxDirty){ fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fx.width,fx.height); fxDirty=false; } return; }
+  const main=ctx; ctx=fctx; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  if(enc.phase) drawEncounterOverlay();
+  if(fade.a>0){ ctx.globalAlpha=fade.a; ctx.fillStyle=fade.color; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1; } // build2256: イベントの暗転
+  ctx=main; fxDirty=true;
 }
 function drawEncounterOverlay(){ // スクリーン座標
   const p=enc.phase, t=enc.t, dark='#f7f4ee'; // ZERAPHIAらしく白で包む（戦闘画面の紙色に合わせる）
@@ -591,7 +908,7 @@ function drawEncounterOverlay(){ // スクリーン座標
 function loop(ts){ const raw=Math.max(0,(ts-last)/1000||0), dt=Math.min(.05,raw); last=ts;
   // 自動画質調整：重い状態（平均24ms超＝約40fps未満）が続いたら描画解像度を1段下げる
   if(raw>0&&raw<.5&&!novel.active&&document.visibilityState==='visible'){ perfAcc+=raw; if(++perfN>=90){ const avg=perfAcc/perfN; perfAcc=0; perfN=0;
-    if(avg>.024&&dprCap>1){ dprCap=[1.5,1.25,1].find(v=>v<dprCap-.01)||1; resize(); } } } clock+=dt; updateEncounter(dt); updateAreaTitle(); move(dt); updateNovel(dt); updateCamera(dt); render(); if(toastUntil&&ts>toastUntil){ $('toast').classList.remove('show'); toastUntil=0; } requestAnimationFrame(loop); }
+    if(avg>.024&&dprCap>1){ dprCap=[1.5,1.25,1].find(v=>v<dprCap-.01)||1; resize(); } } } clock+=dt; updateEncounter(dt); updateAreaTitle(); updateNpcs(dt); updateFade(dt); updateShake(); tryAutoEvents(); move(dt); updateNovel(dt); updateCamera(dt); render(); if(toastUntil&&ts>toastUntil){ $('toast').classList.remove('show'); toastUntil=0; } requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 
 /* stick */
@@ -630,17 +947,19 @@ function tapMove(w){
 let selected=null, drag=null, panel=null;
 const SNAP=25, snap=v=>Math.round(v/SNAP)*SNAP;
 const typeKeys=Object.keys(TYPES);
-function persistEdit(){ editState[mapName]={objects:M.objects,npcs:npcList(),blocks:M.blocks||[],opens:M.opens||[]}; try{ localStorage.setItem(EDIT_KEY,JSON.stringify(editState)); }catch(_){} }
-function editableMap(){ if(M===MAPS[mapName]) M={...M,objects:M.objects.map(o=>({...o})),npcs:npcList().map(n=>({...n})),blocks:(M.blocks||[]).slice(),opens:(M.opens||[]).slice()}; }
+function persistEdit(){ editState[mapName]={objects:M.objects,npcs:allNpcs(),blocks:M.blocks||[],opens:M.opens||[]}; try{ localStorage.setItem(EDIT_KEY,JSON.stringify(editState)); }catch(_){} }
+function editableMap(){ if(M===MAPS[mapName]) M={...M,objects:M.objects.map(o=>({...o})),npcs:allNpcs().map(n=>({...n})),blocks:(M.blocks||[]).slice(),opens:(M.opens||[]).slice()}; }
 function exportText(){
   const o=M.objects.map(o=>{ const a=[`type: '${o.type}'`,`x: ${o.x}`,`y: ${o.y}`]; if(o.flip) a.push('flip: true'); if(o.gate) a.push(`gate: '${o.gate}'`); if(o.gateLabel) a.push(`gateLabel: '${o.gateLabel}'`); return `      { ${a.join(', ')} },`; }).join('\n');
   const q=v=>JSON.stringify(v).replace(/"([a-zA-Z]+)":/g,'$1: ');
-  const n=npcList().map(n=>`      { id: '${n.id}', name: '${n.name}', x: ${n.x}, y: ${n.y}${n.sprite?`, sprite: '${n.sprite}'`:''}${n.flip?', flip: true':''},\n        talk: ${q(n.talk||[])} },`).join('\n');
+  // build2256: talks / do / when など、配置以外の項目もそのまま書き出す
+  const n=allNpcs().map(n=>{ const {id,name,x,y,...rest}=n; let t=`      { id: '${id}', name: '${name}', x: ${x}, y: ${y}`;
+    for(const [k,v] of Object.entries(rest)) t+=`,\n        ${k}: ${q(v)}`; return t+' },'; }).join('\n');
   return `    // ---- '${mapName}' ----\n    npcs: [\n${n}\n    ],\n    objects: [\n${o}\n    ],\n    blocks: ${JSON.stringify(M.blocks||[])},\n    opens: ${JSON.stringify(M.opens||[])},`;
 }
 function copyLayout(){ const t=exportText(); console.log(t); const done=()=>pop(`配置をコピーしました → chapters/ch${String(CH_NO).padStart(2,'0')}.js の npcs/objects/blocks/opens に貼り付け`,2600);
   try{ if(navigator.clipboard){ navigator.clipboard.writeText(t).then(done,()=>{ prompt('コピーしてください',t); }); return; } }catch(_){} prompt('コピーしてください',t); }
-function hitNpc(w){ return npcList().find(n=>{ const x=tileCenter(tileIndex(n.x)), y=tileCenter(tileIndex(n.y)); return Math.abs(w.x-x)<55&&w.y<y+20&&w.y>y-220; }); }
+function hitNpc(w){ return allNpcs().find(n=>{ const x=tileCenter(tileIndex(n.x)), y=tileCenter(tileIndex(n.y)); return Math.abs(w.x-x)<55&&w.y<y+20&&w.y>y-220; }); }
 function hitObject(w){
   let best=null; for(const o of M.objects){ const g=geom(o.type,o.flip); if(!g) continue;
     if(w.x>=o.x+g.ox&&w.x<=o.x+g.ox+g.w&&w.y>=o.y+g.oy&&w.y<=o.y+g.oy+g.h){ if(!best||o.y>best.y) best=o; } }
@@ -695,7 +1014,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   if(drag&&drag.npc){ if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6) drag.moved=true; if(!drag.moved) return;
-    const r=canvas.getBoundingClientRect(), w=screenToWorld(e.clientX-r.left,e.clientY-r.top); drag.npc.x=tileCenter(tileIndex(w.x)); drag.npc.y=tileCenter(tileIndex(w.y+60)); return; }
+    const r=canvas.getBoundingClientRect(), w=screenToWorld(e.clientX-r.left,e.clientY-r.top); drag.npc.x=tileCenter(tileIndex(w.x)); drag.npc.y=tileCenter(tileIndex(w.y+60)); npcRT.delete(drag.npc); return; }
   if(!drag||!drag.obj) return; if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6) drag.moved=true; if(!drag.moved) return;
   const r=canvas.getBoundingClientRect(), w=screenToWorld(e.clientX-r.left,e.clientY-r.top);
   drag.obj.x=snap(w.x-drag.dx); drag.obj.y=snap(w.y-drag.dy); buildGrid();
@@ -726,7 +1045,9 @@ overlay.hidden=true;
   enabled=false;
   const extra=src=>{ const im=new Image(); im.src=src; return im; };
   const allMaps=Object.values(MAPS);
-  const allNpcSprites=[...new Set(allMaps.flatMap(m=>(m.npcs||(m.npc?[m.npc]:[]))).map(n=>n&&n.sprite).filter(Boolean))];
+  const baseSprites=[...new Set(allMaps.flatMap(m=>(m.npcs||(m.npc?[m.npc]:[]))).map(n=>n&&n.sprite).filter(Boolean))];
+  const allNpcSprites=[...new Set(baseSprites.flatMap(s=>{ const m=/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(s); if(!m) return [s];
+    return ['down','up','left','right'].flatMap(d=>['idle','walk1','walk2'].map(a=>m[1]+d+'_'+a+'.webp')); }))];
   const themeImgs=[...new Set(allMaps.flatMap(m=>[themeOf(m,'floor'),themeOf(m,'horizon'),(m.castle&&m.castle.img)||themeOf(m,'castle')]))];
   const portraitImgs=[...new Set(Object.values(CH.portraits||{}))];
   const imgs=[...themeImgs.map(npcImg),...Object.values(assets),...Object.values(TYPES).map(t=>t.image),
@@ -766,15 +1087,16 @@ const PARTY_KEY='zeraphia_rpg_encounter_party_v1', PARTY_MAX=3;
 function readParty(){ try{ const v=JSON.parse(localStorage.getItem(PARTY_KEY)||'[]'); return Array.isArray(v)?v.map(Number).filter(Number.isFinite).slice(0,PARTY_MAX):[]; }catch(_){ return []; } }
 function writeParty(ids){ try{ localStorage.setItem(PARTY_KEY,JSON.stringify(ids)); }catch(_){} }
 const menuSheet=$('menu-sheet'), partySheet=$('party-sheet');
-function openMenu(){ if(enc.phase||novel.active) return; saveNow(); route=null; joystick.x=joystick.y=0; setKnob(0,0); keys.clear();
+function openMenu(){ if(enc.phase||novel.active||cutscene) return; saveNow(); route=null; joystick.x=joystick.y=0; setKnob(0,0); keys.clear();
   menuSheet.hidden=false; partySheet.hidden=true; overlay.hidden=false; }
-function closeMenu(){ overlay.hidden=true; menuSheet.hidden=false; partySheet.hidden=true; }
+function closeMenu(){ overlay.hidden=true; menuSheet.hidden=false; partySheet.hidden=true; const it=$('items-sheet'); if(it) it.hidden=true; }
 $('menu').addEventListener('click',openMenu);
 overlay.addEventListener('click',e=>{
   if(e.target===overlay||e.target.closest('[data-close]')){ closeMenu(); return; }
-  if(e.target.closest('[data-back]')){ partySheet.hidden=true; menuSheet.hidden=false; return; }
+  if(e.target.closest('[data-back]')){ partySheet.hidden=true; const it=$('items-sheet'); if(it) it.hidden=true; menuSheet.hidden=false; return; }
   if(e.target.closest('[data-dummy]')){ pop('準備中です'); return; }
   if(e.target.closest('[data-open="party"]')) openParty();
+  if(e.target.closest('[data-open="items"]')) openItems();
 });
 
 // 本編の所持キャラ（ストーリー加入キャラのみ）を親ページから取得
@@ -818,6 +1140,6 @@ $('party-slots').addEventListener('click',e=>{ const b=e.target.closest('.slot.f
 $('party-save').addEventListener('click',()=>{ if(!draft.length) return; writeParty(draft); pop('編成を保存しました'); partySheet.hidden=true; menuSheet.hidden=false; });
 $('reset').addEventListener('click',()=>{
   try{ localStorage.removeItem(SAVE_KEY); }catch(_){}
-  save={map:START_MAP,tx:null,ty:null,met:false,quest:0}; loadMap(START_MAP); player.dir='down'; updateAnimation(0,0,0); enabled=true; overlay.hidden=true;
+  save=freshSave(); loadMap(START_MAP); player.dir='down'; updateAnimation(0,0,0); enabled=true; overlay.hidden=true;
 });
 })();

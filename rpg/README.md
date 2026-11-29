@@ -37,6 +37,7 @@ rpg/
 | `player` |  | 歩く主人公の画像名（既定 `chara_01` → `images/chara_01_down_walk1.webp` など） |
 | `theme` |  | 床・地平線・遠景の画像 `{ floor, horizon, castle }`。マップごとに `theme` で上書き可 |
 | `portraits` |  | 単体起動で会話を確認する時の立ち絵 `{ 'エリ': 'images/chara_01_cut.webp' }` |
+| `items` |  | 持ち物の名前と説明 `{ vial: { name:'硝子の小瓶', desc:'…', icon:'images/…' } }` |
 | `saveKey` / `editKey` |  | セーブ名（省略時は `zeraphia_ch01_rpg_v1` のように自動）。CH10は旧セーブ引継ぎのため指定済み |
 | `quests` | ○ | 目的（上から順に進む） |
 | `maps` | ○ | マップ |
@@ -45,7 +46,15 @@ rpg/
 
 - `{ type:'talk', npc:'zig', map:'庭園', text:'ジグに話しかける' }` … そのキャラと話したら次へ
 - `{ type:'gate', to:'回廊', map:'庭園', text:'光の門へ行く' }` … その門をくぐったら次へ（それまで門は閉じている）
+- `{ type:'flag', flag:'met_dragon', text:'…' }` … そのフラグが立ったら次へ
+- `{ type:'item', item:'vial', text:'…' }` … その持ち物を手に入れたら次へ
+- `{ type:'event', event:'opening', text:'…' }` … そのイベントが終わったら次へ
+- `{ type:'battle', stage:'shooting_ch01_01', text:'…' }` … イベントのその戦闘に勝ったら次へ
 - `{ type:'end', text:'…' }` … 最後
+
+`id:'q_vial'` を付けると、条件（`quest:'q_vial'`）で番号の代わりに使えます。
+目的地の目印：`npc:'aura'`（そのキャラの頭上に★）／`at:[20,55]`（そのマスに★）／`event:'opening'`（そのイベントの場所に★）。
+別のマップが目的地なら `map:'回廊'` を書くと、そのマップへの門を指します。
 
 ### maps（マップ1つ分）
 
@@ -54,9 +63,78 @@ rpg/
 - `castle`：遠景 `{ x, w }`（`img` で画像も変えられる）
 - `tint`：色味をかける（例：`'rgba(110,122,170,.13)'`）
 - `encounter`：ランダム戦闘（`stage` は本編 shooting_stages.js の RPG_ENCOUNTER_DEFS）
-- `npcs`：キャラ（立ち絵1枚 `sprite` だけでOK）と会話 `talk`
+- `npcs`：キャラ（立ち絵1枚 `sprite` だけでOK）と会話 `talk`（詳しくは下の「キャラ」）
+- `events`：イベント（詳しくは下の「イベント」）
 - `objects`：部品の配置（`gate:'行き先'` で門になる）
 - `blocks` / `opens`：通れないマス・通れるマスの手直し
+
+## キャラ（npcs）
+
+```js
+{ id:'aura', name:'アウラ', x:1325, y:2375, sprite:'images/chara_03_down_idle.webp',
+  dir:'left',                 // 最初の向き（down / up / left / right）
+  when:{ flag:'met_aura' },   // この条件の時だけマップに出てくる
+  hidden:true,                // 最初は隠しておく（イベントの show で出す）
+  turn:false,                 // 話しかけてもこちらを向かない
+  talk:[ { speaker:'アウラ', text:'…' } ],
+  do:[ { flag:'talked_aura' } ],            // 話し終わった後に実行するアクション
+  talks:[                                   // 条件で会話を変える（上から順に、最初に合ったもの）
+    { when:{ item:'vial' }, talk:[ … ], do:[ … ] },
+    { talk:[ … ] },                         // どれにも合わない時
+  ] }
+```
+
+**向き・歩きの画像**：`sprite` が `images/chara_03_down_idle.webp` なら、
+`images/chara_03_<down|up|left|right>_<idle|walk1|walk2>.webp` を自動で探して使います。
+足りない画像は代わりを使うので、正面1枚だけでも動きます（右向き→左向きを反転、歩き→立ち＋上下に揺れる、向き→正面）。
+
+## イベント（events）
+
+マップの `events` に書きます。位置はマス（1マス=50px。配置エディタでマス目が見えます）。
+
+```js
+events: [
+  { id:'opening', trigger:'auto', do:[ … ] },                    // マップに入ったら自動で1回
+  { id:'vial', at:[19,55], size:[3,1], when:{ flag:'woke' }, do:[ … ] },   // そこを踏んだら1回
+  { id:'shine', trigger:'action', at:[20,58], do:[ … ] },         // 調べたら（何度でも。きらめきが出る）
+]
+```
+
+- `trigger`：`step`（踏む・既定）／`auto`（マップに入った時・イベントが終わった時に条件を見て自動）／`action`（調べる）
+- `when`：条件（下）。満たす時だけ起きる
+- `once`：一度きりか。step と auto は最初から一度きり、action は何度でも。`once:false` / `once:true` で変更
+- `mark:false`：調べる場所のきらめきを出さない
+- 配置エディタ（`?debug=1`）では、イベントの範囲が色付きで表示されます（橙＝step、緑＝action、紫＝auto）
+
+### アクション（do の中に上から順に書く）
+
+| 書き方 | 内容 |
+|---|---|
+| `{ talk:[ {speaker:'ジグ', text:'…'} ] }` | 会話（本編のノベル画面） |
+| `{ battle:'shooting_ch01_01', name:'レムナント' }` | 戦闘。勝つと続き、負け・逃げはそこで中断（イベントは終わっていない扱いなので、もう一度踏むとやり直し）。`lose:'respawn'` で全滅時に復活地点へ。`party:false` で編成画面を出さない |
+| `{ give:'vial' }` / `{ take:'vial' }` | 持ち物を渡す・取る（`count:2` で個数） |
+| `{ flag:'woke' }` / `{ unflag:'woke' }` | フラグを立てる・消す |
+| `{ quest:'next' }` / `{ quest:'q_vial' }` | 目的を進める・その目的にする |
+| `{ move:'aura', by:[2,0] }` | キャラを歩かせる（`to:[x,y]` で目的のマス、`path:[[2,0],[0,-3]]` で順に。`speed:1.5`、`wait:false` で待たずに次へ） |
+| `{ movePlayer:{ by:[0,1] } }` | エリを歩かせる |
+| `{ face:'aura', dir:'player' }` | 向きを変える（`dir` は down/up/left/right か、キャラの id・'player'。`face:'player'` でエリ） |
+| `{ show:'aura', at:[18,53], dir:'right' }` / `{ hide:'aura' }` | キャラを出す・消す |
+| `{ emote:'aura', mark:'!' }` | 頭の上に吹き出し（`!` `?` `…` `♪` など。'player' も可） |
+| `{ fade:'out', ms:600 }` / `{ fade:'in' }` | 暗転・明転（`color:'#fff'` で白。イベントが終わると自動で明ける。`hold:true` で暗いまま） |
+| `{ shake:600, power:8 }` | 画面を揺らす |
+| `{ popup:'…' }` | 画面の上に一言 |
+| `{ wait:500 }` | 待つ（ミリ秒） |
+| `{ warp:{ map:'回廊', at:[20,40], dir:'up' } }` | 別のマップへ（`from:'庭園'` でその門の前） |
+| `{ if:{ item:'vial' }, then:[ … ], else:[ … ] }` | 条件で分ける |
+
+### 条件（when / if）
+
+`{ flag:'a' }`（立っている）／`{ notFlag:'a' }`／`{ item:'vial' }`（持っている）／`{ notItem:'vial' }`／
+`{ done:'opening' }`（そのイベントが終わっている）／`{ notDone:'opening' }`／
+`{ quest:'q_vial' }`（その目的まで進んでいる）／`{ questBefore:'q_vial' }`（その目的より前）／`{ questIs:'q_vial' }`（ちょうどその目的）。
+いくつか並べると「全部満たす時」。`flag:['a','b']` のように配列も可。
+
+イベントで動かしたキャラの位置・向き・表示、フラグ、持ち物、終わったイベントはセーブされます（「最初からやり直す」で消えます）。
 
 ## マップの配置エディタ
 
@@ -68,7 +146,7 @@ rpg/
 
 - 新しい地域の床・遠景：`images/` に置き、章かマップの `theme` で指定
 - 新しい部品：背景透過の画像を用意して `tools/build_objects.py` の SPECS に1行足して実行
-- NPC：512×512・足元 y=480 の立ち絵1枚（`images/chara_XX_down_idle.webp`）
+- NPC：512×512・足元 y=480 の立ち絵1枚（`images/chara_XX_down_idle.webp`）。歩かせるなら同じ名前で向き・歩きを足す（tools の sprite_tool.py sheet で歩行シートから作れる）
 - ヘッダー：`images/ui2_header_base.webp`（文字なし）。章番号・タイトルは自動で書かれる
 
 ## 本編とのつなぎ（js/ch10_rpg_bridge.js）

@@ -44,11 +44,16 @@
       <header class="sheet-head"><div><small>MENU</small><h2>メニュー</h2></div><button class="sheet-close" type="button" data-close aria-label="閉じる">×</button></header>
       <nav class="menu-list">
         <button type="button" class="menu-item" data-open="party"><i class="mi mi-party"></i><span><b>編成</b><em>出撃するメンバーを選ぶ</em></span><u>›</u></button>
-        <button type="button" class="menu-item is-dummy" data-dummy><i class="mi mi-bag"></i><span><b>持ち物</b><em>準備中</em></span><u>›</u></button>
+        <button type="button" class="menu-item" data-open="items"><i class="mi mi-bag"></i><span><b>持ち物</b><em>手に入れたもの</em></span><u>›</u></button>
         <button type="button" class="menu-item is-dummy" data-dummy><i class="mi mi-mission"></i><span><b>ミッション</b><em>準備中</em></span><u>›</u></button>
         <button type="button" class="menu-item is-dummy" data-dummy><i class="mi mi-gear"></i><span><b>設定</b><em>準備中</em></span><u>›</u></button>
       </nav>
       <button id="reset" type="button" class="menu-reset">最初からやり直す（開発用）</button>
+    </section>
+    <!-- 持ち物（build2256） -->
+    <section class="sheet" id="items-sheet" aria-label="持ち物" hidden>
+      <header class="sheet-head"><div><small>ITEMS</small><h2>持ち物</h2></div><button class="sheet-close" type="button" data-back aria-label="もどる">‹</button></header>
+      <div class="items-list" id="items-list"></div>
     </section>
     <!-- 編成 -->
     <section class="sheet" id="party-sheet" aria-label="編成" hidden>
