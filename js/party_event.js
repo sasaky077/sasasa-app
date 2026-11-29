@@ -61,7 +61,7 @@
     scoreNeed:35000,
     titleId:'soiree_noble',
     titleName:'華麗なる一族',
-    effect:'即死攻撃を50%の確率で無効'
+    effect:'即死攻撃を40%の確率で無効'
   });
 
   const state = {

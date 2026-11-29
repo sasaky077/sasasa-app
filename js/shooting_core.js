@@ -4393,8 +4393,9 @@
 
   // build2145: 称号の効果。装備中の1つだけ・バトル開始時に固定（途中で付け替えても変わらない）。
   function readTitleBattleMultipliers() {
-    // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.5
-    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0 };
+    // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.4（build2252）
+    // build2252: titleId・level も持つ（発動時にどの称号の効果かを表示するため）
+    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, titleId: '', level: 0 };
     try {
       const m = window.ZeraphiaTitles && typeof window.ZeraphiaTitles.getBattleMultipliers === 'function'
         ? window.ZeraphiaTitles.getBattleMultipliers() : null;
@@ -4405,6 +4406,8 @@
       });
       const g = Number(m.lethalGuard);
       if (Number.isFinite(g) && g > 0) base.lethalGuard = Math.min(1, g);
+      base.titleId = String(m.titleId || '');
+      base.level = Math.max(0, Number(m.level) || 0);
     } catch (_) {}
     return base;
   }
@@ -4417,7 +4420,7 @@
     if (!(chance > 0) || Math.random() >= chance) return false;
     if (state.player) state.player.invulnUntil = Math.max(Number(state.player.invulnUntil || 0), now + 1150);
     state.titleLethalGuarded = (state.titleLethalGuarded || 0) + 1;
-    showMemoryGuardNotice('即死を華麗に退けた', true, 'NOBLE GRACE');
+    showTitleLethalGuardBanner(state.titleBattleMul);
     if (!document.getElementById('title-lethal-guard-style-2202')) {
       const st = document.createElement('style');
       st.id = 'title-lethal-guard-style-2202';
@@ -4433,6 +4436,56 @@
       setTimeout(() => player.classList.remove('title-lethal-guard'), 900);
     }
     return true;
+  }
+  // build2252: 即死を防いだ時の表示。どの称号が効いたか分かるよう、称号のバッジ（名前）と「即死攻撃を無効化」を
+  //  画面中ほどの帯で約1.8秒表示（旧：小さな「NOBLE GRACE／即死を華麗に退けた」）。
+  function showTitleLethalGuardBanner(mul) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    if (!document.getElementById('title-guard-banner-style-2252')) {
+      const st = document.createElement('style');
+      st.id = 'title-guard-banner-style-2252';
+      st.textContent =
+        '#shooting-arena .title-guard-banner{position:absolute;left:0;right:0;top:34%;z-index:45;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 12px 11px;' +
+          'background:linear-gradient(90deg,rgba(24,16,40,0),rgba(24,16,40,.78) 18%,rgba(24,16,40,.78) 82%,rgba(24,16,40,0));' +
+          'animation:titleGuardBanner 1.8s cubic-bezier(.2,.8,.2,1) both}' +
+        '#shooting-arena .title-guard-banner::before,#shooting-arena .title-guard-banner::after{content:"";position:absolute;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,rgba(246,215,122,.95),transparent)}' +
+        '#shooting-arena .title-guard-banner::before{top:0}#shooting-arena .title-guard-banner::after{bottom:0}' +
+        '#shooting-arena .title-guard-banner small{font:600 9px/1 "Cinzel",serif;letter-spacing:.34em;color:#f0dcaa;opacity:.9}' +
+        '#shooting-arena .title-guard-banner .tgb-badge{font-size:15px;line-height:1.2;max-width:92%}' +
+        '#shooting-arena .title-guard-banner .tgb-name{font:700 16px/1.2 "Noto Serif JP",serif;letter-spacing:.12em;color:#fff3d2;text-shadow:0 0 8px rgba(246,215,122,.7)}' +
+        '#shooting-arena .title-guard-banner strong{font:600 14px/1.2 "Noto Serif JP",serif;letter-spacing:.16em;color:#fff;text-shadow:0 0 10px rgba(255,214,120,.85),0 1px 2px rgba(0,0,0,.6)}' +
+        '@keyframes titleGuardBanner{0%{opacity:0;transform:translateX(-18px) scaleY(.6)}12%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateX(12px)}}';
+      document.head.appendChild(st);
+    }
+    arena.querySelectorAll('.title-guard-banner').forEach(e => e.remove());
+    const el = document.createElement('div');
+    el.className = 'title-guard-banner';
+    el.setAttribute('aria-live', 'polite');
+    const T = window.ZeraphiaTitles;
+    const id = String(mul && mul.titleId || '');
+    const t = id && T && typeof T.getTitle === 'function' ? T.getTitle(id) : null;
+    let badge = '';
+    try { badge = t && typeof T.badgeHTML === 'function' ? T.badgeHTML(id, Number(mul.level) || 1) : ''; } catch (_) { badge = ''; }
+    const small = document.createElement('small');
+    small.textContent = 'TITLE SKILL';
+    el.appendChild(small);
+    if (badge) {
+      const wrap = document.createElement('div');
+      wrap.className = 'tgb-badge';
+      wrap.innerHTML = badge;
+      el.appendChild(wrap);
+    } else {
+      const name = document.createElement('div');
+      name.className = 'tgb-name';
+      name.textContent = (t && t.name) || '華麗なる一族';
+      el.appendChild(name);
+    }
+    const strong = document.createElement('strong');
+    strong.textContent = '即死攻撃を無効化';
+    el.appendChild(strong);
+    arena.appendChild(el);
+    setTimeout(() => el.remove(), 1850);
   }
   function applyTitleEffectToProfile(profile, mul) {
     if (!profile || !mul || (mul.hp === 1 && mul.atk === 1)) return profile;

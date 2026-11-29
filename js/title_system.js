@@ -61,7 +61,7 @@
       how: 'パラレル・ソワレでMAX BINGO（8 LINE）達成後、スコア35,000以上でクリア',
       tone: 'noble',
       noRank: true, // build2225: 段階のない称号。I・II などのローマ数字を出さない（無印）
-      effect: Object.freeze({ kind: 'lethal_guard', base: 50, perLv: 0, maxLv: 1 })
+      effect: Object.freeze({ kind: 'lethal_guard', base: 40, perLv: 0, maxLv: 1 }) // build2252: 50→40%
     })
   });
 
