@@ -271,8 +271,11 @@
     #splash{
       position:fixed;inset:0;z-index:400;
       display:flex;align-items:center;justify-content:center;
-      background:#000;opacity:1;
+      background:#fff;opacity:1;
     }
+    /* build2255: スプラッシュ表示中は、CSS読み込み前の一瞬も周りが黒く見えないよう地を白に */
+    html:has(#splash:not([style*="display: none"])),
+    html:has(#splash:not([style*="display: none"])) body{background:#fff}
     #splash img{display:block;width:90%;max-width:480px;height:auto}
     #title-screen{display:none}
     #fullscreen-blackout{opacity:0;pointer-events:none}
@@ -312,7 +315,7 @@
       color:rgba(83,65,38,.82);
     }
   </style>
-  <link rel="preload" as="image" href="images/splash.png" fetchpriority="high">
+  <link rel="preload" as="image" href="images/splash.webp" type="image/webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/title.webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/btmnv_missions.webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/btmnv_party.webp" fetchpriority="high">
@@ -326,9 +329,9 @@
   <link id="sasaphia-main-style"
         rel="preload"
         as="style"
-        href="css/style.css?v=1505-ornate-confirm"
+        href="css/style.css?v=2255-splash-white"
         onload="this.onload=null;this.rel='stylesheet';this.dataset.ready='1';window.dispatchEvent(new Event('sasaphia-main-style-ready'))">
-  <noscript><link rel="stylesheet" href="css/style.css?v=1505-ornate-confirm"></noscript>
+  <noscript><link rel="stylesheet" href="css/style.css?v=2255-splash-white"></noscript>
   <script>
   window._sasaphiaMainStyleReady = new Promise(function(resolve){
     var done = false;
@@ -3597,7 +3600,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 </head>
 <body>
 <div id="splash" style="cursor:pointer">
-  <img src="images/splash.png" alt="SaSaSa App" onerror="this.style.display='none'">  
+  <img src="images/splash.webp" alt="SaSaSa App" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='images/splash.png';}else{this.style.display='none';}">  
 </div>
   <div class="global-user-frame" id="global-user-frame">
   <div class="hud-left">
