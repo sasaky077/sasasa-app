@@ -12,3 +12,25 @@ body.ch10-rpg-modal-open:not(.ch10-rpg-battle-open) > *:not(.ch10-rpg-modal):not
 #ch10-party-root .zpf-search input::-webkit-search-cancel-button,#ch10-party-root .zpf-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 /* build2048: RPG編成から開いた絞り込みダイアログは編成画面より前に */
 body.ch10-party-open #shooting-party-filter-layer{z-index:520000!important}
+
+/* build2261: STORY「つづきから」— 一覧の先頭。今いる章から再開する */
+#screen-ninmu.junkou-rebuilt .junkou-story-card.is-continue{
+  border-color:rgba(167,116,42,.95) !important;
+  box-shadow:0 6px 18px rgba(120,82,28,.26), inset 0 0 0 2px rgba(255,255,255,.8), 0 0 0 3px rgba(222,186,116,.35) !important;
+}
+#screen-ninmu.junkou-rebuilt .junkou-story-card.is-continue .junkou-story-card-kicker{ color:#a7742a !important; }
+#screen-ninmu.junkou-rebuilt .junkou-story-continue-badge{
+  position:absolute; z-index:2; right:12px; bottom:10px;
+  padding:5px 12px 4px; border-radius:999px;
+  background:linear-gradient(180deg,#b98a42,#94672a); color:#fffaf0;
+  font:700 11px/1 'Cinzel','Noto Serif JP',serif; letter-spacing:.14em;
+  box-shadow:0 2px 6px rgba(84,58,22,.3);
+}
+#screen-ninmu.junkou-rebuilt .junkou-story-continue-sep{
+  display:flex; align-items:center; gap:10px; margin:4px 2px 0;
+  color:#9a6a35; font:600 12px/1 'Noto Serif JP',serif; letter-spacing:.2em;
+}
+#screen-ninmu.junkou-rebuilt .junkou-story-continue-sep::before,
+#screen-ninmu.junkou-rebuilt .junkou-story-continue-sep::after{
+  content:''; flex:1; height:1px; background:linear-gradient(90deg,rgba(154,106,53,.05),rgba(154,106,53,.55),rgba(154,106,53,.05));
+}

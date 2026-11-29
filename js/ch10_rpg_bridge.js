@@ -3,9 +3,9 @@
  // RPG(iframe: rpg/index.html?ch=N) を開閉し、RPG内の会話を本編ノベルエンジン(window.StoryNovel)で、
  // ランダムエンカウントを本編のシューティング戦闘(openShootingEvent)で再生する。
  // RPGの中身（rpg/ 以下）を更新したら RPG_BUILD を上げる（iframe内の全ファイルのキャッシュ対策）
- const RPG_BUILD='2256';
+ const RPG_BUILD='2263';
  // RPG形式で遊ぶ章。章を作り直したらここに番号を足すだけで、STORYの章ボタンがRPGを開く
- const RPG_CHAPTERS=[10];
+ const RPG_CHAPTERS=[1, 2, 10];
  let currentCh=10;
  let root=null, returnFocus=null, frame=null, novelOpen=false, battleOpen=false, battleDone=null;
  function close(){
@@ -193,6 +193,49 @@
  // 全章共通の名前（RPG側はこちらを優先して呼ぶ）
  window.ZERAPHIA_RPG_CHAPTERS=RPG_CHAPTERS.slice();
  window.isZeraphiaRpgChapter=ch=>RPG_CHAPTERS.includes(Number(ch));
+ // build2264: STORYの章カードを押した時にRPGを開くか。
+ //   進めるのはRPG：まだクリアしていない章はRPG
+ //   再プレイは従来の形：クリア済みの章はステージ選択（周回・ランク・ハイスコア・「読む」はそのまま）
+ //   ※「つづきから」は今まで通り、遊んでいる途中の章をRPGで開く
+ window.shouldOpenZeraphiaStoryRPG=function(ch){
+   ch=Number(ch);
+   if(!RPG_CHAPTERS.includes(ch)) return false;
+   const cleared=typeof window.isStoryChapterCleared==='function'&&window.isStoryChapterCleared(ch,'normal');
+   return !cleared;
+ };
+ // build2261: RPGの章の最後（nextChapter）から呼ばれる。RPGを閉じて次の章へ
+ //   次の章もRPG → そのRPGを開く／まだ小説形式 → その章のステージ選択を開く
+ window.goZeraphiaStoryChapter=function(n){
+   n=Number(n);
+   const unlocked=typeof window.isStoryChapterUnlocked!=='function'||window.isStoryChapterUnlocked(n,'normal');
+   if(!unlocked) return false;   // 戦闘のクリア記録が足りない等。RPG側で「まだ先へは進めない」と出す
+   novelOpen=false; battleOpen=false; close();
+   try{ if(typeof window.renderStoryChapterList==='function') window.renderStoryChapterList('normal'); }catch(_){}
+   if(RPG_CHAPTERS.includes(n)){ setTimeout(()=>open(n),80); return true; }
+   if(typeof window.openStageSelect==='function'){ window.openStageSelect(n,'normal'); return true; }
+   return false;
+ };
+ // build2261: STORYの「つづきから」の行き先（章番号）。全部終わっていれば null
+ //   ・クリア記録で、まだ終わっていない最初の章
+ //   ・ただし、その手前の章をRPGで遊んでいる途中なら、そちらを続ける
+ const STORY_PROGRESS_KEY='zeraphia_story_rpg_progress_v1', STORY_LAST=9;
+ window.getZeraphiaStoryContinueChapter=function(){
+   let prog={}; try{ prog=JSON.parse(localStorage.getItem(STORY_PROGRESS_KEY)||'{}')||{}; }catch(_){}
+   const cleared=ch=>typeof window.isStoryChapterCleared==='function'&&window.isStoryChapterCleared(ch,'normal');
+   const unlocked=ch=>ch===1||(typeof window.isStoryChapterUnlocked==='function'&&window.isStoryChapterUnlocked(ch,'normal'));
+   for(let ch=1;ch<=STORY_LAST;ch++){
+     if(RPG_CHAPTERS.includes(ch)&&prog[ch]==='playing') return ch;
+     if(!cleared(ch)) return unlocked(ch)?ch:null;
+   }
+   return null;
+ };
+ window.openZeraphiaStoryContinue=function(){
+   const ch=window.getZeraphiaStoryContinueChapter();
+   if(!ch) return false;
+   if(RPG_CHAPTERS.includes(ch)){ open(ch); return true; }
+   if(typeof window.openStageSelect==='function'){ window.openStageSelect(ch,'normal'); return true; }
+   return false;
+ };
  window.openZeraphiaStoryRPG=open;
  window.closeZeraphiaRPG=close;
  window.playZeraphiaRPGNovel=playNovel;

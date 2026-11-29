@@ -276,7 +276,7 @@
     /* build2255: スプラッシュ表示中は、CSS読み込み前の一瞬も周りが黒く見えないよう地を白に */
     html:has(#splash:not([style*="display: none"])),
     html:has(#splash:not([style*="display: none"])) body{background:#fff}
-    #splash img{display:block;width:90%;max-width:480px;height:auto}
+    #splash img{display:block;width:72%;max-width:380px;height:auto}
     #title-screen{display:none}
     #fullscreen-blackout{opacity:0;pointer-events:none}
     #loading{position:fixed;inset:0;z-index:200;background:#0f0f0f}
@@ -329,9 +329,9 @@
   <link id="sasaphia-main-style"
         rel="preload"
         as="style"
-        href="css/style.css?v=2255-splash-white"
+        href="css/style.css?v=2265-splash-small"
         onload="this.onload=null;this.rel='stylesheet';this.dataset.ready='1';window.dispatchEvent(new Event('sasaphia-main-style-ready'))">
-  <noscript><link rel="stylesheet" href="css/style.css?v=2255-splash-white"></noscript>
+  <noscript><link rel="stylesheet" href="css/style.css?v=2265-splash-small"></noscript>
   <script>
   window._sasaphiaMainStyleReady = new Promise(function(resolve){
     var done = false;
@@ -3586,8 +3586,8 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 </style>
 
 <link rel="stylesheet" href="css/ch10_rpg_party.css?v=2048">
-<link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2048">
-<script src="js/ch10_rpg_bridge.js?v=2256-rpg-events" defer></script>
+<link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2261-story-continue">
+<script src="js/ch10_rpg_bridge.js?v=2264-story-replay" defer></script>
 <style id="deinova-rank-criteria-build2105">
   /* build2112: rank guide is attached to body, above shooting party root (240000). */
   html body > #zss-rank-guide-overlay{z-index:400000!important;box-sizing:border-box;}
@@ -21563,6 +21563,33 @@ function fadeOutOpeningBgm(){
     list.innerHTML = '';
     list.classList.add('junkou-story-list');
 
+    // build2261: 「つづきから」— 一覧を選ばずに、今いる章から再開（RPGの章はRPG、まだ小説形式の章はステージ選択）
+    try {
+      const contCh = typeof window.getZeraphiaStoryContinueChapter === 'function' ? window.getZeraphiaStoryContinueChapter() : null;
+      if (contCh) {
+        const contTitle = getStoryTitle(contCh);
+        const cont = document.createElement('button');
+        cont.type = 'button';
+        cont.className = 'ninmu-chapter-item story-chapter-item junkou-story-card is-continue';
+        cont.setAttribute('aria-label', 'つづきから CHAPTER ' + String(contCh).padStart(2, '0') + ' ' + contTitle);
+        cont.innerHTML = '' +
+          '<span class="junkou-story-card-copy">' +
+            '<span class="junkou-story-card-kicker">つづきから · CHAPTER:' + String(contCh).padStart(2, '0') + '</span>' +
+            '<span class="junkou-story-card-rule" aria-hidden="true"></span>' +
+            '<span class="junkou-story-card-title' + (Array.from(String(contTitle)).length <= 6 ? ' is-six-or-less' : '') + '">' + escapeHtml(contTitle) + '</span>' +
+          '</span>' +
+          '<span class="junkou-story-card-art"><img src="images/icon_story_' + String(contCh).padStart(2, '0') + '.webp?v=1378" alt="" decoding="async" loading="lazy"></span>' +
+          '<span class="junkou-story-card-arrow" aria-hidden="true">›</span>' +
+          '<span class="junkou-story-continue-badge" aria-hidden="true">▶ PLAY</span>';
+        cont.addEventListener('click', function(){ if (typeof window.openZeraphiaStoryContinue === 'function') window.openZeraphiaStoryContinue(); });
+        list.appendChild(cont);
+        const sep = document.createElement('div');
+        sep.className = 'junkou-story-continue-sep';
+        sep.textContent = '章をえらぶ';
+        list.appendChild(sep);
+      }
+    } catch (_) {}
+
     for (let chapter = min; chapter <= max; chapter++) {
       const unlocked = chapter === 10 ? true : isUnlockedChapter(chapter, mode || 'normal');
       const title = chapter === 10 ? '開発中(仮)' : (unlocked ? getStoryTitle(chapter) : '???');
@@ -21592,7 +21619,7 @@ function fadeOutOpeningBgm(){
           if (illustration.getAttribute('src') !== fallback) illustration.src = fallback;
         }, { once: true });
       }
-      button.addEventListener('click', function(){ if (typeof window.isZeraphiaRpgChapter === 'function' && window.isZeraphiaRpgChapter(chapter)) { window.openZeraphiaStoryRPG(chapter); return; } openChapter(chapter, mode || 'normal'); }); // build2250: RPG形式の章は js/ch10_rpg_bridge.js の RPG_CHAPTERS で管理
+      button.addEventListener('click', function(){ if (typeof window.shouldOpenZeraphiaStoryRPG === 'function' ? window.shouldOpenZeraphiaStoryRPG(chapter) : (typeof window.isZeraphiaRpgChapter === 'function' && window.isZeraphiaRpgChapter(chapter))) { window.openZeraphiaStoryRPG(chapter); return; } openChapter(chapter, mode || 'normal'); }); // build2264: RPG形式の章でも、クリア済みならステージ選択（周回・読み返し）。まだならRPGで進める
       list.appendChild(button);
     }
   }
@@ -21748,7 +21775,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2253-test-lethal-laser"></script>
+<script src="js/shooting_event.js?v=2258-rpg-story-return"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/admin_mode.js?v=693-score-ranking-nav-v2"></script>
 <script src="js/raid_event.js?v=2253-test-lethal-laser"></script>

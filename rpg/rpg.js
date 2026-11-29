@@ -13,6 +13,10 @@ const START_MAP=MAPS[CH.startMap]?CH.startMap:Object.keys(MAPS)[0];
 const SPRITE={ player:{size:218, foot:.93},
   npc:{size:272, foot:480/512} };   // npc = 変換スクリプト規格(512x512・足元y=480)の立ち絵
 const SAVE_KEY=CH.saveKey||`zeraphia_ch${CH_NO}_rpg_v1`, EDIT_KEY=CH.editKey||`zeraphia_ch${CH_NO}_editor_v1`;
+// build2261: 章の進み具合（本編STORYの「つづきから」が読む）。'playing'＝遊んでいる途中／'done'＝次の章へ進んだ
+const STORY_PROGRESS_KEY='zeraphia_story_rpg_progress_v1';
+function setStoryProgress(ch,v){ try{ const m=JSON.parse(localStorage.getItem(STORY_PROGRESS_KEY)||'{}')||{}; if(m[ch]==='done'&&v!=='done') return; m[ch]=v; localStorage.setItem(STORY_PROGRESS_KEY,JSON.stringify(m)); }catch(_){} }
+if(CH_NO) setStoryProgress(CH_NO,'playing');
 // 見た目の既定値（章 → マップの順で上書きできる）
 const DEF_THEME={ floor:'images/floor_tile.webp', horizon:'images/horizon.webp', castle:'images/far_castle.webp' };
 const themeOf=(m,k)=>(m&&m.theme&&m.theme[k])||(CH.theme&&CH.theme[k])||DEF_THEME[k];
@@ -421,11 +425,33 @@ async function doAction(a,ctx){
   if(a.shake){ shake.until=performance.now()+(a.shake===true?600:a.shake); shake.power=a.power||8; shake.len=a.shake===true?600:a.shake; return; }
   if(a.popup){ pop(a.popup,a.ms||2200); return; }
   if(a.emote){ emote(a.emote,a.mark||'!',a.ms||900); if(a.wait!==false) await sleep(Math.min(a.ms||900,700)); return; }
+  if(a.nextChapter){ // build2261: 次の章へ（CHAPTER の大きな表示 → 本編へ。RPGの章ならそのRPG、まだ小説形式ならその章のステージ選択）
+    const n=Number(a.nextChapter); await chapterCard(n,a.title||''); setStoryProgress(CH_NO,'done'); saveNow();
+    const go=parentFn('goZeraphiaStoryChapter');
+    if(go&&go(n)!==false){ await sleep(60000); return; } // 本編がRPGを閉じるのを待つ
+    hideChapterCard(); pop(go?'まだ先へは進めないようだ……':`（単体起動のため、ここで CHAPTER ${String(n).padStart(2,'0')} へ進みます）`,2600); return; }
   if(a.warp){ const w=a.warp; if(!MAPS[w.map]){ console.warn('[rpg event] マップがありません:',w.map); return; }
     loadMap(w.map,w.from||null); if(w.at){ const p=nearestWalkable(w.at[0],w.at[1]); placePlayer(p.x,p.y); } if(w.dir) player.dir=w.dir;
     cam.ready=false; saveNow(); return; }
   console.warn('[rpg event] 知らないアクション:',a);
 }
+/* ---------- 章の切れ目の大きな表示（白地に CHAPTER 02 ／ 章タイトル） ---------- */
+let chapterCardEl=null;
+function chapterCard(n,title){
+  return new Promise(res=>{
+    hideChapterCard();
+    const el=document.createElement('div'); chapterCardEl=el;
+    el.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fbfaf7;opacity:0;transition:opacity .9s ease;pointer-events:auto;font-family:"Noto Serif JP","Yu Mincho",serif;color:#4a3a5a';
+    el.innerHTML=`<div style="font:500 13px/1 'Cinzel','Noto Serif JP',serif;letter-spacing:.42em;color:#8d7aa3;margin-left:.42em">ZERAPHIA</div>`+
+      `<div style="margin-top:18px;font:600 26px/1 'Cinzel','Noto Serif JP',serif;letter-spacing:.3em;margin-left:.3em">CHAPTER ${String(n).padStart(2,'0')}</div>`+
+      `<div style="width:170px;height:1px;margin:22px 0;background:linear-gradient(90deg,transparent,#a594bd,transparent)"></div>`+
+      (title?`<div style="font-size:30px;font-weight:700;letter-spacing:.24em;margin-left:.24em">${String(title).replace(/[&<>]/g,'')}</div>`:'');
+    document.body.appendChild(el);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.opacity='1'; }));
+    setTimeout(res,900+1900);
+  });
+}
+function hideChapterCard(){ if(chapterCardEl){ chapterCardEl.remove(); chapterCardEl=null; } }
 function scriptBattle(a){
   return new Promise(res=>{
     startEncounter({stage:a.battle,name:a.name||'',scripted:true,lose:a.lose||'stay',partyScreen:a.party!==undefined?!!a.party:true});
@@ -518,7 +544,7 @@ function drawEmotes(){
 /* ---------- 「調べる」場所のきらめき ---------- */
 function drawSpotMarks(){
   if(cutscene||!overlay.hidden||!dialog.hidden||novel.active) return;
-  for(const ev of evList()){ if(evTrigger(ev)!=='action'||ev.mark===false||!evAvailable(ev)) continue;
+  for(const ev of evList()){ if((evTrigger(ev)!=='action'&&ev.mark!==true)||ev.mark===false||!evAvailable(ev)) continue; // build2260: 踏むイベントも mark:true できらめきを出せる
     const a=ev.at||[0,0], s=ev.size||[1,1], x=tileCenter(a[0]+(s[0]-1)/2), y=tileCenter(a[1]+(s[1]-1)/2)-10;
     if(!inView(x-40,y-40,80,80)) continue;
     const p=.5+.5*Math.sin(clock*3+a[0]), r=10+p*5;
@@ -719,12 +745,14 @@ function render(){
   drawGround();
   for(const [x,y,r] of (M.sigils||[])) if(inView(x-r,y-r,r*2,r*2)) drawSigil(x,y,r,.85);
   const visObjs=M.objects.filter(o=>{ const g=TYPES[o.type]&&geom(o.type,o.flip); return g&&inView(o.x+g.ox,o.y+g.oy,g.w,g.h); });
-  for(const o of visObjs) drawObjShadow(o);
+  // build2262: 地面の模様（decal:true の部品）は床と同じ扱いで、いつもキャラ・部品より下に描く
+  for(const o of visObjs){ const g=geom(o.type,o.flip); if(!g.decal) continue; const parts=partCanvases(o.type,o.flip); if(parts) for(const p of parts) ctx.drawImage(p.c,o.x+g.ox,o.y+g.oy,g.w,g.h); }
+  for(const o of visObjs) if(!geom(o.type,o.flip).decal) drawObjShadow(o);
   drawTapMark();
   // 奥→手前の順（足元のyでソート）に描く
   const items=[{y:player.y+.1,d:drawPlayer}];
   for(const n of npcList()){ const p=npcPos(n); if(inView(p.x-150,p.y-300,300,330)) items.push({y:p.y,d:()=>drawNpc(n)}); }
-  for(const o of visObjs){ const parts=partCanvases(o.type,o.flip); if(!parts) continue; const g=geom(o.type,o.flip);
+  for(const o of visObjs){ const parts=partCanvases(o.type,o.flip); if(!parts) continue; const g=geom(o.type,o.flip); if(g.decal) continue;
     for(const p of parts) items.push({y:o.y+p.base,d:()=>ctx.drawImage(p.c,o.x+g.ox,o.y+g.oy,g.w,g.h)}); }
   for(const g of gates) items.push({y:g.obj.y+1,d:()=>drawGateGlow(g)});
   items.sort((a,b)=>a.y-b.y); for(const it of items) it.d();
@@ -778,7 +806,14 @@ function inputDirection(){
 function beginTileStep(dir){
   const tx=player.tx+dir.dx, ty=player.ty+dir.dy;
   player.dir=dir.dx?(dir.dx>0?'right':'left'):(dir.dy>0?'down':'up');
-  if(!walkableTile(tx,ty)){ route=null; return false; }
+  if(!walkableTile(tx,ty)){
+    // build2259: スティック／キーでキャラに向かって歩いてぶつかったら、そのまま話しかける
+    //  （話し終わったら、スティックを一度離すまで動かない＝続けて同じ人に話しかけない）
+    const bump=!route&&npcAt(tx,ty);
+    route=null;
+    if(bump){ holdAfterPortal=true; talkToNpc(bump); }
+    return false;
+  }
   if(route) route.path.shift();
   tileMotion={fromX:player.x,fromY:player.y,toX:tileCenter(tx),toY:tileCenter(ty),tx,ty,elapsed:0,dx:dir.dx,dy:dir.dy}; return true;
 }

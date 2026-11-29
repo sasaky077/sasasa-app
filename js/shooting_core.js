@@ -2759,6 +2759,12 @@
 
   // 再挑戦判定は戦闘画面を開いた瞬間に確定する。初回CLEAR中に変化させない。
   let storyReplayStageId = '';
+  // build2257: STORYのRPG（rpg/chapters/chNN.js）から呼んだストーリー戦闘か。
+  //  戦闘後の会話（post）はRPG側がマップ上で流すので、ここでは自動再生しない。
+  function isRpgStoryBattle() {
+    const c = window.__shootingReturnContext;
+    return !!(c && c.type === 'ch10Rpg');
+  }
   function isStoryReplayBattle() {
     if (!isStoryShootingStage() || !selectedStage) return false;
     const id = String(selectedStage.baseStageId || selectedStage.id || '').replace(/^shooting_beginner_/, 'shooting_');
@@ -37813,7 +37819,7 @@
           chapter: selectedStage ? selectedStage.chapter : null,
           stageNo: selectedStage ? selectedStage.stageNo : null,
           win: !!win,
-          storyReplay: isStoryReplayBattle(),
+          storyReplay: isStoryReplayBattle() || isRpgStoryBattle(), // build2257: RPGから呼んだ戦闘は、戦闘後の会話をRPG側で流す
           score: Number(state.score || 0),
           maxCombo: Number(state.maxCombo || 0),
           clearTimeMs: Number(state.clearTimeMs || 0),
@@ -37953,7 +37959,7 @@
     );
 
     const hasPostStory = !!(
-      win && !isStoryReplayBattle() &&
+      win && !isStoryReplayBattle() && !isRpgStoryBattle() &&
       window.StoryNovel &&
       typeof window.StoryNovel.hasPost === 'function' &&
       window.StoryNovel.hasPost(storyStageId)
@@ -37966,7 +37972,7 @@
       postResultTransitionArmed = true;
     }
 
-    if (win && window.StoryNovel && !isStoryReplayBattle()) {
+    if (win && window.StoryNovel && !isStoryReplayBattle() && !isRpgStoryBattle()) {
       // shooting-stage-result の同期イベントでqueuePost済みならそれを消費。
       if (
         typeof window.StoryNovel.consumePendingPost === 'function' &&
@@ -40482,6 +40488,12 @@
     const leavingGachaTrial = isGachaTrialStage();
     // build2041: エンカウント戦をPAUSEから抜けた／編成をキャンセルした＝逃走（その時点のHPを持ち帰る）
     if (isRpgEncounterStage() && !rpgEncounterReturnInfo) captureRpgEncounterInfo('escape');
+    // build2258: RPGから呼んだストーリー戦闘（CH01など）も、RESULTの勝敗をRPGへ返す。
+    //  （エンカウント戦以外は勝敗を記録していなかったため、勝っても「逃げた」扱いになり、RPGの会話が止まっていた）
+    if (!isRpgEncounterStage() && isRpgStoryBattle() && !rpgEncounterReturnInfo) {
+      const w = state && state.lastResultWin;
+      captureRpgEncounterInfo(w === true ? 'win' : (w === false ? 'lose' : 'escape'));
+    }
     // 試遊のウィンドウ捕捉リスナーは退出時に必ず破棄する。
     if (removeGachaTrialInputContinuity) removeGachaTrialInputContinuity();
     // RESULT画面から戻る時だけ、1秒かけて白へフェードしてから前画面へ戻す。
