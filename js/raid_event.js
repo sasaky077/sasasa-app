@@ -2426,9 +2426,10 @@
       // build2137: RAID INFO のギミック説明
       gimmicks:[
         {name:'属性バリア',desc:'弱点属性以外の攻撃を無効化する。'},
-        {name:'蜘蛛の巣レーザー',desc:'予告のあと、巣の形にレーザーが走る。'},
+        {name:'蜘蛛の巣レーザー',desc:'予告のあと、巣の形にレーザーが走る。PHASE2からは赤紫の即死の巣が混ざる（DANGERの予告あり）。'},
         {name:'捕縛罠',desc:'足元に罠を仕掛ける。罠の上にいると捕縛され、しばらく動けなくなる。'},
         {name:'子蜘蛛',desc:'子蜘蛛が張り付いてHPを吸い、ボスを回復する。キャラを交代すると振り払える。'},
+        {name:'大蜘蛛',desc:'火の属性バリアをまとう大きな蜘蛛（水属性のみ有効）。子蜘蛛より硬く、張り付くと2倍吸う。各ゲージで出現（3ゲージ目は2体）。'},
       ]},
     // build2119: ネリサ（水属性）。ステージ名「水底の暗躍者」（shooting_enemies.js raidStageTitle）。
     nerisa:{name:'ネリサ',line:'光すら届かない、絶望の底。',lobbyBg:'images/bg_raid_04.webp',lobbyImage:'images/raid_enemy_04_battle.webp',banner:'images/raid_banner_nerisa.webp',enemyId:'shooting_raid_nerisa',pieceImage:'images/raid_piece_nerisa.webp',

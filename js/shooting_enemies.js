@@ -60,6 +60,7 @@
     PARTY_GUEST_A: 'event_party_guest_a',
     PARTY_GUEST_B: 'event_party_guest_b',
     CAMILLA_SPIDERLING: 'camilla_spiderling',
+    CAMILLA_BIG_SPIDER: 'camilla_big_spider', // build2266: レイド・カミラの大蜘蛛
     // build1759: 記憶決戦の守護者「カミラ」（子蜘蛛を撒く）
     MEMORY_BLUE_CAMILLA: 'memory_blue_camilla',
     // build1866: 記憶決戦04「ヘイズ」と陽炎の分身
@@ -765,9 +766,10 @@
       // build2137: レイドのギミック説明（raid_event.js RAID_BOSS_DEFS と同じ文言）
       raidGimmicks: Object.freeze([
         Object.freeze({ name: '属性バリア', desc: '弱点属性以外の攻撃を無効化する。' }),
-        Object.freeze({ name: '蜘蛛の巣レーザー', desc: '予告のあと、巣の形にレーザーが走る。' }),
+        Object.freeze({ name: '蜘蛛の巣レーザー', desc: '予告のあと、巣の形にレーザーが走る。PHASE2からは赤紫の即死の巣が混ざる（DANGERの予告あり）。' }),
         Object.freeze({ name: '捕縛罠', desc: '足元に罠を仕掛ける。罠の上にいると捕縛され、しばらく動けなくなる。' }),
         Object.freeze({ name: '子蜘蛛', desc: '子蜘蛛が張り付いてHPを吸い、ボスを回復する。キャラを交代すると振り払える。' }),
+        Object.freeze({ name: '大蜘蛛', desc: '火の属性バリアをまとう大きな蜘蛛（水属性のみ有効）。子蜘蛛より硬く、張り付くと2倍吸う。各ゲージで出現（3ゲージ目は2体）。' }),
       ]),
     }),
     // build2119: DAILY RAID ネリサ。水に溶け込む潜入者。水属性（木属性のみ有効の属性バリア）。
@@ -910,6 +912,15 @@
       element: 'neutral', attackType: 'contact', image: 'images/remnant_spider_small.webp',
       hp: 300, contactDamage: 0, moveSpeed: 72, scoreValue: 150,
       behavior: 'camilla_spiderling_v1', uiScale: 0.72,
+    }),
+    // build2266: レイド・カミラの大蜘蛛。火の属性バリア（水属性のみ有効）。子蜘蛛と同じく張り付いて吸血する。
+    //  HPは子蜘蛛の2.5倍、吸う量（＝カミラの回復量）は2倍。出現数は shooting_core.js CAMILLA_BIG_SPIDER_PER_TIER。
+    [SHOOTING_ENEMY_ID.CAMILLA_BIG_SPIDER]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.CAMILLA_BIG_SPIDER, kind: 'normal', implemented: true,
+      name: '血吸いの大蜘蛛', displayName: 'CAMILLA / GREAT SPIDER',
+      element: 'fire', attackType: 'contact', image: 'images/enemy_spider.webp',
+      hp: 750, contactDamage: 0, moveSpeed: 54, scoreValue: 400,
+      behavior: 'camilla_spiderling_v1', uiScale: 1.35,
     }),
 
 

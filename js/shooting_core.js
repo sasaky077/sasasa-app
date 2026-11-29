@@ -5694,7 +5694,7 @@
     // build1687: カミラの子蜘蛛も全員同じ見た目なので、1匹目の実測値を使い回す（一斉出現時の強制レイアウト連発を防ぐ）
     const cacheable = !!(cls && ((cls.contains('shooting-bullet') && !cls.contains('shooting-enemy-bullet')) || entry.camSpider));
     if (cacheable) {
-      const key = (entry.camSpider ? 'camilla-spider|' + String(entry.displayScale || 1) : entry.el.className) + '|' + window.innerWidth + 'x' + window.innerHeight;
+      const key = (entry.camSpider ? 'camilla-spider|' + (entry.camBig ? 'big|' : '') + String(entry.displayScale || 1) : entry.el.className) + '|' + window.innerWidth + 'x' + window.innerHeight;
       const hit = unitSizeCache.get(key);
       if (hit) { entry._hw = hit[0]; entry._hh = hit[1]; return; }
       const r = entry.el.getBoundingClientRect();
@@ -31887,6 +31887,14 @@
   const CAMILLA_DRAIN_RATE = 0.02;
   const CAMILLA_HEAL_PER_TICK = 250;
   const CAMILLA_LATCH_MAX_MS = 8000;
+  // build2266: 大蜘蛛（火の属性バリア・水属性のみ有効）。ゲージごとの出現数（1ゲージ目1体／2ゲージ目1体／3ゲージ目2体）。
+  //  HPは子蜘蛛の2.5倍（enemy定義 camilla_big_spider）、吸う量とカミラの回復量は2倍。
+  const CAMILLA_BIG_SPIDER_PER_TIER = Object.freeze({ 1: 1, 2: 1, 3: 2 });
+  const CAMILLA_BIG_SPIDER_DELAY_MS = 3500;   // ゲージが始まってから出てくるまで
+  const CAMILLA_BIG_SPIDER_DRAIN_MUL = 2;
+  // build2266: 即死の蜘蛛の巣レーザー。何回目の巣を即死にするか（0＝なし）。2ゲージ目は3回に1回、3ゲージ目は2回に1回。
+  const CAMILLA_LETHAL_WEB_EVERY = Object.freeze({ 1: 0, 2: 3, 3: 2 });
+  const CAMILLA_LETHAL_WEB_WARN_MS = 1900;    // 即死の巣は予告を長めに
 
   function isCamillaBattle() {
     return !!(state && BOSS && BOSS.camillaMechanics && !isNormalBattle());
@@ -31911,6 +31919,18 @@
         background:linear-gradient(180deg,rgba(255,40,70,0),rgba(255,70,95,.85) 30%,#fff1f3 50%,rgba(255,70,95,.85) 70%,rgba(255,40,70,0));
         box-shadow:0 0 10px rgba(255,40,70,.85)}
       @keyframes camillaWebWarn{from{opacity:.55}to{opacity:1}}
+      /* build2266: 即死の巣（赤紫＋暗い縁。テストの即死レーザーと同じ色） */
+      .camilla-web-line.lethal{height:5px;margin-top:-2.5px;opacity:1;
+        background:repeating-linear-gradient(90deg,#ff8fc8 0 10px,rgba(60,0,24,.9) 10px 12px,transparent 12px 17px);
+        box-shadow:0 0 8px rgba(196,18,111,1),0 0 2px #3a0016;animation:camillaWebWarn .13s ease-in-out infinite alternate}
+      .camilla-web-line.lethal.active{height:${CAMILLA_WEB_HIT_R*2+4}px;margin-top:-${CAMILLA_WEB_HIT_R+2}px;
+        background:linear-gradient(180deg,rgba(40,0,16,0),#3a0016 18%,#c4126f 34%,#ffe3f1 50%,#c4126f 66%,#3a0016 82%,rgba(40,0,16,0));
+        box-shadow:0 0 14px rgba(196,18,111,1)}
+      #shooting-event-root .shooting-mini-enemy.camilla-big-spider:not(.defeated){filter:drop-shadow(0 0 5px rgba(255,80,40,.55))}
+      .camilla-big-caption{position:absolute;left:50%;top:32%;transform:translateX(-50%);pointer-events:none;z-index:16;white-space:nowrap;
+        font:800 15px/1 sans-serif;letter-spacing:.16em;color:#fff2ee;
+        text-shadow:0 0 4px #a3101e,0 0 12px rgba(230,40,40,.95);animation:camillaBigCaption 1.8s ease-out forwards}
+      @keyframes camillaBigCaption{0%{opacity:0;translate:0 6px}12%{opacity:1;translate:0 0}75%{opacity:1}100%{opacity:0}}
       @keyframes camillaWebFire{0%{opacity:1;filter:brightness(1.6)}70%{opacity:1}100%{opacity:0}}
       .camilla-trap{position:absolute;left:0;top:0;width:${CAMILLA_TRAP_R*2+16}px;height:${CAMILLA_TRAP_R*2+16}px;
         margin:-${CAMILLA_TRAP_R+8}px 0 0 -${CAMILLA_TRAP_R+8}px;border-radius:50%;z-index:7;pointer-events:none;opacity:.35;
@@ -31960,6 +31980,7 @@
     state.camilla = {
       ringIndex:0, nextRingAt:1500, nextWebAt:5200, nextTrapAt:3600, nextSpiderAt:8000,
       web:null, traps:[], activeId:state.activeCharacterId, camillaWarningsPlaced:false,
+      webCount:0, bigKey:'', bigSpawnAt:0, bigPending:0, // build2266
     };
     return state.camilla;
   }
@@ -32000,6 +32021,10 @@
 
   // ---- 蜘蛛の巣レーザー ----
   function createCamillaWeb(cm, cfg, elapsed, w, h, arena) {
+    // build2266: PHASEに応じて即死の巣を混ぜる（予告を長く・DANGERの表示・赤紫）
+    cm.webCount = Number(cm.webCount || 0) + 1;
+    const every = Number(CAMILLA_LETHAL_WEB_EVERY[getCamillaTier()] || 0);
+    const lethal = every > 0 && isRaidStage() && cm.webCount % every === 0;
     const cx = Number(state.boss.x), cy = Number(state.boss.y);
     const spokes = 8, rot = Math.random() * Math.PI / 4;
     const L = Math.hypot(w, h);
@@ -32012,12 +32037,19 @@
     if (arena) {
       for (const [a, b] of segs) {
         const el = document.createElement('div');
-        el.className = 'camilla-web-line';
+        el.className = lethal ? 'camilla-web-line lethal' : 'camilla-web-line';
         positionShienLine(el, a.x, a.y, b.x, b.y);
         arena.appendChild(el); els.push(el);
       }
     }
-    cm.web = { startAt: elapsed, warn: cfg.webWarn, segs, els, fired:false, hit:false };
+    cm.web = { startAt: elapsed, warn: lethal ? CAMILLA_LETHAL_WEB_WARN_MS : cfg.webWarn, segs, els, fired:false, hit:false, lethal };
+    if (lethal) { try { showBossDangerWarning(); } catch (_) {} }
+  }
+  function removeCamillaWeb(cm) {
+    if (!cm || !cm.web) return;
+    cm.web.els.forEach(el => el.remove());
+    if (cm.web.lethal) { try { removeBossDangerWarning(); } catch (_) {} }
+    cm.web = null;
   }
 
   function updateCamillaWeb(now, cm, elapsed) {
@@ -32027,6 +32059,7 @@
     if (age >= web.warn && !web.fired) {
       web.fired = true;
       web.els.forEach(el => el.classList.add('active'));
+      if (web.lethal) { try { removeBossDangerWarning(); } catch (_) {} }
       try { shakeShienStrike(); } catch (_) {}
     }
     if (web.fired && !web.hit && age < web.warn + CAMILLA_WEB_ACTIVE_MS * .7 &&
@@ -32036,15 +32069,13 @@
         const member = getActiveMember();
         if (member && member.hp > 0) {
           const before = member.hp;
-          damagePlayer(now, CAMILLA_WEB_DAMAGE, 'raw', normalizeCombatElement(state.boss.element || BOSS.element), 'boss-web');
+          if (web.lethal) damagePlayer(now, ENEMY_FIXED_DAMAGE.LETHAL, 'lethal', 'neutral', 'boss-web'); // build2266: 即死の巣
+          else damagePlayer(now, CAMILLA_WEB_DAMAGE, 'raw', normalizeCombatElement(state.boss.element || BOSS.element), 'boss-web');
           if (member.hp < before) { web.hit = true; triggerPlayerHitScreenShake(); }
         }
       }
     }
-    if (age >= web.warn + CAMILLA_WEB_ACTIVE_MS) {
-      web.els.forEach(el => el.remove());
-      cm.web = null;
-    }
+    if (age >= web.warn + CAMILLA_WEB_ACTIVE_MS) removeCamillaWeb(cm);
   }
 
   // ---- 足元の罠（捕縛） ----
@@ -32132,6 +32163,51 @@
     if (q.next >= q.total) cm.spiderQueue = null;
   }
 
+  // build2266: 大蜘蛛。ゲージ（レイドは周ごと）が始まって少しすると、決まった数だけ出てくる。
+  //  動き・張り付き・交代での振り払いは子蜘蛛と同じ（camSpider）。火の属性なので、ステージの属性バリア（火）が自動で付く。
+  function updateCamillaBigSpiders(cm, elapsed, now, arena) {
+    if (!isRaidStage()) return;
+    const tier = getCamillaTier();
+    const key = String(Number(state.raidLapBase || 0)) + ':' + tier;
+    if (cm.bigKey !== key) {
+      cm.bigKey = key;
+      cm.bigSpawnAt = elapsed + CAMILLA_BIG_SPIDER_DELAY_MS;
+      cm.bigPending = Number(CAMILLA_BIG_SPIDER_PER_TIER[tier] || 0);
+      cm.bigTotal = cm.bigPending;
+    }
+    if (cm.bigPending <= 0 || elapsed < cm.bigSpawnAt) return;
+    const def = getShootingEnemy('camilla_big_spider');
+    if (!def) { cm.bigPending = 0; return; }
+    const i = cm.bigTotal - cm.bigPending;
+    cm.bigPending--;   // 1フレーム1体ずつ
+    const enemy = createNormalEnemy(def, now, {});
+    if (!enemy) return;
+    enemy.camSpider = true;
+    enemy.camBig = true;
+    enemy.el.classList.add('camilla-spiderling', 'camilla-big-spider');
+    enemy.camState = 'crawl';
+    const bx = Number(state.boss.x), by = Number(state.boss.y);
+    enemy.x = bx + (cm.bigTotal > 1 ? (i === 0 ? -36 : 36) : 0);
+    enemy.y = by + 34;
+    enemy.camSpeed = CAMILLA_SPIDER_SPEED * 0.7;
+    enemy.camSeed = Math.random() * Math.PI * 2;
+    const side = cm.bigTotal > 1 ? (i === 0 ? -1 : 1) : (Math.random() < .5 ? -1 : 1);
+    enemy.camWaypoint = { x: side < 0 ? 40 : (getArenaInputRect()?.width || 390) - 40 };
+    positionUnit(enemy.el, enemy.x, enemy.y);
+    positionMiniEnemyHp(enemy);
+    state.normalEnemies.push(enemy);
+    state.normalSpawned = Number(state.normalSpawned || 0) + 1;
+    if (i === 0 && arena) {
+      arena.querySelectorAll('.camilla-big-caption').forEach(el => el.remove());
+      const cap = document.createElement('div');
+      cap.className = 'camilla-big-caption';
+      cap.textContent = cm.bigTotal > 1 ? '大蜘蛛が2体 現れた' : '大蜘蛛が現れた';
+      arena.appendChild(cap);
+      setTimeout(() => cap.remove(), 1850);
+      try { shakeShienStrike(); } catch (_) {}
+    }
+  }
+
   // updateNormalEnemies から呼ばれる。子蜘蛛の移動・張り付きだけを担当（吸血は本体側で一括処理）。
   function updateCamillaSpider(enemy, dt, now) {
     const stunned = now < Math.max(Number(state.normalEnemyStunUntil || 0), Number(state.fullEnemyStopUntil || 0), Number(state.angeEnemyFreezeUntil || 0));
@@ -32158,8 +32234,9 @@
         // 足元〜脇腹に張り付く（自機の正面弾には当たりにくい位置）。交代で振り払える。
         const a = Math.PI / 2 + (n % 5 - 2) * 0.55;
         enemy.camState = 'latched';
-        enemy.latchDx = Math.cos(a) * 26;
-        enemy.latchDy = 10 + Math.sin(a) * 14;
+        const far = enemy.camBig ? 1.5 : 1; // build2266: 大蜘蛛は体が大きいので少し外側に張り付く
+        enemy.latchDx = Math.cos(a) * 26 * far;
+        enemy.latchDy = (10 + Math.sin(a) * 14) * far;
         enemy.latchedAt = now;
         enemy.nextDrainAt = now + 1000;
         enemy.el.classList.add('camilla-spider-latched');
@@ -32228,7 +32305,8 @@
       if (now < Number(e.nextDrainAt || 0)) continue;
       e.nextDrainAt = now + 1000;
       // build1789: 回復量は「実際に吸った量」に比例させる（耐性で吸収が減ればボスの回復も減る）
-      const baseDrain = Math.max(1, Math.floor(Number(member.hpMax || 0) * CAMILLA_DRAIN_RATE));
+      const drainMul = e.camBig ? CAMILLA_BIG_SPIDER_DRAIN_MUL : 1; // build2266: 大蜘蛛は吸う量・回復量が2倍
+      const baseDrain = Math.max(1, Math.floor(Number(member.hpMax || 0) * CAMILLA_DRAIN_RATE * drainMul));
       const dmg = Math.min(member.hp, applyStatusResist(member, baseDrain));
       member.hp = Math.max(0, member.hp - dmg);
       drained += dmg;
@@ -32243,7 +32321,7 @@
       //   次の被弾で PHASE が逆戻りしていた（記憶決戦リヴィアで 3ゲージ目に入れない不具合）。
       const phaseNow = Math.max(1, Number(state.boss.phase || 1));
       const gaugeCap = isRaidStage() ? cap : (getBossGaugeFloorForPhase(phaseNow) + getBossGaugeHpForPhase(phaseNow));
-      const after = Math.min(cap, raidCap, gaugeCap, before + healPerTick * healRatio);
+      const after = Math.min(cap, raidCap, gaugeCap, before + healPerTick * drainMul * healRatio);
       if (after > before) { state.boss.hp = after; healed += Math.round(after - before); }
       spawnCamillaDrainFx(e.x, e.y, arena, 0);
     }
@@ -32291,7 +32369,7 @@
     const halted = state.ended || state.finishing || state.koTransition || state.phaseTransition ||
       !(state.boss && state.boss.hp > 0) || now < getBossLockUntil(now);
     if (state.phaseTransition || state.ended || state.finishing || !(state.boss && state.boss.hp > 0)) {
-      if (cm.web) { cm.web.els.forEach(el => el.remove()); cm.web = null; }
+      if (cm.web) removeCamillaWeb(cm);
     }
     if (halted) return;
     const elapsed = camillaElapsed(now);
@@ -32307,6 +32385,7 @@
     } else if (cm.spiderQueue) {
       flushCamillaSpiderQueue(cm, now);
     }
+    updateCamillaBigSpiders(cm, elapsed, now, arena);
     maintainCamillaLastPhaseWarnings(cm);
     updateCamillaWeb(now, cm, elapsed);
     updateCamillaTraps(now, cm, cfg, elapsed);
