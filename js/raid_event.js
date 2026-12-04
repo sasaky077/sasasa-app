@@ -2888,7 +2888,10 @@
       card.innerHTML=`<div class="rt-loading">${esc(err&&err.message||'報酬一覧を読み込めませんでした')}</div><button type="button" class="rt-close">閉じる</button>`;
     }
   }
+  let rankClaimInFlight=false;
   async function claimRankReward(){
+    if(rankClaimInFlight||isAdmin()) return;
+    rankClaimInFlight=true;
     const btn=document.getElementById('daily-raid-start');
     if(btn) btn.disabled=true;
     try{
@@ -2907,15 +2910,21 @@
       try{ if(typeof window.updateSummonGemUI==='function') window.updateSummonGemUI(); }catch(_){ }
       // build1605: ランク報酬の聖樹の息吹は神聖樹の奉納待ちへ入るので、ホームのバッジも更新
       try{ if(window.ShinjuProgress&&typeof window.ShinjuProgress.refreshFromServer==='function') void window.ShinjuProgress.refreshFromServer(); }catch(_){ }
-      showRewardModal(result);
+      if(!Array.isArray(result.claims)||result.claims.length||(result.milestones||[]).length) showRewardModal(result);
       const latest=await fetchStatus();
-      if(latest){ await hydrateMemberPanels(latest); render(latest); }
+      const root=document.getElementById("daily-raid-root");
+      if(root&&root.getAttribute("aria-hidden")==="false"){
+        if(latest&&latest.raid_id){ await hydrateMemberPanels(latest); render(latest); }
+        else showEntryMode();
+      }
       refreshFriendHomeNotice();
     }catch(err){
       console.error('[raid] rank reward claim failed',err);
       alert(err&&err.message?err.message:'報酬を受け取れませんでした。');
       if(btn) btn.disabled=false;
-    }
+      const pending=document.getElementById('daily-raid-claim-pending');
+      if(pending) pending.disabled=false;
+    }finally{ rankClaimInFlight=false; }
   }
 
   function render(status){
@@ -3083,6 +3092,7 @@
         if(boss) renderBossHero(root,{boss});
         showEntryMode();
       }
+      if(!isAdmin()) await claimRankReward();
       refreshFriendHomeNotice();
     }catch(err){
       console.error('[raid] open failed',err); showEntryMode();

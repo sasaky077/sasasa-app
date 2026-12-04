@@ -8,7 +8,7 @@
   'use strict';
 
   const CHARACTER_ID = Object.freeze({
-    CONJURER: 40, CAMILLA: 102,
+    CONJURER: 40, CAMILLA: 102, SHIEN: 55, // build2267: シエン（レイドボスのプレイアブル）
     NINA: 36,
     ERI: 1,
     NEM: 26,
@@ -109,6 +109,7 @@
     39: 'r',   // レオナクロス
     40: 'sr', // オリビア（限定ピックアップSR）
     102: 'sr', // カミラ
+    55: 'sr',  // シエン（build2267・レイド欠片で交換）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
     47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
@@ -1014,6 +1015,16 @@
     "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
     "portraitImage": "images/chara_102.webp", "homeImage": "images/chara_102_cut.webp",
     "upImage": "images/chara_102_up.webp", "homeScale": 0.88,
+    "homeOffsetX": 0, "homeOffsetY": -16, "hidden": false
+  },
+  "55": {
+    "id": 55, "name": "シエン", "element": "dark", "hp": 600, "atk": 290,
+    "image": "images/chara_55_battle_back.webp",
+    "panelImage": "images/chara_55_panel.webp",
+    "cutinImage": "images/chara_55_cutin.webp",
+    "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
+    "portraitImage": "images/chara_55.webp", "homeImage": "images/chara_55_cut.webp",
+    "upImage": "images/chara_55_up.webp", "homeScale": 0.88,
     "homeOffsetX": 0, "homeOffsetY": -16, "hidden": false
   },
   "40": {
@@ -3237,6 +3248,28 @@
     camillaUltAbsorbByLb:[0.02,0.03,0.04,0.05,0.06]
   });
 
+  // build2267: シエン（55）。レイドボス「シエン」のプレイアブル。闇属性・STRIKE（前方を斬り払う近接型）。
+  //  ULT「紫煙」：画面の横幅いっぱいの斬撃（衝撃波）を前方へ飛ばし、通過した敵全員に ATK×3.0。
+  //  当たった敵は出血（凸段階で 2/2/3/4/5秒）：毎秒ダメージ（ザコ＝最大HPの3%／ボス＝シエンのATK×0.3）＋攻撃力半減。
+  //  処理は shooting_core.js useShienPurpleSmokeUlt / updateShienUlt。
+  SHOOTING_CHARACTERS[CHARACTER_ID.SHIEN] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
+    id: CHARACTER_ID.SHIEN,
+    effectKey: 'shien',
+    label: 'STRIKE / BLEED',
+    description: '前方を斬り払う近接型。ULTは盤面を一閃する紫煙の衝撃波を放ち、斬った敵を出血させる（継続ダメージ＋攻撃力半減）。',
+    shotType: 'strike', shotCount: 1, fireRate: 520, shotPowerRate: 0.95,
+    slashRange: 182, slashWidth: 120, slashVisualMs: 180,
+    burstNeed: 30, ultGainPerHit: 0.555,
+    ultName: '紫煙',
+    ultBaseType: 'damage', ultAddons: ['damage', 'dot', 'atk_down'], ultType: 'shien_purple_smoke',
+    shienUltDamageAtkMultiplier: 3.0,
+    shienBleedSecondsByLb: [2, 2, 3, 4, 5],     // 無凸・1凸・2凸・3凸・完凸
+    shienBleedZakoHpRate: 0.03,                 // ザコ：毎秒 最大HPの3%
+    shienBleedBossAtkRate: 0.3,                 // ボス：毎秒 ATK×0.3
+    shienBleedEnemyAtkMultiplier: 0.5,          // 出血中の敵の攻撃力
+  });
+
   // build1326: ULT説明の共通テンプレート。個別の固有名・他キャラへの参照を入れず、
   // 同じultTypeなら基本文言を同じにして性能パラメータだけを差し替える。
   // 戦闘処理・数値そのものは変更しない。
@@ -3336,6 +3369,8 @@
         return '大鎌を正面に投げ、最初に当たった敵の位置で' + sec(c.gojoPurpleDurationMs, 7000) + '間停止。周囲の敵を吸い寄せて' + ACTION_STOP + '。' + note('敵弾は消去しない。正面に敵がいなければMISS');
 
       // --- 行動妨害・防御 ---
+      case 'shien_purple_smoke':
+        return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：2〜5秒間（凸段階で変動）、毎秒ダメージ（ザコは最大HPの' + pct(c.shienBleedZakoHpRate, 0.03) + '・ボスは' + atk(c.shienBleedBossAtkRate, 0.3) + '）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
       case 'camilla_crimson_web':
         return '盤面全体に紅い蜘蛛の巣を展開し、' + MOVE_STOP + '：3〜7秒間（凸段階で変動）。射撃は継続。移動停止中の敵への与ダメージの2〜6%をHP吸収。';
       case 'deinova_raptoplasm': return '最も近い敵1体を赤いPLASMAで接続し、' + sec(c.deinovaBindDurationMs,3000) + '間、' + ACTION_STOP + '。' + note('ULT自体のダメージなし');

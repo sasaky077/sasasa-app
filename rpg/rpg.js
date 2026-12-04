@@ -32,8 +32,8 @@ document.title=`ZERAPHIA CHAPTER ${CH_NO}`;
 { const sr=document.querySelector('#top .sr-only'); if(sr) sr.textContent=`STORY ${CH_NO} ${CH_TITLE} ZERAPHIA CHAPTER ${CH_NO}`;
   const hs=document.querySelector('.rpg-novel-head-center span'); if(hs) hs.textContent=`CHAPTER ${CH_NO}  ${CH_TITLE}`; 
   // ヘッダーの章表示（画像には文字を入れず、ここで書く）
-  const st=document.getElementById('hdr-story'); if(st) st.innerHTML=`<b>STORY ${CH_NO}</b><span>${String(CH_TITLE).replace(/[&<>]/g,'')}</span>`;
-  const cl=document.getElementById('hdr-chapter'); if(cl) cl.innerHTML=`<span>ZERAPHIA</span><span>CHAPTER ${CH_NO}</span>`; }
+  const st=document.getElementById('hdr-story'); if(st) st.innerHTML=`<b>${CH.storyLabel?String(CH.storyLabel).replace(/[&<>]/g,''):'STORY '+CH_NO}</b><span>${String(CH_TITLE).replace(/[&<>]/g,'')}</span>`; // build2268: イベントの章は storyLabel（例 EVENT）
+  const cl=document.getElementById('hdr-chapter'); if(cl) cl.innerHTML=`<span>ZERAPHIA</span><span>${CH.storyLabel?'SPECIAL EVENT':'CHAPTER '+CH_NO}</span>`; }
 const placeEl=$('place'), questEl=$('quest'), dialog=$('dialog'), speaker=$('speaker'), line=$('line'), overlay=$('overlay');
 
 let W=360,H=640,dpr=1,clock=0,last=0,enabled=false,dialogQueue=[],dialogEnd=null,toastUntil=0;
@@ -331,7 +331,19 @@ function cond(c){
   if(c.quest!==undefined&&qi<questIndex(c.quest)) return false;          // その目的まで進んでいる
   if(c.questBefore!==undefined&&qi>=questIndex(c.questBefore)) return false; // その目的より前
   if(c.questIs!==undefined&&qi!==questIndex(c.questIs)) return false;    // ちょうどその目的
+  if(c.day!==undefined&&eventDay()<Number(c.day)) return false;            // build2268: イベント◯日目から
+  if(c.dayBefore!==undefined&&eventDay()>=Number(c.dayBefore)) return false; // build2268: イベント◯日目より前
   return true;
+}
+/* build2268: イベントの日数（章データの eventStart＝'2026-12-16' などの日本時間の日付が1日目）。
+   確認用に ?day=5 で日付を上書きできる。eventStart の無い章は常に1日目。 */
+function eventDay(){
+  const q=new URLSearchParams(location.search).get('day');
+  if(q&&Number(q)>0) return Math.floor(Number(q));
+  if(!CH.eventStart) return 1;
+  const jst=Date.now()+9*3600000, start=Date.parse(CH.eventStart+'T00:00:00Z');
+  if(!Number.isFinite(start)) return 1;
+  return Math.max(0, Math.floor((jst-start)/86400000)+1);
 }
 /* ---------- 目的の自動達成（flag / item / event / battle / cond） ---------- */
 function questDone(q){
@@ -744,7 +756,8 @@ function render(){
   worldTransform();
   drawGround();
   for(const [x,y,r] of (M.sigils||[])) if(inView(x-r,y-r,r*2,r*2)) drawSigil(x,y,r,.85);
-  const visObjs=M.objects.filter(o=>{ const g=TYPES[o.type]&&geom(o.type,o.flip); return g&&inView(o.x+g.ox,o.y+g.oy,g.w,g.h); });
+  // build2268: show（条件）のある部品は、条件を満たす時だけ描く（拾ったプレゼントを消す等）
+  const visObjs=M.objects.filter(o=>{ if(o.show&&!cond(o.show)) return false; const g=TYPES[o.type]&&geom(o.type,o.flip); return g&&inView(o.x+g.ox,o.y+g.oy,g.w,g.h); });
   // build2262: 地面の模様（decal:true の部品）は床と同じ扱いで、いつもキャラ・部品より下に描く
   for(const o of visObjs){ const g=geom(o.type,o.flip); if(!g.decal) continue; const parts=partCanvases(o.type,o.flip); if(parts) for(const p of parts) ctx.drawImage(p.c,o.x+g.ox,o.y+g.oy,g.w,g.h); }
   for(const o of visObjs) if(!geom(o.type,o.flip).decal) drawObjShadow(o);

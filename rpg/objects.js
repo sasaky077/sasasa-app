@@ -715,5 +715,330 @@ window.ZERAPHIA_OBJECT_TYPES = {
    0,
    -25
   ]
+ },
+ "xmas_tree": {
+  "label": "クリスマスツリー",
+  "img": "images/obj_xmas_tree.webp",
+  "ox": -276.6,
+  "oy": -678.6,
+  "w": 553.1,
+  "h": 720,
+  "blocks": [
+   [
+    -191.4,
+    -102.6,
+    369,
+    133.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   7.2,
+   193.7,
+   25.2
+  ]
+ },
+ "xmas_stall": {
+  "label": "屋台",
+  "img": "images/obj_xmas_stall.webp",
+  "ox": -145.4,
+  "oy": -282.8,
+  "w": 290.8,
+  "h": 300,
+  "blocks": [
+   [
+    -121.2,
+    -96.7,
+    248.1,
+    109.5
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3,
+   130.3,
+   10.5
+  ]
+ },
+ "xmas_lamp": {
+  "label": "雪の街灯",
+  "img": "images/obj_xmas_lamp.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
+ "snowman": {
+  "label": "雪だるま",
+  "img": "images/obj_snowman.webp",
+  "ox": -73.3,
+  "oy": -188.5,
+  "w": 146.5,
+  "h": 200,
+  "blocks": [
+   [
+    -50.3,
+    -40.5,
+    108.5,
+    49
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   2,
+   57,
+   7
+  ]
+ },
+ "gift_pile": {
+  "label": "プレゼントの山",
+  "img": "images/obj_gift_pile.webp",
+  "ox": -113.6,
+  "oy": -160.2,
+  "w": 227.1,
+  "h": 170,
+  "blocks": [
+   [
+    -96,
+    -66.7,
+    192.2,
+    73.9
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   1.7,
+   100.9,
+   6
+  ]
+ },
+ "xmas_fountain": {
+  "label": "凍った噴水",
+  "img": "images/obj_xmas_fountain.webp",
+  "ox": -174.2,
+  "oy": -254.5,
+  "w": 348.4,
+  "h": 270,
+  "blocks": [
+   [
+    -141,
+    -119.5,
+    282.8,
+    131
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   2.7,
+   148.4,
+   9.5
+  ]
+ },
+ "snow_bench": {
+  "label": "雪のベンチ",
+  "img": "images/obj_snow_bench.webp",
+  "ox": -213.9,
+  "oy": -282.8,
+  "w": 427.7,
+  "h": 300,
+  "blocks": [
+   [
+    -161.7,
+    -66.8,
+    343.5,
+    79.5
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3,
+   180.3,
+   10.5
+  ]
+ },
+ "house_gate": {
+  "label": "家の入口",
+  "img": "images/obj_house_gate.webp",
+  "ox": -220.3,
+  "oy": -372,
+  "w": 440.6,
+  "h": 400,
+  "blocks": [
+   [
+    -215.3,
+    -92,
+    146,
+    108
+   ],
+   [
+    65.8,
+    -92,
+    148.1,
+    108
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   4,
+   185,
+   14
+  ],
+  "opens": [
+   [
+    -69,
+    -92,
+    134.7,
+    120
+   ]
+  ],
+  "gate": [
+   0,
+   -25
+  ]
+ },
+ "clock_gate": {
+  "label": "時計塔の入口",
+  "img": "images/obj_clock_gate.webp",
+  "ox": -266.3,
+  "oy": -558,
+  "w": 532.6,
+  "h": 600,
+  "blocks": [
+   [
+    -245.7,
+    -138,
+    180.8,
+    162
+   ],
+   [
+    66.7,
+    -138,
+    179.9,
+    162
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   6,
+   223.7,
+   21
+  ],
+  "opens": [
+   [
+    -64.4,
+    -138,
+    131.1,
+    180
+   ]
+  ],
+  "gate": [
+   0,
+   -25
+  ]
+ },
+ "gift_box": {
+  "label": "小さなプレゼント",
+  "img": "images/obj_gift_box.webp",
+  "ox": -29,
+  "oy": -52.4,
+  "w": 58,
+  "h": 61.6,
+  "blocks": [],
+  "parts": [],
+  "shadow": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "santa_hat": {
+  "label": "サンタの帽子",
+  "img": "images/obj_santa_hat.webp",
+  "ox": -48,
+  "oy": -47.9,
+  "w": 96,
+  "h": 56.3,
+  "blocks": [],
+  "parts": [],
+  "shadow": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "santa_bells": {
+  "label": "サンタの鈴",
+  "img": "images/obj_santa_bells.webp",
+  "ox": -48,
+  "oy": -53.5,
+  "w": 96,
+  "h": 62.9,
+  "blocks": [],
+  "parts": [],
+  "shadow": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "santa_steps": {
+  "label": "サンタの足跡",
+  "img": "images/obj_santa_steps.webp",
+  "ox": -260,
+  "oy": 0,
+  "w": 520,
+  "h": 224.2,
+  "blocks": [],
+  "parts": [],
+  "shadow": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "decal": true
+ },
+ "snow_drift": {
+  "label": "雪の吹き溜まり",
+  "img": "images/obj_snow_drift.webp",
+  "ox": -210,
+  "oy": 0,
+  "w": 420,
+  "h": 199.1,
+  "blocks": [],
+  "parts": [],
+  "shadow": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "decal": true
  }
 };

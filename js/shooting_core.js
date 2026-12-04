@@ -7552,7 +7552,7 @@
     clearNightshadeSpinRings();
     document.querySelectorAll('.shooting-wolf-berserk-aura').forEach(el => el.remove()); // build1860
     document.getElementById(PLAYER_ID)?.classList.remove('is-wolf-berserk', 'is-wolf-berserk-hurry');
-    arena.querySelectorAll('.shooting-bullet,.shooting-enemy-bullet,.shooting-hit,.shooting-eri-ult-mark,.shooting-eri-ult-slash,.shooting-eri-ult-ray,.shooting-arno-aura,.shooting-clarine-decoy,.shooting-clarine-decoy-burst,.shooting-gresha-burn-field,.shooting-ignis-laser,.shooting-ignis-fire-wheel,.shooting-ignis-burn,.shooting-rose-flower,.shooting-rose-fortress,.shooting-remna-trap-preview,.shooting-conjure-preview,.shooting-conjure-deploy-projectile,.shooting-conjure-turret,.shooting-conjure-ult-turret,.shooting-camilla-web-overlay,.shooting-camilla-web-burst,.shooting-camilla-bound-web-fx,.shooting-ult-cutin,.shooting-testchan-blackship-beam,.shooting-jig-scramble-ray,.shooting-veronica-slash,.shooting-wolf-atk-field,.shooting-wolf-berserk-aura,.shooting-aina-shade,.shooting-aina-decoy,.haze-arm,.haze-arm-warn,.haze-ember,.haze-flame,.haze-flame-warn,.shooting-sui-time-domain,.shooting-noah-ult-bullet,.shooting-noah-lightning,.shooting-lightning-chain-effect,.shooting-nina-electric-network,.shooting-nina-ult-zone-warning,.shooting-nina-ult-lightning,.shooting-nina-ult-dust,.shooting-nina-paralyze-vfx,.shooting-toyfel-black-hole,.shooting-faceless-object,.shooting-faceless-object-hp,.shooting-faceless-battle-cut,.shooting-boss-danger-warning,.shooting-ch07-complete-shield,.shooting-ch07-torii,.eclipse-hand-band,.eclipse-float-num,.eclipse-dash-line,.eclipse-dark-veil,.eclipse-beacon,.eclipse-state-pill,.po-submission-chip,.po-variety-banner,.tb-fx,.shooting-v-laser-wrap,.ov-safe-spot,.ov-gaze-veil,.ov-gaze-caption,.ov-gaze-count').forEach(el => el.remove()); // build1982: 凝視の表示も
+    arena.querySelectorAll('.shooting-bullet,.shooting-enemy-bullet,.shooting-hit,.shooting-eri-ult-mark,.shooting-eri-ult-slash,.shooting-eri-ult-ray,.shooting-arno-aura,.shooting-clarine-decoy,.shooting-clarine-decoy-burst,.shooting-gresha-burn-field,.shooting-ignis-laser,.shooting-ignis-fire-wheel,.shooting-ignis-burn,.shooting-rose-flower,.shooting-rose-fortress,.shooting-remna-trap-preview,.shooting-conjure-preview,.shooting-conjure-deploy-projectile,.shooting-conjure-turret,.shooting-conjure-ult-turret,.shooting-camilla-web-overlay,.shooting-camilla-web-burst,.shooting-camilla-bound-web-fx,.shooting-shien-ult-wave,.shooting-shien-bleed-drop,.shooting-ult-cutin,.shooting-testchan-blackship-beam,.shooting-jig-scramble-ray,.shooting-veronica-slash,.shooting-wolf-atk-field,.shooting-wolf-berserk-aura,.shooting-aina-shade,.shooting-aina-decoy,.haze-arm,.haze-arm-warn,.haze-ember,.haze-flame,.haze-flame-warn,.shooting-sui-time-domain,.shooting-noah-ult-bullet,.shooting-noah-lightning,.shooting-lightning-chain-effect,.shooting-nina-electric-network,.shooting-nina-ult-zone-warning,.shooting-nina-ult-lightning,.shooting-nina-ult-dust,.shooting-nina-paralyze-vfx,.shooting-toyfel-black-hole,.shooting-faceless-object,.shooting-faceless-object-hp,.shooting-faceless-battle-cut,.shooting-boss-danger-warning,.shooting-ch07-complete-shield,.shooting-ch07-torii,.eclipse-hand-band,.eclipse-float-num,.eclipse-dash-line,.eclipse-dark-veil,.eclipse-beacon,.eclipse-state-pill,.po-submission-chip,.po-variety-banner,.tb-fx,.shooting-v-laser-wrap,.ov-safe-spot,.ov-gaze-veil,.ov-gaze-caption,.ov-gaze-count').forEach(el => el.remove()); // build1982: 凝視の表示も
     clearEnemyBulletCanvas();
     clearPlayerBulletCanvas(); // build1811
     if (state) {
@@ -9616,7 +9616,13 @@
     return ts < Number(state.bossStunUntil || 0);
   }
 
+  // build2267: 敵弾には発射位置を記録する（シエンの出血＝攻撃力半減で、どの敵の弾かを判定するため）
   function makeProjectile(cls, x, y, vx, vy, damage, ownerId) {
+    const p = makeProjectileBase(cls, x, y, vx, vy, damage, ownerId);
+    if (p && String(cls || '').indexOf('shooting-enemy-bullet') >= 0) { p.spawnX = Number(x); p.spawnY = Number(y); }
+    return p;
+  }
+  function makeProjectileBase(cls, x, y, vx, vy, damage, ownerId) {
     const arena = document.getElementById('shooting-arena');
     if (!arena) return null;
 
@@ -26093,7 +26099,9 @@
               : rectsHit(getUnitRect(p, arenaRect), playerCoreRect, 0, 1);
             if (hitPlayerCore) {
               if (p.inoriSlow) applyInoriSlow(now);
+              state.shienIncomingProjectile = p; // build2267
               damagePlayer(now, p.damage, classifyIncomingAttack(p), getIncomingAttackElement(p), 'enemy-bullet');
+              state.shienIncomingProjectile = null;
               try { p.el.remove(); } catch (_) {}
               return false;
             }
@@ -26352,7 +26360,9 @@
 
         if (hitPlayerCore) {
           if (p.inoriSlow) applyInoriSlow(now); // build1643: イノリの鈍化の呪い弾
+          state.shienIncomingProjectile = p; // build2267
           damagePlayer(now, p.damage, classifyIncomingAttack(p), getIncomingAttackElement(p), 'enemy-bullet');
+          state.shienIncomingProjectile = null;
           if (p.ambushPersistent) {
             // WAVE2の常駐WARNINGは被弾しても消えない。
             p.x = clamp(p.x + (p.vx >= 0 ? -18 : 18), 12, w - 12);
@@ -26595,7 +26605,8 @@
     state.totalHitsTaken = (state.totalHitsTaken || 0) + 1;
     const rawDamageBase = Number.isFinite(amount) ? Number(amount) : Number(BOSS.bulletDamage || 0);
     // build1970: 白飛び（夜明けの刻）中は被ダメージ2倍。判定は画面の白飛びと同じ1系統
-    const rawDamage = attackType!=='lethal' && isTowaDawnWhiteoutActive(now) ? rawDamageBase*2 : rawDamageBase;
+    const rawDamage = (attackType!=='lethal' && isTowaDawnWhiteoutActive(now) ? rawDamageBase*2 : rawDamageBase)
+      * getShienBleedAttackMultiplier(attackType, hitSource, now); // build2267: 出血中の敵は攻撃力半減
     const incomingDamage = resolveIncomingDamage(member, rawDamage, attackType || 'raw');
     const activeCharacter = getBattleCharacter(member.id) || getCurrentCharacter();
     const targetElement = normalizeCombatElement(activeCharacter && activeCharacter.element) || 'neutral';
@@ -34205,6 +34216,7 @@
     updateConjureTurrets(ts);
     updateSummonQueue(ts);
     updateCamillaCrimsonWeb(ts);
+    updateShienUlt(ts); // build2267: シエンULT「紫煙」の衝撃波と出血
     syncCamillaBoundWebVisual(ts);
     rearmConjurePlacementWhileHeld(ts);
     rearmRemnaTrapPlacementWhileHeld(ts);
@@ -46174,6 +46186,222 @@
     renderHud();
   }
 
+  // ============================================================
+  // build2267: シエン（ID55）ULT「紫煙」
+  //  画面の横幅いっぱいの斬撃（衝撃波）が自機の位置から前方（上）へ走り、通過した敵全員に1回ずつ ATK×3.0。
+  //  当たった敵（属性で無効にならなかった敵）は出血：凸段階で 2/2/3/4/5秒。
+  //   ・毎秒ダメージ：ザコ＝最大HPの3%／ボス＝シエンのATK×0.3
+  //   ・出血中の敵の攻撃（弾・接触・ボスの技）は半減（即死攻撃は対象外）
+  //  ボスがすり抜け中（シエンの霞化・ネリサの液状化など）は、斬撃も出血のダメージも通らない。
+  // ============================================================
+  const SHIEN_ULT_WAVE_MS = 560;
+  function ensureShienUltStyle() {
+    if (document.getElementById('shooting-shien-ult-style-v1')) return;
+    const st = document.createElement('style');
+    st.id = 'shooting-shien-ult-style-v1';
+    st.textContent = `
+      .shooting-shien-ult-wave{position:absolute;left:-12%;top:0;width:124%;height:64px;margin-top:-32px;z-index:13;pointer-events:none;will-change:transform}
+      .shooting-shien-ult-wave::before{content:"";position:absolute;inset:0;border-radius:50%/100% 100% 0 0;
+        border-top:6px solid rgba(255,248,255,1);
+        background:linear-gradient(180deg,rgba(245,225,255,.55),rgba(200,150,255,0) 60%);
+        box-shadow:0 -5px 18px rgba(200,130,255,1),0 -2px 40px rgba(150,70,230,.85),inset 0 8px 22px rgba(210,160,255,.7)}
+      .shooting-shien-ult-wave::after{content:"";position:absolute;left:4%;right:4%;top:10px;height:190px;
+        background:linear-gradient(180deg,rgba(170,100,230,.62),rgba(120,60,190,.34) 38%,rgba(90,40,150,0));
+        filter:blur(9px);border-radius:50% 50% 40% 40%/30% 30% 70% 70%}
+      #shooting-event-root .shien-bleeding{filter:drop-shadow(0 0 4px rgba(210,20,60,.95)) drop-shadow(0 0 1px rgba(120,0,24,.9))}
+      .shooting-shien-bleed-drop{position:absolute;left:0;top:0;width:6px;height:9px;margin:-4px 0 0 -3px;z-index:14;pointer-events:none;
+        border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 40% 35%,#ff8a9c,#c4102c 60%,#6a0012);
+        animation:shienBleedDrop .7s ease-in forwards}
+      @keyframes shienBleedDrop{from{opacity:1;translate:0 0}to{opacity:0;translate:0 22px}}
+    `;
+    document.head.appendChild(st);
+  }
+
+  function useShienPurpleSmokeUlt(c) {
+    if (!state || state.ended || state.finishing) return;
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const now = performance.now();
+    const lb = Math.max(0, Math.min(4, Math.floor(Number(getShootingResonanceLevel(c.id) || 0))));
+    const secList = Array.isArray(c.shienBleedSecondsByLb) ? c.shienBleedSecondsByLb : [2, 2, 3, 4, 5];
+    const bleedSec = Math.max(0, Number(secList[lb] ?? secList[secList.length - 1] ?? 2));
+    showUltCut(c.ultName || '紫煙', c.effectKey, c);
+    ultScreenFlash('ult-flash-element', c);
+    ensureShienUltStyle();
+    state.shienUltWave?.el?.remove();
+    const h = arena.clientHeight || 700;
+    const fromY = Math.min(h + 20, Number(state.player?.y || h) + 40);
+    const el = document.createElement('div');
+    el.className = 'shooting-shien-ult-wave';
+    el.style.transform = `translate3d(0,${fromY.toFixed(1)}px,0)`;
+    arena.appendChild(el);
+    state.shienUltWave = {
+      startAt: now, fromY, toY: -90, el, hit: new Set(), charId: c.id,
+      damage: Math.max(0, Number(c.atk || 0) * Number(c.shienUltDamageAtkMultiplier || 3)),
+      element: getUltAttackElement(c),
+      bleedMs: bleedSec * 1000,
+      zakoRate: Number(c.shienBleedZakoHpRate ?? 0.03),
+      bossTick: Math.max(0, Number(c.atk || 0) * Number(c.shienBleedBossAtkRate ?? 0.3)),
+      atkMul: Number(c.shienBleedEnemyAtkMultiplier ?? 0.5),
+    };
+    try { shakeShienStrike(); } catch (_) {}
+    state.ultLockUntil = Math.max(Number(state.ultLockUntil || 0), now + 300);
+    renderHud();
+  }
+
+  function applyShienBleed(target, wave, now) {
+    if (!target || !(wave.bleedMs > 0)) return;
+    target.shienBleedUntil = Math.max(Number(target.shienBleedUntil || 0), now + wave.bleedMs);
+    if (!(Number(target.shienBleedNextAt || 0) > now)) target.shienBleedNextAt = now + 1000;
+    target.shienBleedZakoRate = wave.zakoRate;
+    target.shienBleedBossTick = wave.bossTick;
+    target.shienBleedAtkMul = wave.atkMul;
+    state.shienBleedAnyUntil = Math.max(Number(state.shienBleedAnyUntil || 0), target.shienBleedUntil);
+    const el = target === state.boss ? document.getElementById(BOSS_ID) : target.el;
+    if (el) el.classList.add('shien-bleeding');
+  }
+
+  function shienUltStrike(kind, target, now, wave) {
+    let applied = 0, reaction = '';
+    const targetElement = getCombatTargetElement(target);
+    reaction = getElementDamageReaction(wave.element, targetElement);
+    const finalDamage = applyElementDamage(wave.damage, wave.element, targetElement);
+    if (kind === 'enemy') {
+      applied = damageNormalEnemy(target, finalDamage, now, true, reaction);
+    } else if (kind === 'faceless') {
+      applied = damageFacelessObject(target, finalDamage, now, reaction);
+    } else if (kind === 'boss') {
+      applied = Math.min(state.boss.hp, Math.max(0, Number(finalDamage || 0)));
+      state.boss.hp = Math.max(0, state.boss.hp - applied);
+      updateBossPhase();
+      createHit(Number(state.boss.x), Number(state.boss.y), true);
+      showBossDamageNumber(applied, true, reaction);
+      flashBossHit(true);
+      if (state.boss.hp <= 0) beginBossDefeat();
+    }
+    state.shotsHit = Number(state.shotsHit || 0) + 1;
+    registerComboHit(wave.charId, now, applied > 0 ? applied : 0);
+    // 属性で無効（0ダメージ）になった敵は出血しない
+    if (Number(finalDamage) > 0 && kind !== 'faceless') applyShienBleed(kind === 'boss' ? state.boss : target, wave, now);
+  }
+
+  function spawnShienBleedDrop(x, y) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const d = document.createElement('i');
+    d.className = 'shooting-shien-bleed-drop';
+    d.style.transform = `translate3d(${(x + (Math.random() - .5) * 20).toFixed(1)}px,${(y + 6).toFixed(1)}px,0)`;
+    arena.appendChild(d);
+    setTimeout(() => d.remove(), 720);
+  }
+
+  function endShienBleed(target) {
+    target.shienBleedUntil = 0; target.shienBleedNextAt = 0;
+    const el = target === state.boss ? document.getElementById(BOSS_ID) : target.el;
+    if (el) el.classList.remove('shien-bleeding');
+  }
+
+  function updateShienUlt(now) {
+    if (!state) return;
+    const wave = state.shienUltWave;
+    if (wave) {
+      const t = clamp((now - wave.startAt) / SHIEN_ULT_WAVE_MS, 0, 1);
+      const y = wave.fromY + (wave.toY - wave.fromY) * t;
+      if (wave.el) wave.el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+      if (!state.ended && !state.finishing) {
+        let killed = false;
+        (state.normalEnemies || []).forEach(e => {
+          if (!e || e.hp <= 0 || !e.el || wave.hit.has(e)) return;
+          if (Number(e.y) >= y && Number(e.y) <= wave.fromY + 40) {
+            wave.hit.add(e); shienUltStrike('enemy', e, now, wave);
+            if (e.hp <= 0) killed = true;
+          }
+        });
+        if (killed) { state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0); evaluateNormalMission(now); }
+        (state.facelessObjects || []).forEach(o => {
+          if (!o || !o.el || o.hp <= 0 || wave.hit.has(o)) return;
+          if (Number(o.y) >= y) { wave.hit.add(o); shienUltStrike('faceless', o, now, wave); }
+        });
+        if (!isNormalBattle() && state.boss && state.boss.hp > 0 && !wave.hit.has(state.boss) && Number(state.boss.y) >= y) {
+          wave.hit.add(state.boss);
+          if (!isBossPassThrough()) shienUltStrike('boss', state.boss, now, wave);
+        }
+      }
+      if (t >= 1) { wave.el?.remove(); state.shienUltWave = null; renderHud(); }
+    }
+    // 出血（毎秒ダメージ）
+    if (!(Number(state.shienBleedAnyUntil || 0) > now - 1200)) return;
+    const paused = state.ended || state.finishing || state.koTransition || state.phaseTransition;
+    const dtMs = Math.max(0, Math.min(200, now - Number(state.shienBleedLastTs || now)));
+    state.shienBleedLastTs = now;
+    if (paused) state.shienBleedAnyUntil += dtMs;
+    let killed = false;
+    // 出血n秒＝n回（最後の1回は終わる瞬間に入る）。止まっている間（KO・PHASE移行など）は時計ごと止める。
+    const tickDue = t => Number(t.shienBleedNextAt || 0) <= now && Number(t.shienBleedNextAt || 0) <= Number(t.shienBleedUntil || 0) + 1;
+    (state.normalEnemies || []).forEach(e => {
+      if (!e || e.hp <= 0 || !e.shienBleedUntil) return;
+      if (paused) { e.shienBleedUntil += dtMs; e.shienBleedNextAt += dtMs; return; }
+      if (tickDue(e)) {
+        e.shienBleedNextAt = Number(e.shienBleedNextAt || now) + 1000;
+        const dmg = Math.max(1, Math.round(Number(e.hpMax || e.hp || 0) * Number(e.shienBleedZakoRate || 0.03)));
+        damageNormalEnemy(e, dmg, now, false, '');
+        spawnShienBleedDrop(Number(e.x), Number(e.y));
+        if (e.hp <= 0) killed = true;
+      }
+      if (e.hp > 0 && now >= e.shienBleedUntil) endShienBleed(e);
+    });
+    if (killed) { state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0); evaluateNormalMission(now); }
+    const boss = state.boss;
+    if (boss && boss.shienBleedUntil) {
+      if (!(boss.hp > 0)) endShienBleed(boss);
+      else if (paused) { boss.shienBleedUntil += dtMs; boss.shienBleedNextAt += dtMs; }
+      else {
+        if (tickDue(boss)) {
+          boss.shienBleedNextAt = Number(boss.shienBleedNextAt || now) + 1000;
+          if (!isBossPassThrough()) {
+            const dmg = Math.min(boss.hp, Math.max(1, Math.round(Number(boss.shienBleedBossTick || 0))));
+            boss.hp = Math.max(0, boss.hp - dmg);
+            updateBossPhase();
+            showBossDamageNumber(dmg, false, '');
+            spawnShienBleedDrop(Number(boss.x), Number(boss.y));
+            renderHud();
+            if (boss.hp <= 0) beginBossDefeat();
+          }
+        }
+        if (now >= boss.shienBleedUntil) endShienBleed(boss);
+      }
+    }
+  }
+
+  // 出血中の敵からの攻撃は半減。どの敵の攻撃かは、弾なら発射位置、接触なら自機に一番近いザコ、それ以外はボスとみなす。
+  function getShienBleedAttackMultiplier(attackType, hitSource, now) {
+    if (!state || (attackType || 'raw') === 'lethal') return 1;
+    if (!(Number(state.shienBleedAnyUntil || 0) > now)) return 1;
+    const bleeding = t => !!(t && Number(t.shienBleedUntil || 0) > now);
+    const mulOf = t => bleeding(t) ? Math.max(0, Number(t.shienBleedAtkMul ?? 0.5)) : 1;
+    const boss = state.boss && state.boss.hp > 0 && !isNormalBattle() ? state.boss : null;
+    const nearestZako = (x, y, r) => {
+      let best = null, bd = r;
+      (state.normalEnemies || []).forEach(e => {
+        if (!e || e.hp <= 0) return;
+        const d = Math.hypot(Number(e.x) - x, Number(e.y) - y);
+        if (d < bd) { bd = d; best = e; }
+      });
+      return best;
+    };
+    const src = String(hitSource || '');
+    if (src === 'enemy-bullet') {
+      const p = state.shienIncomingProjectile;
+      if (!p || !Number.isFinite(p.spawnX) || !Number.isFinite(p.spawnY)) return 1;
+      if (boss && Math.hypot(p.spawnX - Number(boss.x), p.spawnY - Number(boss.y)) <= 120) return mulOf(boss);
+      return mulOf(nearestZako(p.spawnX, p.spawnY, 95));
+    }
+    if ((attackType || '') === 'normal' || /contact/.test(src)) {
+      return mulOf(nearestZako(Number(state.player.x), Number(state.player.y), 90));
+    }
+    return mulOf(boss);
+  }
+
   function updateCamillaCrimsonWeb(now) {
     const ult=state?.camillaWebUlt;
     if(!ult)return;
@@ -46908,6 +47136,7 @@
     else if (c.ultType === 'jig_scramble_ray') useJigScrambleUlt(c);
     else if (c.ultType === 'testchan_black_ship') useTestChanUlt(c);
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
+    else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
     else if (c.ultType === 'veronica_brass_punch') useVeronicaBrassPunchUlt(c);
     else if (c.ultType === 'shiina_light_ring') useShiinaLightRingUlt(c);
