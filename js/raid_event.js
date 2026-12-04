@@ -2889,7 +2889,7 @@
     }
   }
   let rankClaimInFlight=false;
-  async function claimRankReward(){
+  async function claimRankReward(options){
     if(rankClaimInFlight||isAdmin()) return;
     rankClaimInFlight=true;
     const btn=document.getElementById('daily-raid-start');
@@ -2911,6 +2911,7 @@
       // build1605: ランク報酬の聖樹の息吹は神聖樹の奉納待ちへ入るので、ホームのバッジも更新
       try{ if(window.ShinjuProgress&&typeof window.ShinjuProgress.refreshFromServer==='function') void window.ShinjuProgress.refreshFromServer(); }catch(_){ }
       if(!Array.isArray(result.claims)||result.claims.length||(result.milestones||[]).length) showRewardModal(result);
+      if(options&&options.beforeOpen) return;
       const latest=await fetchStatus();
       const root=document.getElementById("daily-raid-root");
       if(root&&root.getAttribute("aria-hidden")==="false"){
@@ -3074,6 +3075,8 @@
     root.style.display='block'; root.setAttribute('aria-hidden','false');
     if(options&&options.immediate) root.classList.add('show'); else requestAnimationFrame(()=>root.classList.add('show'));
     try{
+      // build2270: claim past rewards independently of today’s raid status/render.
+      if(!isAdmin()) await claimRankReward({beforeOpen:true});
       const status=await fetchStatus();
       refreshResetTicketCount(status); // build1813
       if(status&&status.raid_id){
@@ -3092,7 +3095,6 @@
         if(boss) renderBossHero(root,{boss});
         showEntryMode();
       }
-      if(!isAdmin()) await claimRankReward();
       refreshFriendHomeNotice();
     }catch(err){
       console.error('[raid] open failed',err); showEntryMode();
