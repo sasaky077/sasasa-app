@@ -26,6 +26,18 @@ window.isPartyEventOpenNow = function(){
 
 window.HOME_EVENT_BANNERS = [
   {
+    // build2273: クリスマスイベント「ドリーム・ナイト ～笑う聖夜の贈り主～」（js/xmas_event.js）。開催期間外（管理者以外）は出さない
+    id: 'event_xmas_dream_night',
+    img: 'images/home_banner_xmas.webp',
+    alt: 'クリスマスイベント ドリーム・ナイト ～笑う聖夜の贈り主～',
+    actionName: 'openXmasEventFromHome',
+    get hidden(){
+      let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());
+      try{ admin = admin || localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){}
+      return !(admin || (typeof window.isXmasEventOpenNow === 'function' && window.isXmasEventOpenNow()));
+    }
+  },
+  {
     // build2150: 期間限定イベント「パラレル・ソワレ」。開催期間外（管理者以外）は出さない
     id: 'event_party_soiree',
     img: 'images/home_banner_party.webp',

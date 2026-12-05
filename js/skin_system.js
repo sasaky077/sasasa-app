@@ -88,6 +88,20 @@
         hidden:true
       }
     },
+    // build2273: スマイル（聖夜）。クリスマスイベント「ドリーム・ナイト」の最終日の贈り物（d10_final）で配布。
+    //   所持者にだけ衣装欄に出る（hidden）。付与：player_character_skins に (user_id, 56, 'limited_01')。
+    56: {
+      limited_01: {
+        id:'limited_01',
+        name:'聖夜',
+        img:'images/chara_56_b.webp',               // キャラ詳細の立ち絵（背景つき）
+        home:'images/chara_56_b_cut.webp',          // ホーム（全身・透過）
+        panel:'images/chara_56_b_panel.webp',       // パネル（バストアップ）
+        battle:'images/chara_56_b_battle_back.webp',// バトルユニット（背面）
+        cutin:'images/chara_56_b_cutin.webp',       // ULTカットイン（横長）
+        hidden:true
+      }
+    },
     // build1709: トワ 衣装違い。入手経路は未実装のため hidden（所持者にだけ衣装欄に出る）。
     //   配布するときは player_character_skins に (user_id, 101, 'limited_01') を付与すればそのまま着替えられる。
     //   名前を決めたら name を変えるだけでよい。

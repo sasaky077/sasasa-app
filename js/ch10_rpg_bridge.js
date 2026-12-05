@@ -3,7 +3,7 @@
  // RPG(iframe: rpg/index.html?ch=N) を開閉し、RPG内の会話を本編ノベルエンジン(window.StoryNovel)で、
  // ランダムエンカウントを本編のシューティング戦闘(openShootingEvent)で再生する。
  // RPGの中身（rpg/ 以下）を更新したら RPG_BUILD を上げる（iframe内の全ファイルのキャッシュ対策）
- const RPG_BUILD='2268';
+ const RPG_BUILD='2273';
  // RPG形式で遊ぶ章。章を作り直したらここに番号を足すだけで、STORYの章ボタンがRPGを開く
  const RPG_CHAPTERS=[1, 2, 10];
  let currentCh=10;
@@ -14,9 +14,11 @@
    document.body.classList.remove('ch10-rpg-modal-open');
    if(returnFocus && returnFocus.isConnected)returnFocus.focus();
  }
- function open(ch){
+ function open(ch,opts){
    if(root)return;
    currentCh=Number(ch)||currentCh;
+   // build2273: opts.day＝イベントの章を◯日目として開く（管理者の確認用。RPGの ?day=N）
+   const dayQ=opts&&Number(opts.day)>0?'&day='+Math.floor(Number(opts.day)):'';
    returnFocus=document.activeElement;
    root=document.createElement('div');
    root.className='ch10-rpg-modal';
@@ -25,7 +27,7 @@
    root.setAttribute('aria-label','第'+currentCh+'章 RPGモード');
    frame=document.createElement('iframe');
    // RPG本体も更新のたびに必ず新しいものを読む（古い index.html がキャッシュに残ると旧データのまま動くため）
-   frame.src='rpg/index.html?ch='+currentCh+'&v='+RPG_BUILD;
+   frame.src='rpg/index.html?ch='+currentCh+dayQ+'&v='+RPG_BUILD;
    frame.title='ZERAPHIA 第'+currentCh+'章 RPG';
    frame.setAttribute('allow','fullscreen');
    root.append(frame);
@@ -47,6 +49,7 @@
    const base=window.ZERAPHIA_STORY_SCENARIO||{};
    window.ZERAPHIA_STORY_SCENARIO=Object.freeze(Object.assign({}, base, { [id]: {
      chapter:data.chapter||currentCh, chapterTitle:data.chapterTitle||'', stageNo:data.stageNo||1, stageTitle:data.stageTitle||'',
+     ...(data.chapterLabel?{chapterLabel:data.chapterLabel}:{}), ...(data.stageLabel!=null?{stageLabel:data.stageLabel}:{}), // build2273: イベントの章の見出し
      post:entries
    }}));
    let done=false;
@@ -235,6 +238,12 @@
    if(RPG_CHAPTERS.includes(ch)){ open(ch); return true; }
    if(typeof window.openStageSelect==='function'){ window.openStageSelect(ch,'normal'); return true; }
    return false;
+ };
+ // build2273: RPGの贈り物（{ gift:'…' }）。章ごとの受け取り処理（イベントのJSが登録）へ渡す
+ window.claimZeraphiaRpgGift=function(ch,giftId){
+   const h=(window.ZERAPHIA_RPG_GIFT_HANDLERS||{})[Number(ch)];
+   if(typeof h!=='function') return Promise.resolve({ok:false,message:'この章の贈り物はまだ受け取れません。'});
+   return Promise.resolve().then(()=>h(giftId));
  };
  window.openZeraphiaStoryRPG=open;
  window.closeZeraphiaRPG=close;

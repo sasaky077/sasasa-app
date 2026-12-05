@@ -1115,10 +1115,13 @@
     const speaker=String(entry.speaker||'');
     const location=String(entry.location||'');
 
-    root.querySelector('.story-novel-chapter').textContent=
-      'CHAPTER '+String(data.chapter||0).padStart(2,'0')+'  '+String(data.chapterTitle||'');
-    root.querySelector('.story-novel-stage').textContent=
-      String(data.chapter||0)+'-'+String(data.stageNo||0)+'  '+String(data.stageTitle||'');
+    // build2273: イベントの章（RPG）は chapterLabel（例 SPECIAL EVENT）・stageLabel（場所の名前）で見出しを差し替える
+    root.querySelector('.story-novel-chapter').textContent=data.chapterLabel
+      ? String(data.chapterLabel)+'  '+String(data.chapterTitle||'')
+      : 'CHAPTER '+String(data.chapter||0).padStart(2,'0')+'  '+String(data.chapterTitle||'');
+    root.querySelector('.story-novel-stage').textContent=data.stageLabel!=null
+      ? String(data.stageLabel)
+      : String(data.chapter||0)+'-'+String(data.stageNo||0)+'  '+String(data.stageTitle||'');
     root.querySelector('.story-novel-location').textContent=visibleLocationLabel(location) ? '— '+visibleLocationLabel(location)+' —' : '';
     root.querySelector('.story-novel-speaker').textContent=speaker || 'NARRATION';
 

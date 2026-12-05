@@ -37,6 +37,9 @@ rpg/
 | `player` |  | 歩く主人公の画像名（既定 `chara_01` → `images/chara_01_down_walk1.webp` など） |
 | `theme` |  | 床・地平線・遠景の画像 `{ floor, horizon, castle }`。マップごとに `theme` で上書き可 |
 | `portraits` |  | 単体起動で会話を確認する時の立ち絵 `{ 'エリ': 'images/chara_01_cut.webp' }` |
+| `storyLabel` |  | イベントの章：ヘッダーを「EVENT／SPECIAL EVENT」に、会話の見出しを「SPECIAL EVENT ＋タイトル／場所」に（「CHAPTER 91」と出さない） |
+| `headerTitle` |  | ヘッダーに出す短い名前（長い副題つきのタイトルが「戻る」に重なる時） |
+| `eventStart` |  | イベントの1日目（日本時間の日付 `'2026-12-16'`）。条件 `day` で使う |
 | `items` |  | 持ち物の名前と説明 `{ vial: { name:'硝子の小瓶', desc:'…', icon:'images/…' } }` |
 | `saveKey` / `editKey` |  | セーブ名（省略時は `zeraphia_ch01_rpg_v1` のように自動）。CH10は旧セーブ引継ぎのため指定済み |
 | `quests` | ○ | 目的（上から順に進む） |
@@ -126,12 +129,18 @@ events: [
 | `{ wait:500 }` | 待つ（ミリ秒） |
 | `{ warp:{ map:'回廊', at:[20,40], dir:'up' } }` | 別のマップへ（`from:'庭園'` でその門の前） |
 | `{ if:{ item:'vial' }, then:[ … ], else:[ … ] }` | 条件で分ける |
+| `{ choose:'どっちへ行く？', options:[ {text:'右', do:[…]}, {text:'左', do:[…], when:{…}} ] }` | 選択肢（build2273）。選んだものの do を実行。「やめる」でイベントを中断（`cancel:false` で出さない） |
+| `{ ask:'雪だるまはいくつ？', answer:['3','三','さん'], ok:[…], ng:[…] }` | 答えを入力（build2273）。全角半角・カタカナ/ひらがな・空白の違いは無視。まちがえると ng を実行して中断（もう一度調べると出題し直し。`retry:true` でその場で答え直し）。`note`・`placeholder`・`speaker` も書ける |
+| `{ seq:'lamps', push:'red', answer:['red','blue','gold'], ok:[…], ng:[…], step:[…] }` | 順番当て（build2273）。調べるたびに push を記録し、answer の並びと照らす。途中で合えば step、全部そろえば ok、まちがえると最初からで ng |
+| `{ abort:true }` | ここでイベントを中断（終わっていない扱い。もう一度調べるとやり直し） |
+| `{ gift:'d1_tree' }` | 贈り物（build2273）。本編の `claimZeraphiaRpgGift(章番号, ID)` で報酬を受け取り、パネルで見せる。受け取りに失敗したら中断（やり直せる）。章ごとの受け取り処理はイベントのJS（例 js/xmas_event.js）が `ZERAPHIA_RPG_GIFT_HANDLERS[章番号]` に登録 |
 
 ### 条件（when / if）
 
 `{ flag:'a' }`（立っている）／`{ notFlag:'a' }`／`{ item:'vial' }`（持っている）／`{ notItem:'vial' }`／
 `{ done:'opening' }`（そのイベントが終わっている）／`{ notDone:'opening' }`／
 `{ quest:'q_vial' }`（その目的まで進んでいる）／`{ questBefore:'q_vial' }`（その目的より前）／`{ questIs:'q_vial' }`（ちょうどその目的）。
+`{ day:3 }`（イベント3日目から）／`{ dayBefore:3 }`（3日目より前）。日数は章データの `eventStart` が1日目、確認用に `?day=N`。
 いくつか並べると「全部満たす時」。`flag:['a','b']` のように配列も可。
 
 イベントで動かしたキャラの位置・向き・表示、フラグ、持ち物、終わったイベントはセーブされます（「最初からやり直す」で消えます）。

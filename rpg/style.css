@@ -158,3 +158,30 @@ html,body{background:#f7f4ee}
 .item-row b small{font-size:12px;color:#8a7350;margin-left:4px}
 .item-row p{margin:3px 0 0;font-size:12px;line-height:1.6;color:#6b5a43}
 .items-empty{margin:28px 0;text-align:center;color:#8a7350;font-size:14px;letter-spacing:.08em}
+/* build2273: 謎解きの入力パネル（選択肢／答えの入力）と贈り物パネル */
+.rpg-ask{position:absolute;inset:0;z-index:70;display:grid;place-items:center;padding:22px;background:rgba(14,20,34,.48);opacity:0;transition:opacity .2s ease;font-family:"Noto Serif JP","Yu Mincho",serif}
+.rpg-ask.show{opacity:1}
+.rpg-ask-card{position:relative;width:min(100%,360px);padding:26px 20px 18px;border:1px solid #c9ae7d;background:linear-gradient(180deg,#fdfbf6,#f1ece3);box-shadow:0 14px 36px rgba(0,0,0,.28),inset 0 0 0 3px rgba(255,255,255,.7),inset 0 0 0 4px rgba(201,174,125,.45);color:#3e342f;text-align:center;transform:translateY(8px) scale(.98);transition:transform .22s ease}
+.rpg-ask.show .rpg-ask-card{transform:none}
+.rpg-ask-gem{position:absolute;left:50%;top:-8px;width:14px;height:14px;transform:translateX(-50%) rotate(45deg);background:linear-gradient(135deg,#fff5d6,#c8a865);border:1px solid #a98a52;box-shadow:0 0 8px rgba(214,182,110,.6)}
+.rpg-ask-speaker{font-size:12px;letter-spacing:.18em;color:#8b7350;margin-bottom:8px}
+.rpg-ask-title{font-size:16px;font-weight:700;line-height:1.7;letter-spacing:.04em}
+.rpg-ask-note{margin-top:10px;font-size:12.5px;line-height:1.7;color:#6c5d50}
+.rpg-ask-options{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+.rpg-ask-opt{padding:12px 14px;border:1px solid #c9ae7d;background:#fffdf8;color:#3e342f;font:600 14.5px/1.4 inherit;font-family:inherit;letter-spacing:.04em;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
+.rpg-ask-opt:active{background:#f3e7cc}
+.rpg-ask-form{display:flex;gap:8px;margin-top:16px}
+.rpg-ask-input{flex:1;min-width:0;padding:11px 12px;border:1px solid #bfa271;background:#fff;color:#2f2823;font:16px/1.3 inherit;font-family:inherit;text-align:center;letter-spacing:.08em;border-radius:0;outline:none}
+.rpg-ask-input:focus{border-color:#8f6f39;box-shadow:0 0 0 3px rgba(201,174,125,.35)}
+.rpg-ask-ok{padding:11px 16px;border:1px solid #c9a865;background:#2f3346;color:#f3e2b8;font:600 14px/1.2 inherit;font-family:inherit;letter-spacing:.12em;cursor:pointer}
+.rpg-ask-cancel{margin-top:14px;padding:4px 14px;border:0;background:none;color:#8b7d6d;font:13px/1.4 inherit;font-family:inherit;letter-spacing:.1em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.rpg-gift-card{padding-top:20px}
+.rpg-gift-kicker{display:block;font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.38em;color:#b0303a;margin-bottom:8px}
+.rpg-gift-list{list-style:none;margin:14px 0 4px;padding:0;display:flex;flex-direction:column;gap:7px}
+.rpg-gift-list li{display:flex;align-items:center;gap:10px;padding:7px 12px;border:1px solid rgba(201,174,125,.6);background:#fffdf8;text-align:left}
+.rpg-gift-list img,.rpg-gift-list i{width:36px;height:36px;object-fit:contain;flex:none}
+.rpg-gift-list i{border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6dc,#c8a865)}
+.rpg-gift-list b{flex:1;font-size:14px;font-weight:700}
+.rpg-gift-list em{font-style:normal;font-weight:700;color:#8f6f39}
+.rpg-gift-list.is-done{opacity:.55}
+.rpg-gift-close{margin-top:14px;width:100%}

@@ -277,6 +277,8 @@
     html:has(#splash:not([style*="display: none"])),
     html:has(#splash:not([style*="display: none"])) body{background:#fff}
     #splash img{display:block;width:72%;max-width:380px;height:auto}
+    /* build2276: アニメーション（js/splash_anim.js）が動く間は静止画を出さない（静止画→消える→描き直し の点滅を防ぐ） */
+    #splash.splash-anim-wait img{visibility:hidden!important;animation:none!important}
     #title-screen{display:none}
     #fullscreen-blackout{opacity:0;pointer-events:none}
     #loading{position:fixed;inset:0;z-index:200;background:#0f0f0f}
@@ -316,6 +318,9 @@
     }
   </style>
   <link rel="preload" as="image" href="images/splash.webp" type="image/webp" fetchpriority="high">
+  <!-- build2274: スプラッシュのアニメーション（狼のSが黒い炎を吹く）用の切り抜き -->
+  <link rel="preload" as="image" href="images/splash_emblem.webp?v=2274" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="images/splash_text.webp?v=2274" type="image/webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/title.webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/btmnv_missions.webp" fetchpriority="high">
   <link rel="preload" as="image" href="images/btmnv_party.webp" fetchpriority="high">
@@ -3587,7 +3592,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 <link rel="stylesheet" href="css/ch10_rpg_party.css?v=2048">
 <link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2261-story-continue">
-<script src="js/ch10_rpg_bridge.js?v=2268-xmas-map" defer></script>
+<script src="js/ch10_rpg_bridge.js?v=2273-xmas-gift" defer></script>
 <style id="deinova-rank-criteria-build2105">
   /* build2112: rank guide is attached to body, above shooting party root (240000). */
   html body > #zss-rank-guide-overlay{z-index:400000!important;box-sizing:border-box;}
@@ -3602,6 +3607,20 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 <div id="splash" style="cursor:pointer">
   <img src="images/splash.webp" alt="SaSaSa App" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='images/splash.png';}else{this.style.display='none';}">  
 </div>
+<script>
+// build2276: 静止画はいったん隠し、アニメーションが動かないと決まった時だけ出す。
+// 1.8秒たってもアニメーションが始まらなければ（読み込み失敗など）静止画で進める。
+(function(){
+  var sp=document.getElementById('splash'); if(!sp) return;
+  sp.classList.add('splash-anim-wait');
+  setTimeout(function(){
+    if(window.zeraphiaSplashStarted) return;
+    window.zeraphiaSplashStaticOnly=true;
+    sp.classList.remove('splash-anim-wait');
+  },1800);
+})();
+</script>
+<script src="js/splash_anim.js?v=2277" async></script>
   <div class="global-user-frame" id="global-user-frame">
   <div class="hud-left">
     <div class="hud-lv-circle" id="hud-lv-circle" style="--rank-exp:0deg">
@@ -5036,7 +5055,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2158-open"></script>
+<script src="js/home_banners.js?v=2273-xmas"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -10257,8 +10276,19 @@ function selectChara(now, gacha) {
 
     splash.style.cursor = 'default';
 
+    // build2274: スプラッシュのアニメーション（js/splash_anim.js、約2秒・タップで飛ばせる）が終わるまで待つ。
+    // アニメーションの読み込みが間に合わなかった時は、今まで通り静止画を1.5秒（あとから始まらないよう印を立てる）。
+    var splashWait;
+    if(window.zeraphiaSplashDone && typeof window.zeraphiaSplashDone.then === 'function'){
+      splashWait = Promise.race([window.zeraphiaSplashDone, startupSleep(4500)]);   // build2277: 0.7倍速（約2.9秒）に合わせて上限を4.5秒に
+    } else {
+      window.zeraphiaSplashStaticOnly = true;
+      splash.classList.remove('splash-anim-wait');   // build2276: 静止画を出す
+      splashWait = startupSleep(1500);
+    }
+
     Promise.all([
-      startupSleep(1500),
+      splashWait,
       Promise.resolve(window._sasaphiaMainStyleReady).catch(function(){ return true; })
     ]).then(function(){
       // TITLEはまだ表示せず、まず黒背景へ暗転する。
@@ -21513,7 +21543,7 @@ function fadeOutOpeningBgm(){
 
 <script src="js/shooting_characters.js?v=2267-shien"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
-<script src="js/story_novel.js?v=2036"></script>
+<script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2247-rank-emblem"></script>
 
 <script>
@@ -21779,13 +21809,14 @@ window.returnToTitleScreen = function(){
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/admin_mode.js?v=693-score-ranking-nav-v2"></script>
 <script src="js/raid_event.js?v=2270-raid-claim-before-status"></script>
-<script src="js/skin_system.js?v=2231-friend-skin"></script>
+<script src="js/skin_system.js?v=2273-smile-xmas"></script>
 <script src="js/skin_everywhere.js?v=2234-allowlist"></script>
 <script src="js/title_system.js?v=2252-noble-guard"></script>
 <script src="js/item_tickets.js?v=1963-phase-run-guard"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
 <script src="js/item_management.js?v=2239-close-on-leave"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
+<script src="js/xmas_event.js?v=2273"></script>
 
 <script id="zeraphia-service-worker-register-v1">
 (function(){

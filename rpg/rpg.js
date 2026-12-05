@@ -9,6 +9,8 @@ const CH=window.ZERAPHIA_CHAPTER||{};   // 章データ（chapters/chNN.js）
 const TYPES=window.ZERAPHIA_OBJECT_TYPES, MAPS=CH.maps||{};
 const QUESTS=CH.quests||[];   // ミッション
 const CH_NO=Number(CH.chapter)||0, CH_TITLE=CH.title||'';
+const HDR_TITLE=CH.headerTitle||CH_TITLE;   // build2273: ヘッダーに出す短い名前（長い副題つきのイベント名用）
+const CH_LABEL=CH.storyLabel?'SPECIAL EVENT':''; // build2273: イベントの章は「CHAPTER 91」と出さない
 const START_MAP=MAPS[CH.startMap]?CH.startMap:Object.keys(MAPS)[0];
 const SPRITE={ player:{size:218, foot:.93},
   npc:{size:272, foot:480/512} };   // npc = 変換スクリプト規格(512x512・足元y=480)の立ち絵
@@ -30,9 +32,9 @@ const shell=$('shell'), canvas=$('world'), fx=$('fx'), fctx=fx.getContext('2d');
 let ctx=canvas.getContext('2d',{alpha:false});
 document.title=`ZERAPHIA CHAPTER ${CH_NO}`;
 { const sr=document.querySelector('#top .sr-only'); if(sr) sr.textContent=`STORY ${CH_NO} ${CH_TITLE} ZERAPHIA CHAPTER ${CH_NO}`;
-  const hs=document.querySelector('.rpg-novel-head-center span'); if(hs) hs.textContent=`CHAPTER ${CH_NO}  ${CH_TITLE}`; 
+  const hs=document.querySelector('.rpg-novel-head-center span'); if(hs) hs.textContent=CH_LABEL?`${CH_LABEL}  ${CH_TITLE}`:`CHAPTER ${CH_NO}  ${CH_TITLE}`; 
   // ヘッダーの章表示（画像には文字を入れず、ここで書く）
-  const st=document.getElementById('hdr-story'); if(st) st.innerHTML=`<b>${CH.storyLabel?String(CH.storyLabel).replace(/[&<>]/g,''):'STORY '+CH_NO}</b><span>${String(CH_TITLE).replace(/[&<>]/g,'')}</span>`; // build2268: イベントの章は storyLabel（例 EVENT）
+  const st=document.getElementById('hdr-story'); if(st) st.innerHTML=`<b>${CH.storyLabel?String(CH.storyLabel).replace(/[&<>]/g,''):'STORY '+CH_NO}</b><span>${String(HDR_TITLE).replace(/[&<>]/g,'')}</span>`; // build2268: イベントの章は storyLabel（例 EVENT）
   const cl=document.getElementById('hdr-chapter'); if(cl) cl.innerHTML=`<span>ZERAPHIA</span><span>${CH.storyLabel?'SPECIAL EVENT':'CHAPTER '+CH_NO}</span>`; }
 const placeEl=$('place'), questEl=$('quest'), dialog=$('dialog'), speaker=$('speaker'), line=$('line'), overlay=$('overlay');
 
@@ -280,7 +282,7 @@ function playEntries(key,list,onEnd){
   const play=parentNovel();
   if(play){
     novel.active=true; novel.external=true;
-    const ok=play(key,{chapter:CH_NO,chapterTitle:CH_TITLE,stageNo:M.stageNo||1,stageTitle:M.place,entries},()=>{ novel.active=false; novel.external=false; updateAnimation(0,0,0); saveNow(); if(onEnd) onEnd(); });
+    const ok=play(key,{chapter:CH_NO,chapterTitle:CH_TITLE,stageNo:M.stageNo||1,stageTitle:M.place,...(CH_LABEL?{chapterLabel:CH_LABEL,stageLabel:M.place}:{}),entries},()=>{ novel.active=false; novel.external=false; updateAnimation(0,0,0); saveNow(); if(onEnd) onEnd(); });
     if(ok) return;
     novel.active=false; novel.external=false;
   }
@@ -393,6 +395,7 @@ function actionEventHere(){ // 向いているマス → 足元 の順に「調�
 function tryAutoEvents(){
   if(!autoDirty||cutscene||!enabled||novel.active||enc.phase||!overlay.hidden||!dialog.hidden||document.getElementById('boot-cover')) return;
   autoDirty=false;
+  checkQuests(); // build2273: 日付で進む目的（cond:{day}）を、開いた時にも確かめる
   const ev=evList().find(e=>evTrigger(e)==='auto'&&evAvailable(e));
   if(ev) runEvent(ev);
 }
@@ -445,7 +448,92 @@ async function doAction(a,ctx){
   if(a.warp){ const w=a.warp; if(!MAPS[w.map]){ console.warn('[rpg event] マップがありません:',w.map); return; }
     loadMap(w.map,w.from||null); if(w.at){ const p=nearestWalkable(w.at[0],w.at[1]); placePlayer(p.x,p.y); } if(w.dir) player.dir=w.dir;
     cam.ready=false; saveNow(); return; }
+  // build2273: 謎解き（選択肢・答えの入力・順番当て）／中断／贈り物
+  if(a.abort){ throw ABORT; }
+  if(a.choose!==undefined){
+    const opts=(a.options||[]).filter(o=>o&&cond(o.when));
+    const i=await askPanel({title:a.choose,speaker:a.speaker,note:a.note,options:opts.map(o=>o.text),cancel:a.cancel!==false});
+    if(i<0) throw ABORT;
+    for(const b of (opts[i].do||[])) await doAction(b,ctx); return; }
+  if(a.ask!==undefined){
+    const answers=(Array.isArray(a.answer)?a.answer:[a.answer]).map(normAnswer);
+    for(;;){
+      const v=await askPanel({title:a.ask,speaker:a.speaker,note:a.note,input:true,placeholder:a.placeholder,cancel:a.cancel!==false});
+      if(v===null) throw ABORT;
+      if(answers.includes(normAnswer(v))){ for(const b of (a.ok||[])) await doAction(b,ctx); return; }
+      if(Array.isArray(a.ng)) for(const b of a.ng) await doAction(b,ctx); else pop('……ちがうようだ',1800);
+      if(!a.retry) throw ABORT;
+    } }
+  if(a.seq){ // 順番当て：push を記録し、answer の並びと照らす（間違えたら最初から）
+    const key='seq:'+a.seq, ans=(a.answer||[]).map(String), cur=Array.isArray(save.flags[key])?save.flags[key].slice():[];
+    cur.push(String(a.push));
+    const okSoFar=cur.every((v,i)=>v===ans[i]);
+    if(!okSoFar){ delete save.flags[key]; if(Array.isArray(a.ng)) for(const b of a.ng) await doAction(b,ctx); else pop('……最初からやり直しのようだ',1800); return; }
+    if(cur.length>=ans.length){ delete save.flags[key]; for(const b of (a.ok||[])) await doAction(b,ctx); return; }
+    save.flags[key]=cur; for(const b of (a.step||[])) await doAction(b,ctx); return; }
+  if(a.gift){ await claimGift(a); return; }
   console.warn('[rpg event] 知らないアクション:',a);
+}
+/* ---------- build2273: 謎解きの入力パネル（選択肢／答えの入力） ---------- */
+// 答えの比べ方：全角半角・大文字小文字・空白・カタカナ/ひらがなの違いは無視
+function normAnswer(v){
+  return String(v==null?'':v).normalize('NFKC').toLowerCase().replace(/[\s　・、。,.!?！？]/g,'')
+    .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+}
+function askPanel(o){
+  return new Promise(res=>{
+    route=null; joystick.x=joystick.y=0; setKnob(0,0); keys.clear();
+    const el=document.createElement('div'); el.className='rpg-ask';
+    const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    el.innerHTML=`<div class="rpg-ask-card" role="dialog" aria-modal="true">
+      <i class="rpg-ask-gem"></i>
+      ${o.speaker?`<div class="rpg-ask-speaker">${esc2(o.speaker)}</div>`:''}
+      <div class="rpg-ask-title">${esc2(o.title).replace(/\n/g,'<br>')}</div>
+      ${o.note?`<div class="rpg-ask-note">${esc2(o.note).replace(/\n/g,'<br>')}</div>`:''}
+      ${o.input?`<form class="rpg-ask-form"><input class="rpg-ask-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="${esc2(o.placeholder||'こたえを入力')}"><button type="submit" class="rpg-ask-ok">こたえる</button></form>`
+        :`<div class="rpg-ask-options">${(o.options||[]).map((t,i)=>`<button type="button" class="rpg-ask-opt" data-i="${i}">${esc2(t)}</button>`).join('')}</div>`}
+      ${o.cancel?'<button type="button" class="rpg-ask-cancel">やめる</button>':''}
+    </div>`;
+    shell.appendChild(el);
+    requestAnimationFrame(()=>el.classList.add('show'));
+    let closed=false;
+    const done=v=>{ if(closed) return; closed=true; el.classList.remove('show'); setTimeout(()=>el.remove(),220); keys.clear(); res(v); };
+    el.addEventListener('click',e=>{
+      const b=e.target.closest('.rpg-ask-opt'); if(b){ done(Number(b.dataset.i)); return; }
+      if(e.target.closest('.rpg-ask-cancel')) done(o.input?null:-1);
+    });
+    const form=el.querySelector('form'), inp=el.querySelector('input');
+    if(form) form.addEventListener('submit',e=>{ e.preventDefault(); const v=inp.value; if(!String(v).trim()){ inp.focus(); return; } inp.blur(); done(v); });
+    if(inp) setTimeout(()=>{ try{ inp.focus(); }catch(_){} },260);
+  });
+}
+/* ---------- build2273: 贈り物（報酬）。付与は本編（サーバー）。結果をパネルで見せる ----------
+   本編の window.claimZeraphiaRpgGift(章番号, 贈り物ID) → { ok, already, mode:'server'|'local'|'preview', rewards:[{name,qty,img}], note }
+   失敗した時は中断（イベントは終わっていない扱い → もう一度調べると受け取り直せる） */
+async function claimGift(a){
+  const fn=parentFn('claimZeraphiaRpgGift');
+  let r;
+  if(fn){ try{ r=await fn(CH_NO,a.gift); }catch(e){ r={ok:false,error:String(e&&e.message||e)}; } }
+  else r={ok:true,mode:'preview',rewards:[],note:'単体起動のため、報酬は届きません（ID：'+a.gift+'）'};
+  if(!r||!r.ok){ await giftPanel({failed:true,note:(r&&r.message)||'贈り物を受け取れませんでした。\n通信を確かめて、もう一度調べてください。'},a); throw ABORT; }
+  await giftPanel(r,a);
+}
+function giftPanel(r,a){
+  return new Promise(res=>{
+    const el=document.createElement('div'); el.className='rpg-ask rpg-gift';
+    const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const list=(r.rewards||[]).map(w=>`<li>${w.img?`<img src="${esc2(w.img)}" alt="" onerror="this.style.visibility='hidden'">`:'<i></i>'}<b>${esc2(w.name)}</b>${w.qty>1?`<em>×${w.qty}</em>`:''}</li>`).join('');
+    const head=r.failed?'受け取れませんでした':(r.already?'受け取り済みの贈り物':(a.title||'サンタの贈り物'));
+    el.innerHTML=`<div class="rpg-ask-card rpg-gift-card" role="dialog" aria-modal="true">
+      <small class="rpg-gift-kicker">${r.failed?'ERROR':(a.kicker||"SANTA'S GIFT")}</small>
+      <div class="rpg-ask-title">${esc2(head)}</div>
+      ${list?`<ul class="rpg-gift-list${r.already?' is-done':''}">${list}</ul>`:''}
+      ${r.note?`<div class="rpg-ask-note">${esc2(r.note).replace(/\n/g,'<br>')}</div>`:''}
+      <button type="button" class="rpg-ask-ok rpg-gift-close">${r.failed?'とじる':'うけとる'}</button>
+    </div>`;
+    shell.appendChild(el); requestAnimationFrame(()=>el.classList.add('show'));
+    el.querySelector('.rpg-gift-close').addEventListener('click',()=>{ el.classList.remove('show'); setTimeout(()=>{ el.remove(); res(); },220); });
+  });
 }
 /* ---------- 章の切れ目の大きな表示（白地に CHAPTER 02 ／ 章タイトル） ---------- */
 let chapterCardEl=null;
@@ -798,6 +886,7 @@ novelRoot.addEventListener('click',advanceNovel);
 /* ---------- movement ---------- */
 const keys=new Set();
 window.addEventListener('keydown',e=>{
+  if(e.target&&e.target.closest&&e.target.closest('.rpg-ask')) return; // build2273: 謎解きの入力中はゲームの操作に使わない
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys.add(e.key.toLowerCase());
   if(e.key==='Enter'||e.key===' ') interact();
