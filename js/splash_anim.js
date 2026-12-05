@@ -8,7 +8,9 @@
 //   1.05–1.55s  「3SA WORKS」（images/splash_text.webp）が下からスッと出る
 //   ～2.00s     そのまま見せて終了 → 本編が暗転してタイトルへ
 // ・タップで最後の絵まで飛ばす。
-// ・画像が読めない／省モーション設定／「タイトルに戻る」の再読み込みでは動かさず、静止画（splash.webp）を出す。
+// ・画像が読めない（2.2秒待っても届かない）／「タイトルに戻る」の再読み込みでは動かさず、静止画（splash.webp）を出す。
+//   省モーション設定（iOSの「視差効果を減らす」）でも動かす（build2278）。
+// ・動いたか・動かなかった理由は localStorage の zeraphia_splash_last に残る（state:'animated'／'static'、reason）。
 // ・静止画は最初から隠してある（index.html の .splash-anim-wait）。アニメーションが始まれば隠したまま、やめる時に出す。
 // ・本編は window.zeraphiaSplashDone（Promise）を待つ（index.html のスプラッシュ待ち）。
 // ・位置はロゴ画像（1169×1169）上の座標。エンブレム左上(324,157)、文字左上(107,815)、口元(824,257)。
@@ -21,14 +23,22 @@
   var finish;
   window.zeraphiaSplashDone = new Promise(function(r){ finish = r; });
   // build2276: アニメーションをやめる時は、隠しておいた静止画を出す
-  function bail(){ if(!window.zeraphiaSplashStarted) splash.classList.remove('splash-anim-wait'); finish(); }
+  // build2278: 動かなかった理由を記録（確認用：localStorage の zeraphia_splash_last ／ window.zeraphiaSplashInfo）
+  var T0 = Date.now();
+  function note(state, reason){
+    var info = { state:state, reason:reason || '', ms:Date.now() - T0, ua:navigator.userAgent.slice(0, 120), at:new Date().toISOString() };
+    window.zeraphiaSplashInfo = info;
+    try{ localStorage.setItem('zeraphia_splash_last', JSON.stringify(info)); }catch(_){}
+    try{ console.log('[splash]', state, reason || '', info.ms + 'ms'); }catch(_){}
+  }
+  function bail(reason){ note('static', reason); if(!window.zeraphiaSplashStarted) splash.classList.remove('splash-anim-wait'); finish(); }
 
   try{
-    if(sessionStorage.getItem('sasaphia_return_to_title') === '1') return bail();
-    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return bail();
+    if(sessionStorage.getItem('sasaphia_return_to_title') === '1') return bail('return-to-title');
   }catch(_){}
+  // build2278: 省モーション設定（iOSの「視差効果を減らす」）でも動かす（約3秒のロゴ演出。ゲーム本編の演出も同じ扱い）
   // 本編がすでにスプラッシュを閉じ始めていた／静止画で進めると決めていたら（読み込みが遅れた時）何もしない
-  if(window.zeraphiaSplashStaticOnly || splash.style.display === 'none' || splash.style.opacity === '0') return bail();
+  if(window.zeraphiaSplashStaticOnly || splash.style.display === 'none' || splash.style.opacity === '0') return bail('too-late');
 
   var LOGO = 1169;
   var EM = { x:324, y:157, src:'images/splash_emblem.webp?v=2274' };
@@ -46,12 +56,13 @@
       im.src = src;
     });
   }
-  var timeout = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, 1500); });
+  // build2278: 画像を待つのは最大2.2秒（iOSの初回・回線が遅い時の余裕）
+  var timeout = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('image-timeout')); }, 2200); });
 
   Promise.race([Promise.all([load(EM.src), load(TX.src)]), timeout]).then(function(ims){
-    if(window.zeraphiaSplashStaticOnly || splash.style.display === 'none' || splash.style.opacity === '0') return bail();
-    start(ims[0], ims[1]);
-  }).catch(bail);
+    if(window.zeraphiaSplashStaticOnly || splash.style.display === 'none' || splash.style.opacity === '0') return bail('too-late-after-images');
+    try{ start(ims[0], ims[1]); }catch(e){ bail('start-error: ' + (e && e.message || e)); }
+  }).catch(function(e){ bail((e && e.message) || 'image-error'); });
 
   // --- 小道具 ---
   function clamp(v,a,b){ return v < a ? a : v > b ? b : v; }
@@ -65,6 +76,7 @@
 
   function start(emImg, txImg){
     window.zeraphiaSplashStarted = true;   // build2276: 始まった印（静止画に切り替える保険のタイマーを止める）
+    note('animated', '');
     var cv = document.createElement('canvas');
     cv.className = 'splash-anim';
     cv.setAttribute('aria-hidden', 'true');

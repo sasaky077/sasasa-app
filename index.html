@@ -3609,7 +3609,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 </div>
 <script>
 // build2276: 静止画はいったん隠し、アニメーションが動かないと決まった時だけ出す。
-// 1.8秒たってもアニメーションが始まらなければ（読み込み失敗など）静止画で進める。
+// 2.6秒たってもアニメーションが始まらなければ（読み込み失敗など）静止画で進める。
 (function(){
   var sp=document.getElementById('splash'); if(!sp) return;
   sp.classList.add('splash-anim-wait');
@@ -3617,10 +3617,11 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
     if(window.zeraphiaSplashStarted) return;
     window.zeraphiaSplashStaticOnly=true;
     sp.classList.remove('splash-anim-wait');
-  },1800);
+  },2600);
 })();
 </script>
-<script src="js/splash_anim.js?v=2277" async></script>
+<!-- build2278: async をやめ、ここで先に実行（iOSでは後回しにされ、本編が先に静止画で進めてしまっていた） -->
+<script src="js/splash_anim.js?v=2278"></script>
   <div class="global-user-frame" id="global-user-frame">
   <div class="hud-left">
     <div class="hud-lv-circle" id="hud-lv-circle" style="--rank-exp:0deg">
@@ -10280,7 +10281,7 @@ function selectChara(now, gacha) {
     // アニメーションの読み込みが間に合わなかった時は、今まで通り静止画を1.5秒（あとから始まらないよう印を立てる）。
     var splashWait;
     if(window.zeraphiaSplashDone && typeof window.zeraphiaSplashDone.then === 'function'){
-      splashWait = Promise.race([window.zeraphiaSplashDone, startupSleep(4500)]);   // build2277: 0.7倍速（約2.9秒）に合わせて上限を4.5秒に
+      splashWait = Promise.race([window.zeraphiaSplashDone, startupSleep(6000)]);   // build2278: 画像待ち（最大2.2秒）＋0.7倍速の約2.9秒に合わせて上限を6秒に
     } else {
       window.zeraphiaSplashStaticOnly = true;
       splash.classList.remove('splash-anim-wait');   // build2276: 静止画を出す
