@@ -716,7 +716,8 @@ function drawSprite(img,x,y,spec,flip,bounce){
 const frameBases=new WeakMap();
 function npcFrameImg(n,dir,anim){
   let base=frameBases.get(n);
-  if(base===undefined){ const m=/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(n.sprite||''); base=m?m[1]:null; frameBases.set(n,base); }
+  // build2280: frames:false のキャラは向き・歩きの画像を探さない（正面1枚だけ。無い画像を読みに行かない）
+  if(base===undefined){ const m=n.frames===false?null:/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(n.sprite||''); base=m?m[1]:null; frameBases.set(n,base); }
   const front=()=>({img:npcImg(n.sprite),flip:!!n.flip});
   if(!base) return front();
   const get=(d,a)=>{ const im=npcImg(base+d+'_'+a+'.webp'); return ready(im)?im:null; };
@@ -1182,8 +1183,10 @@ overlay.hidden=true;
   enabled=false;
   const extra=src=>{ const im=new Image(); im.src=src; return im; };
   const allMaps=Object.values(MAPS);
-  const baseSprites=[...new Set(allMaps.flatMap(m=>(m.npcs||(m.npc?[m.npc]:[]))).map(n=>n&&n.sprite).filter(Boolean))];
-  const allNpcSprites=[...new Set(baseSprites.flatMap(s=>{ const m=/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(s); if(!m) return [s];
+  const allNpcList=allMaps.flatMap(m=>(m.npcs||(m.npc?[m.npc]:[]))).filter(n=>n&&n.sprite);
+  const stillSprites=new Set(allNpcList.filter(n=>n.frames===false).map(n=>n.sprite)); // build2280: 正面1枚だけのキャラ
+  const baseSprites=[...new Set(allNpcList.map(n=>n.sprite))];
+  const allNpcSprites=[...new Set(baseSprites.flatMap(s=>{ const m=stillSprites.has(s)?null:/^(.*_)(down|up|left|right)_(idle|walk1|walk2)\.webp$/.exec(s); if(!m) return [s];
     return ['down','up','left','right'].flatMap(d=>['idle','walk1','walk2'].map(a=>m[1]+d+'_'+a+'.webp')); }))];
   const themeImgs=[...new Set(allMaps.flatMap(m=>[themeOf(m,'floor'),themeOf(m,'horizon'),(m.castle&&m.castle.img)||themeOf(m,'castle')]))];
   const portraitImgs=[...new Set(Object.values(CH.portraits||{}))];
