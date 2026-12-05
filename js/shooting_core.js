@@ -14267,7 +14267,8 @@
     if (connected) {
       state.shotsHit = Number(state.shotsHit || 0) + 1;
       registerComboHit(c.id, now, comboConnected ? 1 : 0);
-      if (comboConnected) grantUltGaugeForHits(c, 1, c.id);
+      // build2271: STRIKE共通の命中時ULT回収量を30%増加。
+      if (comboConnected) grantUltGaugeForHits(c, 1, c.id, c.shotType === 'strike' ? 1.3 : 1);
     }
 
     // エフェクト生成も同じfirePlayer呼び出し内で実行するため、
