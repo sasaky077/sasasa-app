@@ -26,6 +26,7 @@
   const LOCAL_KEY = 'zeraphia_xmas_gift_local_v1';
   const DAYS = 10;
 
+  // build2330：js/home_banners.js にも同じ期間がある（ホームのバナーを先に並べるため）。日時を変える時は両方そろえる
   window.XMAS_EVENT_PERIOD = Object.freeze({
     start: '2026-12-07T00:00:00+09:00',   // build2301：序章から（物語の1日目は XMAS_STORY_START）
     end:   '2026-12-25T23:59:59+09:00'

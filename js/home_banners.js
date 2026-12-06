@@ -24,6 +24,24 @@ window.isPartyEventOpenNow = function(){
   }catch(_){ return false; }
 };
 
+// build2330：クリスマスイベント「ドリーム・ナイト」の開催期間（日本時間）。
+//  ホームのバナーは js/xmas_event.js より先に並べるため、期間の判定はここにも持つ（パラレル・ソワレと同じ）。
+//  js/xmas_event.js の XMAS_EVENT_PERIOD と同じ日時にすること。
+if(!window.XMAS_EVENT_PERIOD){
+  window.XMAS_EVENT_PERIOD = Object.freeze({
+    start: '2026-12-07T00:00:00+09:00',
+    end:   '2026-12-25T23:59:59+09:00'
+  });
+}
+if(typeof window.isXmasEventOpenNow !== 'function'){
+  window.isXmasEventOpenNow = function(){
+    try{
+      const p = window.XMAS_EVENT_PERIOD, t = Date.now();
+      return t >= Date.parse(p.start) && t <= Date.parse(p.end);
+    }catch(_){ return false; }
+  };
+}
+
 window.HOME_EVENT_BANNERS = [
   {
     // build2273: クリスマスイベント「ドリーム・ナイト ～笑う聖夜の贈り主～」（js/xmas_event.js）。開催期間外（管理者以外）は出さない
