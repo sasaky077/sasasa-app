@@ -463,8 +463,8 @@
 
         const isFlowerR=meta.id==='flower_r';
         const isFlowerSR=meta.id==='flower_sr';
-        const from=meta.id==='special_stage_ticket'?'noah':meta.id==='inori_challenge_ticket'?'inori':'';
-        const exchange=from ? '<button class="item-exchange-open-btn" type="button" data-ticket-swap="'+from+'" '+(qty>0?'':'disabled')+'>'+ (from==='noah'?'イノリ':'ノア')+'に交換</button>' : '';
+        // build2305: 「交換」→ 交換先を選んで、枚数をまとめて交換（交換先は TICKET_EXCHANGES に足していく）
+        const exchange=TICKET_EXCHANGES[meta.id] ? '<button class="item-exchange-open-btn" type="button" data-ticket-swap="'+escapeHtml(meta.id)+'" '+(qty>0?'':'disabled')+'>交換</button>' : '';
         const actionHtml=isFlowerR
           ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-exchange>交換</button></div>'
           : (isFlowerSR
@@ -1290,6 +1290,7 @@
   // build2239: アイテム画面から別の画面へ移ったら、交換・売却・プレビューの画面をすべて閉じる
   function closeAllItemOverlays(){
     try{closeExchangeQty();}catch(_){}
+    try{ticketEx.busy=false;closeTicketExchange();}catch(_){}
     try{closeFlowerSRExchange();}catch(_){}
     try{closeFlowerExchange();}catch(_){}
     try{closeSell();}catch(_){}
@@ -1308,21 +1309,175 @@
   }
   window.closeItemManagementOverlays=closeAllItemOverlays;
 
-  let swappingTicket=false;
-  async function swapChallengeTicket(from){
-    if(swappingTicket) return;
-    const pair=from==='noah'?'ノア1枚 → イノリ1枚':'イノリ1枚 → ノア1枚';
-    if(!window.confirm(pair+' に交換しますか？')) return;
-    swappingTicket=true;
+  // =========================================================
+  // build2305: チケットの交換（交換先を選ぶ → 枚数を決める → まとめて交換）
+  //   交換先を増やす時は、ここの routes に1件足す（サーバー側にも同じ交換を用意する）。
+  //   cost＝1回の交換で使う枚数、gain＝1回でもらえる数。rpc＝サーバーの関数、args＝渡す値（p_quantity は自動）
+  // =========================================================
+  const TICKET_EXCHANGES={
+    special_stage_ticket:{ name:'ノア挑戦チケット', img:'images/special_stage_ticket.webp', routes:[
+      { id:'inori', item:'inori_challenge_ticket', name:'イノリ挑戦チケット', img:'images/inori_stage_ticket.webp', cost:1, gain:1,
+        rpc:'exchange_noah_inori_ticket', args:{p_from:'noah'} }
+    ] },
+    inori_challenge_ticket:{ name:'イノリ挑戦チケット', img:'images/inori_stage_ticket.webp', routes:[
+      { id:'noah', item:'special_stage_ticket', name:'ノア挑戦チケット', img:'images/special_stage_ticket.webp', cost:1, gain:1,
+        rpc:'exchange_noah_inori_ticket', args:{p_from:'inori'} }
+    ] }
+  };
+  const ticketEx={ from:'', route:'', qty:1, busy:false };
+  function ticketOwned(id){ return window.ItemManagement.getCount(id); }
+  function ticketRoute(){ const d=TICKET_EXCHANGES[ticketEx.from]; return d ? d.routes.find(r=>r.id===ticketEx.route)||null : null; }
+  function ticketMax(){ const r=ticketRoute(); return r ? Math.min(9999,Math.floor(ticketOwned(ticketEx.from)/r.cost)) : 0; }
+  function ensureTicketExStyle(){
+    if(document.getElementById('ticket-ex-style-v2305')) return;
+    const st=document.createElement('style'); st.id='ticket-ex-style-v2305';
+    st.textContent=
+      '#item-ticket-exchange-modal .ticket-ex-label{display:block;margin:12px 0 6px;font-size:11px;letter-spacing:.08em;color:#9a7b45}'+
+      '#item-ticket-exchange-modal .ticket-ex-routes{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}'+
+      '#item-ticket-exchange-modal .ticket-ex-route{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:10px;width:100%;padding:7px 10px;text-align:left;'+
+        'border:1px solid rgba(183,145,75,.32);background:rgba(255,255,255,.7);color:#5c4627;font:inherit;cursor:pointer}'+
+      '#item-ticket-exchange-modal .ticket-ex-route img{width:54px;height:34px;object-fit:contain}'+
+      '#item-ticket-exchange-modal .ticket-ex-route b{font-size:13px;font-weight:600}'+
+      '#item-ticket-exchange-modal .ticket-ex-route small{display:block;font-size:10px;color:#9a8460;margin-top:2px}'+
+      '#item-ticket-exchange-modal .ticket-ex-route i{font-style:normal;font-size:11px;color:#b08a3e}'+
+      '#item-ticket-exchange-modal .ticket-ex-route.is-on{border-color:#c89b3c;background:linear-gradient(180deg,rgba(255,240,200,.9),rgba(255,248,230,.9));box-shadow:0 0 0 1px rgba(200,155,60,.45)}'+
+      '#item-ticket-exchange-modal .ticket-ex-route.is-on i{color:#8a6214;font-weight:700}'+
+      '#item-ticket-exchange-modal .ticket-ex-qty[hidden]{display:none}'+
+      '#item-ticket-exchange-modal .item-sell-summary img{width:28px;height:18px;object-fit:contain;vertical-align:-4px}';
+    document.head.appendChild(st);
+  }
+  function ensureTicketExModal(){
+    let modal=document.getElementById('item-ticket-exchange-modal');
+    if(modal) return modal;
+    ensureTicketExStyle();
+    modal=document.createElement('div');
+    modal.id='item-ticket-exchange-modal';
+    modal.className='item-sell-modal item-exchange-qty-modal';
+    modal.hidden=true; modal.setAttribute('aria-hidden','true');
+    modal.innerHTML=
+      '<div class="item-sell-backdrop" data-ticket-ex-close></div>'+
+      '<section class="item-sell-dialog" role="dialog" aria-modal="true" aria-labelledby="item-ticket-ex-title">'+
+        '<button type="button" class="item-sell-close" data-ticket-ex-close aria-label="閉じる">×</button>'+
+        '<small class="item-sell-kicker">EXCHANGE</small>'+
+        '<h2 id="item-ticket-ex-title">チケット交換</h2>'+
+        '<div class="item-sell-selected">'+
+          '<div class="item-sell-icon" data-tex-icon></div>'+
+          '<div class="item-sell-copy"><strong data-tex-name>--</strong><span data-tex-owned>--</span></div>'+
+        '</div>'+
+        '<span class="ticket-ex-label">交換先を選ぶ</span>'+
+        '<div class="ticket-ex-routes" data-tex-routes></div>'+
+        '<div class="ticket-ex-qty" data-tex-qty hidden>'+
+          '<span class="ticket-ex-label">交換する枚数</span>'+
+          '<div class="item-sell-stepper">'+
+            '<button type="button" data-tex-minus aria-label="枚数を減らす">−</button>'+
+            '<input data-tex-input type="text" value="1" inputmode="numeric" aria-label="交換する枚数">'+
+            '<button type="button" data-tex-plus aria-label="枚数を増やす">＋</button>'+
+            '<button type="button" data-tex-max>MAX</button>'+
+          '</div>'+
+          '<div class="item-sell-summary">'+
+            '<div><span>消費</span><strong><img data-tex-cost-icon src="" alt=""> <b data-tex-cost>0</b></strong></div>'+
+            '<div><span>獲得</span><strong><img data-tex-gain-icon src="" alt=""> <b data-tex-gain>0</b></strong></div>'+
+          '</div>'+
+          '<button type="button" class="item-sell-confirm" data-tex-confirm>交換する</button>'+
+        '</div>'+
+        '<p class="item-sell-note" data-tex-note>交換後のチケットは直接アイテムBOXへ加算されます。</p>'+
+      '</section>';
+    modal.style.zIndex='18100';
+    (document.getElementById('screen-item')||document.body).appendChild(modal);
+    const $=q=>modal.querySelector(q);
+    modal.querySelectorAll('[data-ticket-ex-close]').forEach(el=>el.addEventListener('click',closeTicketExchange));
+    $('[data-tex-routes]').addEventListener('click',e=>{
+      const b=e.target.closest('[data-tex-route]'); if(!b||ticketEx.busy) return;
+      ticketEx.route=b.dataset.texRoute; ticketEx.qty=1; updateTicketExUI();
+    });
+    bindQtyInput($('[data-tex-input]'),()=>ticketMax(),(n,typing)=>{ ticketEx.qty=n; updateTicketExUI(typing); });
+    $('[data-tex-minus]').addEventListener('click',()=>{ ticketEx.qty=Math.max(1,(ticketEx.qty||1)-1); updateTicketExUI(); });
+    $('[data-tex-plus]').addEventListener('click',()=>{ ticketEx.qty=(ticketEx.qty||0)+1; updateTicketExUI(); });
+    $('[data-tex-max]').addEventListener('click',()=>{ ticketEx.qty=ticketMax(); updateTicketExUI(); });
+    $('[data-tex-confirm]').addEventListener('click',runTicketExchange);
+    return modal;
+  }
+  function updateTicketExUI(typing){
+    const modal=document.getElementById('item-ticket-exchange-modal'); if(!modal) return;
+    const $=q=>modal.querySelector(q), from=TICKET_EXCHANGES[ticketEx.from]; if(!from) return;
+    const owned=ticketOwned(ticketEx.from);
+    $('[data-tex-name]').textContent=from.name;
+    $('[data-tex-icon]').innerHTML='<img src="'+escapeHtml(from.img)+'" alt="" onerror="this.style.display=\'none\'">';
+    $('[data-tex-owned]').textContent='所持 '+fmt(owned)+'枚';
+    $('[data-tex-routes]').innerHTML=from.routes.map(r=>
+      '<button type="button" class="ticket-ex-route'+(r.id===ticketEx.route?' is-on':'')+'" data-tex-route="'+escapeHtml(r.id)+'"'+(ticketEx.busy?' disabled':'')+'>'+
+        '<img src="'+escapeHtml(r.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">'+
+        '<span><b>'+escapeHtml(r.name)+'</b><small>'+fmt(r.cost)+'枚 → '+fmt(r.gain)+'枚</small></span>'+
+        '<i>'+(r.id===ticketEx.route?'選択中':'選ぶ')+'</i></button>').join('');
+    const r=ticketRoute(), box=$('[data-tex-qty]');
+    box.hidden=!r; if(!r) return;
+    const max=Math.max(1,ticketMax());
+    if(!typing) ticketEx.qty=Math.max(1,Math.min(max,Math.floor(Number(ticketEx.qty)||1)));
+    const q=Math.max(0,Math.min(max,Math.floor(Number(ticketEx.qty)||0)));
+    const input=$('[data-tex-input]'); if(input&&!typing) input.value=String(q||1);
+    $('[data-tex-cost-icon]').src=from.img; $('[data-tex-gain-icon]').src=r.img;
+    $('[data-tex-cost]').textContent=fmt(r.cost*q);
+    $('[data-tex-gain]').textContent=fmt(r.gain*q);
+    const btn=$('[data-tex-confirm]');
+    btn.disabled=!(q>0)||ticketMax()<1||ticketEx.busy;
+    if(!ticketEx.busy) btn.textContent=ticketMax()<1?'チケットが足りません':'交換する';
+  }
+  function openTicketExchange(fromId){
+    const from=TICKET_EXCHANGES[fromId]; if(!from) return;
+    if(ticketOwned(fromId)<1){ toast(from.name+'がありません'); return; }
+    const modal=ensureTicketExModal();
+    ticketEx.from=fromId; ticketEx.qty=1; ticketEx.busy=false;
+    ticketEx.route=from.routes.length===1?from.routes[0].id:'';   // 交換先が1つだけなら最初から選んでおく
+    updateTicketExUI();
+    modal.hidden=false; modal.setAttribute('aria-hidden','false');
+  }
+  function closeTicketExchange(){
+    if(ticketEx.busy) return;
+    const modal=document.getElementById('item-ticket-exchange-modal');
+    if(modal){ modal.hidden=true; modal.setAttribute('aria-hidden','true'); }
+  }
+  // サーバーに枚数指定（p_quantity）があれば1回で、無ければ1枚ずつ繰り返す
+  async function callTicketExchange(r,qty,onProgress){
+    const client=window.zsSupabase;
+    if(!client||typeof client.rpc!=='function') throw new Error('サーバーへ接続できません');
+    const parse=res=>{
+      if(res&&res.error) throw res.error;
+      let d=res?res.data:null; if(typeof d==='string'){ try{d=JSON.parse(d)}catch(_){} }
+      if(d&&d.ok===false) throw Object.assign(new Error(d.message||'交換できませんでした'),{user:true});
+      return d||{};
+    };
+    if(qty>1){
+      try{ const d=parse(await client.rpc(r.rpc,Object.assign({},r.args,{p_quantity:qty}))); return Number.isFinite(Number(d.exchanged))?Number(d.exchanged):qty; }
+      catch(err){ if(!isMissingRpcSignature(err)) throw err; }
+    }
+    let done=0;
+    for(let i=0;i<qty;i++){
+      if(onProgress) onProgress(i,qty);
+      try{ parse(await client.rpc(r.rpc,Object.assign({},r.args))); done++; }
+      catch(err){ if(done>0){ err.partial=done; } throw err; }
+    }
+    return done;
+  }
+  async function runTicketExchange(){
+    const r=ticketRoute(); if(!r||ticketEx.busy) return;
+    const from=TICKET_EXCHANGES[ticketEx.from];
+    const q=Math.max(1,Math.min(ticketMax(),Math.floor(Number(ticketEx.qty)||0)));
+    if(!(q>0)) return;
+    const modal=document.getElementById('item-ticket-exchange-modal'), btn=modal.querySelector('[data-tex-confirm]');
+    ticketEx.busy=true; updateTicketExUI(); btn.textContent='交換しています…';
+    let done=0;
     try{
-      const {data,error}=await window.zsSupabase.rpc('exchange_noah_inori_ticket',{p_from:from});
-      if(error) throw error;
-      toast(data?.ok?'交換しました':data?.message||'交換できませんでした');
+      done=await callTicketExchange(r,q,(i,n)=>{ btn.textContent='交換しています… '+(i+1)+' / '+n; });
+      toast(r.name+' ×'+fmt(done*r.gain)+' と交換しました');
     }catch(err){
-      toast('通信結果を確認できません。所持数をご確認ください');
+      done=err&&err.partial||0;
+      toast(done>0?(fmt(done)+'枚分まで交換しました（途中で止まりました）'):(err&&err.user?err.message:'通信結果を確認できません。所持数をご確認ください'));
     }finally{
+      ticketEx.busy=false;
       await refresh();
-      try{ await window.ItemTickets?.reload?.(); }catch(err){ console.warn(err); }finally{ swappingTicket=false; }
+      try{ await window.ItemTickets?.reload?.(); }catch(e){ console.warn(e); }
+      if(ticketOwned(ticketEx.from)<1){ const m=document.getElementById('item-ticket-exchange-modal'); if(m){ m.hidden=true; m.setAttribute('aria-hidden','true'); } }
+      else { ticketEx.qty=1; updateTicketExUI(); }
     }
   }
 
@@ -1360,7 +1515,7 @@
         }
         if(e.target.closest('[data-open-flower-sr-exchange]')){openFlowerSRExchange();return;}
         const swap=e.target.closest('[data-ticket-swap]');
-        if(swap){ if(!swap.disabled) swapChallengeTicket(swap.dataset.ticketSwap); return; }
+        if(swap){ if(!swap.disabled) openTicketExchange(swap.dataset.ticketSwap); return; }
         const ticketBtn=e.target.closest('[data-use-other-ticket]');
         if(ticketBtn && !ticketBtn.disabled){
           const id=ticketBtn.dataset.useOtherTicket;
