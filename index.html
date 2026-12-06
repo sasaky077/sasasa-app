@@ -19908,7 +19908,9 @@ function renderHomeEventBanners(){
     var btn = document.createElement('button');
     btn.className = 'home-event-banner-item';
     btn.type = 'button';
-    btn.onclick = function(){ openHomeBanner(index); };
+    // build2329：表示した時のバナーIDで開く（日付が変わって表示するバナーが増減しても、押したバナーが開く）
+    btn.setAttribute('data-banner-id', String(banner.id || ''));
+    btn.onclick = function(){ openHomeBanner(this.getAttribute('data-banner-id') || index); };
 
     var img = document.createElement('img');
     img.src = banner.img;
@@ -20189,14 +20191,21 @@ function openWolfGachaFromHome(){
 }
 
 function openHomeBanner(index){
-  var banners = getHomeEventBanners().filter(function(banner){
-    return banner && banner.hidden !== true;
-  });
-  if(!banners.length) return;
-
-  // クローン側を押しても、実体バナー番号に丸める
-  index = ((index % banners.length) + banners.length) % banners.length;
-  var banner = banners[index];
+  var banner = null;
+  // build2329：バナーIDで探す（表示した後に期間の切り替わりで並びが変わっても、押したバナーを開く）
+  if(typeof index === 'string' && index){
+    banner = getHomeEventBanners().find(function(b){ return b && String(b.id) === index; }) || null;
+  }
+  if(!banner){
+    var banners = getHomeEventBanners().filter(function(b){
+      return b && b.hidden !== true;
+    });
+    if(!banners.length) return;
+    var n = Number(index) || 0;
+    // クローン側を押しても、実体バナー番号に丸める
+    n = ((n % banners.length) + banners.length) % banners.length;
+    banner = banners[n];
+  }
   if(!banner) return;
 
   // actionTab があれば指定タブへ移動
