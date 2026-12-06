@@ -63,8 +63,8 @@
 
   // ---------- 見た目 ----------
   function ensureStyle(){
-    if(document.getElementById('th-style-v2311')) return;
-    const st = document.createElement('style'); st.id = 'th-style-v2311';
+    if(document.getElementById('th-style-v2314')) return;
+    const st = document.createElement('style'); st.id = 'th-style-v2314';
     st.textContent = `
 #treasure-hunter{position:fixed;inset:0;z-index:300500;display:flex;flex-direction:column;align-items:center;color:#5c4627;font-family:"Noto Serif JP",serif;
   background:radial-gradient(circle at 50% -8%,rgba(230,199,132,.35),transparent 52%),radial-gradient(circle at 50% 110%,rgba(214,180,110,.18),transparent 55%),
@@ -127,6 +127,8 @@
 #treasure-hunter.is-busy .th-cell{cursor:default}
 #treasure-hunter .th-grid.shuffle .th-cell{animation:thShuf .5s ease-in-out}
 @keyframes thShuf{0%{transform:none}45%{transform:translate(var(--dx),var(--dy)) scale(.82) rotate(6deg)}100%{transform:none}}
+#treasure-hunter .th-cell.danger .b{animation:thDanger .5s ease-in-out infinite alternate;z-index:2}
+@keyframes thDanger{from{transform:rotateY(0) scale(1);box-shadow:0 0 0 2px rgba(150,60,40,.6)}to{transform:rotateY(0) scale(1.18);box-shadow:0 0 0 3px rgba(190,70,40,.95),0 0 16px rgba(190,70,40,.8)}}
 #treasure-hunter .th-cell.peek .b{animation:thPeek .9s ease-in-out infinite alternate;z-index:1}
 @keyframes thPeek{from{box-shadow:0 0 0 0 rgba(201,161,78,0)}to{box-shadow:0 0 0 2px rgba(201,161,78,.9),0 0 12px rgba(201,161,78,.8)}}
 #treasure-hunter .th-banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.7);opacity:0;pointer-events:none;white-space:nowrap;text-align:center;z-index:3;
@@ -134,6 +136,8 @@
   font-family:"Cinzel","Noto Serif JP",serif;font-size:24px;letter-spacing:.14em;color:#8a6214;transition:transform .25s,opacity .25s}
 #treasure-hunter .th-banner small{display:block;font-family:"Noto Serif JP",serif;font-size:11px;letter-spacing:.06em;margin-top:4px;color:#8f7a58}
 #treasure-hunter .th-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#treasure-hunter .th-banner.below{top:auto;bottom:-14px;transform:translate(-50%,100%) scale(.7);font-size:18px;padding:10px 18px}
+#treasure-hunter .th-banner.below.show{transform:translate(-50%,100%) scale(1)}
 #treasure-hunter .th-foot{width:min(100%,440px);display:flex;gap:8px;margin-top:12px;position:relative}
 #treasure-hunter .th-foot button{flex:1;min-height:44px;border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf8,#f5ead2);color:#705630;font:inherit;font-size:14px;letter-spacing:.08em;box-shadow:0 3px 8px rgba(105,78,37,.08)}
 #treasure-hunter .th-foot button.on{background:linear-gradient(180deg,#e8cc86,#c9a14e);color:#3a2a10;font-weight:700;border-color:#b58b3d}
@@ -251,10 +255,10 @@
     el.innerHTML = `<div class="th-card">${html}</div>`;
     root.appendChild(el); return el;
   }
-  function banner(text, sub, ms){
+  function banner(text, sub, ms, cls){
     return new Promise(res => {
       if(!root) return res();
-      const el = document.createElement('div'); el.className = 'th-banner';
+      const el = document.createElement('div'); el.className = 'th-banner' + (cls ? ' ' + cls : '');
       el.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
       root.querySelector('[data-th-grid]').appendChild(el);
       requestAnimationFrame(() => el.classList.add('show'));
@@ -305,7 +309,7 @@
       // 'C'（ステージクリア）で止まっていたら、ここで進める（並べ直しの演出もそこで）
       if(g0.seq[g0.idx] === 'C'){ await stageClear(); return; }
       if(g0.seq[g0.idx] === 'F'){ await complete(); return; }
-      await shuffle();
+      await shuffle('stage');
     })();
   }
 
@@ -327,7 +331,7 @@
     }else if(t === 'R'){
       await sleep(280);
       await burst(cell, 'r', IMG.resetBig, 'RESET', 'パネルを並べ直します');
-      await shuffle();
+      await shuffle('reset');
     }else if(t === 'S'){
       game.auto = false; syncAuto();
       await sleep(280);
@@ -337,33 +341,48 @@
     if(game){ game.busy = false; root && root.classList.remove('is-busy'); }
   }
 
-  // build2311：並べ直しの演出。全部表に向けて見せる → 伏せる → シャッフル → START
-  //   （どくろ・リセットが何枚あるか、毎回目で分かる。並びは見た目だけで、結果はサーバーが決めた順のまま）
-  async function shuffle(){
+  // build2311/2312：並べ直しの演出。
+  //   mode='stage'（ステージの始まり）：新しい100枚を全部表で見せる → 伏せる → シャッフル → START
+  //   mode='reset'（リセットを引いた時）：今の並びの残りを全部表にして、どくろの場所を見せる（危なかった！）→ 伏せる → シャッフル → START
+  //   並びは見た目だけ（結果はサーバーが決めた順のまま）。残りの中身は、今の並びの残り枚数どおり。
+  const faceHtml = (t, mult) => `<img src="${t === 'G' ? GEM_IMG : t === 'R' ? IMG.reset : IMG.skull}" alt="">` + (t === 'G' && mult > 1 ? `<i class="x">×${mult}</i>` : '');
+  function shuffled(a){ for(let i = a.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+  async function shuffle(mode){
     if(!root || !game) return;
     const busyBefore = game.busy; game.busy = true; root.classList.add('is-busy');
     const grid = root.querySelector('[data-th-grid]');
     const cells = Array.from(root.querySelectorAll('.th-cell'));
     const d = STAGE_DEF[Math.min(game.stage, STAGES - 1)];
-    // 1) いったん全部伏せる（めくった所を戻す）
-    if(cells.some(c => c.classList.contains('open'))){ cells.forEach(c => c.classList.remove('open')); await sleep(320); }
-    // 2) このステージの100枚を、表にして見せる
-    const types = [].concat(Array(d.skulls).fill('S'), Array(d.resets).fill('R'), Array(d.gems).fill('G'));
-    for(let i = types.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [types[i], types[k]] = [types[k], types[i]]; }
-    cells.forEach((c, i) => {
-      const t = types[i]; c.className = 'th-cell t-' + t;
-      c.querySelector('.b').innerHTML = `<img src="${t === 'G' ? GEM_IMG : t === 'R' ? IMG.reset : IMG.skull}" alt="">` + (t === 'G' && d.mult > 1 ? `<i class="x">×${d.mult}</i>` : '');
-    });
-    cells.forEach((c, i) => setTimeout(() => c.classList.add('open'), (i % 10 + Math.floor(i / 10)) * 22));
-    await sleep(420 + 18 * 22);
-    root.querySelectorAll('.th-cell.t-R,.th-cell.t-S').forEach(c => c.classList.add('peek'));
-    await sleep(1300);
-    // 3) 伏せる
-    root.querySelectorAll('.th-cell.peek').forEach(c => c.classList.remove('peek'));
-    cells.forEach((c, i) => setTimeout(() => c.classList.remove('open'), (9 - i % 10 + Math.floor(i / 10)) * 18));
-    await sleep(380 + 18 * 18);
+    const wave = (i, rev) => ((rev ? 9 - i % 10 : i % 10) + Math.floor(i / 10)) * 20;
+    if(mode === 'reset'){
+      // 1) 残りのパネルを表にする（めくった所はそのまま）
+      const closed = cells.filter(c => !c.classList.contains('open'));
+      const openG = cells.filter(c => c.classList.contains('open') && c.classList.contains('t-G')).length;
+      const openR = cells.filter(c => c.classList.contains('open') && c.classList.contains('t-R')).length;
+      const rest = shuffled([].concat(Array(d.skulls).fill('S'), Array(Math.max(0, d.resets - openR)).fill('R'), Array(Math.max(0, d.gems - openG)).fill('G')));
+      closed.forEach((c, k) => { const t = rest[k] || 'G'; c.className = 'th-cell t-' + t; c.querySelector('.b').innerHTML = faceHtml(t, d.mult); });
+      closed.forEach(c => { const i = cells.indexOf(c); setTimeout(() => c.classList.add('open'), wave(i)); });
+      await sleep(420 + 18 * 20);
+      // どくろの場所を強調
+      root.querySelectorAll('.th-cell.t-S').forEach(c => c.classList.add('danger'));
+      await sleep(1700);   // build2315：言葉は出さず、見せるだけ
+      root.querySelectorAll('.th-cell.danger').forEach(c => c.classList.remove('danger'));
+    }else{
+      // 1) いったん全部伏せる → このステージの100枚を表にして見せる
+      if(cells.some(c => c.classList.contains('open'))){ cells.forEach(c => c.classList.remove('open')); await sleep(320); }
+      const types = shuffled([].concat(Array(d.skulls).fill('S'), Array(d.resets).fill('R'), Array(d.gems).fill('G')));
+      cells.forEach((c, i) => { const t = types[i]; c.className = 'th-cell t-' + t; c.querySelector('.b').innerHTML = faceHtml(t, d.mult); });
+      cells.forEach((c, i) => setTimeout(() => c.classList.add('open'), wave(i)));
+      await sleep(420 + 18 * 20);
+      root.querySelectorAll('.th-cell.t-R,.th-cell.t-S').forEach(c => c.classList.add('peek'));
+      await sleep(1300);
+      root.querySelectorAll('.th-cell.peek').forEach(c => c.classList.remove('peek'));
+    }
+    // 2) 伏せる
+    cells.forEach((c, i) => setTimeout(() => c.classList.remove('open'), wave(i, true)));
+    await sleep(380 + 18 * 20);
     resetBoard();
-    // 4) シャッフル（2回まぜる）
+    // 3) シャッフル（2回まぜる）
     for(let n = 0; n < 2; n++){
       cells.forEach(c => {
         c.style.setProperty('--dx', ((Math.random() - .5) * 90).toFixed(1) + 'px');
@@ -372,7 +391,7 @@
       grid.classList.remove('shuffle'); void grid.offsetWidth; grid.classList.add('shuffle'); await sleep(540);
     }
     grid.classList.remove('shuffle');
-    // 5) START
+    // 4) START
     await banner('START', '', 700);
     if(game){ game.busy = busyBefore; if(!busyBefore) root.classList.remove('is-busy'); }
   }
@@ -385,7 +404,7 @@
     const d = STAGE_DEF[Math.min(game.stage, STAGES - 1)];
     await sleep(250);
     await banner('STAGE CLEAR', `STAGE${game.stage + 1} へ　結晶×${d.mult}`, 1700);
-    hud(); await shuffle();
+    hud(); await shuffle('stage');
   }
   async function complete(){
     game.idx++; save();               // 'F'
