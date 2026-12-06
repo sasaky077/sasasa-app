@@ -5069,6 +5069,15 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
+    // build2306: トレジャーハンター（1人1回きり）。js/treasure_hunter.js
+    id: 'notice_treasure_hunter_2306',
+    date: '2026.12.06',
+    title: '【ゲリライベント】トレジャーハンター開催！ 最大1000個の結晶を手に入れろ！',
+    body: '100マスのパネルをめくって、結晶を集めよう！\n・結晶マスをめくると結晶を獲得\n・リセットマスをめくると、パネルが並べ直される\n・どくろをめくると終了\n\n1人1回きりの挑戦です。\n（練習は何回でも遊べます。）\n\nどれだけのお宝を発掘できるか、運だめししよう！',
+    link: { label: 'トレジャーハンターに挑戦する', target: 'treasure_hunter' },
+    hidden: false
+  },
+  {
     id: 'notice_ticket_swap_2289',
     date: '2026.12.06',
     title: 'ノアとイノリの挑戦チケットが相互交換可能に！',
@@ -6454,6 +6463,8 @@ window.NOTICE_ITEMS = [
   // build1643: お知らせのリンクボタン。target はコンテンツ名（下の NOTICE_LINK_TARGETS で定義）。
   const NOTICE_LINK_TARGETS = {
     ticket_exchange_items: function () { window.openItemScreen('other'); },
+    // build2306: トレジャーハンター
+    treasure_hunter: function () { if (typeof window.openTreasureHunter === 'function') window.openTreasureHunter(); },
     party_soiree: function () {
       if (typeof window.openPartyEventFromHome === 'function') window.openPartyEventFromHome();
     },
@@ -21581,6 +21592,7 @@ function fadeOutOpeningBgm(){
 -->
 <!-- 7日周期ログインボーナス -->
 <script src="js/xmas_login.js?v=2301"></script>
+<script src="js/treasure_hunter.js?v=2312"></script>
 <script src="js/login_bonus.js?v=2301-xmas"></script>
 
 
