@@ -37,11 +37,15 @@ html body #screen-item.item-screen .app-page-title::before{
   pointer-events:none;
 }
 html body #screen-item.item-screen .item-title-en{
-  position:relative;
+  /* build2321：「ITEM」はタイトルの下に重ねて置く（見出しの高さをフレンド等ほかの画面とそろえる） */
+  position:absolute;
+  left:50%;
+  top:100%;
+  transform:translateX(-50%);
   display:flex;
   align-items:center;
   gap:7px;
-  margin-top:4px;
+  margin-top:2px;
   color:#a17a3b;
   font:600 8px/1 "Cinzel",serif;
   letter-spacing:.32em;
