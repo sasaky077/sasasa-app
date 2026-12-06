@@ -463,12 +463,14 @@
 
         const isFlowerR=meta.id==='flower_r';
         const isFlowerSR=meta.id==='flower_sr';
+        const from=meta.id==='special_stage_ticket'?'noah':meta.id==='inori_challenge_ticket'?'inori':'';
+        const exchange=from ? '<button class="item-exchange-open-btn" type="button" data-ticket-swap="'+from+'" '+(qty>0?'':'disabled')+'>'+ (from==='noah'?'イノリ':'ノア')+'に交換</button>' : '';
         const actionHtml=isFlowerR
           ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-exchange>交換</button></div>'
           : (isFlowerSR
               ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-sr-exchange>交換</button></div>'
               : ((meta.useTicket || meta.id==='special_stage_ticket' || meta.id==='tower_limited_ten_ticket' || meta.id==='sr_guaranteed_ticket')
-                  ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-use-other-ticket="'+escapeHtml(meta.id)+'" '+(qty>0?'':'disabled')+'>使用</button></div>'
+                  ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-use-other-ticket="'+escapeHtml(meta.id)+'" '+(qty>0?'':'disabled')+'>使用</button>'+exchange+'</div>'
                   : ''));
 
         return ''+
@@ -1306,6 +1308,24 @@
   }
   window.closeItemManagementOverlays=closeAllItemOverlays;
 
+  let swappingTicket=false;
+  async function swapChallengeTicket(from){
+    if(swappingTicket) return;
+    const pair=from==='noah'?'ノア1枚 → イノリ1枚':'イノリ1枚 → ノア1枚';
+    if(!window.confirm(pair+' に交換しますか？')) return;
+    swappingTicket=true;
+    try{
+      const {data,error}=await window.zsSupabase.rpc('exchange_noah_inori_ticket',{p_from:from});
+      if(error) throw error;
+      toast(data?.ok?'交換しました':data?.message||'交換できませんでした');
+    }catch(err){
+      toast('通信結果を確認できません。所持数をご確認ください');
+    }finally{
+      await refresh();
+      try{ await window.ItemTickets?.reload?.(); }catch(err){ console.warn(err); }finally{ swappingTicket=false; }
+    }
+  }
+
   function bind(){
     watchItemScreenLeave();
     const srList=document.getElementById('spirit-flower-sr-exchange-list');
@@ -1339,6 +1359,8 @@
           return;
         }
         if(e.target.closest('[data-open-flower-sr-exchange]')){openFlowerSRExchange();return;}
+        const swap=e.target.closest('[data-ticket-swap]');
+        if(swap){ if(!swap.disabled) swapChallengeTicket(swap.dataset.ticketSwap); return; }
         const ticketBtn=e.target.closest('[data-use-other-ticket]');
         if(ticketBtn && !ticketBtn.disabled){
           const id=ticketBtn.dataset.useOtherTicket;
@@ -1492,7 +1514,8 @@
     }
   };
 
-  window.openItemScreen=function(){
+  window.openItemScreen=function(tab){
+    if(tab==='other') state.tab='other';
     if(typeof window.showMainTab==='function'){
       window.showMainTab('item');
       if(typeof window.setBnavActive==='function') window.setBnavActive('main');

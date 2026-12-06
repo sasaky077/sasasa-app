@@ -5068,9 +5068,17 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
-    id: 'notice_lexia_release_20261206',
+    id: 'notice_ticket_swap_2289',
     date: '2026.12.06',
-    title: '新キャラ実装！',
+    title: 'ノアとイノリの挑戦チケットが相互交換可能に！',
+    body: 'ノアの挑戦チケットとイノリの挑戦チケットを、どちらからでも1枚につき1枚で交換できます。\n\n「アイテム」→「その他」で、交換に使うチケットの「イノリに交換」または「ノアに交換」をタップしてください。',
+    link: { label: 'アイテム画面へ', target: 'ticket_exchange_items' },
+    hidden: false
+  },
+  {
+    id: 'notice_lexia_pickup_2289',
+    date: '2026.12.06',
+    title: '限定ガチャに新キャラ「レクシア」登場！',
     body: 'クリスマス限定キャラ「レクシア」が登場！\n\n左右に浮かぶ2門の結晶砲で、コンボを積み上げるほど強くなる火属性SR。\nコンボ上限500、最大でダメージ+100％・連射+50％の「コンボ最強」キャラです。\n\nULT「フルバースト・ルビーカノン」の間はコンボが途切れません！',
     link: {
       label: '今すぐガチャる！',
@@ -6444,6 +6452,7 @@ window.NOTICE_ITEMS = [
 
   // build1643: お知らせのリンクボタン。target はコンテンツ名（下の NOTICE_LINK_TARGETS で定義）。
   const NOTICE_LINK_TARGETS = {
+    ticket_exchange_items: function () { window.openItemScreen('other'); },
     party_soiree: function () {
       if (typeof window.openPartyEventFromHome === 'function') window.openPartyEventFromHome();
     },
@@ -8079,30 +8088,6 @@ document.addEventListener('touchend', function (e) {
       itemMixed: true
     },
     {
-      id: 'gacha_03',
-      category: 'normal',
-      poolType: 'pickup',
-      title: '限定邂逅',
-      detailTitle: 'NINA PICKUP ENCOUNTER',
-      desc: 'SR6% / R64% / 進化素材30%。ニーナ1.2%・恒常SR各0.96%。',
-      thumbTitle: 'ニーナPU',
-      img: 'images/gacha_banner_03.webp',
-      cost: 5,
-      srRate: GACHA_PICKUP_SR_TOTAL_RATE,
-      rRate: GACHA_PICKUP_R_RATE,
-      materialRate: GACHA_PICKUP_MATERIAL_RATE,
-      characterRateMap: GACHA_PICKUP_SR_RATE_MAP,
-      limitedCharacterIds: [GACHA_PICKUP_NINA_ID],
-      limitedRCharacterIds: [],
-      srCharacterIds: [GACHA_PICKUP_NINA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      rCharacterIds: GACHA_R_IDS,
-      pityCharacterIds: [GACHA_PICKUP_NINA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      disablePity: false,
-      disableTenGuarantee: true,
-      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
-      itemMixed: true
-    },
-    {
       id: 'gacha_08',
       category: 'normal',
       poolType: 'pickup',
@@ -8127,32 +8112,7 @@ document.addEventListener('touchend', function (e) {
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
       itemMixed: true
     },
-    // build1793: オリビアPU 再開
-    {
-      id: 'gacha_05',
-      category: 'normal',
-      poolType: 'pickup',
-      title: '限定邂逅',
-      detailTitle: 'OLIVIA PICKUP ENCOUNTER',
-      desc: 'SR6% / R64% / 進化素材30%。オリビア1.2%・恒常SR各0.96%。',
-      thumbTitle: 'オリビアPU',
-      img: 'images/gacha_banner_04.webp',
-      cost: 5,
-      srRate: GACHA_PICKUP_OLIVIA_SR_TOTAL_RATE,
-      rRate: GACHA_PICKUP_OLIVIA_R_RATE,
-      materialRate: GACHA_PICKUP_OLIVIA_MATERIAL_RATE,
-      characterRateMap: GACHA_PICKUP_OLIVIA_SR_RATE_MAP,
-      pickupCharaId: GACHA_PICKUP_OLIVIA_ID,
-      limitedCharacterIds: [GACHA_PICKUP_OLIVIA_ID],
-      limitedRCharacterIds: [],
-      srCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      rCharacterIds: GACHA_R_IDS,
-      pityCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      disablePity: false,
-      disableTenGuarantee: true,
-      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
-      itemMixed: true
-    },
+  
     {
       id: 'gacha_04',
       category: 'normal',
@@ -8179,7 +8139,7 @@ document.addEventListener('touchend', function (e) {
     }
   ];
 
-  // build1793: オリビアのピックアップ（gacha_05）を再開（GACHA_BANNERS の スマイルPU の次）。
+
 
   var currentGachaId = null; // 選択中のガチャID
   var pityCount = parseInt(localStorage.getItem('pity_count') || '0', 10); // 天井カウント
@@ -21890,7 +21850,7 @@ window.returnToTitleScreen = function(){
 <script src="js/title_system.js?v=2252-noble-guard"></script>
 <script src="js/item_tickets.js?v=1963-phase-run-guard"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2239-close-on-leave"></script>
+<script src="js/item_management.js?v=2290"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
 <script src="js/xmas_event.js?v=2273"></script>
 
