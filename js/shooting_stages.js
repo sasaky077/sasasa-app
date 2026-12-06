@@ -2550,6 +2550,16 @@
         groupMinCount: 3, groupHitIntervalMs: 480, groupDamageHpRate: 0.10 },
       battle: { totalEnemies: 24, maxActive: 10, spawnIntervalMs: 1350 },
       text: '背後から迫る群れを24体撃破' }),
+    // build2301: クリスマスイベント「ドリーム・ナイト」（RPG 第91章）の聖夜の幻影。
+    //   6＝街をうろつく幻影（ランダムエンカウント・強め。勝つと聖夜の鈴を落とす）／7＝最初に出会う幻影（チュートリアル・弱め）
+    6: Object.freeze({ name: '聖夜の幻影', element: 'light',
+      enemyIds: [SHOOTING_ENEMY_ID.CH07_WILL_O_WISP, SHOOTING_ENEMY_ID.MINI_05, SHOOTING_ENEMY_ID.ZAKO_LIGHT_LASER],
+      battle: { totalEnemies: 5, maxActive: 3, spawnIntervalMs: 1100, enemyHp: 3200, enemyBulletDamage: 160, enemyBulletSpeed: 250, enemyFireRate: 1000, barrageLevel: 4 },
+      text: '聖夜の幻影を5体撃破' }),
+    7: Object.freeze({ name: 'ゆらめく幻影', element: 'light',
+      enemyIds: [SHOOTING_ENEMY_ID.CH07_WILL_O_WISP],
+      battle: { totalEnemies: 3, maxActive: 2, spawnIntervalMs: 1300, enemyHp: 1300, enemyBulletDamage: 100, enemyBulletSpeed: 200, enemyFireRate: 1350, barrageLevel: 2 },
+      text: 'ゆらめく幻影を3体撃破' }),
   });
   const rpgEncounterStageCache = new Map();
   function rpgEncounterStageId(no) { return 'shooting_rpg_ch10_' + String(no).padStart(2, '0'); }

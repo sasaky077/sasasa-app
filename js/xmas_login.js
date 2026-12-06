@@ -1,0 +1,188 @@
+// =========================================================
+// ZERAPHIA build2301 — 🎄 聖夜のログインボーナス（12/7〜12/25・毎日 結晶×3）
+// ---------------------------------------------------------
+// ・ボーナス画面（#screen-bonus）の通常ログインボーナスの下にカードを1枚足す。
+//   未受取なら、通常ボーナスと同じく画面を開いたら自動で受け取る。
+// ・受け取りはサーバー（Supabase RPC）：
+//     get_xmas_login_status()  → { ok, claimed_dates:['2026-12-07',…] }
+//     claim_xmas_login()       → { ok, already, date, gem, claimed_dates }
+//   日付（JST）・期間・1日1回の判定はサーバーで行う。仕様は xmas_event_server_spec.md
+//   RPCが未作成の間はカードを出さない（受け取れない物を見せない）。
+// ・login_bonus.js から window.XmasLogin.render(list) / hasUnclaimed() を呼ぶ。
+// =========================================================
+(function(){
+  'use strict';
+
+  const PERIOD = Object.freeze({ start:'2026-12-07', end:'2026-12-25' });
+  const GEM_PER_DAY = 3;
+  const CARD_ID = 'xmas-login-card';
+
+  function sb(){ return window.zsSupabase || null; }
+  function toast(m){ if(typeof window.showToast === 'function') window.showToast(m); }
+  function parse(d){ if(typeof d === 'string'){ try{ return JSON.parse(d); }catch(_){ return null; } } return Array.isArray(d) ? (d[0] || null) : d; }
+  function isMissingRpc(err){
+    const code = String(err && err.code || ''), msg = String(err && (err.message || err) || '');
+    return code === 'PGRST202' || code === '42883' || /Could not find the function|does not exist/i.test(msg);
+  }
+  function jstToday(){
+    try{
+      const p = {}; new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit' })
+        .formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+      return p.year + '-' + p.month + '-' + p.day;
+    }catch(_){ return new Date(Date.now() + 9*3600000).toISOString().slice(0,10); }
+  }
+  function dates(){
+    const out = [], s = new Date(PERIOD.start + 'T00:00:00Z'), e = new Date(PERIOD.end + 'T00:00:00Z');
+    for(let d = s; d <= e; d = new Date(d.getTime() + 86400000)) out.push(d.toISOString().slice(0,10));
+    return out;
+  }
+  function inPeriod(day){ day = day || jstToday(); return day >= PERIOD.start && day <= PERIOD.end; }
+
+  const state = { loaded:false, available:false, claimed:new Set(), loading:null, claiming:false, justClaimed:'' };
+
+  async function fetchStatus(force){
+    if(state.loading && !force) return state.loading;
+    state.loading = (async () => {
+      const client = sb();
+      if(!client || typeof client.rpc !== 'function'){ state.available = false; return state; }
+      try{
+        const res = await client.rpc('get_xmas_login_status');
+        if(res && res.error) throw res.error;
+        const d = parse(res && res.data) || {};
+        state.claimed = new Set((d.claimed_dates || []).map(v => String(v).slice(0,10)));
+        state.available = d.ok !== false;
+      }catch(err){
+        if(!isMissingRpc(err)) console.warn('[xmas login] status failed', err && (err.message || err));
+        state.available = false;
+      }
+      state.loaded = true;
+      return state;
+    })();
+    try{ return await state.loading; } finally { state.loading = null; }
+  }
+
+  async function hasUnclaimed(){
+    if(!inPeriod()) return false;
+    await fetchStatus();
+    return state.available && !state.claimed.has(jstToday());
+  }
+
+  async function claim(){
+    if(state.claiming || !inPeriod()) return;
+    const today = jstToday();
+    if(state.claimed.has(today)) return;
+    const client = sb(); if(!client) return;
+    state.claiming = true;
+    try{
+      const res = await client.rpc('claim_xmas_login');
+      if(res && res.error) throw res.error;
+      const d = parse(res && res.data) || {};
+      if(d.ok === false){ toast(d.message || '聖夜のログインボーナスを受け取れませんでした'); return; }
+      if(Array.isArray(d.claimed_dates)) state.claimed = new Set(d.claimed_dates.map(v => String(v).slice(0,10)));
+      state.claimed.add(String(d.date || today).slice(0,10));
+      if(!d.already){
+        state.justClaimed = today;
+        if(window.userProfile && Number.isFinite(Number(d.gem))) window.userProfile.gem = Math.max(0, Number(d.gem));
+        try{ if(typeof window.updateMainUI === 'function') window.updateMainUI(); }catch(_){}
+        try{ if(typeof window.updateSummonGemUI === 'function') window.updateSummonGemUI(); }catch(_){}
+        toast('🎄 聖夜のログインボーナス：結晶 ×' + GEM_PER_DAY);
+      }
+    }catch(err){
+      console.warn('[xmas login] claim failed', err && (err.message || err));
+      toast('聖夜のログインボーナスの受け取りに失敗しました');
+    }finally{
+      state.claiming = false;
+      paint();
+      try{ if(typeof window.refreshBonusHomeNotice === 'function') window.refreshBonusHomeNotice(); }catch(_){}
+    }
+  }
+
+  function ensureStyle(){
+    if(document.getElementById('xmas-login-style-v2301')) return;
+    const st = document.createElement('style'); st.id = 'xmas-login-style-v2301';
+    st.textContent = `
+#${CARD_ID}{position:relative;overflow:hidden;border:1px solid rgba(214,180,104,.55)!important;padding:16px 14px 14px;
+  background:radial-gradient(circle at 85% -10%,rgba(255,236,170,.22),transparent 40%),linear-gradient(160deg,#1f3b2e 0%,#16281f 60%,#3a1418 140%)!important;
+  box-shadow:0 12px 28px rgba(30,40,30,.25),inset 0 1px 0 rgba(255,255,255,.08)!important;color:#f6efdf}
+#${CARD_ID}::before{content:"";position:absolute;inset:6px;border:1px solid rgba(232,204,140,.18);pointer-events:none}
+#${CARD_ID}::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(1.4px 1.4px at 12% 18%,#fff 60%,transparent 61%),radial-gradient(1.2px 1.2px at 38% 8%,#fff 60%,transparent 61%),radial-gradient(1.6px 1.6px at 66% 22%,#fff 60%,transparent 61%),radial-gradient(1.1px 1.1px at 88% 12%,#fff 60%,transparent 61%),radial-gradient(1.3px 1.3px at 24% 42%,#fff 60%,transparent 61%),radial-gradient(1.2px 1.2px at 78% 46%,#fff 60%,transparent 61%)}
+#${CARD_ID} .xl-head{position:relative;z-index:1;margin-bottom:11px}
+#${CARD_ID} .xl-head small{display:block;font-family:"Cinzel",serif;font-size:8px;letter-spacing:.2em;color:#e3c37a}
+#${CARD_ID} .xl-head h3{margin:2px 0 0;font-size:17px;letter-spacing:.08em;font-weight:600;color:#fff8e6}
+#${CARD_ID} .xl-head p{margin:4px 0 0;font-size:10px;color:#cfdccf;letter-spacing:.04em}
+#${CARD_ID} .xl-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#${CARD_ID} .xl-day{position:relative;min-height:50px;border:1px solid rgba(226,196,128,.22);background:rgba(255,255,255,.05);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 0}
+#${CARD_ID} .xl-day em{font-style:normal;font-family:"Cinzel",serif;font-size:9px;color:#e8d3a0;letter-spacing:.02em}
+#${CARD_ID} .xl-day img{width:20px;height:20px;object-fit:contain}
+#${CARD_ID} .xl-day b{font-family:"Cinzel",serif;font-size:10px;line-height:1;color:#ffe7a6;font-weight:600}
+#${CARD_ID} .xl-day.is-last{background:linear-gradient(160deg,rgba(190,40,52,.35),rgba(120,20,30,.25));border-color:rgba(255,206,120,.55)}
+#${CARD_ID} .xl-day.is-today{border-color:#ffd77a;background:rgba(255,215,122,.16);box-shadow:0 0 0 1px rgba(255,215,122,.4),inset 0 0 12px rgba(255,215,122,.18)}
+#${CARD_ID} .xl-day.is-claimed{opacity:.5}
+#${CARD_ID} .xl-day.is-claimed::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;color:#ffe08a;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#${CARD_ID} .xl-day.is-missed{opacity:.28}
+#${CARD_ID} .xl-day.is-just{animation:xlPop .7s ease-out}
+@keyframes xlPop{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
+#${CARD_ID} .xl-foot{position:relative;z-index:1;margin-top:9px;font-size:9.5px;line-height:1.6;color:#c9d6c8}
+#${CARD_ID} .xl-retry{margin-top:8px;width:100%;min-height:34px;border:1px solid rgba(255,215,122,.6);background:rgba(255,215,122,.12);color:#ffe7a6;font-size:12px}
+`;
+    document.head.appendChild(st);
+  }
+
+  function cardHtml(){
+    const today = jstToday(), list = dates();
+    let cells = '';
+    list.forEach((d, i) => {
+      const cls = ['xl-day'];
+      const claimed = state.claimed.has(d);
+      if(claimed) cls.push('is-claimed');
+      else if(d < today) cls.push('is-missed');
+      if(d === today) cls.push('is-today');
+      if(i === list.length - 1) cls.push('is-last');
+      if(state.justClaimed === d) cls.push('is-just');
+      const md = Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
+      cells += `<div class="${cls.join(' ')}"><em>${md}</em><img src="images/icon_gem.webp" alt="結晶"><b>×${GEM_PER_DAY}</b></div>`;
+    });
+    const unclaimed = inPeriod() && !state.claimed.has(today);
+    return `<div class="xl-head"><small>HOLY NIGHT BONUS</small><h3>🎄 聖夜のログインボーナス</h3>
+      <p>12/7〜12/25 の毎日、結晶 ×${GEM_PER_DAY}</p></div>
+      <div class="xl-grid">${cells}</div>
+      <div class="xl-foot">毎日 0:00（JST）に更新されます。受け取れなかった日の分は、あとからは受け取れません。</div>
+      ${unclaimed && !state.claiming ? '<button type="button" class="xl-retry" data-xl-claim>受け取る</button>' : ''}`;
+  }
+
+  function paint(){
+    const card = document.getElementById(CARD_ID); if(!card) return;
+    card.innerHTML = cardHtml();
+    const b = card.querySelector('[data-xl-claim]'); if(b) b.onclick = () => claim();
+    state.justClaimed = '';
+  }
+
+  let autoTimer = 0;
+  // login_bonus.js の renderBonusPage から呼ばれる（リストを描き直すたびに呼ばれる）
+  async function render(list){
+    if(!list || !inPeriod()) return;
+    await fetchStatus();
+    if(!state.available || !document.body.contains(list)) return;
+    ensureStyle();
+    let card = document.getElementById(CARD_ID);
+    if(!card || card.parentNode !== list){
+      if(card) card.remove();
+      card = document.createElement('section');
+      card.id = CARD_ID; card.className = 'bonus-page-card xmas-login-card';
+      list.appendChild(card);
+    }
+    paint();
+    clearTimeout(autoTimer);
+    if(!state.claimed.has(jstToday())){
+      // 通常ボーナスの自動受け取り（650ms）のあとに受け取る
+      autoTimer = setTimeout(() => {
+        const screen = document.getElementById('screen-bonus');
+        if(screen && screen.classList.contains('active')) claim();
+      }, 1400);
+    }
+  }
+
+  window.XmasLogin = Object.freeze({ PERIOD, GEM_PER_DAY, render, hasUnclaimed, claim, fetchStatus, inPeriod });
+})();

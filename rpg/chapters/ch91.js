@@ -25,6 +25,49 @@ function pickup(id, type, tx, ty, when, doList) {
 }
 
 // ---------------------------------------------------------------------
+//  build2301 序章（12/7〜12/15。物語の1日目より前）：街に聖夜が訪れる → 足もとの鈴 → 幻影との最初の戦い
+//    → 鈴の袋 → 屋台通りの「鈴の交換所」。以後、街を歩くと聖夜の幻影とエンカウントし、勝つと聖夜の鈴（1個）か袋（3個）を落とす。
+//  聖夜の鈴（交換用）＝報酬 xmas_bell。物語の「金色の鈴」（持ち物 bell）とは別物。
+// ---------------------------------------------------------------------
+const BELL_PANEL = { title: '聖夜の鈴を拾った', kicker: 'HOLY NIGHT BELL' };
+pickup('b0_first', 'xmas_bell_drop', 30, 51, { done: 'd1_open' }, [
+  { if: { notFlag: 'b0_got' }, then: [
+    { talk: [
+      S('エリ', '……小さな、金色の鈴。'),
+      S('アウラ', 'かわいい！　振ると、チリンって鳴るよ！'),
+    ] },
+    { gift: 'b0_first', ...BELL_PANEL },
+    { flag: 'b0_got' },
+  ] },
+  { talk: [ N('そのとき、雪の向こうで——何かが、ゆらめいた。') ] },
+  { emote: 'player', mark: '!', ms: 900 },
+  { talk: [
+    S('アウラ', 'エリ、うしろ！　なにあれ……影？'),
+    S('エリ', '……こっちに来る。アウラ、下がって！'),
+  ] },
+  { battle: 'shooting_rpg_ch10_07', name: 'ゆらめく幻影' },
+  { talk: [
+    N('影がほどけて、雪の中に消えた。\nあとには、小さな袋がひとつ。'),
+    S('エリ', '……袋の中、さっきと同じ鈴が入ってる。'),
+  ] },
+  { gift: 'b0_bag', title: '鈴の袋を拾った', kicker: 'HOLY NIGHT BELL' },
+  { talk: [
+    S('アウラ', 'あの影、鈴を持ってたんだ……！　この街、ほかにもいるのかな？'),
+    S('エリ', '……鈴、集めたら何かあるのかな。'),
+    S('アウラ', 'そういえば屋台通りに、鈴と交換してくれるお店があるって聞いたよ！　行ってみよ！'),
+  ] },
+  { flag: 'd0_phantom' },
+]);
+// 街のあちこちに落ちている聖夜の鈴（その日から拾える。1か所1回）
+[
+  ['b0_h1', 18, 30, { flag: 'd0_phantom' }], ['b0_h2', 46, 40, { flag: 'd0_phantom' }],
+  ['b0_h3', 36, 56, { flag: 'd0_phantom' }], ['b0_h4', 10, 52, { flag: 'd0_phantom' }],
+  ['b1_h1', 22, 22, { day: 1, flag: 'd0_phantom' }], ['b1_h2', 50, 30, { day: 1, flag: 'd0_phantom' }],
+  ['b2_h1', 33, 33, { day: 2, flag: 'd0_phantom' }], ['b2_h2', 14, 40, { day: 2, flag: 'd0_phantom' }],
+  ['b3_h1', 40, 50, { day: 3, flag: 'd0_phantom' }], ['b3_h2', 26, 24, { day: 3, flag: 'd0_phantom' }],
+].forEach(([id, x, y, when]) => pickup(id, 'xmas_bell_drop', x, y, when, [ { gift: id, ...BELL_PANEL } ]));
+
+// ---------------------------------------------------------------------
 //  1日目（12/16）：街に突然、聖夜が訪れる → 噴水の手紙 → 雪だるまの数をツリーに答える
 //                  → サンタを見かける → 赤い帽子を拾う → 時計塔の鐘
 //  贈り物：d1_stall（屋台通りの箱）／d1_tree（ツリー）／d1_hat（帽子の中）
@@ -67,11 +110,16 @@ window.ZERAPHIA_CHAPTER = {
   },
   // build2294: 管理者の確認用。?day=N&preset=N で、N日目の最初から始める（前の日までを終えた状態にする）
   debugPresets: {
-    2: { flags: ['d1_tree_solved', 'd1_glimpse', 'd1_clear'], done: ['d1_open', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall'], items: { hat: 1 }, quest: 'q_wait2' },
-    3: { flags: ['d1_tree_solved', 'd1_glimpse', 'd1_clear', 'd2_hunt', 'd2_jig', 'd2_mimosa', 'd2_arno', 'd2_place', 'd2_clear'],
-         done: ['d1_open', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall', 'd2_open', 'd2_letter', 'd2_think', 'd2_bell'], items: { hat: 1, bell: 1 }, quest: 'q_wait3' },
+    1: { flags: ['b0_got', 'd0_phantom', 'd0_shop'], done: ['d1_open', 'b0_first'], quest: 'q_wait1' },
+    2: { flags: ['b0_got', 'd0_phantom', 'd0_shop', 'd1_tree_solved', 'd1_glimpse', 'd1_clear'], done: ['d1_open', 'b0_first', 'd1_cue', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall'], items: { hat: 1 }, quest: 'q_wait2' },
+    3: { flags: ['b0_got', 'd0_phantom', 'd0_shop', 'd1_tree_solved', 'd1_glimpse', 'd1_clear', 'd2_hunt', 'd2_jig', 'd2_mimosa', 'd2_arno', 'd2_place', 'd2_clear'],
+         done: ['d1_open', 'b0_first', 'd1_cue', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall', 'd2_open', 'd2_letter', 'd2_think', 'd2_bell'], items: { hat: 1, bell: 1 }, quest: 'q_wait3' },
   },
   quests: [
+    // 序章（12/7〜）
+    { id: 'q_d0_bell', type: 'event', event: 'b0_first', text: '足もとで光った物を拾う', at: [30, 51] },
+    { id: 'q_d0_shop', type: 'flag',  flag: 'd0_shop',     text: '屋台通りの、鈴と交換できる屋台をのぞく', at: [8, 35] },
+    { id: 'q_wait1',   type: 'cond',  when: { day: 1 },     text: '聖夜の鈴を集めよう（物語は 12/16 0:00 から）' },
     // 1日目
     { id: 'q_letter', type: 'event', event: 'd1_letter', text: '噴水のそばを調べる' },
     { id: 'q_tree',   type: 'event', event: 'd1_tree',   text: '雪だるまを数えて、広場のツリーに答える' },
@@ -99,6 +147,13 @@ window.ZERAPHIA_CHAPTER = {
       theme: { floor: 'images/floor_snow.webp', horizon: 'images/horizon_snow.webp' },
       castle: { x: 1400, w: 1300, img: 'images/far_cathedral.webp' },
       start: [1425, 2675],
+      // build2301：聖夜の幻影（序章の最初の戦いのあとから）。勝つと聖夜の鈴（1個）か鈴の袋（3個）を落とす
+      encounter: { when: { flag: 'd0_phantom' }, rate: 0.05, minSteps: 14, safe: 3,
+        table: [ { stage: 'shooting_rpg_ch10_06', name: '聖夜の幻影', weight: 1 } ],
+        onWin: [ { drop: [
+          { type: 'xmas_bell_drop', weight: 7, popup: '幻影が、何かを落とした', do: [ { call: 'phantom_drop', arg: 'bell' } ] },
+          { type: 'xmas_bag_drop',  weight: 3, popup: '幻影が、袋を落とした！', do: [ { call: 'phantom_drop', arg: 'bag' } ] },
+        ] } ] },
       npcs: [
         // アウラ：エリと一緒に聖夜の街を回る。話しかけると今の目的のヒント
         { id: 'aura', name: 'アウラ', x: 1275, y: 2625, sprite: 'images/chara_03_down_idle.webp', dir: 'right',
@@ -121,6 +176,13 @@ window.ZERAPHIA_CHAPTER = {
             { when: { questIs: 'q_find3', notFlag: 'd2_arno' }, talk: [ S('アウラ', '時計塔の前、さっき人影が見えたかも！') ] },
             { when: { questIs: 'q_think' }, talk: [ S('アウラ', '3人の話、まとめてみよ！　ツリーの手紙のとこで考えよっか。') ] },
             { when: { questIs: 'q_bell' }, talk: [ S('アウラ', '屋台通りだね！　綿あめの屋台、どこだっけ？') ] },
+            // 序章
+            { when: { questIs: 'q_d0_bell' }, talk: [ S('アウラ', 'ねえ、噴水の右のほう、なんかキラッて光らなかった？') ] },
+            { when: { questIs: 'q_d0_shop' }, talk: [ S('アウラ', '屋台通りの下のほうの屋台だって！　鈴と交換してくれるの！') ] },
+            { when: { questIs: 'q_wait1' }, talk: [
+              S('アウラ', '街を歩いてると、またあの影が出てくるかも。気をつけてね、エリ！'),
+              S('アウラ', '倒すと鈴を落とすみたい！　ためて、屋台で交換しよ！'),
+            ] },
             // 1日目
             { when: { questIs: 'q_letter' }, talk: [ S('アウラ', 'さっきの鈴の音、噴水の方からだったよね？　行ってみよ！') ] },
             { when: { questIs: 'q_tree' }, talk: [
@@ -186,7 +248,8 @@ window.ZERAPHIA_CHAPTER = {
       ],
       events: [
         // 1日目：オープニング（入った時に自動）
-        { id: 'd1_open', trigger: 'auto', when: { day: 1 }, do: [
+        // build2301: 聖夜が訪れる場面は序章（12/7〜）の最初に。日にちに関係なく、初めて街に来た時
+        { id: 'd1_open', trigger: 'auto', do: [
           { fade: 'out', ms: 10 },
           { talk: [
             N('その夜、ゼラフィアに雪が降った。'),
@@ -201,12 +264,31 @@ window.ZERAPHIA_CHAPTER = {
             S('アウラ', 'エリー！　見て見て、街じゅうキラキラしてる！'),
             S('エリ', 'アウラ……。これ、何が起きてるの？'),
             S('アウラ', 'わかんない！　でもね、屋台のおじさんが「今夜は聖夜だ」って言ってたよ。お祭りなんだって！'),
+            S('アウラ', '……ねえ、あそこ。雪の上で、なんかキラッて光ってない？'),
+          ] },
+        ] },
+        // build2301 序章：屋台通りの「鈴の交換所」（下の屋台）。店主は背を向けたまま（伏線）
+        { id: 'd0_shop', trigger: 'action', at: [5, 35], size: [7, 1], when: { flag: 'd0_phantom' }, do: [
+          { if: { notFlag: 'd0_shop' }, then: [
+            { talk: [
+              N('屋台の棚に、鈴と引き換えの品が並んでいる。'),
+              N('店主らしき人影は、背を向けたまま——\n「鈴なら、引き取るよ」とだけ言った。'),
+              S('アウラ', 'わ、いろいろある！　鈴をためて、ここで交換しよ！'),
+            ] },
+            { flag: 'd0_shop' },
+          ] },
+          { call: 'shop' },
+        ] },
+        // build2301：1日目（12/16）のはじまり。序章を終えていれば、鈴の音が聞こえる
+        { id: 'd1_cue', trigger: 'auto', when: { day: 1, flag: 'd0_shop' }, do: [
+          { emote: 'aura', mark: '!', ms: 900 },
+          { talk: [
             N('遠くで、鈴の音がした。\nシャン……シャン……'),
             S('アウラ', '今の音……噴水の方からじゃない？'),
           ] },
         ] },
         // 1日目：噴水のそばの手紙（謎の出題）
-        { id: 'd1_letter', trigger: 'action', once: true, at: [25, 49], size: [6, 1], when: { day: 1 }, do: [
+        { id: 'd1_letter', trigger: 'action', once: true, at: [25, 49], size: [6, 1], when: { day: 1, done: 'd1_cue' }, do: [
           { popup: '噴水のふちに、手紙がはさまっている' },
           { talk: [
             N('「メリークリスマス。聖夜の街へようこそ、お客さま。」'),

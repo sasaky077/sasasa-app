@@ -785,6 +785,28 @@ window.ZERAPHIA_OBJECT_TYPES = {
    11.6
   ]
  },
+ "xmas_bell_drop": {
+  "label": "聖夜の鈴（落とし物）",
+  "img": "images/obj_xmas_bell_drop.webp?v=2302",
+  "ox": -25.0,
+  "oy": -44,
+  "w": 50,
+  "h": 50,
+  "blocks": [],
+  "parts": [],
+  "shadow": [0, 2, 11.0, 4.0]
+ },
+ "xmas_bag_drop": {
+  "label": "鈴の袋（落とし物）",
+  "img": "images/obj_xmas_bag_drop.webp?v=2302",
+  "ox": -28.0,
+  "oy": -50,
+  "w": 56,
+  "h": 56,
+  "blocks": [],
+  "parts": [],
+  "shadow": [0, 2, 12.3, 4.5]
+ },
  "xmas_lamp_plain": {
   "label": "雪の街灯（リボンなし）",
   "img": "images/obj_xmas_lamp_plain.webp",

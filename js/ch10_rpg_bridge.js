@@ -3,7 +3,7 @@
  // RPG(iframe: rpg/index.html?ch=N) を開閉し、RPG内の会話を本編ノベルエンジン(window.StoryNovel)で、
  // ランダムエンカウントを本編のシューティング戦闘(openShootingEvent)で再生する。
  // RPGの中身（rpg/ 以下）を更新したら RPG_BUILD を上げる（iframe内の全ファイルのキャッシュ対策）
- const RPG_BUILD='2300';
+ const RPG_BUILD='2302';
  // RPG形式で遊ぶ章。章を作り直したらここに番号を足すだけで、STORYの章ボタンがRPGを開く
  const RPG_CHAPTERS=[1, 2, 10];
  let currentCh=10;
@@ -245,6 +245,13 @@
    const h=(window.ZERAPHIA_RPG_GIFT_HANDLERS||{})[Number(ch)];
    if(typeof h!=='function') return Promise.resolve({ok:false,message:'この章の贈り物はまだ受け取れません。'});
    return Promise.resolve().then(()=>h(giftId));
+ };
+ // build2301: RPGの { call:'名前', arg } から本編の機能を呼ぶ（クリスマスの交換所・幻影の落とし物など）
+ //   章ごとの処理は window.ZERAPHIA_RPG_CALL_HANDLERS[章](名前, arg) → { ok, popup, message }
+ window.callZeraphiaRpg=function(ch,name,arg){
+   const h=(window.ZERAPHIA_RPG_CALL_HANDLERS||{})[Number(ch)];
+   if(typeof h!=='function') return Promise.resolve({ok:false,message:'この章では使えません。'});
+   return Promise.resolve().then(()=>h(String(name||''),arg));
  };
  window.openZeraphiaStoryRPG=open;
  window.closeZeraphiaRPG=close;

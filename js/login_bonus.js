@@ -272,8 +272,11 @@
     if(!state) return false;
     var today = getJstDateString();
     var claimed = isClaimedToday(state);
-    updateBonusHomeNotice(!claimed);
-    if(claimed) return false;
+    // build2301: 🎄聖夜のログインボーナス（js/xmas_login.js）が未受取でも、ボーナス画面を開く
+    var xmasPending = false;
+    try{ xmasPending = !!(window.XmasLogin && await window.XmasLogin.hasUnclaimed()); }catch(_){}
+    updateBonusHomeNotice(!claimed || xmasPending);
+    if(claimed && !xmasPending) return false;
     await openBonusScreen();
     return true;
   }
@@ -400,6 +403,13 @@
       list.innerHTML = html;
       justClaimedDay = 0;
       updateBonusHomeNotice(!claimedToday);
+      // build2301: 🎄聖夜のログインボーナスのカードを下に足す
+      try{
+        if(window.XmasLogin){
+          window.XmasLogin.render(list);
+          window.XmasLogin.hasUnclaimed().then(function(x){ if(x) updateBonusHomeNotice(true); }).catch(function(){});
+        }
+      }catch(_){}
       // build1620: 未受取なら、本日分（NEXT）を一瞬見せてから自動で受け取る
       clearTimeout(autoClaimTimer);
       if(!claimedToday && !autoClaimFailed){
@@ -432,7 +442,9 @@
       if(window._profileLoadState !== 'ready') return;
       var state = await fetchState();
       if(!state) return;
-      updateBonusHomeNotice(!isClaimedToday(state));
+      var xmasPending = false;
+      try{ xmasPending = !!(window.XmasLogin && await window.XmasLogin.hasUnclaimed()); }catch(_){}
+      updateBonusHomeNotice(!isClaimedToday(state) || xmasPending);
     } catch (_) {}
   }
 

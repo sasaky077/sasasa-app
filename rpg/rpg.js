@@ -7,6 +7,7 @@
 const T=50, VIEW_W=950, VIEW_H=1655;            // 1マス / 画面に収める基準サイズ(モック)
 const CH=window.ZERAPHIA_CHAPTER||{};   // 章データ（chapters/chNN.js）
 const TYPES=window.ZERAPHIA_OBJECT_TYPES, MAPS=CH.maps||{};
+const drops=[]; // build2301: 落とし物（下の dropSpot / checkDrops / drawDrop）
 const QUESTS=CH.quests||[];   // ミッション
 const CH_NO=Number(CH.chapter)||0, CH_TITLE=CH.title||'';
 const HDR_TITLE=CH.headerTitle||CH_TITLE;   // build2273: ヘッダーに出す短い名前（長い副題つきのイベント名用）
@@ -195,7 +196,7 @@ function fitPlace(){
 }
 window.addEventListener('resize',()=>{ try{ fitPlace(); }catch(_){} });
 function loadMap(name,arriveFrom){
-  mapName=name; M=mapData(name); npcRT.clear(); applyTheme(); buildGrid();
+  mapName=name; M=mapData(name); npcRT.clear(); drops.length=0; applyTheme(); buildGrid();
   let p;
   if(arriveFrom){ const g=gates.find(g=>g.target===arriveFrom)||gates[0]; p=g?nearestWalkable(g.tx,g.ty+2):null; }
   if(!p) p=nearestWalkable(tileIndex(M.start[0]),tileIndex(M.start[1]));
@@ -448,6 +449,24 @@ function tryAutoEvents(){
 /* ---------- アクションを順に実行 ---------- */
 const ABORT={abort:true};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ---------- build2301: 落とし物（{ drop:[…] } でその場に置く。踏むと拾って do を実行。マップを出ると消える） ---------- */
+function dropSpot(){
+  const d=DIRV[player.dir]||[0,1], tx=player.tx, ty=player.ty, cand=[[tx+d[0],ty+d[1]]];
+  for(const k of ['down','right','left','up']){ const v=DIRV[k]; cand.push([tx+v[0],ty+v[1]]); }
+  for(const [x,y] of cand){ if(walkableTile(x,y)&&cell(x,y)!=='G'&&!drops.some(o=>o.tx===x&&o.ty===y)) return {x,y}; }
+  return null;
+}
+function checkDrops(){ // 1歩進むごとに呼ぶ。拾ったら true
+  const i=drops.findIndex(o=>o.tx===player.tx&&o.ty===player.ty); if(i<0) return false;
+  const o=drops.splice(i,1)[0]; runScript(o.do||[],{key:'drop'}); return true;
+}
+function drawDrop(o,now){
+  const g=geom(o.type); const parts=g&&partCanvases(o.type); if(!parts) return;
+  const x=o.tx*T+T/2, y=o.ty*T+40, age=(now-o.born)/1000, bob=Math.sin(age*3)*3, pop=Math.min(1,age/.25);
+  drawShadow(x,y+2,14,5,.18);
+  ctx.save(); ctx.globalAlpha=.35+.25*Math.sin(age*4); ctx.fillStyle='#ffe79a'; ctx.beginPath(); ctx.ellipse(x,y-g.h*.45+bob,g.w*.62,g.h*.5,0,0,7); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(x,y+bob); ctx.scale(pop,pop); for(const p of parts) ctx.drawImage(p.c,g.ox,g.oy,g.w,g.h); ctx.restore();
+}
 async function runScript(list,ctx={}){
   cutscene++; route=null; joystick.x=joystick.y=0; setKnob(0,0); keys.clear(); updateAnimation(0,0,0);
   let ok=true;
@@ -518,6 +537,23 @@ async function doAction(a,ctx){
     if(cur.length>=ans.length){ delete save.flags[key]; for(const b of (a.ok||[])) await doAction(b,ctx); return; }
     save.flags[key]=cur; for(const b of (a.step||[])) await doAction(b,ctx); return; }
   if(a.gift){ await claimGift(a); return; }
+  // build2301: 落とし物を置く。drop:[{type, weight, do}]（重みで1つ選ぶ）
+  if(a.drop){
+    const tbl=(Array.isArray(a.drop)?a.drop:[a.drop]).filter(Boolean); if(!tbl.length) return;
+    const tot=tbl.reduce((n,t)=>n+(t.weight||1),0); let r=Math.random()*tot, pick=tbl[0];
+    for(const t of tbl){ r-=(t.weight||1); if(r<0){ pick=t; break; } }
+    const spot=dropSpot();
+    if(!spot){ for(const b of (pick.do||[])) await doAction(b,ctx); return; } // 置ける場所が無い時はその場で拾う
+    drops.push({type:pick.type,tx:spot.x,ty:spot.y,do:pick.do||[],born:performance.now()});
+    if(pick.popup) pop(pick.popup,pick.ms||1800); return; }
+  // build2301: 本編の機能を呼ぶ（交換所・落とし物の受け取りなど）。本編の window.callZeraphiaRpg(章, 名前, arg) → { ok, popup, message }
+  if(a.call){
+    const fn=parentFn('callZeraphiaRpg'); let r;
+    if(fn){ try{ r=await fn(CH_NO,a.call,a.arg); }catch(e){ r={ok:false,message:String(e&&e.message||e)}; } }
+    else r={ok:true,popup:'（単体起動のため「'+a.call+'」は省略しました）'};
+    if(r&&r.popup) pop(r.popup,r.ms||2200);
+    if(!r||!r.ok){ if(r&&r.message) pop(r.message,2600); if(a.abortOnFail) throw ABORT; return; }
+    for(const b of (a.then||[])) await doAction(b,ctx); return; }
   console.warn('[rpg event] 知らないアクション:',a);
 }
 /* ---------- build2273: 謎解きの入力パネル（選択肢／答えの入力） ---------- */
@@ -914,6 +950,7 @@ function render(){
     const tt=TYPES[o.type], dimAlt=dimNow&&parts.length===1&&tt.dimImage&&ready(tt.dimImage)?scaled(tt.dimImg,tt.dimImage,g.w,g.h,o.flip):null;
     for(const p of parts) items.push({y:o.y+p.base,d:()=>ctx.drawImage(dimAlt||(dimNow?dimCanvas(p.c):p.c),o.x+g.ox,o.y+g.oy,g.w,g.h)}); }
   for(const g of gates) items.push({y:g.obj.y+1,d:()=>drawGateGlow(g)});
+  { const now=performance.now(); for(const o of drops) items.push({y:o.ty*T+40,d:()=>drawDrop(o,now)}); } // build2301
   items.sort((a,b)=>a.y-b.y); for(const it of items) it.d();
   drawNpcNames();
   drawQuestMark();
@@ -988,6 +1025,7 @@ function move(dt){
     player.tx=m.tx; player.ty=m.ty; player.x=m.toX; player.y=m.toY; tileMotion=null;
     const g=gates.find(g=>g.tx===player.tx&&g.ty===player.ty); if(g&&!noclip){ portal(g); return; }
     saveNow();
+    if(checkDrops()) return;
     if(checkStepEvents()) return;
     if(checkEncounter()) return;
     if(route&&!route.path.length){ const cb=route.onArrive; route=null; if(cb) cb(); }
@@ -1001,7 +1039,7 @@ function move(dt){
    ===================================================================== */
 const ENC_T={ alert:.6, flash:.6, wipe:.75, title:1.25, ret:.7, down:2.0 };
 const enc={ phase:null, t:0, steps:0, info:null, shake:0, result:null, from:'#fff' };
-const encEnabled=()=>!!(M&&M.encounter&&M.encounter.table&&M.encounter.table.length)&&!(debug&&!/[?&]enc=1/.test(location.search));
+const encEnabled=()=>!!(M&&M.encounter&&M.encounter.table&&M.encounter.table.length)&&cond(M.encounter.when)&&!(debug&&!/[?&]enc=1/.test(location.search));
 function inSafeZone(){
   const r=(M.encounter&&M.encounter.safe)||0; if(!r) return false;
   const h=here();
@@ -1052,6 +1090,8 @@ function updateEncounter(dt){
     if(scripted&&r.outcome!=='win'&&!r.skipped&&loseMode!=='respawn') msg=r.outcome==='lose'?'態勢を立て直して、もう一度挑もう':'戦いを避けた……';
     if(msg) pop(msg,2400);
     const cb=enc.onDone; enc.onDone=null; if(cb) cb(r);
+    // build2301: ランダムエンカウントに勝ったら、マップの encounter.onWin（落とし物など）を実行
+    if(!scripted&&r.outcome==='win'&&M&&M.encounter&&Array.isArray(M.encounter.onWin)&&M.encounter.onWin.length) runScript(M.encounter.onWin,{key:'encounter_win'});
   } }
 }
 function drawAlertBubble(){ // エリの頭上の「！」（ポケモン風）
