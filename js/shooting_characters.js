@@ -52,7 +52,7 @@
     LEONA_CROSS: 39,
     KUREHA: 41,
     KYOU: 42, SUZU: 43, MELORIA: 44, KIRIMARU: 45, AIRENA: 46,
-    LINLIN: 47, MUUMUU: 48, MEGMEG: 49, CHACHA: 51, RUIRUI: 53, HAO: 54, SMILE: 56, NIGHTSHADE: 57, TOWA: 101, INORI: 111, TOWA_LIGHT: 112, DEINOVA: 113, // ID52 is reserved for Noah (existing saves/RPC)
+    LINLIN: 47, MUUMUU: 48, MEGMEG: 49, CHACHA: 51, RUIRUI: 53, HAO: 54, SMILE: 56, NIGHTSHADE: 57, LEXIA: 58, TOWA: 101, INORI: 111, TOWA_LIGHT: 112, DEINOVA: 113, // ID52 is reserved for Noah (existing saves/RPC)
   });
 
   // ============================================================
@@ -112,7 +112,7 @@
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
-    47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
+    47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
   });
 
   // 現行互換：R はSRに対して基本性能(HP/ATK)を20%落とす。育成/凸の新倍率は別フェーズで統合予定。
@@ -1363,6 +1363,25 @@
     "portraitImage": "images/chara_57.webp",
     "homeImage": "images/chara_57_cut.webp",
     "upImage": "images/chara_57_up.webp",
+    "homeScale": 0.82,
+    "homeOffsetX": 0,
+    "homeOffsetY": -24,
+    "hidden": false
+  },
+  // build2283: SR 火属性・レクシア（ID58）。クリスマスの限定ピックアップ。オリビアと同じ近未来系のシリーズ（名前はヒイラギの学名 Ilex から）。
+  "58": {
+    "id": 58,
+    "name": "レクシア",
+    "element": "fire",
+    "hp": 600,
+    "atk": 290,
+    "image": "images/chara_58_battle_back.webp",
+    "panelImage": "images/chara_58_panel.webp",
+    "cutinImage": "images/chara_58_cutin.webp",
+    "uiScale": { "panel": 1, "battleBack": 1.2, "battleUp": 1 },
+    "portraitImage": "images/chara_58.webp",
+    "homeImage": "images/chara_58_cut.webp",
+    "upImage": "images/chara_58_up.webp",
     "homeScale": 0.82,
     "homeOffsetX": 0,
     "homeOffsetY": -24,
@@ -3060,6 +3079,29 @@
     nightshadeMaxTaps: 12, nightshadeMinTapIntervalMs: 80,
     burstNeed: 32, ultGainPerHit: 0.60,
     coreTop: '38%', shotOffsetY: 42,
+  });
+
+  // build2283: レクシア (ID58) — 火 SR / TWIN CANNON（PARALLEL）／オーバーヒート／フルバースト・ルビーカノン。
+  //  コンボ最強：50Hitごとダメージ+10%・連射+5%、コンボ上限500（他は300）→最大 ダメージ+100%・連射+50%。途切れるまで6秒。
+  //  SHOT：左右に浮かぶ2門の結晶砲から2本ずつ、計4本の結晶弾（shotOffsets）。
+  //  ULT：結晶ビット4基が7秒間追尾弾を撃ち続ける（コンボが途切れない）。最後に2門で砲撃（敵全体へATK×3.0）。
+  SHOOTING_CHARACTERS[CHARACTER_ID.LEXIA] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE,
+    id: CHARACTER_ID.LEXIA, effectKey: 'lexia',
+    label: 'TWIN CANNON / OVERHEAT',
+    description: '左右に浮かぶ2門の結晶砲から、計4本の結晶弾を連射する。固有特性「オーバーヒート」：コンボ上限500。50Hitごとにダメージ+10%・連射速度+5%（最大でダメージ+100%・連射+50%）。コンボが途切れるまで6秒。',
+    shotType: 'parallel', shotCount: 4, shotOffsets: [-58, -46, 46, 58], shotStyle: 'lexia-shard',
+    shotElement: 'fire', fireRate: 150, bulletSpeed: 860, shotPowerRate: 0.035,   // 素のDPSは他のSR並み（約270）。強さはコンボで伸ばす
+    // オーバーヒート（コンボ特性）
+    comboBonusRate: 0.10, comboTimeoutMs: 6000, comboMax: 500,
+    comboFireRateStep: 0.05, comboFireRateMax: 0.50,
+    ultName: 'フルバースト・ルビーカノン',
+    ultDescription: '金の輪をまとった結晶ビットを4基展開し、7秒間、敵へ追尾弾を撃ち続ける（1発ATK×0.10）。ULT中はコンボが途切れない。最後に2門の結晶砲で砲撃し、敵全体へATK×3.0のダメージ。',
+    ultType: 'lexia_full_burst', ultBaseType: 'summon', ultAddons: ['homing', 'damage'],
+    lexiaUltDurationMs: 7000, lexiaUltShotIntervalMs: 250, lexiaUltShotAtkRate: 0.10,
+    lexiaUltHomingSpeed: 700, lexiaUltHomingTurnRate: 9, lexiaUltFinalAtkRate: 3.0,
+    burstNeed: 32, ultGainPerHit: 0.26,   // ULT回収の理論値 約9秒（グレシャ並み）
+    coreTop: '38%', shotOffsetY: 108,   // 弾は結晶砲の砲口から
   });
 
   // build1532: トワ (ID101) — 闇 SR / CHARGE M / 常闇。

@@ -4,7 +4,7 @@
   let pending = false;
   async function start(characterId) {
     const id = Number(characterId);
-    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 || pending) return false; // build1732: 57=ナイトシェード
+    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 || pending) return false; // build1732: 57=ナイトシェード／build2283: 58=レクシア
     pending = true;
     try {
       if (window.__sasaphiaShootingModulesReady) await window.__sasaphiaShootingModulesReady;

@@ -5068,6 +5068,17 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
+    id: 'notice_lexia_release_20261206',
+    date: '2026.12.06',
+    title: '新キャラ実装！',
+    body: 'クリスマス限定キャラ「レクシア」が登場！\n\n左右に浮かぶ2門の結晶砲で、コンボを積み上げるほど強くなる火属性SR。\nコンボ上限500、最大でダメージ+100％・連射+50％の「コンボ最強」キャラです。\n\nULT「フルバースト・ルビーカノン」の間はコンボが途切れません！',
+    link: {
+      label: '今すぐガチャる！',
+      target: 'gacha_lexia'
+    },
+    hidden: false
+  },
+  {
     id: 'notice_party_soiree_launch_20261124',
     date: '2026.11.24',
     title: '期間限定イベント「パラレル・ソワレ」開催！',
@@ -6446,6 +6457,12 @@ window.NOTICE_ITEMS = [
     memory_battle: function () {
       if (typeof window.openMemoryBattle === 'function') window.openMemoryBattle();
     },
+    // build2283: レクシア ピックアップ邂逅（gacha_10）を選んだ状態で邂逅画面を開く
+    gacha_lexia: function () {
+      try { if (typeof currentGachaId !== 'undefined') currentGachaId = 'gacha_10'; } catch (_) {}
+      if (typeof window.showMainTab === 'function') window.showMainTab('summon');
+      else if (typeof showMainTab === 'function') showMainTab('summon');
+    },
     // build1735: ナイトシェード ピックアップ邂逅（gacha_09）を選んだ状態で邂逅画面を開く
     gacha_nightshade: function () {
       try { if (typeof currentGachaId !== 'undefined') currentGachaId = 'gacha_09'; } catch (_) {}
@@ -7304,7 +7321,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2134-suzu-bomb"></script>
+<script src="js/shooting_resonance.js?v=2283-lexia"></script>
 <script src="js/resonance_system.js?v=1877-towa-dawn"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=1559-lb-flow"></script>
@@ -7924,6 +7941,21 @@ document.addEventListener('touchend', function (e) {
     return total + Number(GACHA_PICKUP_NIGHTSHADE_SR_RATE_MAP[key] || 0);
   }, 0);
 
+  // 限定ピックアップ邂逅（レクシア） build2283
+  // レクシア(58) 1.2%、恒常SR5体 各0.96%。ナイトシェード・スマイルと同じ提供割合（SR計6%）。
+  const GACHA_PICKUP_LEXIA_ID = 58;
+  const GACHA_PICKUP_LEXIA_SR_RATE_MAP = {
+    58: GACHA_PICKUP_INDIVIDUAL_RATE, // レクシア 1.2%
+    2:  (GACHA_SR_RATE - GACHA_PICKUP_INDIVIDUAL_RATE) / 5,
+    31: (GACHA_SR_RATE - GACHA_PICKUP_INDIVIDUAL_RATE) / 5,
+    11: (GACHA_SR_RATE - GACHA_PICKUP_INDIVIDUAL_RATE) / 5,
+    7:  (GACHA_SR_RATE - GACHA_PICKUP_INDIVIDUAL_RATE) / 5,
+    54: (GACHA_SR_RATE - GACHA_PICKUP_INDIVIDUAL_RATE) / 5
+  };
+  const GACHA_PICKUP_LEXIA_SR_TOTAL_RATE = Object.keys(GACHA_PICKUP_LEXIA_SR_RATE_MAP).reduce(function(total, key){
+    return total + Number(GACHA_PICKUP_LEXIA_SR_RATE_MAP[key] || 0);
+  }, 0);
+
   // 進化素材枠。6種を均等抽選。
   const GACHA_EVOLUTION_MATERIAL_IDS = [
     'kyoumei_stone',
@@ -7990,6 +8022,32 @@ document.addEventListener('touchend', function (e) {
       srCharacterIds: GACHA_PERMANENT_SR_IDS,
       rCharacterIds: GACHA_R_IDS,
       pityCharacterIds: GACHA_PERMANENT_SR_IDS,
+      disablePity: false,
+      disableTenGuarantee: true,
+      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
+      itemMixed: true
+    },
+    // build2283: レクシアPU（クリスマス限定）。一番上に表示
+    {
+      id: 'gacha_10',
+      category: 'normal',
+      poolType: 'pickup',
+      title: '限定邂逅',
+      detailTitle: 'LEXIA PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。レクシア1.2%・恒常SR各0.96%。',
+      thumbTitle: 'レクシアPU',
+      img: 'images/gacha_banner_07.webp',
+      cost: 5,
+      srRate: GACHA_PICKUP_LEXIA_SR_TOTAL_RATE,
+      rRate: GACHA_R_RATE,
+      materialRate: GACHA_MATERIAL_RATE,
+      characterRateMap: GACHA_PICKUP_LEXIA_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_LEXIA_ID,
+      limitedCharacterIds: [GACHA_PICKUP_LEXIA_ID],
+      limitedRCharacterIds: [],
+      srCharacterIds: [GACHA_PICKUP_LEXIA_ID].concat(GACHA_PERMANENT_SR_IDS),
+      rCharacterIds: GACHA_R_IDS,
+      pityCharacterIds: [GACHA_PICKUP_LEXIA_ID].concat(GACHA_PERMANENT_SR_IDS),
       disablePity: false,
       disableTenGuarantee: true,
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
@@ -8258,6 +8316,16 @@ document.addEventListener('touchend', function (e) {
         shotType:'charge', chargeSize:'M', shotElement:'dark',
         ultType:'towa_eternal_darkness', ultName:'常闇',
         ultDescription:'発動時、盤面の敵弾を全消去。5秒間、戦闘背景が暗転し、新規敵弾の生成を封じる。限界突破Lv4で7秒間に延長。',
+        burstNeed:32
+      },
+      58: {
+        name:'レクシア', element:'fire', rarity:'sr',
+        panelImg:'images/chara_58_panel.webp',
+        img:'images/chara_58.webp', upImg:'images/chara_58_up.webp',
+        ultImg:'images/chara_58_cutin.webp', stats:{ HP:600, ATK:290 },
+        shotType:'parallel',
+        ultType:'lexia_full_burst', ultName:'フルバースト・ルビーカノン',
+        ultDescription:'金の輪をまとった結晶ビットを4基展開し、7秒間、敵へ追尾弾を撃ち続ける（1発ATK×0.10）。ULT中はコンボが途切れない。最後に2門の結晶砲で砲撃し、敵全体へATK×3.0のダメージ。',
         burstNeed:32
       },
       57: {
@@ -8801,8 +8869,8 @@ document.addEventListener('touchend', function (e) {
     }
 
     // Single-character pickup trial only (not the multi-character limited banner).
-    if(btns && gacha.poolType === 'pickup' && (gacha.id === 'gacha_03' || gacha.id === 'gacha_05' || gacha.id === 'gacha_08' || gacha.id === 'gacha_09')){
-      var trialId = gacha.id === 'gacha_03' ? 36 : (gacha.id === 'gacha_08' ? 56 : (gacha.id === 'gacha_09' ? 57 : 40));
+    if(btns && gacha.poolType === 'pickup' && (gacha.id === 'gacha_03' || gacha.id === 'gacha_05' || gacha.id === 'gacha_08' || gacha.id === 'gacha_09' || gacha.id === 'gacha_10')){
+      var trialId = gacha.id === 'gacha_03' ? 36 : (gacha.id === 'gacha_08' ? 56 : (gacha.id === 'gacha_09' ? 57 : (gacha.id === 'gacha_10' ? 58 : 40))); // build2283: 58=レクシア
       btns.insertAdjacentHTML('beforeend', '<button type="button" class="gacha-trial-entry" onclick="ZeraphiaGachaTrial.start('+trialId+')" aria-label="使ってみる"><img src="images/gacha_trial_button.webp" alt="使ってみる TRIAL BATTLE - お試し戦"></button>');
     }
 
@@ -18903,7 +18971,14 @@ function buildCharacterDetailHTML(data, options){
   // build1710: ショット種ごとのコンボ性能（戦闘中のHUDにも「DMG +◯%」で表示）
   var comboRate = Number.isFinite(Number(c.comboBonusRate)) ? Number(c.comboBonusRate) : 0.05;
   var comboTimeout = Number.isFinite(Number(c.comboTimeoutMs)) && Number(c.comboTimeoutMs) > 0 ? Number(c.comboTimeoutMs) : 3000;
-  var comboBonusText = '50Hitごと +' + Math.round(comboRate * 100) + '%（最大 +' + Math.round(comboRate * 600) + '%）';
+  // build2283: コンボ上限（comboMax。既定300）と、コンボで連射が速くなるキャラ（レクシア）の表示
+  var comboMax = Number(c.comboMax) > 0 ? Number(c.comboMax) : 300;
+  var comboSteps = Math.floor(comboMax / 50);
+  var comboBonusText = '50Hitごと +' + Math.round(comboRate * 100) + '%（最大 +' + Math.round(comboRate * comboSteps * 100) + '%' + (comboMax !== 300 ? '・上限' + comboMax + 'Hit' : '') + '）';
+  if (Number(c.comboFireRateStep) > 0) {
+    var fireMax = Math.min(Number(c.comboFireRateMax || .5), comboSteps * Number(c.comboFireRateStep));
+    comboBonusText += '／連射 +' + Math.round(Number(c.comboFireRateStep) * 100) + '%（最大 +' + Math.round(fireMax * 100) + '%）';
+  }
   var comboTimeoutText = (comboTimeout / 1000).toFixed(comboTimeout % 1000 ? 1 : 0) + '秒';
   var dpsText = Number.isFinite(shotStats.dps) && shotStats.dps > 0
     ? Math.round(shotStats.dps).toLocaleString('ja-JP')
@@ -21542,7 +21617,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2267-shien"></script>
+<script src="js/shooting_characters.js?v=2283-lexia"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2247-rank-emblem"></script>
@@ -21806,7 +21881,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2271-strike-ult"></script>
+<script src="js/shooting_event.js?v=2284-lexia-cannon"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/admin_mode.js?v=693-score-ranking-nav-v2"></script>
 <script src="js/raid_event.js?v=2270-raid-claim-before-status"></script>
@@ -23383,10 +23458,10 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/global_user_frame_shared.css?v=2163-ring-fine">
 <link rel="stylesheet" href="css/chara_favorites.css?v=1914-fav">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2267-shien"></script>
+<script src="js/home_lines.js?v=2283-lexia"></script>
 <script src="js/home_v2.js?v=2142-exp-ring"></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2245-cleanse"></script>
+<script src="js/friend_support.js?v=2283-lexia"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 
 <script id="sasaphia-root-scroll-guard-build752">
@@ -23554,7 +23629,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=1740-boss-add-ult"></script>
+<script src="js/gacha_trial.js?v=2283-lexia"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>

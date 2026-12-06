@@ -247,6 +247,21 @@
       ])
     }),
     40: genericSet('オリビア'),
+    // build2283: レクシア（ID58）— コンボ最強をさらに伸ばす共鳴
+    58: Object.freeze({
+      1: bonus('紅晶の共鳴', 'HP・ATK +5%', 'レクシアの基礎HPとATKが5%上昇する。', [
+        { type:'statRate', hp:0.05, atk:0.05 }
+      ]),
+      2: bonus('結晶砲増幅', '通常射撃ダメージ +10%', '2門の結晶砲から撃つ結晶弾の1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      3: bonus('余熱保持', 'コンボが途切れるまで 6秒 → 8秒', 'オーバーヒートの熱が冷めにくくなり、コンボが途切れるまでの時間が8秒になる。', [
+        { type:'profileSet', field:'comboTimeoutMs', value:8000 }
+      ]),
+      4: bonus('臨界突破', 'ULT 7秒 → 9秒', '「フルバースト・ルビーカノン」の結晶ビットの射撃時間を9秒へ延長する（コンボが途切れない時間も延びる）。', [
+        { type:'profileSet', field:'lexiaUltDurationMs', value:9000 }
+      ])
+    }),
 
     28: genericSet('ミモザ'),
     16: genericSet('パトラ'),

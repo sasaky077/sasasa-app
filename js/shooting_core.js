@@ -7999,9 +7999,22 @@
     const ms = Number((c || getCurrentCharacter() || {}).comboTimeoutMs);
     return Number.isFinite(ms) && ms > 0 ? ms : HIT_COMBO_TIMEOUT_MS;
   }
+  // build2283: コンボ上限はキャラごと（comboMax。レクシアは500、その他は300）
+  function getComboMax(c) {
+    const max = Number((c || getCurrentCharacter() || {}).comboMax);
+    return Number.isFinite(max) && max > 0 ? max : HIT_COMBO_MAX;
+  }
+  // build2283: コンボで連射が速くなる倍率（レクシアの「オーバーヒート」。他キャラは1）
+  function getComboFireRateBoost(c) {
+    if (!state || isScoreAttackStage() || !c) return 1;
+    const step = Number(c.comboFireRateStep || 0);
+    if (!(step > 0)) return 1;
+    const combo = Math.max(0, Math.min(getComboMax(c), Number(state.combo || 0)));
+    return 1 + Math.min(Number(c.comboFireRateMax || 0.5), Math.floor(combo / HIT_COMBO_STEP) * step);
+  }
   function getHitComboDamageMultiplier() {
     if (!state || isScoreAttackStage()) return 1;
-    const combo = Math.max(0, Math.min(HIT_COMBO_MAX, Number(state.combo || 0)));
+    const combo = Math.max(0, Math.min(getComboMax(), Number(state.combo || 0)));
     return 1 + Math.floor(combo / HIT_COMBO_STEP) * getComboBonusRate();
   }
 
@@ -8105,6 +8118,7 @@
 
   function resetCombo(silent = false) {
     if (!state || !state.combo) return;
+    if (performance.now() < Number(state.lexiaComboHoldUntil || 0)) return; // build2283: レクシアULT中はコンボを守る
     state.combo = 0;
     state.lastComboHitAt = 0;
     if (!silent) renderHud();
@@ -15151,6 +15165,227 @@
     });
   }
 
+  // ============================================================
+  // build2283: レクシア（ID58）— 2門の結晶砲・オーバーヒート・フルバースト・ルビーカノン
+  // ============================================================
+  function ensureLexiaStyles() {
+    if (document.getElementById('lexia-style-v2284')) return;
+    try { const pre = new Image(); pre.src = 'images/chara_58_cannon.webp?v=2284'; } catch (_) {} // build2284: 結晶砲の画像を先読み
+    const style = document.createElement('style');
+    style.id = 'lexia-style-v2284';
+    // 結晶砲：画像 images/chara_58_cannon.webp（build2284）。--heat（0〜1）でコンボに応じて赤熱する
+    style.textContent = `
+      #shooting-arena .lexia-cannon{position:absolute;width:40px;height:65px;margin-left:-20px;margin-top:-32px;pointer-events:none;z-index:19;
+        background:url("images/chara_58_cannon.webp?v=2284") center/contain no-repeat;
+        filter:drop-shadow(0 0 calc(2px + var(--heat,0)*10px) rgba(255,80,60,calc(.35 + var(--heat,0)*.6)));transition:filter .25s}
+      #shooting-arena .lexia-cannon::after{content:"";position:absolute;left:50%;top:-4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;
+        background:radial-gradient(circle,rgba(255,240,200,.95),rgba(255,110,60,.6) 45%,rgba(255,60,40,0) 72%);opacity:0;transform:scale(.6)}
+      #shooting-arena .lexia-cannon.fire::after{animation:lexiaMuzzle .12s ease-out}
+      #shooting-arena .lexia-cannon.is-right{transform:scaleX(-1)}
+      #shooting-arena .lexia-cannon .lexia-ring{position:absolute;left:50%;top:58%;width:40px;height:12px;margin-left:-20px;border:1.5px solid rgba(232,194,106,.85);border-radius:50%;
+        box-shadow:0 0 6px rgba(232,194,106,.5);animation:lexiaRing 2.4s linear infinite}
+      @keyframes lexiaMuzzle{0%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(.6)}}
+      @keyframes lexiaRing{0%{transform:rotate(0deg) scaleY(1)}50%{transform:rotate(180deg) scaleY(.8)}100%{transform:rotate(360deg) scaleY(1)}}
+      /* 結晶弾（ひし形の結晶。赤〜ピンク、白い芯） */
+      #shooting-arena .shooting-bullet.shooting-bullet-lexia-shard{width:7px!important;height:20px!important;border:0!important;border-radius:0!important;
+        background:linear-gradient(180deg,#fff6f2 0%,#ffb3c0 30%,#ff4d6a 62%,#b3123a 100%)!important;
+        clip-path:polygon(50% 0,100% 45%,50% 100%,0 45%);box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,90,110,.85))}
+      #shooting-arena .shooting-bullet.shooting-bullet-lexia-shard::before,#shooting-arena .shooting-bullet.shooting-bullet-lexia-shard::after{content:none!important;display:none!important}
+      /* ULTの結晶ビット（金の輪つき） */
+      #shooting-arena .lexia-bit{position:absolute;width:26px;height:38px;margin-left:-13px;margin-top:-19px;pointer-events:none;z-index:20;
+        animation:lexiaBitFloat 1.2s ease-in-out infinite}
+      #shooting-arena .lexia-bit i{position:absolute;inset:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+        background:linear-gradient(160deg,#fff1f4 0%,#ff9fb2 35%,#e0284f 70%,#80102c 100%);filter:drop-shadow(0 0 6px rgba(255,80,110,.9))}
+      #shooting-arena .lexia-bit b{position:absolute;left:50%;top:50%;width:42px;height:14px;margin:-7px 0 0 -21px;border:1.5px solid rgba(240,200,110,.95);border-radius:50%;
+        box-shadow:0 0 8px rgba(240,200,110,.6);animation:lexiaRing 1.6s linear infinite}
+      #shooting-arena .lexia-bit.spawn{animation:lexiaBitIn .35s ease-out, lexiaBitFloat 1.2s ease-in-out .35s infinite}
+      @keyframes lexiaBitFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
+      @keyframes lexiaBitIn{0%{opacity:0;transform:scale(.2) rotate(-90deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+      #shooting-arena .shooting-bullet.lexia-bit-shot{width:8px!important;height:16px!important;border:0!important;border-radius:0!important;
+        background:linear-gradient(180deg,#fff 0%,#ffc2cd 40%,#ff3d61 100%)!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+        box-shadow:none!important;filter:drop-shadow(0 0 5px rgba(255,120,140,.9))}
+      #shooting-arena .shooting-bullet.lexia-bit-shot::before,#shooting-arena .shooting-bullet.lexia-bit-shot::after{content:none!important;display:none!important}
+      /* 最後の砲撃：2本の太い光線＋画面の赤い閃光 */
+      #shooting-arena .lexia-final-beam{position:absolute;bottom:0;width:46px;margin-left:-23px;pointer-events:none;z-index:22;border-radius:23px 23px 0 0;
+        background:linear-gradient(90deg,rgba(255,60,80,0),rgba(255,90,100,.85) 22%,#fff6ee 50%,rgba(255,90,100,.85) 78%,rgba(255,60,80,0));
+        box-shadow:0 0 30px rgba(255,80,90,.8);transform-origin:bottom;animation:lexiaBeam .7s ease-out forwards}
+      @keyframes lexiaBeam{0%{transform:scaleX(.2) scaleY(0);opacity:1}25%{transform:scaleX(1.25) scaleY(1)}70%{opacity:1}100%{transform:scaleX(.4) scaleY(1);opacity:0}}
+      #shooting-arena .lexia-final-flash{position:absolute;inset:0;pointer-events:none;z-index:23;background:radial-gradient(circle at 50% 30%,rgba(255,240,230,.85),rgba(255,70,90,.35) 45%,rgba(255,70,90,0) 75%);
+        animation:lexiaFlash .6s ease-out forwards}
+      @keyframes lexiaFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  const LEXIA_CANNON_OFFSETS = Object.freeze([{ x: -52, y: -78 }, { x: 52, y: -78 }]); // 体の左右、胸の高さ
+  function clearLexiaCannons() {
+    if (!state || !state.lexiaCannons) return;
+    state.lexiaCannons.forEach(el => { try { el.remove(); } catch (_) {} });
+    state.lexiaCannons = null;
+  }
+  function bumpLexiaCannonRecoil(now) {
+    if (!state || !state.lexiaCannons) return;
+    state.lexiaCannons.forEach(el => { el.classList.remove('fire'); void el.offsetWidth; el.classList.add('fire'); });
+  }
+  // 操作中がレクシアの間だけ、左右に結晶砲を浮かべる。コンボが上がるほど赤熱（--heat）
+  function updateLexiaCannons(now) {
+    if (!state) return;
+    const c = getCurrentCharacter();
+    const active = !!(c && Array.isArray(c.shotOffsets) && c.shotOffsets.length && c.effectKey === 'lexia') && !state.ended;
+    if (!active) { clearLexiaCannons(); return; }
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    ensureLexiaStyles();
+    if (!state.lexiaCannons || !state.lexiaCannons[0] || !state.lexiaCannons[0].isConnected) {
+      clearLexiaCannons();
+      state.lexiaCannons = LEXIA_CANNON_OFFSETS.map((_, i) => {
+        const el = document.createElement('div');
+        el.className = 'lexia-cannon' + (i ? ' is-right' : '');   // build2284: 画像（chara_58_cannon）。右は左右反転
+        el.setAttribute('aria-hidden', 'true');
+        arena.appendChild(el);
+        return el;
+      });
+    }
+    const max = getComboMax(c);
+    const heat = Math.max(0, Math.min(1, Number(state.combo || 0) / max));
+    const bob = Math.sin(now / 320) * 3;
+    state.lexiaCannons.forEach((el, i) => {
+      const o = LEXIA_CANNON_OFFSETS[i];
+      positionUnit(el, Number(state.player.x || 0) + o.x, Number(state.player.y || 0) + o.y + (i ? -bob : bob));
+      el.style.setProperty('--heat', heat.toFixed(2));
+    });
+  }
+
+  function clearLexiaUlt() {
+    if (!state || !state.lexiaUlt) return;
+    (state.lexiaUlt.bits || []).forEach(b => { try { b.el.remove(); } catch (_) {} });
+    state.lexiaUlt = null;
+  }
+  function spawnLexiaBitShot(c, x, y, now) {
+    const speed = Math.max(260, Number(c.lexiaUltHomingSpeed || 700));
+    const damage = Math.max(0, Number(c.atk || 0) * Number(c.lexiaUltShotAtkRate || 0.10));
+    const attackElement = normalizeCombatElement(c.element) || 'fire';
+    const p = makeProjectile('shooting-bullet lexia-bit-shot' + getCharacterBulletClass(c), x, y, (Math.random() - .5) * speed * .3, -speed * .95, damage, c.id);
+    if (!p) return;
+    p.kind = 'generic_homing';
+    p.homingSpeed = speed;
+    p.homingTurnRate = Math.max(1, Number(c.lexiaUltHomingTurnRate || 9));
+    p.attackElement = attackElement;
+    p.element = attackElement;
+    p.pierce = false;
+    p.noUltGain = true;
+    p.ultGainMultiplier = 0;
+    state.bullets.push(p);
+  }
+  // 最後の砲撃：2門の砲から太い光線。画面内の敵全体へ ATK×lexiaUltFinalAtkRate
+  function fireLexiaFinalCannon(c, now) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || !state || state.ended || state.finishing) return;
+    const px = Number(state.player.x || 0), py = Number(state.player.y || 0);
+    LEXIA_CANNON_OFFSETS.forEach(o => {
+      const beam = document.createElement('div');
+      beam.className = 'lexia-final-beam';
+      beam.style.left = (px + o.x) + 'px';
+      beam.style.height = Math.max(0, py - 10) + 'px';
+      beam.style.bottom = 'auto';
+      beam.style.top = '0px';
+      beam.style.transformOrigin = 'bottom';
+      arena.appendChild(beam);
+      setTimeout(() => beam.remove(), 800);
+    });
+    const flash = document.createElement('div');
+    flash.className = 'lexia-final-flash';
+    arena.appendChild(flash);
+    setTimeout(() => flash.remove(), 700);
+    try { triggerPlayerHitScreenShake(); } catch (_) {}
+    const mult = Number(c.lexiaUltFinalAtkRate || 3.0);
+    getNoahUltTargets().forEach(t => applyLexiaHit(c, t, now, mult));
+  }
+  function applyLexiaHit(c, target, now, atkRate) {
+    if (!state || state.ended || state.finishing || !target) return;
+    let dealt = 0;
+    const damage = Math.max(0, Number(c.atk || 0) * Number(atkRate || 0));
+    const element = getUltAttackElement(c);
+    if (target.kind === 'normal' && target.ref && target.ref.hp > 0) {
+      const te = getCombatTargetElement(target.ref);
+      dealt = damageNormalEnemy(target.ref, applyElementDamage(damage, element, te), now, false, getElementDamageReaction(element, te));
+      state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0);
+      evaluateNormalMission(now);
+    } else if (target.kind === 'faceless' && target.ref && target.ref.hp > 0) {
+      const te = getCombatTargetElement(target.ref, state.boss?.element);
+      dealt = damageFacelessObject(target.ref, applyElementDamage(damage, element, te), now, getElementDamageReaction(element, te));
+    } else if (target.kind === 'boss' && state.boss && state.boss.hp > 0) {
+      const te = getCombatTargetElement(state.boss);
+      const applied = Math.min(state.boss.hp, applyElementDamage(damage, element, te));
+      if (applied <= 0) return;
+      dealt = applied;
+      state.boss.hp = Math.max(0, state.boss.hp - applied);
+      createHit(state.boss.x, state.boss.y, true);
+      showBossDamageNumber(applied, false, getElementDamageReaction(element, te));
+      flashBossHit(false);
+      if (!addScoreAttackDamageScore(applied)) addLegacyCombatScore(Math.round(applied * 100));
+      updateBossPhase();
+      if (state.boss.hp <= 0) beginBossDefeat();
+    }
+    if (dealt > 0) state.shotsHit = Number(state.shotsHit || 0) + 1;
+    registerComboHit(c.id, now, dealt);
+    renderHud();
+  }
+  function updateLexiaUlt(now) {
+    const ult = state?.lexiaUlt;
+    if (!ult) return;
+    const c = getBattleCharacter(ult.ownerId) || SHOOTING_CHARACTERS?.[ult.ownerId];
+    if (!c || state.ended) { clearLexiaUlt(); return; }
+    const px = Number(state.player.x || 0), py = Number(state.player.y || 0);
+    const t = now / 1000;
+    ult.bits.forEach((b, i) => {
+      // ビットは自機の上を、ゆっくり回りながらついてくる
+      const a = b.base + t * 1.4;
+      b.x = px + Math.cos(a) * 78;
+      b.y = py - 70 + Math.sin(a) * 26;
+      positionUnit(b.el, b.x, b.y);
+    });
+    if (now < ult.until) {
+      const interval = Math.max(80, Number(c.lexiaUltShotIntervalMs || 250));
+      let guard = 0;
+      while (now >= ult.nextShotAt && guard++ < 6) {
+        ult.bits.forEach(b => spawnLexiaBitShot(c, b.x, b.y - 10, now));
+        ult.nextShotAt += interval;
+      }
+      return;
+    }
+    if (!ult.finalDone) {
+      ult.finalDone = true;
+      fireLexiaFinalCannon(c, now);
+      // コンボの保護は砲撃のあと少しだけ残す（すぐ途切れないように）
+      state.lexiaComboHoldUntil = now + 600;
+      state.lastComboHitAt = now;
+      setTimeout(() => { if (state && state.lexiaUlt === ult) clearLexiaUlt(); }, 250);
+    }
+  }
+  function useLexiaFullBurstUlt(c) {
+    if (!state || state.ended || state.finishing || !c) return;
+    ensureLexiaStyles();
+    clearLexiaUlt();
+    showUltCut(c.ultName, c.effectKey, c);
+    ultScreenFlash('ult-flash-fire', c);
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const now = performance.now();
+    const bits = [0, 1, 2, 3].map(i => {
+      const el = document.createElement('div');
+      el.className = 'lexia-bit spawn';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<b></b><i></i>';
+      arena.appendChild(el);
+      return { el, base: i * Math.PI / 2, x: state.player.x, y: state.player.y };
+    });
+    const duration = Math.max(1000, Number(c.lexiaUltDurationMs || 7000));
+    state.lexiaUlt = { ownerId: c.id, bits, until: now + duration, nextShotAt: now + 380, finalDone: false };
+    state.lexiaComboHoldUntil = now + duration + 600; // ULT中はコンボが途切れない（被弾・時間切れとも）
+    updateLexiaUlt(now);
+  }
+
   function clearConjureUlt() {
     if (!state?.conjureUlt) return;
     try { state.conjureUlt.leftEl?.remove(); } catch (_) {}
@@ -15337,7 +15572,7 @@
         : 1;
     const wolfFieldAtkMultiplier = getWolfAtkFieldStatus(now).multiplier * getSuiTimeDomainAtkMultiplier(now) * getHazeBurnAtkMultiplier(now); // build1866: 燃焼でATK-50%
 
-    const effectiveFireRate = Number(c.fireRate || 170) * fireRateMultiplier;
+    const effectiveFireRate = Number(c.fireRate || 170) * fireRateMultiplier / getComboFireRateBoost(c); // build2283: オーバーヒート
     const effectivePower =
       Number(c.atk || 0) *
       Number(c.shotPowerRate || 0.095) *
@@ -15641,6 +15876,16 @@
     // shotCount / shotSpacing をキャラJSだけで調整
     // ----------------------------------------------------------
     const spacing = Number(c.shotSpacing || 0);
+    // build2283: shotOffsets があれば、その位置から撃つ（レクシア：左右の結晶砲から2本ずつ）
+    const fixedOffsets = Array.isArray(c.shotOffsets) && c.shotOffsets.length ? c.shotOffsets : null;
+    if (fixedOffsets) {
+      ensureLexiaStyles();
+      bumpLexiaCannonRecoil(now);
+      for (let i = 0; i < fixedOffsets.length; i++) {
+        state.bullets.push(makeProjectile(bulletClass, state.player.x + Number(fixedOffsets[i] || 0), y, 0, -Number(c.bulletSpeed || 780), effectivePower, c.id));
+      }
+      return;
+    }
 
     for (let i = 0; i < shotCount; i++) {
       const offset = getCenteredShotOffset(i, shotCount, spacing);
@@ -18018,6 +18263,10 @@
       // build1732: ナイトシェード（闇）試遊は光属性の敵にして、属性有利（Weak）が見えるようにする。
       if (isGachaTrialStage() && gachaTrialCharacterId === 57) {
         def = Object.assign({}, def, { element: 'light' });
+      }
+      // build2283: レクシア（火）試遊は木属性の敵にして、属性有利（Weak）で連射とコンボの伸びを体感できるようにする。
+      if (isGachaTrialStage() && gachaTrialCharacterId === 58) {
+        def = Object.assign({}, def, { element: 'wood' });
       }
 
       // build1241: 通常戦でスポーン順ごとの属性指定を許可する。
@@ -34198,6 +34447,7 @@
 
     const dt = Math.min(0.032, Math.max(0, (ts - (prevTs || ts)) / 1000));
     prevTs = ts;
+    if (ts < Number(state.lexiaComboHoldUntil || 0) && state.combo > 0) state.lastComboHitAt = ts; // build2283: レクシアULT中はコンボの時計を止める
     if (!isScoreAttackStage() && state.combo > 0 && Number(state.lastComboHitAt || 0) > 0 && ts - Number(state.lastComboHitAt || 0) >= getComboTimeoutMs()) {
       resetCombo(true);
     }
@@ -34222,6 +34472,8 @@
     rearmConjurePlacementWhileHeld(ts);
     rearmRemnaTrapPlacementWhileHeld(ts);
     updateConjureUlt(ts);
+    updateLexiaCannons(ts); // build2283
+    updateLexiaUlt(ts);     // build2283
     updateChapter6Barriers(ts);
     updateChapter07Mechanics(ts);
     updateMitoSummon(dt, ts);
@@ -40156,7 +40408,7 @@
       console.warn('[shooting trial] start rejected:', reason, { characterId:id });
       return false;
     };
-    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 101) return rejectTrial('unsupported-character');
+    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア
     if (!SHOOTING_CHARACTERS[id]) return rejectTrial('character-definition-missing');
     const existing = document.getElementById(ROOT_ID);
     if (existing && existing.classList.contains('open')) return rejectTrial('another-battle-open');
@@ -47139,6 +47391,7 @@
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
+    else if (c.ultType === 'lexia_full_burst') useLexiaFullBurstUlt(c); // build2283
     else if (c.ultType === 'veronica_brass_punch') useVeronicaBrassPunchUlt(c);
     else if (c.ultType === 'shiina_light_ring') useShiinaLightRingUlt(c);
     else if (c.ultType === 'shion_delayed_curse') useShionUlt(c);
