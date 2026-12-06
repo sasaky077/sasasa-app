@@ -15169,19 +15169,20 @@
   // build2283: レクシア（ID58）— 2門の結晶砲・オーバーヒート・フルバースト・ルビーカノン
   // ============================================================
   function ensureLexiaStyles() {
-    if (document.getElementById('lexia-style-v2284')) return;
-    try { const pre = new Image(); pre.src = 'images/chara_58_cannon.webp?v=2284'; } catch (_) {} // build2284: 結晶砲の画像を先読み
+    if (document.getElementById('lexia-style-v2286')) return;
+    try { const pre = new Image(); pre.src = 'images/chara_58_cannon.webp?v=2284'; const pre2 = new Image(); pre2.src = 'images/chara_58_bit.webp?v=2286'; } catch (_) {} // build2284/2286: 結晶砲・ビットの画像を先読み
     const style = document.createElement('style');
-    style.id = 'lexia-style-v2284';
+    style.id = 'lexia-style-v2286';
     // 結晶砲：画像 images/chara_58_cannon.webp（build2284）。--heat（0〜1）でコンボに応じて赤熱する
     style.textContent = `
-      #shooting-arena .lexia-cannon{position:absolute;width:40px;height:65px;margin-left:-20px;margin-top:-32px;pointer-events:none;z-index:19;
-        background:url("images/chara_58_cannon.webp?v=2284") center/contain no-repeat;
+      #shooting-arena .lexia-cannon{position:absolute;left:0;top:0;width:40px;height:65px;pointer-events:none;z-index:19;
         filter:drop-shadow(0 0 calc(2px + var(--heat,0)*10px) rgba(255,80,60,calc(.35 + var(--heat,0)*.6)));transition:filter .25s}
+      /* build2285: 位置は positionUnit（translate(-50%,-50%)）に任せる。画像は ::before に置き、右の砲だけ左右反転 */
+      #shooting-arena .lexia-cannon::before{content:"";position:absolute;inset:0;background:url("images/chara_58_cannon.webp?v=2284") center/contain no-repeat}
+      #shooting-arena .lexia-cannon.is-right::before{transform:scaleX(-1)}
       #shooting-arena .lexia-cannon::after{content:"";position:absolute;left:50%;top:-4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;
         background:radial-gradient(circle,rgba(255,240,200,.95),rgba(255,110,60,.6) 45%,rgba(255,60,40,0) 72%);opacity:0;transform:scale(.6)}
       #shooting-arena .lexia-cannon.fire::after{animation:lexiaMuzzle .12s ease-out}
-      #shooting-arena .lexia-cannon.is-right{transform:scaleX(-1)}
       #shooting-arena .lexia-cannon .lexia-ring{position:absolute;left:50%;top:58%;width:40px;height:12px;margin-left:-20px;border:1.5px solid rgba(232,194,106,.85);border-radius:50%;
         box-shadow:0 0 6px rgba(232,194,106,.5);animation:lexiaRing 2.4s linear infinite}
       @keyframes lexiaMuzzle{0%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(.6)}}
@@ -15192,15 +15193,20 @@
         clip-path:polygon(50% 0,100% 45%,50% 100%,0 45%);box-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,90,110,.85))}
       #shooting-arena .shooting-bullet.shooting-bullet-lexia-shard::before,#shooting-arena .shooting-bullet.shooting-bullet-lexia-shard::after{content:none!important;display:none!important}
       /* ULTの結晶ビット（金の輪つき） */
-      #shooting-arena .lexia-bit{position:absolute;width:26px;height:38px;margin-left:-13px;margin-top:-19px;pointer-events:none;z-index:20;
-        animation:lexiaBitFloat 1.2s ease-in-out infinite}
-      #shooting-arena .lexia-bit i{position:absolute;inset:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-        background:linear-gradient(160deg,#fff1f4 0%,#ff9fb2 35%,#e0284f 70%,#80102c 100%);filter:drop-shadow(0 0 6px rgba(255,80,110,.9))}
-      #shooting-arena .lexia-bit b{position:absolute;left:50%;top:50%;width:42px;height:14px;margin:-7px 0 0 -21px;border:1.5px solid rgba(240,200,110,.95);border-radius:50%;
-        box-shadow:0 0 8px rgba(240,200,110,.6);animation:lexiaRing 1.6s linear infinite}
-      #shooting-arena .lexia-bit.spawn{animation:lexiaBitIn .35s ease-out, lexiaBitFloat 1.2s ease-in-out .35s infinite}
+      /* build2286: ULTの結晶ビット＝画像 images/chara_58_bit.webp（立ち絵に浮かぶ、金の輪をまとった結晶）。
+         位置は positionUnit が transform で動かすので、浮遊は translate、出現は scale／rotate の個別指定で */
+      #shooting-arena .lexia-bit{position:absolute;left:0;top:0;width:34px;height:54px;pointer-events:none;z-index:20;
+        animation:lexiaBitFloat 1.2s ease-in-out infinite;perspective:120px}
+      #shooting-arena .lexia-bit::before{content:"";position:absolute;inset:0;background:url("images/chara_58_bit.webp?v=2286") center/contain no-repeat;
+        filter:drop-shadow(0 0 6px rgba(255,110,150,.85)) drop-shadow(0 0 14px rgba(255,80,120,.45));animation:lexiaBitSpin 2.6s ease-in-out infinite}
+      #shooting-arena .lexia-bit::after{content:"";position:absolute;left:50%;top:-8px;width:20px;height:20px;margin-left:-10px;border-radius:50%;
+        background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,150,180,.7) 40%,rgba(255,90,130,0) 72%);opacity:0;scale:.5}
+      #shooting-arena .lexia-bit.fire::after{animation:lexiaBitShot .16s ease-out}
+      #shooting-arena .lexia-bit.spawn{animation:lexiaBitIn .4s ease-out, lexiaBitFloat 1.2s ease-in-out .4s infinite}
       @keyframes lexiaBitFloat{0%,100%{translate:0 0}50%{translate:0 -5px}}
-      @keyframes lexiaBitIn{0%{opacity:0;transform:scale(.2) rotate(-90deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+      @keyframes lexiaBitIn{0%{opacity:0;scale:.2;rotate:-90deg}100%{opacity:1;scale:1;rotate:0deg}}
+      @keyframes lexiaBitSpin{0%,100%{transform:rotateY(0deg)}50%{transform:rotateY(180deg)}}
+      @keyframes lexiaBitShot{0%{opacity:1;scale:1.4}100%{opacity:0;scale:.5}}
       #shooting-arena .shooting-bullet.lexia-bit-shot{width:8px!important;height:16px!important;border:0!important;border-radius:0!important;
         background:linear-gradient(180deg,#fff 0%,#ffc2cd 40%,#ff3d61 100%)!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
         box-shadow:none!important;filter:drop-shadow(0 0 5px rgba(255,120,140,.9))}
@@ -15217,7 +15223,7 @@
     document.head.appendChild(style);
   }
 
-  const LEXIA_CANNON_OFFSETS = Object.freeze([{ x: -52, y: -78 }, { x: 52, y: -78 }]); // 体の左右、胸の高さ
+  const LEXIA_CANNON_OFFSETS = Object.freeze([{ x: -48, y: 18 }, { x: 48, y: 18 }]); // build2287: キャラの後方（腰〜足の高さ）。重なりもキャラの奥（z-index 19 < 自機 58）
   function clearLexiaCannons() {
     if (!state || !state.lexiaCannons) return;
     state.lexiaCannons.forEach(el => { try { el.remove(); } catch (_) {} });
@@ -15349,7 +15355,10 @@
       const interval = Math.max(80, Number(c.lexiaUltShotIntervalMs || 250));
       let guard = 0;
       while (now >= ult.nextShotAt && guard++ < 6) {
-        ult.bits.forEach(b => spawnLexiaBitShot(c, b.x, b.y - 10, now));
+        ult.bits.forEach(b => {
+          spawnLexiaBitShot(c, b.x, b.y - 26, now);   // 結晶の上の先から
+          b.el.classList.remove('fire'); void b.el.offsetWidth; b.el.classList.add('fire');
+        });
         ult.nextShotAt += interval;
       }
       return;
@@ -15376,7 +15385,6 @@
       const el = document.createElement('div');
       el.className = 'lexia-bit spawn';
       el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = '<b></b><i></i>';
       arena.appendChild(el);
       return { el, base: i * Math.PI / 2, x: state.player.x, y: state.player.y };
     });

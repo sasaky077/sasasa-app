@@ -3101,7 +3101,7 @@
     lexiaUltDurationMs: 7000, lexiaUltShotIntervalMs: 250, lexiaUltShotAtkRate: 0.10,
     lexiaUltHomingSpeed: 700, lexiaUltHomingTurnRate: 9, lexiaUltFinalAtkRate: 3.0,
     burstNeed: 32, ultGainPerHit: 0.26,   // ULT回収の理論値 約9秒（グレシャ並み）
-    coreTop: '38%', shotOffsetY: 108,   // 弾は結晶砲の砲口から
+    coreTop: '38%', shotOffsetY: 14,    // 弾は結晶砲の砲口から（build2287: 砲を後方へ下げたので 70→14）
   });
 
   // build1532: トワ (ID101) — 闇 SR / CHARGE M / 常闇。
