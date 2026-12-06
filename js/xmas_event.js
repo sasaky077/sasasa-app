@@ -2,7 +2,8 @@
 // ZERAPHIA build2273 — クリスマスイベント「ドリーム・ナイト ～笑う聖夜の贈り主～」
 // ---------------------------------------------------------
 // ・中身は 2D RPG（rpg/chapters/ch91.js）。ホームバナー → RPG（第91章）を開く。
-//   1日ごとに夢の街の一角が開き、謎解き・バトルの先で「サンタの贈り物」（報酬）を受け取る。
+//   ゼラフィアに突然訪れた聖夜の街で、1日ごとに続きが開き、謎解き・バトルの先で「サンタの贈り物」（報酬）を受け取る。
+//   （build2292：夢の設定はやめた。物語の中に日付の区切りは出さない）
 //   最終日（10日目）にサンタの正体（スマイル）が分かり、限定衣装「スマイル（聖夜）」を獲得。
 // ・贈り物の受け取りはサーバー（Supabase RPC）：
 //     claim_xmas_gift(p_gift_id text) → { ok, already, gift_id, rewards:{key:qty}, outfit_granted }
@@ -162,7 +163,10 @@
       if(v === null) return;
       day = Math.max(1, Math.min(DAYS, Math.floor(Number(v)) || 1));
     }
-    window.openZeraphiaStoryRPG(CHAPTER, day ? { day } : null);
+    // build2294: 管理者は、その日の最初から始めることもできる（前の日までを終えた状態にする。自分のRPGのセーブが進む）
+    let preset = null;
+    if(day && day > 1 && window.confirm(day + '日目の最初から始めますか？\n（OK：前の日までを終えた状態にする／キャンセル：今のセーブのまま）')) preset = day;
+    window.openZeraphiaStoryRPG(CHAPTER, day ? { day, preset } : null);
   }
 
   window.ZERAPHIA_RPG_GIFT_HANDLERS = Object.assign(window.ZERAPHIA_RPG_GIFT_HANDLERS || {}, { [CHAPTER]: claim });

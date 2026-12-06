@@ -3,7 +3,7 @@
  // RPG(iframe: rpg/index.html?ch=N) を開閉し、RPG内の会話を本編ノベルエンジン(window.StoryNovel)で、
  // ランダムエンカウントを本編のシューティング戦闘(openShootingEvent)で再生する。
  // RPGの中身（rpg/ 以下）を更新したら RPG_BUILD を上げる（iframe内の全ファイルのキャッシュ対策）
- const RPG_BUILD='2282';
+ const RPG_BUILD='2300';
  // RPG形式で遊ぶ章。章を作り直したらここに番号を足すだけで、STORYの章ボタンがRPGを開く
  const RPG_CHAPTERS=[1, 2, 10];
  let currentCh=10;
@@ -18,7 +18,8 @@
    if(root)return;
    currentCh=Number(ch)||currentCh;
    // build2273: opts.day＝イベントの章を◯日目として開く（管理者の確認用。RPGの ?day=N）
-   const dayQ=opts&&Number(opts.day)>0?'&day='+Math.floor(Number(opts.day)):'';
+   const dayQ=(opts&&Number(opts.day)>0?'&day='+Math.floor(Number(opts.day)):'')
+     +(opts&&Number(opts.preset)>0?'&preset='+Math.floor(Number(opts.preset)):''); // build2294: 管理者の確認用（その日の最初から）
    returnFocus=document.activeElement;
    root=document.createElement('div');
    root.className='ch10-rpg-modal';

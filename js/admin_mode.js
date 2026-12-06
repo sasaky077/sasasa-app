@@ -7,6 +7,7 @@
   let tapCount = 0;
   let lastTapAt = 0;
   let verifying = false;
+  let sessionPin = '';
 
   function sb(){ return window.zsSupabase || null; }
   function uid(){ return String(localStorage.getItem('zukan_user_id') || '').trim().toLowerCase(); }
@@ -83,6 +84,7 @@
           <div class="sasaphia-admin-panel-row"><span>デイリーレイド</span><b>無制限テスト</b></div>
           <div class="sasaphia-admin-panel-row"><span>挑戦回数</span><b>消費しない</b></div>
           <div class="sasaphia-admin-panel-row"><span>共有HP</span><b>反映しない</b></div>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-gem-max>結晶を9999にする</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-force-friend>ユーザー同士をフレンド化</button>
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
@@ -90,6 +92,10 @@
         </div>`;
       panel.addEventListener('click', e => {
         if(e.target === panel || e.target.closest('[data-admin-panel-close]')) closeAdminPanel();
+        if(e.target.closest('[data-admin-gem-max]')) {
+          closeAdminPanel();
+          setGemMax();
+        }
         if(e.target.closest('[data-admin-force-friend]')) {
           closeAdminPanel();
           openForceFriend();
@@ -226,6 +232,7 @@
       const res = await client.rpc('verify_sasaphia_admin_pin', { p_user_id:uid(), p_pin:pin });
       if(res && res.error) throw res.error;
       if(res && res.data === true){
+        sessionPin = pin;
         setEnabled(true);
         closeAuth();
         showToast('ADMIN MODE ON');
@@ -391,6 +398,41 @@
     } catch(e){
       console.error('[admin] raid reset failed', e);
       if(err) err.textContent = String((e && e.message) || 'リセットに失敗しました');
+    } finally {
+      verifying = false;
+    }
+  }
+
+  // build2298: 管理者テスト用。自分のアカウントの結晶をサーバー上で9999にする。
+  // 認証済みPINはこのページを開いている間だけメモリに保持（再読込後は1回だけ再入力）。
+  async function setGemMax(){
+    if(verifying || !isEnabled()) return;
+    const client = sb();
+    if(!client || typeof client.rpc !== 'function'){ showToast('Supabaseへ接続できません'); return; }
+    let pin = sessionPin;
+    if(!pin){
+      pin = String(window.prompt('管理者PINを入力') || '').trim();
+      if(!pin) return;
+    }
+    verifying = true;
+    try {
+      const res = await client.rpc('admin_set_gem', { p_user_id:uid(), p_pin:pin, p_amount:9999 });
+      if(res && res.error) throw res.error;
+      const data = res ? res.data : null;
+      if(!data || data.ok !== true){
+        if(data && data.message === 'invalid pin') sessionPin = '';
+        showToast((data && data.message) || '更新できませんでした');
+        return;
+      }
+      sessionPin = pin;
+      if(window.userProfile) window.userProfile.gem = Number(data.gem);
+      else if(typeof userProfile !== 'undefined' && userProfile) userProfile.gem = Number(data.gem);
+      if(typeof window.updateMainUI === 'function') window.updateMainUI();
+      if(typeof window.updateSummonGemUI === 'function') window.updateSummonGemUI();
+      showToast('GEM ' + Number(data.gem));
+    } catch(err){
+      console.error('[admin] set gem failed', err);
+      showToast('失敗: ' + String((err && err.message) || 'SQL設定を確認してください'));
     } finally {
       verifying = false;
     }

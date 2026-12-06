@@ -58,7 +58,7 @@ function applyTheme(){
   horizonImg=npcImg(themeOf(M,'horizon'));
   castleImg=npcImg((M.castle&&M.castle.img)||themeOf(M,'castle'));
 }
-for(const k in TYPES) TYPES[k].image=loadImg(TYPES[k].img);
+for(const k in TYPES){ TYPES[k].image=loadImg(TYPES[k].img); if(TYPES[k].dimImg) TYPES[k].dimImage=loadImg(TYPES[k].dimImg); } // build2299: dimImg=暗い時専用の絵（街灯のリボンだけ色を残す等）
 let floorPattern=null;
 
 /* ---------- object geometry (flip対応・奥行きパーツの切り出し) ---------- */
@@ -156,6 +156,23 @@ function nearestWalkable(tx,ty){ for(let r=0;r<8;r++) for(let dy=-r;dy<=r;dy++) 
 const freshSave=()=>({map:START_MAP,tx:null,ty:null,met:false,quest:0,flags:{},items:{},done:{},npcs:{}});
 let save=freshSave();
 try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); if(s&&MAPS[s.map]) save={...save,...s}; }catch(_){}
+/* build2294: 管理者の確認用。?day=N&preset=N のとき、章データの debugPresets[N]（その日より前を終えた状態）を
+   一度だけ当てる（flags／done／items／quest）。day の指定がない時は何もしない（一般のプレイには影響しない）。 */
+(function applyDebugPreset(){
+  try{
+    const q=new URLSearchParams(location.search), n=q.get('preset');
+    if(!n||!q.get('day')||!CH.debugPresets||!CH.debugPresets[n]) return;
+    const p=CH.debugPresets[n], mark='__preset_'+n;
+    if(save.flags&&save.flags[mark]) return;
+    save.flags={...(save.flags||{})}; save.done={...(save.done||{})}; save.items={...(save.items||{})};
+    (p.flags||[]).forEach(k=>{ save.flags[k]=true; });
+    (p.done||[]).forEach(k=>{ save.done[k]=true; });
+    Object.assign(save.items,p.items||{});
+    if(p.quest!==undefined){ const i=(CH.quests||[]).findIndex(x=>x.id===p.quest); if(i>=0) save.quest=i; }
+    save.flags[mark]=true;
+    try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); }catch(_){}
+  }catch(_){}
+})();
 for(const k of ['flags','items','done','npcs']) if(!save[k]||typeof save[k]!=='object') save[k]={};
 const player={tx:0,ty:0,x:0,y:0,dir:'down',move:false,animTimer:0,animStepIndex:0};
 let tileMotion=null;
@@ -387,10 +404,39 @@ function checkStepEvents(){ // 1歩進むごとに呼ぶ。始まったら true
   const ev=evList().find(e=>evTrigger(e)==='step'&&evCovers(e,player.tx,player.ty)&&evAvailable(e));
   if(!ev) return false; runEvent(ev); return true;
 }
-function actionEventHere(){ // 向いているマス → 足元 の順に「調べる」イベントを探す
-  const d=DIRV[player.dir], spots=[[player.tx+d[0],player.ty+d[1]],[player.tx,player.ty]];
-  for(const [x,y] of spots){ const ev=evList().find(e=>evTrigger(e)==='action'&&evCovers(e,x,y)&&evAvailable(e)); if(ev) return ev; }
+function actionEventHere(){ // 向いているマス → 足元 → ほかの隣のマス の順に「調べる」イベントを探す
+  const s=actionEventSpot(); if(!s) return null;
+  if(s.x!==player.tx||s.y!==player.ty) face({x:s.x,y:s.y}); // build2297: 横や後ろにあっても、そちらを向いて調べる
+  return s.ev;
+}
+// build2297: 調べられるイベントと、そのマス（向き → 足元 → 残りの隣）。向いていなくても隣なら調べられる
+function actionEventSpot(){
+  const d=DIRV[player.dir], tx=player.tx, ty=player.ty;
+  const spots=[[tx+d[0],ty+d[1]],[tx,ty]];
+  for(const k of ['up','down','left','right']){ const v=DIRV[k]; if(v[0]===d[0]&&v[1]===d[1]) continue; spots.push([tx+v[0],ty+v[1]]); }
+  for(const [x,y] of spots){ const ev=evList().find(e=>evTrigger(e)==='action'&&evCovers(e,x,y)&&evAvailable(e)); if(ev) return {ev,x,y}; }
   return null;
+}
+// build2297: 今「調べる」を押すと何か起きるか（キャラ／調べるイベント／門）。ボタンの金の光と「！」に使う
+function interactTarget(){
+  if(enc.phase||!enabled||!overlay.hidden||!dialog.hidden||novel.active||cutscene||tileMotion) return null;
+  const nb=nearby(); if(nb){ const p=npcPos(nb); return {x:p.x,y:p.y-SPRITE.npc.size*.86-40}; }
+  const s=actionEventSpot(); if(s){ const a=s.ev.at||[0,0], z=s.ev.size||[1,1]; return {x:tileCenter(a[0]+(z[0]-1)/2), y:tileCenter(a[1]+(z[1]-1)/2)-70}; }
+  const g=gates.find(g=>manhattan(here(),{x:g.tx,y:g.ty})<=1); if(g){ const c=gateCenter(g); return {x:c.x,y:c.y-20}; }
+  return null;
+}
+let readyNow=false;
+function updateActionReady(){ const t=interactTarget(); const r=!!t; if(r!==readyNow){ readyNow=r; $('action').classList.toggle('is-ready',r); } return t; }
+function drawInteractHint(t){ // 対象の上に小さな「！」（金の吹き出し）
+  if(!t||!inView(t.x-40,t.y-60,80,80)) return;
+  const b=Math.sin(clock*5)*4;
+  ctx.save(); ctx.translate(t.x,t.y+b);
+  ctx.fillStyle='rgba(255,236,180,.35)'; ctx.beginPath(); ctx.arc(0,0,30,0,7); ctx.fill();
+  ctx.fillStyle='#fff7e3'; ctx.strokeStyle='#c49a3a'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(0,0,20,0,7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6,17); ctx.lineTo(0,28); ctx.lineTo(6,17); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#b5832a'; ctx.font='900 28px Georgia,"Noto Serif JP",serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!',0,1);
+  ctx.restore(); ctx.textBaseline='alphabetic';
 }
 function tryAutoEvents(){
   if(!autoDirty||cutscene||!enabled||novel.active||enc.phase||!overlay.hidden||!dialog.hidden||document.getElementById('boot-cover')) return;
@@ -701,6 +747,15 @@ function drawSigil(x,y,R,alpha){
   star(R*.62,.32,Math.PI/4); ctx.fill(); ctx.stroke(); star(R,.2,0); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// build2294: 部品を暗くした版（形はそのまま・色だけ沈める）。iOSでも使えるよう ctx.filter は使わず、重ね塗りで作って覚えておく
+const dimCache=new WeakMap();
+function dimCanvas(c){
+  let d=dimCache.get(c); if(d) return d;
+  d=document.createElement('canvas'); d.width=c.width; d.height=c.height;
+  const x=d.getContext('2d'); x.drawImage(c,0,0);
+  x.globalCompositeOperation='source-atop'; x.fillStyle='rgba(28,30,52,.62)'; x.fillRect(0,0,d.width,d.height);
+  dimCache.set(c,d); return d;
+}
 function drawObjShadow(o){
   const g=geom(o.type,o.flip), [dx,dy,rx,ry]=g.shadow;
   ctx.drawImage(shadowSprite(rx,ry,.16),o.x+dx-rx,o.y+dy-ry,rx*2,ry*2);
@@ -855,7 +910,9 @@ function render(){
   const items=[{y:player.y+.1,d:drawPlayer}];
   for(const n of npcList()){ const p=npcPos(n); if(inView(p.x-150,p.y-300,300,330)) items.push({y:p.y,d:()=>drawNpc(n)}); }
   for(const o of visObjs){ const parts=partCanvases(o.type,o.flip); if(!parts) continue; const g=geom(o.type,o.flip); if(g.decal) continue;
-    for(const p of parts) items.push({y:o.y+p.base,d:()=>ctx.drawImage(p.c,o.x+g.ox,o.y+g.oy,g.w,g.h)}); }
+    const dimNow=!!(o.dim&&cond(o.dim)); // build2294: dim（条件）を満たす間は暗く描く（消えた街灯など）
+    const tt=TYPES[o.type], dimAlt=dimNow&&parts.length===1&&tt.dimImage&&ready(tt.dimImage)?scaled(tt.dimImg,tt.dimImage,g.w,g.h,o.flip):null;
+    for(const p of parts) items.push({y:o.y+p.base,d:()=>ctx.drawImage(dimAlt||(dimNow?dimCanvas(p.c):p.c),o.x+g.ox,o.y+g.oy,g.w,g.h)}); }
   for(const g of gates) items.push({y:g.obj.y+1,d:()=>drawGateGlow(g)});
   items.sort((a,b)=>a.y-b.y); for(const it of items) it.d();
   drawNpcNames();
@@ -863,6 +920,7 @@ function render(){
   drawGateLabels();
   drawNpcMark();
   drawSpotMarks();
+  drawInteractHint(updateActionReady()); // build2297
   drawEmotes();
   if(enc.phase==='alert'||enc.phase==='flash') drawAlertBubble();
   if(debug){ drawDebug(); drawEventAreas(); }

@@ -785,6 +785,125 @@ window.ZERAPHIA_OBJECT_TYPES = {
    11.6
   ]
  },
+ "xmas_lamp_plain": {
+  "label": "雪の街灯（リボンなし）",
+  "img": "images/obj_xmas_lamp_plain.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
+ "xmas_lamp_red": {
+  "label": "雪の街灯（赤リボン）",
+  "img": "images/obj_xmas_lamp_red.webp",
+  "dimImg": "images/obj_xmas_lamp_red_off.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
+ "xmas_lamp_green": {
+  "label": "雪の街灯（緑リボン）",
+  "img": "images/obj_xmas_lamp_green.webp",
+  "dimImg": "images/obj_xmas_lamp_green_off.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
+ "xmas_lamp_gold": {
+  "label": "雪の街灯（金リボン）",
+  "img": "images/obj_xmas_lamp_gold.webp",
+  "dimImg": "images/obj_xmas_lamp_gold_off.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
+ "xmas_lamp_white": {
+  "label": "雪の街灯（白リボン）",
+  "img": "images/obj_xmas_lamp_white.webp",
+  "dimImg": "images/obj_xmas_lamp_white_off.webp",
+  "ox": -45.3,
+  "oy": -311,
+  "w": 90.6,
+  "h": 330,
+  "blocks": [
+   [
+    -21.5,
+    -27.2,
+    46.2,
+    41.2
+   ]
+  ],
+  "parts": [],
+  "shadow": [
+   0,
+   3.3,
+   24.3,
+   11.6
+  ]
+ },
  "snowman": {
   "label": "雪だるま",
   "img": "images/obj_snowman.webp",
