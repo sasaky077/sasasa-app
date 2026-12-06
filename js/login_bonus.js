@@ -277,8 +277,6 @@
     try{ xmasPending = !!(window.XmasLogin && await window.XmasLogin.hasUnclaimed()); }catch(_){}
     updateBonusHomeNotice(!claimed || xmasPending);
     if(claimed && !xmasPending) return false;
-    // build2327：通常のボーナスは受け取り済みで、🎄だけ未受取なら、🎄のポップアップだけ出す
-    if(claimed && xmasPending){ try{ window.XmasLogin.showIfNeeded(); }catch(_){} return false; }
     await openBonusScreen();
     return true;
   }
@@ -406,15 +404,9 @@
       justClaimedDay = 0;
       updateBonusHomeNotice(!claimedToday);
       // build2301: 🎄聖夜のログインボーナスのカードを下に足す
-      // build2327：通常のボーナスを受け取ったあとに、🎄聖夜のログインボーナスを別のポップアップで出す
-      try{
-        if(window.XmasLogin && claimedToday){
-          setTimeout(function(){
-            var screen = document.getElementById('screen-bonus');
-            if(screen && screen.classList.contains('active')) window.XmasLogin.showIfNeeded();
-          }, 900);
-        }
-      }catch(_){}
+      // build2328：ボーナス画面を2ページに（横スワイプ・タブで「ログインボーナス」⇔「🎄聖夜」）。
+      //   通常のボーナスを受け取ったあと、🎄が未受取なら自動で🎄のページへ移って受け取る
+      try{ if(window.XmasLogin && typeof window.XmasLogin.mount === 'function') window.XmasLogin.mount(list, claimedToday); }catch(_){}
       // build1620: 未受取なら、本日分（NEXT）を一瞬見せてから自動で受け取る
       clearTimeout(autoClaimTimer);
       if(!claimedToday && !autoClaimFailed){

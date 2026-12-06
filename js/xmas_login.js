@@ -1,14 +1,15 @@
 // =========================================================
 // ZERAPHIA build2301 — 🎄 聖夜のログインボーナス（12/7〜12/25・毎日 結晶×3）
 // ---------------------------------------------------------
-// ・build2327：通常のログインボーナスを受け取ったあとに、別の画面（ポップアップ）で出す。開くと自動で受け取る。
-//   （build2301 のボーナス画面の下にカードを足す形は、レイアウトが崩れるのでやめた）
+// ・build2328：ボーナス画面を2ページにして、横スワイプ（または上のタブ）で「ログインボーナス」⇔「🎄聖夜」を切り替える。
+//   通常のボーナスを受け取ったあと、🎄が未受取なら自動で🎄のページへ移って受け取る。
+//   （build2327 のポップアップは、ボーナス画面の外から呼ぶ時用に残している）
 // ・受け取りはサーバー（Supabase RPC）：
 //     get_xmas_login_status()  → { ok, claimed_dates:['2026-12-07',…] }
 //     claim_xmas_login()       → { ok, already, date, gem, claimed_dates }
 //   日付（JST）・期間・1日1回の判定はサーバーで行う。仕様は xmas_event_server_spec.md
 //   RPCが未作成の間はカードを出さない（受け取れない物を見せない）。
-// ・login_bonus.js から window.XmasLogin.showIfNeeded() / hasUnclaimed() を呼ぶ。
+// ・login_bonus.js から window.XmasLogin.mount(list, claimedToday) / hasUnclaimed() を呼ぶ。
 // =========================================================
 (function(){
   'use strict';
@@ -99,8 +100,19 @@
 
   function ensureStyle(){
     if(document.getElementById('xmas-login-style-v2301')) return;
-    const st = document.createElement('style'); st.id = 'xmas-login-style-v2327';
+    const st = document.createElement('style'); st.id = 'xmas-login-style-v2328';
     st.textContent = `
+#xl-pager-wrap{display:flex;flex-direction:column;gap:8px;width:100%;min-height:0;max-height:100%}
+#xl-tabs{display:flex;gap:6px;justify-content:center}
+#xl-tabs button{flex:1;max-width:190px;min-height:34px;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.75);color:#8a6a35;font:inherit;font-size:12px;letter-spacing:.06em}
+#xl-tabs button.on{background:linear-gradient(180deg,#f0d58c,#c9a14e);color:#2a1d08;border-color:#b58b3d;font-weight:700}
+#xl-tabs button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d24a4a;margin-left:5px;vertical-align:1px}
+#xl-pager{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;min-height:0}
+#xl-pager::-webkit-scrollbar{display:none}
+#xl-pager > .xl-page{flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0;display:flex;flex-direction:column;justify-content:center}
+#xl-dots{display:flex;gap:6px;justify-content:center}
+#xl-dots i{width:6px;height:6px;border-radius:50%;background:rgba(183,145,75,.35)}
+#xl-dots i.on{background:#b58b3d}
 #xmas-login-modal{position:fixed;inset:0;z-index:430000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(14,20,16,.62);opacity:0;transition:opacity .25s;font-family:"Noto Serif JP",serif}
 #xmas-login-modal.show{opacity:1}
 #xmas-login-modal .xl-wrap{width:min(94vw,420px);max-height:90vh;overflow:auto;transform:translateY(10px) scale(.98);transition:transform .3s}
@@ -190,13 +202,7 @@
     if(!state.claimed.has(jstToday())){
       setTimeout(async () => {
         if(!document.getElementById('xmas-login-modal')) return;
-        await claim();
-        const card = document.getElementById(CARD_ID);
-        if(card && state.claimed.has(jstToday())){
-          const st = document.createElement('div'); st.className = 'xl-stamp'; st.textContent = `結晶 ×${GEM_PER_DAY} 受け取りました`;
-          card.appendChild(st); requestAnimationFrame(() => st.classList.add('show'));
-          setTimeout(() => { st.classList.remove('show'); setTimeout(() => st.remove(), 320); }, 1500);
-        }
+        await claim(); stamp();
       }, 650);
     }
     return p;
@@ -210,8 +216,56 @@
     openModal();
     return true;
   }
-  // 互換：古い呼び出し（ボーナス画面の下にカード）は何もしない
-  function render(){}
+  function stamp(){
+    const card = document.getElementById(CARD_ID); if(!card || !state.claimed.has(jstToday())) return;
+    const st = document.createElement('div'); st.className = 'xl-stamp'; st.textContent = `結晶 ×${GEM_PER_DAY} 受け取りました`;
+    card.appendChild(st); requestAnimationFrame(() => st.classList.add('show'));
+    setTimeout(() => { st.classList.remove('show'); setTimeout(() => st.remove(), 320); }, 1500);
+  }
 
-  window.XmasLogin = Object.freeze({ PERIOD, GEM_PER_DAY, render, hasUnclaimed, claim, fetchStatus, inPeriod, open:openModal, showIfNeeded });
+  // ---------- ボーナス画面の2ページ目（横スワイプ） ----------
+  // login_bonus.js の renderBonusPage がリストを描き直すたびに呼ばれる
+  let autoMoved = '';
+  async function mount(list, normalClaimedToday){
+    if(!list || !inPeriod()) return;
+    await fetchStatus();
+    if(!state.available || !document.body.contains(list) || document.getElementById('xl-pager')) return;
+    ensureStyle();
+    const normal = Array.from(list.children);
+    const wrap = document.createElement('div'); wrap.id = 'xl-pager-wrap';
+    const pending = !state.claimed.has(jstToday());
+    wrap.innerHTML = `<div id="xl-tabs"><button type="button" class="on" data-xl-page="0">ログインボーナス</button><button type="button" data-xl-page="1">🎄 聖夜のログボ${pending ? '<span class="dot"></span>' : ''}</button></div>
+      <div id="xl-pager"><div class="xl-page" data-p="0"></div><div class="xl-page" data-p="1"><section id="${CARD_ID}" class="xmas-login-card"></section></div></div>
+      <div id="xl-dots"><i class="on"></i><i></i></div>`;
+    const page0 = wrap.querySelector('[data-p="0"]');
+    normal.forEach(n => page0.appendChild(n));
+    list.appendChild(wrap);
+    paint();
+    const pager = wrap.querySelector('#xl-pager');
+    const setOn = i => {
+      wrap.querySelectorAll('#xl-tabs button').forEach((b, k) => b.classList.toggle('on', k === i));
+      wrap.querySelectorAll('#xl-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    };
+    const go = (i, smooth) => { pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth === false ? 'auto' : 'smooth' }); setOn(i); };
+    pager.addEventListener('scroll', () => { setOn(Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth))); }, { passive:true });
+    wrap.querySelector('#xl-tabs').addEventListener('click', e => { const b = e.target.closest('[data-xl-page]'); if(b) go(Number(b.dataset.xlPage)); });
+    // 通常のボーナスを受け取ったあと、🎄が未受取なら🎄のページへ移って受け取る（1日1回）
+    clearTimeout(autoTimer);
+    if(normalClaimedToday && pending && autoMoved !== jstToday()){
+      autoTimer = setTimeout(async () => {
+        if(!document.body.contains(pager)) return;
+        autoMoved = jstToday();
+        go(1);
+        await sleep(600);
+        await claim(); stamp();
+        const dot = wrap.querySelector('#xl-tabs .dot'); if(dot) dot.remove();
+      }, 900);
+    }
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let autoTimer = 0;
+  // 互換：古い呼び出し
+  function render(list){ return mount(list, false); }
+
+  window.XmasLogin = Object.freeze({ PERIOD, GEM_PER_DAY, render, hasUnclaimed, claim, fetchStatus, inPeriod, open:openModal, showIfNeeded, mount });
 })();
