@@ -63,8 +63,8 @@
 
   // ---------- 見た目 ----------
   function ensureStyle(){
-    if(document.getElementById('th-style-v2314')) return;
-    const st = document.createElement('style'); st.id = 'th-style-v2314';
+    if(document.getElementById('th-style-v2320')) return;
+    const st = document.createElement('style'); st.id = 'th-style-v2320';
     st.textContent = `
 #treasure-hunter{position:fixed;inset:0;z-index:300500;display:flex;flex-direction:column;align-items:center;color:#5c4627;font-family:"Noto Serif JP",serif;
   background:radial-gradient(circle at 50% -8%,rgba(230,199,132,.35),transparent 52%),radial-gradient(circle at 50% 110%,rgba(214,180,110,.18),transparent 55%),
@@ -72,10 +72,14 @@
   padding:calc(env(safe-area-inset-top,0px) + 22px) 18px calc(env(safe-area-inset-bottom,0px) + 18px);opacity:0;transition:opacity .25s;overflow:hidden;-webkit-user-select:none;user-select:none}
 #treasure-hunter::before{content:"";position:absolute;inset:8px;border:1px solid rgba(183,145,75,.28);pointer-events:none}
 #treasure-hunter.show{opacity:1}
-#treasure-hunter .th-top{width:min(100%,440px);display:flex;align-items:center;justify-content:space-between;position:relative}
+#treasure-hunter .th-top{width:min(100%,440px);display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:6px;position:relative;z-index:7}
+#treasure-hunter .th-title{text-align:center}
 #treasure-hunter .th-title small{display:block;font-family:"Cinzel",serif;font-size:9px;letter-spacing:.3em;color:#b58b3d}
-#treasure-hunter .th-title b{font-size:20px;letter-spacing:.14em;font-weight:600;color:#705630}
-#treasure-hunter .th-x{width:38px;height:38px;border:1px solid rgba(183,145,75,.5);background:rgba(255,255,255,.85);color:#8a6a35;font-size:20px;line-height:1;box-shadow:0 2px 6px rgba(105,78,37,.08)}
+#treasure-hunter .th-title b{display:block;font-size:17px;letter-spacing:.06em;font-weight:600;color:#705630;white-space:nowrap}
+/* build2320：閉じるボタンは共通デザイン（images/button_close.webp。ガチャの提供割合などと同じ×） */
+#treasure-hunter .th-close{appearance:none;-webkit-appearance:none;width:38px;height:38px;padding:0;margin:0;border:0;background:transparent;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#treasure-hunter .th-close img{display:block;width:100%;height:100%;object-fit:contain}
+#treasure-hunter .th-close:active{transform:translateY(1px);filter:brightness(.96)}
 #treasure-hunter .th-hud{width:min(100%,440px);display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px;position:relative}
 #treasure-hunter .th-stage{font-family:"Cinzel",serif;font-size:12px;letter-spacing:.14em;color:#9a6f1f;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.75);padding:5px 9px}
 #treasure-hunter .th-mode{font-size:11px;letter-spacing:.1em;padding:4px 8px;border:1px solid rgba(183,145,75,.45);color:#8a6214;background:#fff6dc}
@@ -139,10 +143,10 @@
 #treasure-hunter .th-banner.below{top:auto;bottom:-14px;transform:translate(-50%,100%) scale(.7);font-size:18px;padding:10px 18px}
 #treasure-hunter .th-banner.below.show{transform:translate(-50%,100%) scale(1)}
 #treasure-hunter .th-foot{width:min(100%,440px);display:flex;gap:8px;margin-top:12px;position:relative}
-#treasure-hunter .th-foot button{flex:1;min-height:44px;border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf8,#f5ead2);color:#705630;font:inherit;font-size:14px;letter-spacing:.08em;box-shadow:0 3px 8px rgba(105,78,37,.08)}
+#treasure-hunter .th-foot button{flex:1;min-height:44px;font-family:"Cinzel","Noto Serif JP",serif!important;border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf8,#f5ead2);color:#705630;font:inherit;font-size:14px;letter-spacing:.08em;box-shadow:0 3px 8px rgba(105,78,37,.08)}
 #treasure-hunter .th-foot button.on{background:linear-gradient(180deg,#e8cc86,#c9a14e);color:#3a2a10;font-weight:700;border-color:#b58b3d}
 #treasure-hunter .th-note{width:min(100%,440px);font-size:10.5px;line-height:1.7;color:#9b835f;margin-top:9px;text-align:center;position:relative}
-#treasure-hunter .th-sheet{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(244,236,220,.7);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);z-index:5}
+#treasure-hunter .th-sheet{position:absolute;inset:0;padding-top:calc(env(safe-area-inset-top,0px) + 70px)!important;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(244,236,220,.7);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);z-index:5}
 #treasure-hunter .th-card{position:relative;width:min(92vw,400px);max-height:84vh;overflow:auto;padding:22px 18px 16px;border:1px solid rgba(183,145,75,.55);
   background:radial-gradient(circle at 20% 0%,rgba(230,199,132,.18),transparent 36%),linear-gradient(145deg,#ffffff,#f8f0e0);box-shadow:0 18px 44px rgba(105,78,37,.18);text-align:center}
 #treasure-hunter .th-card::before{content:"";position:absolute;inset:6px;border:1px solid rgba(183,145,75,.16);pointer-events:none}
@@ -224,13 +228,14 @@
     ensureStyle(); preload();
     root = document.createElement('div'); root.id = 'treasure-hunter';
     root.innerHTML = `
-      <div class="th-top"><div class="th-title"><small>TREASURE HUNTER</small><b>トレジャーハンター</b></div>
-        <button type="button" class="th-x" data-th-close aria-label="閉じる">×</button></div>
+      <div class="th-top"><span class="th-top-sp"></span>
+        <div class="th-title"><small>TREASURE HUNTER</small><b>トレジャーハンター</b></div>
+        <button type="button" class="th-close" data-th-close aria-label="閉じる"><img src="images/button_close.webp" alt=""></button></div>
       <div class="th-hud"><div class="th-stage" data-th-stage>STAGE 1/3</div><span class="th-mode" data-th-mode hidden>練習中（報酬なし）</span><span class="sp"></span>
         <div class="th-gems"><img src="${GEM_IMG}" alt="結晶"><b data-th-gems>0</b></div></div>
       <div class="th-progress"><div class="row"><small data-th-mult>結晶×1</small><small>このステージ</small><b data-th-prog>0</b><em data-th-need>/ ${NEED}</em></div><div class="th-bar"><i data-th-bar></i></div></div>
       <div class="th-grid" data-th-grid></div>
-      <div class="th-foot"><button type="button" data-th-auto>オートでめくる</button></div>
+      <div class="th-foot"><button type="button" data-th-auto>AUTO PLAY</button></div>
       <div class="th-note">どくろ1・リセット2・結晶97。リセットをめくると、パネルが並べ直されます（結晶と進み具合はそのまま）。</div>`;
     document.body.appendChild(root);
     requestAnimationFrame(() => root && root.classList.add('show'));
@@ -427,7 +432,7 @@
     bindMenuButtons();
   }
 
-  function syncAuto(){ const b = root && root.querySelector('[data-th-auto]'); if(b){ b.classList.toggle('on', !!(game && game.auto)); b.textContent = game && game.auto ? 'オート停止' : 'オートでめくる'; } }
+  function syncAuto(){ const b = root && root.querySelector('[data-th-auto]'); if(b){ b.classList.toggle('on', !!(game && game.auto)); b.textContent = game && game.auto ? 'STOP' : 'AUTO PLAY'; } }
   async function toggleAuto(){
     if(!game || game.done) return;
     game.auto = !game.auto; syncAuto();
@@ -461,7 +466,7 @@
         <p><b>リセット</b>をめくると全パネルが伏せられ、<br>改めて並べ直される。</p>
         <p><b>どくろ</b>をめくると終了。</p>
         <p>結晶を100個集めると、次のステージに進める。<br>ステージが進むと結晶マスの結晶の数が増える。</p>
-        <p class="lead">ステージ3まで進め、大量の結晶をゲットしよう！</p>
+        <p class="lead">ステージ3まで進め、<br>大量の結晶をゲットしよう！</p>
         <p class="hint">まずは練習してみよう。</p>
       </div>
       ${mainBtn}

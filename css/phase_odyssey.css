@@ -747,7 +747,7 @@ html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-lv-num{
 /* ============================================================
    お知らせ：コンテンツへのリンクボタン（位相回遊など）
    ============================================================ */
-#notice-modal .notice-link-row{display:flex;justify-content:flex-end;margin-top:10px;}
+#notice-modal .notice-link-row{display:flex;justify-content:center;margin-top:10px;}
 #notice-modal .notice-link-btn{
   display:inline-flex;align-items:center;gap:8px;
   padding:8px 14px 8px 16px;cursor:pointer;
