@@ -278,7 +278,7 @@
       const el = document.createElement('div'); el.id = 'xmas-shop';
       el.innerHTML = `<div class="xs-card" role="dialog" aria-modal="true" aria-label="鈴の交換所">
         <div class="xs-head"><small>HOLY NIGHT EXCHANGE</small><h3>鈴の交換所</h3>
-          <p>背を向けたままの店主が、鈴と品物を引き換えてくれる。</p>
+          <p>屋台の奥の影が、鈴と品物を引き換えてくれる。</p>
           <div class="xs-wallet"><img src="${ITEM.xmas_bell.img}" alt=""><b data-bells>…</b><span>聖夜の鈴</span></div></div>
         <div class="xs-list" data-list></div>
         <div class="xs-msg" data-msg aria-live="polite"></div>
