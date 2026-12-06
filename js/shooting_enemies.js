@@ -31,6 +31,9 @@
     // CH07-2: 空の聖堂の強化個体（バリアなし・単体）
     STRONG_CH07_02: 'strong_ch07_02',
     CH07_WILL_O_WISP: 'ch07_will_o_wisp',
+    // build2331：クリスマスイベント「ドリーム・ナイト」の聖夜の幻影
+    XMAS_PHANTOM: 'xmas_phantom',
+    XMAS_PHANTOM_GREATER: 'xmas_phantom_greater',
 
     // Remnant bosses
     REMNANT_01: 'shooting_remnant_01',
@@ -208,6 +211,21 @@
       element: 'light', attackType: 'shot', image: 'images/zako_light_shot.webp',
       hp: 1300, bulletDamage: 90, bulletSpeed: 215, fireRate: 1280,
       moveSpeed: 42, scoreValue: 800, behavior: 'generic_element_shot_v1', uiScale: 1.0,
+    }),
+    // build2331：聖夜の幻影（RPG 第91章のエンカウント）。小さい幻影は弾、大きい幻影はレーザー
+    [SHOOTING_ENEMY_ID.XMAS_PHANTOM]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.XMAS_PHANTOM, kind: 'normal', implemented: true,
+      name: '聖夜の幻影', displayName: 'HOLY NIGHT / PHANTOM',
+      element: 'light', attackType: 'shot', image: 'images/enemy_xmas_phantom.webp',
+      hp: 3200, bulletDamage: 160, bulletSpeed: 250, fireRate: 1000,
+      moveSpeed: 36, scoreValue: 1200, behavior: 'generic_element_shot_v1', uiScale: 1.2,
+    }),
+    [SHOOTING_ENEMY_ID.XMAS_PHANTOM_GREATER]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.XMAS_PHANTOM_GREATER, kind: 'normal', implemented: true,
+      name: '聖夜の大幻影', displayName: 'HOLY NIGHT / GREATER PHANTOM',
+      element: 'light', attackType: 'laser', image: 'images/enemy_xmas_phantom_greater.webp',
+      hp: 9000, laserDamage: 190, laserSpeed: 560, fireRate: 1700,
+      moveSpeed: 24, scoreValue: 3000, behavior: 'generic_element_laser_v1', uiScale: 1.8, strongEnemy: true,
     }),
     [SHOOTING_ENEMY_ID.ZAKO_LIGHT_LASER]: Object.freeze({
       id: SHOOTING_ENEMY_ID.ZAKO_LIGHT_LASER, kind: 'normal', implemented: true,
