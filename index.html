@@ -3592,6 +3592,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 <link rel="stylesheet" href="css/ch10_rpg_party.css?v=2048">
 <link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2261-story-continue">
+<script src="js/panel_thumbs.js?v=2304"></script>
 <script src="js/ch10_rpg_bridge.js?v=2302-bell-art" defer></script>
 <style id="deinova-rank-criteria-build2105">
   /* build2112: rank guide is attached to body, above shooting party root (240000). */
@@ -17207,6 +17208,12 @@ function showTenResult(results){
     return fallback;
   }
 
+  // build2304: キャラ一覧の小さな枠用（js/panel_thumbs.js）。詳細画面は原寸の getZukanIndexPanelSrc のまま
+  function getZukanIndexThumbSrc(chara){
+    var src = getZukanIndexPanelSrc(chara);
+    return typeof window.zsPanelThumb === 'function' ? window.zsPanelThumb(src) : src;
+  }
+
   function openZukanCharacterDetail(charaId){
     var id = Number(charaId);
 
@@ -17295,7 +17302,7 @@ function showTenResult(results){
       : 0;
 
     var no = String(chara.id || 0).padStart(2, '0');
-    var panelSrc = getZukanIndexPanelSrc(chara);
+    var panelSrc = getZukanIndexThumbSrc(chara); // build2304: 一覧は256pxのサムネイル
     var name = chara.name || ('ID ' + no);
     var elementKey = String(chara.element || 'neutral').toLowerCase();
     if(['fire','aqua','wood','light','dark','neutral'].indexOf(elementKey) < 0) elementKey = 'neutral';
@@ -17377,7 +17384,7 @@ function showTenResult(results){
     if(end <= start) return;
 
     var sources = zukanIndexPendingChars.slice(start, end)
-      .map(function(chara){ return getZukanIndexPanelSrc(chara); })
+      .map(function(chara){ return getZukanIndexThumbSrc(chara); })
       .filter(Boolean);
 
     var cursor = 0;
@@ -17436,7 +17443,7 @@ function showTenResult(results){
   function warmZukanPanelSourcesInBackground(){
     if(typeof getAllBoxCharaDefs !== 'function') return;
     var defs = getAllBoxCharaDefs() || [];
-    var sources = defs.map(function(chara){ return getZukanIndexPanelSrc(chara); }).filter(Boolean)
+    var sources = defs.map(function(chara){ return getZukanIndexThumbSrc(chara); }).filter(Boolean)
       .filter(function(src){ return !zukanPanelWarmCache.has(src); });
     if(!sources.length) return;
 
@@ -21842,7 +21849,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2301-xmas-phantom"></script>
+<script src="js/shooting_event.js?v=2304-panel-thumbs"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/admin_mode.js?v=2299"></script>
 <script src="js/raid_event.js?v=2270-raid-claim-before-status"></script>

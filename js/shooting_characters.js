@@ -2888,8 +2888,9 @@
                     onclick="selectShootingCharacter(${c.id})"
                     ${owned ? '' : 'disabled aria-disabled="true"'}>
               <span class="shooting-character-portrait">
-                <img src="${getShootingSkinPanelImage(c)}"
+                <img src="${typeof window.zsPanelThumb === 'function' ? window.zsPanelThumb(getShootingSkinPanelImage(c)) : getShootingSkinPanelImage(c)}"
                      alt="${owned ? c.name : '未所持'}"
+                     loading="lazy" decoding="async"
                      draggable="false">
                 ${owned ? `<img class="shooting-character-element-icon"
                                src="${getShootingRosterElementIcon(c.element)}"
