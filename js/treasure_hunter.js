@@ -1,15 +1,22 @@
 // =========================================================
-// ZERAPHIA build2306 — トレジャーハンター（1人1回きりの結晶ゲーム）
+// ZERAPHIA build2323 — トレジャーハンター（1人1回きりの結晶ゲーム）
 // ---------------------------------------------------------
-// ・build2310 ルール：100マスのパネルをめくる。リセット＝めくった所を伏せて並べ直す（結晶と進み具合はそのまま）。どくろ＝終了。
-//     STAGE1：結晶×1 97枚・リセット2・どくろ1／STAGE2：結晶×2 96枚・リセット2・どくろ2／STAGE3：結晶×3 95枚・リセット2・どくろ3
-//   STAGE1・2は、そのステージで結晶を100個集めたらクリアして次へ（STAGE1は結晶97枚なので、リセットを引かないとクリアできない）。STAGE3はどくろを引くまで続く（青天井）。
-//   合計1000個に届いたら COMPLETE で終了（最後の1枚は1000個ちょうどになるように切り詰める）。
-// ・結果はサーバーが最初にすべて決め、その場で結晶を付与する（ゲーム側は結果をめくる演出で見せるだけ）。
-//     get_treasure_hunter()   → { ok, played, seq, gems, stages }
-//     play_treasure_hunter()  → { ok, already, seq, gems, stages, gem }   gem＝付与後の結晶残高
-//   seq：めくった順の結果。'G'＝結晶（そのステージの倍率）'R'＝リセット 'S'＝どくろ 'C'＝ステージクリア（自動）'F'＝1000個で COMPLETE（自動）
-// ・途中で閉じても、続きから見られる（進み具合は端末に保存。結晶はもう付与済み）。
+// ルール：100マスのパネルをめくる。リセット＝全パネルを伏せて並べ直す（結晶と進み具合はそのまま）。どくろ＝終了。
+//   STAGE1：結晶×1 97枚・リセット2・どくろ1／STAGE2：結晶×2 96枚・リセット2・どくろ2／STAGE3：結晶×3 95枚・リセット2・どくろ3
+//   STAGE1・2は、そのステージで結晶を100個集めたらクリアして次へ（STAGE1は結晶97枚なので、リセットを引かないとクリアできない）。
+//   STAGE3はどくろを引くまで続く。合計1000個に届いたら COMPLETE で終了（最後の1枚は1000個ちょうどに切り詰める）。
+//
+// build2323：めくるたびにサーバーが決める作り（ズルができない）。
+//   ・100枚の本当の並びは、ステージの始まりとリセットのたびにサーバーが決めて保存する。端末には送らない。
+//   ・端末は「何番のマスをめくったか」だけ送る。サーバーがそのマスの中身を返し、結晶はその場でサーバーが付与する。
+//   ・リセット／どくろの時だけ、終わった並びを全部返す（全オープンで見える「どくろの場所」は本物）。
+//   ・同じマスを2回めくる・終わった後にめくる・同時に連打する、はサーバーで弾く（行ロック）。
+//   RPC（仕様は treasure_hunter_gpt_prompt.txt）：
+//     get_treasure_hunter()            → { ok, status:'none'|'playing'|'done', stage, prog, gems, board:[{i,t}], gem }
+//     start_treasure_hunter()          → 同上（status:'playing'。もう始めていれば今の状態を返す）
+//     flip_treasure_hunter(p_cell int) → { ok, t:'G'|'R'|'S', add, gems, stage, prog, event:null|'clear'|'complete', status, reveal, gem }
+//        reveal：R／S の時だけ、終わった並びの100文字（'G'/'R'/'S'。マス番号順）。gem：付与後の結晶残高。
+//   練習は、同じ仕組みを端末の中だけで動かす（報酬なし）。
 // ・お知らせのリンク target:'treasure_hunter' から開く。
 // =========================================================
 (function(){
@@ -22,49 +29,68 @@
     { mult:2, gems:96, resets:2, skulls:2 },
     { mult:3, gems:95, resets:2, skulls:3 }
   ];
-  const gain = (stage, total) => Math.max(0, Math.min(STAGE_DEF[Math.min(stage, STAGES - 1)].mult, MAX_GEMS - total));
-  const KEY = 'zeraphia_treasure_hunter_v1_';
+  const stDef = st => STAGE_DEF[Math.min(st, STAGES - 1)];
 
   function sb(){ return window.zsSupabase || null; }
-  function uid(){ return String(localStorage.getItem('zukan_user_id') || '').trim().toLowerCase() || 'guest'; }
   function toast(m){ if(typeof window.showToast === 'function') window.showToast(m); }
   function parse(d){ if(typeof d === 'string'){ try{ return JSON.parse(d); }catch(_){ return null; } } return Array.isArray(d) ? (d[0] || null) : d; }
   function isMissingRpc(err){
     const code = String(err && err.code || ''), msg = String(err && (err.message || err) || '');
     return code === 'PGRST202' || code === '42883' || /Could not find the function|does not exist/i.test(msg);
   }
-  function isAdmin(){
-    if(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled()) return true;
-    try{ return localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){ return false; }
-  }
-  function readLocal(){ try{ return JSON.parse(localStorage.getItem(KEY + uid()) || 'null'); }catch(_){ return null; } }
-  function writeLocal(v){ try{ localStorage.setItem(KEY + uid(), JSON.stringify(v)); }catch(_){} }
+  function shuffled(a){ for(let i = a.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+  function makeArrangement(st){ const d = stDef(st); return shuffled([].concat(Array(d.skulls).fill('S'), Array(d.resets).fill('R'), Array(d.gems).fill('G'))); }
 
-  // サーバーと同じ決め方（練習用。報酬なし）
-  function simulate(){
-    let seq = '', gems = 0, stages = 0;
-    for(let st = 0; st < STAGES; st++){
-      const d = STAGE_DEF[st], last = st === STAGES - 1;
-      let prog = 0, next = false;
-      while(!next){
-        let s = d.skulls, r = d.resets, g = d.gems;
-        for(;;){
-          const x = Math.random() * (s + r + g);
-          if(x < s){ seq += 'S'; return { seq, gems, stages }; }
-          if(x < s + r){ seq += 'R'; break; }
-          seq += 'G'; g--; const add = gain(st, gems); gems += add; prog += add;
-          if(gems >= MAX_GEMS){ seq += 'F'; return { seq, gems, stages }; }
-          if(!last && prog >= NEED){ seq += 'C'; stages++; next = true; break; }   // build2312：100個でクリア（ボーナスなし）
+  // ---------- エンジン（本番＝サーバー／練習＝端末の中で同じ動き） ----------
+  // 練習：サーバーの flip と同じ決め方
+  function practiceEngine(){
+    const st = { status:'playing', stage:0, prog:0, gems:0, arr:makeArrangement(0), opened:[] };
+    const view = () => ({ ok:true, status:st.status, stage:st.stage, prog:st.prog, gems:st.gems, board:st.opened.map(i => ({ i, t:st.arr[i] })) });
+    return {
+      practice: true,
+      state: async () => view(),
+      flip: async cell => {
+        cell = Number(cell);
+        if(st.status !== 'playing') return { ok:false, message:'もう終わっています' };
+        if(!(cell >= 0 && cell < PANELS) || st.opened.includes(cell)) return { ok:false, message:'そのマスはめくれません' };
+        const t = st.arr[cell], d = stDef(st.stage);
+        let add = 0, event = null, reveal = null;
+        st.opened.push(cell);
+        if(t === 'G'){
+          add = Math.max(0, Math.min(d.mult, MAX_GEMS - st.gems)); st.gems += add; st.prog += add;
+          if(st.gems >= MAX_GEMS){ st.status = 'done'; event = 'complete'; }
+          else if(st.stage < STAGES - 1 && st.prog >= NEED){ event = 'clear'; st.stage++; st.prog = 0; st.arr = makeArrangement(st.stage); st.opened = []; }
+        }else if(t === 'R'){
+          reveal = st.arr.join(''); st.arr = makeArrangement(st.stage); st.opened = [];
+        }else{
+          reveal = st.arr.join(''); st.status = 'done';
         }
+        return { ok:true, t, add, gems:st.gems, stage:st.stage, prog:event === 'clear' ? 0 : st.prog, event, status:st.status, reveal };
       }
-    }
-    return { seq, gems, stages };
+    };
+  }
+  // 本番：サーバー
+  function serverEngine(){
+    const call = async (fn, args) => {
+      const client = sb();
+      if(!client || typeof client.rpc !== 'function') throw new Error('サーバーへ接続できません');
+      const res = await client.rpc(fn, args || {});
+      if(res && res.error) throw res.error;
+      return parse(res && res.data) || {};
+    };
+    const syncGem = d => { if(window.userProfile && d && Number.isFinite(Number(d.gem))) window.userProfile.gem = Math.max(0, Number(d.gem)); };
+    return {
+      practice: false,
+      state: async () => { const d = await call('get_treasure_hunter'); syncGem(d); return d; },
+      start: async () => { const d = await call('start_treasure_hunter'); syncGem(d); return d; },
+      flip: async cell => { const d = await call('flip_treasure_hunter', { p_cell: Number(cell) }); syncGem(d); return d; }
+    };
   }
 
   // ---------- 見た目 ----------
   function ensureStyle(){
-    if(document.getElementById('th-style-v2320')) return;
-    const st = document.createElement('style'); st.id = 'th-style-v2320';
+    if(document.getElementById('th-style-v2322')) return;
+    const st = document.createElement('style'); st.id = 'th-style-v2322';
     st.textContent = `
 #treasure-hunter{position:fixed;inset:0;z-index:300500;display:flex;flex-direction:column;align-items:center;color:#5c4627;font-family:"Noto Serif JP",serif;
   background:radial-gradient(circle at 50% -8%,rgba(230,199,132,.35),transparent 52%),radial-gradient(circle at 50% 110%,rgba(214,180,110,.18),transparent 55%),
@@ -236,7 +262,7 @@
       <div class="th-progress"><div class="row"><small data-th-mult>結晶×1</small><small>このステージ</small><b data-th-prog>0</b><em data-th-need>/ ${NEED}</em></div><div class="th-bar"><i data-th-bar></i></div></div>
       <div class="th-grid" data-th-grid></div>
       <div class="th-foot"><button type="button" data-th-auto>AUTO PLAY</button></div>
-      <div class="th-note">どくろ1・リセット2・結晶97。リセットをめくると、パネルが並べ直されます（結晶と進み具合はそのまま）。</div>`;
+      <div class="th-note">結晶を100個集めると、次のステージへ</div>`;
     document.body.appendChild(root);
     requestAnimationFrame(() => root && root.classList.add('show'));
     root.addEventListener('click', e => {
@@ -273,6 +299,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ---------- ゲームの進行 ----------
+  const faceHtml = (t, mult) => `<img src="${t === 'G' ? GEM_IMG : t === 'R' ? IMG.reset : IMG.skull}" alt="">` + (t === 'G' && mult > 1 ? `<i class="x">×${mult}</i>` : '');
   function hud(){
     if(!root || !game) return;
     root.querySelector('[data-th-stage]').textContent = `STAGE ${Math.min(STAGES, game.stage + 1)}/${STAGES}`;
@@ -282,151 +309,160 @@
     root.querySelector('[data-th-bar]').style.width = (endless ? Math.min(100, game.gems / MAX_GEMS * 100) : Math.min(NEED, game.prog) / NEED * 100) + '%';
     root.querySelector('[data-th-prog]').textContent = String(endless ? game.prog : Math.min(NEED, game.prog));
     root.querySelector('.th-note').textContent = endless ? 'ステージ3はどくろを引くまで続く（1000個で COMPLETE）' : '結晶を100個集めると、次のステージへ';
-    root.querySelector('[data-th-mode]').hidden = !game.test;
+    root.querySelector('[data-th-mode]').hidden = !game.practice;
     root.querySelector('[data-th-gems]').textContent = String(game.gems);
   }
   function resetBoard(){
     root.querySelectorAll('.th-cell').forEach(c => { c.className = 'th-cell'; c.querySelector('.b').innerHTML = ''; });
   }
-  function save(){ if(game && !game.test) writeLocal({ seq: game.seq, idx: game.idx, gems: game.total, stages: game.stagesTotal, test: !!game.test }); }
-
-  // 保存済みの位置まで、状態を数え直す（盤面は伏せた状態から）
-  function replayTo(idx){
-    game.stage = 0; game.prog = 0; game.gems = 0;
-    for(let i = 0; i < idx; i++){
-      const t = game.seq[i];
-      if(t === 'G'){ const a = gain(game.stage, game.gems); game.gems += a; game.prog += a; }
-      else if(t === 'C'){ game.stage++; game.prog = 0; }
-    }
+  function setCell(c, t, mult, open){
+    c.className = 'th-cell t-' + t + (open ? ' open' : '');
+    c.querySelector('.b').innerHTML = faceHtml(t, mult);
   }
 
-  function start(data, test){
-    game = { seq: String(data.seq || ''), idx: 0, total: Number(data.gems) || 0, stagesTotal: Number(data.stages) || 0,
-      stage: 0, prog: 0, gems: 0, busy: false, auto: false, test: !!test, done: false };
-    const saved = test ? null : readLocal();
-    if(saved && saved.seq === game.seq) game.idx = Math.min(game.seq.length, Math.max(0, Number(saved.idx) || 0));
-    replayTo(game.idx);
+  // state：エンジンの状態（stage, prog, gems, board）から始める／続ける
+  function begin(engine, state){
+    game = { engine, practice: !!engine.practice, stage: Number(state.stage) || 0, prog: Number(state.prog) || 0, gems: Number(state.gems) || 0,
+      busy: false, auto: false, done: false };
     if(!root) build();
     sheet(null); resetBoard(); hud();
-    if(game.idx >= game.seq.length){ finish(); return; }
-    const g0 = game;
-    (async () => {
-      // 'C'（ステージクリア）で止まっていたら、ここで進める（並べ直しの演出もそこで）
-      if(g0.seq[g0.idx] === 'C'){ await stageClear(); return; }
-      if(g0.seq[g0.idx] === 'F'){ await complete(); return; }
-      await shuffle('stage');
-    })();
+    const board = Array.isArray(state.board) ? state.board : [];
+    if(state.status === 'done'){ finish(); return; }
+    if(board.length){
+      // 途中で閉じた盤面を元に戻す（めくった場所と中身はサーバーの記録どおり）
+      const cells = root.querySelectorAll('.th-cell'), mult = stDef(game.stage).mult;
+      board.forEach(b => { const c = cells[Number(b.i)]; if(c) setCell(c, b.t, mult, true); });
+      return;
+    }
+    shuffle('stage');
   }
 
   async function flip(cell){
     if(!game || game.busy || game.done || cell.classList.contains('open')) return;
-    const t = game.seq[game.idx]; if(!t){ finish(); return; }
+    const idx = Array.prototype.indexOf.call(root.querySelectorAll('.th-cell'), cell);
     game.busy = true; root.classList.add('is-busy');
-    game.idx++; save();
-    const back = cell.querySelector('.b');
-    cell.classList.add('t-' + t);
-    const mult = STAGE_DEF[Math.min(game.stage, STAGES - 1)].mult;
-    back.innerHTML = `<img src="${t === 'G' ? GEM_IMG : t === 'R' ? IMG.reset : IMG.skull}" alt="">` + (t === 'G' && mult > 1 ? `<i class="x">×${mult}</i>` : '');
-    cell.classList.add('open');
+    const g0 = game, stageBefore = game.stage, mult = stDef(stageBefore).mult;
+    let r;
+    try{ r = await game.engine.flip(idx); }
+    catch(err){
+      console.warn('[treasure hunter] flip failed', err && (err.message || err));
+      r = { ok:false, message:'通信に失敗しました。もう一度めくってください' };
+    }
+    if(game !== g0) return;                       // 待っている間に閉じた
+    if(!r || r.ok === false){
+      toast((r && r.message) || 'めくれませんでした');
+      game.auto = false; syncAuto();
+      if(r && r.status === 'done'){ game.done = true; finish(); }
+      game.busy = false; root.classList.remove('is-busy'); return;
+    }
+    const t = r.t;
+    setCell(cell, t, mult, false); void cell.offsetWidth; cell.classList.add('open');
     if(t === 'G'){
-      const a = gain(game.stage, game.gems); game.gems += a; game.prog += a; hud();
-      await sleep(game.auto ? 120 : 60);
-      if(game.seq[game.idx] === 'C'){ await stageClear(); }
-      else if(game.seq[game.idx] === 'F'){ await complete(); }
+      game.gems = Number(r.gems) || game.gems + (Number(r.add) || 0);
+      if(r.event === 'clear'){ game.prog = NEED; hud(); await sleep(350); if(game !== g0) return; game.stage = Number(r.stage) || stageBefore + 1; game.prog = 0; await stageClear(); }
+      else { game.prog = Number(r.prog) || 0; hud(); await sleep(game.auto ? 120 : 60); if(game !== g0) return; if(r.event === 'complete' || r.status === 'done') await complete(); }
     }else if(t === 'R'){
       await sleep(280);
       await burst(cell, 'r', IMG.resetBig, 'RESET', 'パネルを並べ直します');
-      await shuffle('reset');
+      if(game !== g0) return;
+      await shuffle('reset', r.reveal);
     }else if(t === 'S'){
       game.auto = false; syncAuto();
       await sleep(280);
       await burst(cell, 's', IMG.skullBig, 'GAME OVER', 'どくろを引いた……');
-      finish();
+      if(game !== g0) return;
+      await revealAll(r.reveal, mult);
+      if(game !== g0) return;
+      game.done = true; finish();
     }
-    if(game){ game.busy = false; root && root.classList.remove('is-busy'); }
+    if(game === g0){ game.busy = false; root && root.classList.remove('is-busy'); }
   }
 
-  // build2311/2312：並べ直しの演出。
-  //   mode='stage'（ステージの始まり）：新しい100枚を全部表で見せる → 伏せる → シャッフル → START
-  //   mode='reset'（リセットを引いた時）：今の並びの残りを全部表にして、どくろの場所を見せる（危なかった！）→ 伏せる → シャッフル → START
-  //   並びは見た目だけ（結果はサーバーが決めた順のまま）。残りの中身は、今の並びの残り枚数どおり。
-  const faceHtml = (t, mult) => `<img src="${t === 'G' ? GEM_IMG : t === 'R' ? IMG.reset : IMG.skull}" alt="">` + (t === 'G' && mult > 1 ? `<i class="x">×${mult}</i>` : '');
-  function shuffled(a){ for(let i = a.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
-  async function shuffle(mode){
+  // 終わった並びを全部見せる（reveal：マス番号順の 'G'/'R'/'S'）。めくった所はそのまま
+  async function revealAll(reveal, mult){
+    if(!root || !reveal) return;
+    const cells = Array.from(root.querySelectorAll('.th-cell'));
+    const wave = i => (i % 10 + Math.floor(i / 10)) * 20;
+    cells.forEach((c, i) => {
+      if(c.classList.contains('open')) return;
+      const t = String(reveal)[i] || 'G'; setCell(c, t, mult, false);
+      setTimeout(() => c.classList.add('open'), wave(i));
+    });
+    await sleep(420 + 18 * 20);
+    if(!root) return;
+    root.querySelectorAll('.th-cell.t-S').forEach(c => c.classList.add('danger'));
+    await sleep(1700);
+    if(!root) return;
+    root.querySelectorAll('.th-cell.danger').forEach(c => c.classList.remove('danger'));
+  }
+
+  // 並べ直しの演出
+  //   mode='stage'：新しいステージ。100枚を表で見せる（見た目だけ。本当の並びはサーバーが持っていて、このあとシャッフルする）→ 伏せる → シャッフル → START
+  //   mode='reset'：リセット。終わった並びを全部見せる（本物の場所）→ 伏せる → シャッフル → START
+  async function shuffle(mode, reveal){
     if(!root || !game) return;
-    const busyBefore = game.busy; game.busy = true; root.classList.add('is-busy');
+    const g0 = game, busyBefore = game.busy; game.busy = true; root.classList.add('is-busy');
     const grid = root.querySelector('[data-th-grid]');
     const cells = Array.from(root.querySelectorAll('.th-cell'));
-    const d = STAGE_DEF[Math.min(game.stage, STAGES - 1)];
+    const d = stDef(game.stage);
     const wave = (i, rev) => ((rev ? 9 - i % 10 : i % 10) + Math.floor(i / 10)) * 20;
     if(mode === 'reset'){
-      // 1) 残りのパネルを表にする（めくった所はそのまま）
-      const closed = cells.filter(c => !c.classList.contains('open'));
-      const openG = cells.filter(c => c.classList.contains('open') && c.classList.contains('t-G')).length;
-      const openR = cells.filter(c => c.classList.contains('open') && c.classList.contains('t-R')).length;
-      const rest = shuffled([].concat(Array(d.skulls).fill('S'), Array(Math.max(0, d.resets - openR)).fill('R'), Array(Math.max(0, d.gems - openG)).fill('G')));
-      closed.forEach((c, k) => { const t = rest[k] || 'G'; c.className = 'th-cell t-' + t; c.querySelector('.b').innerHTML = faceHtml(t, d.mult); });
-      closed.forEach(c => { const i = cells.indexOf(c); setTimeout(() => c.classList.add('open'), wave(i)); });
-      await sleep(420 + 18 * 20);
-      // どくろの場所を強調
-      root.querySelectorAll('.th-cell.t-S').forEach(c => c.classList.add('danger'));
-      await sleep(1700);   // build2315：言葉は出さず、見せるだけ
-      root.querySelectorAll('.th-cell.danger').forEach(c => c.classList.remove('danger'));
+      await revealAll(reveal, d.mult);
+      if(game !== g0) return;
     }else{
-      // 1) いったん全部伏せる → このステージの100枚を表にして見せる
       if(cells.some(c => c.classList.contains('open'))){ cells.forEach(c => c.classList.remove('open')); await sleep(320); }
-      const types = shuffled([].concat(Array(d.skulls).fill('S'), Array(d.resets).fill('R'), Array(d.gems).fill('G')));
-      cells.forEach((c, i) => { const t = types[i]; c.className = 'th-cell t-' + t; c.querySelector('.b').innerHTML = faceHtml(t, d.mult); });
+      const types = makeArrangement(game.stage);
+      cells.forEach((c, i) => setCell(c, types[i], d.mult, false));
       cells.forEach((c, i) => setTimeout(() => c.classList.add('open'), wave(i)));
       await sleep(420 + 18 * 20);
+      if(game !== g0) return;
       root.querySelectorAll('.th-cell.t-R,.th-cell.t-S').forEach(c => c.classList.add('peek'));
       await sleep(1300);
+      if(game !== g0) return;
       root.querySelectorAll('.th-cell.peek').forEach(c => c.classList.remove('peek'));
     }
-    // 2) 伏せる
+    if(game !== g0) return;
     cells.forEach((c, i) => setTimeout(() => c.classList.remove('open'), wave(i, true)));
     await sleep(380 + 18 * 20);
+    if(game !== g0) return;
     resetBoard();
-    // 3) シャッフル（2回まぜる）
     for(let n = 0; n < 2; n++){
       cells.forEach(c => {
         c.style.setProperty('--dx', ((Math.random() - .5) * 90).toFixed(1) + 'px');
         c.style.setProperty('--dy', ((Math.random() - .5) * 90).toFixed(1) + 'px');
       });
       grid.classList.remove('shuffle'); void grid.offsetWidth; grid.classList.add('shuffle'); await sleep(540);
+      if(game !== g0) return;
     }
     grid.classList.remove('shuffle');
-    // 4) START
     await banner('START', '', 700);
-    if(game){ game.busy = busyBefore; if(!busyBefore) root.classList.remove('is-busy'); }
+    if(game === g0 && root){ game.busy = busyBefore; if(!busyBefore) root.classList.remove('is-busy'); }
   }
 
   async function stageClear(){
-    game.idx++; save();               // 'C'
-    hud();   // 100/100 を見せてから次のステージへ
-    await sleep(350);
-    game.stage++; game.prog = 0;
-    const d = STAGE_DEF[Math.min(game.stage, STAGES - 1)];
+    const g0 = game; hud();
+    const d = stDef(game.stage);
     await sleep(250);
     await banner('STAGE CLEAR', `STAGE${game.stage + 1} へ　結晶×${d.mult}`, 1700);
+    if(game !== g0) return;
     hud(); await shuffle('stage');
   }
   async function complete(){
-    game.idx++; save();               // 'F'
-    game.auto = false; syncAuto();
+    const g0 = game; game.auto = false; syncAuto();
     await sleep(250);
     await banner('COMPLETE!!', `${MAX_GEMS}個 達成！`, 1800);
-    finish();
+    if(game !== g0) return;
+    game.done = true; finish();
   }
 
   function finish(){
-    if(!game || game.done) return;
+    if(!game) return;
     game.done = true; game.auto = false; syncAuto();
-    save();
-    const all = game.gems >= MAX_GEMS, practice = game.test;
+    const practice = game.practice, all = game.gems >= MAX_GEMS;
+    if(!practice){ menu.main = 'played'; menu.gems = game.gems; }
     sheet(`<small>${practice ? 'PRACTICE' : 'RESULT'}</small><h3>${practice ? '練習の結果' : (all ? 'パーフェクト！' : 'トレジャーハンター 終了')}</h3>
       <div class="th-big">${game.gems}</div><p>${practice ? `練習では ${game.gems}個 まで集められました。<br>（練習のため、結晶は届きません）`
-        : `結晶を ${game.gems}個 手に入れました。<br>結晶はすでに受け取り済みです。`}${game.stage > 0 ? `<br>ステージクリア ${game.stage}回` : ''}</p>
+        : `結晶を ${game.gems}個 手に入れました。<br>結晶はすでに受け取り済みです。`}</p>
       ${practice ? '<button type="button" data-th-menu>もどる</button><button type="button" class="sub" data-th-practice>もう一度練習する</button>'
         : '<button type="button" data-th-close>とじる</button><button type="button" class="sub" data-th-practice>練習する（報酬なし）</button>'}`);
     bindMenuButtons();
@@ -436,28 +472,30 @@
   async function toggleAuto(){
     if(!game || game.done) return;
     game.auto = !game.auto; syncAuto();
-    while(game && game.auto && !game.done){
+    const g0 = game;
+    while(game === g0 && game.auto && !game.done){
       if(game.busy){ await sleep(40); continue; }
       const cells = Array.from(root.querySelectorAll('.th-cell:not(.open)'));
       if(!cells.length){ await sleep(60); continue; }
       await flip(cells[Math.floor(Math.random() * cells.length)]);
-      await sleep(220);   // build2307：オートはゆっくりめ（1枚あたり約0.35秒）
+      await sleep(220);   // オートはゆっくりめ（1枚あたり約0.35秒）
     }
   }
 
   // ---------- 開く ----------
-  // menu.main：'ready'（まだ）／'played'（遊んだ）／'off'（サーバー準備中・通信失敗）
-  const menu = { main:'off', status:null };
+  // menu.main：'ready'（まだ）／'playing'（途中）／'played'（終わった）／'off'（サーバー準備中・通信失敗）
+  const menu = { main:'off', gems:0 };
   function bindMenuButtons(){
     if(!root) return;
     const q = sel => root.querySelector(sel);
-    const pr = q('.th-sheet [data-th-practice]'); if(pr) pr.onclick = () => start(simulate(), true);
+    const pr = q('.th-sheet [data-th-practice]'); if(pr) pr.onclick = () => { const e = practiceEngine(); e.state().then(st => begin(e, st)); };
     const mn = q('.th-sheet [data-th-menu]'); if(mn) mn.onclick = () => { game = null; resetBoard(); intro(); };
     const go = q('.th-sheet [data-th-main]'); if(go) go.onclick = e => { e.target.disabled = true; playMain(e.target); };
   }
   function intro(){
     const m = menu.main;
     const mainBtn = m === 'ready' ? '<button type="button" data-th-main>本番に挑戦する（1回きり）</button>'
+      : m === 'playing' ? '<button type="button" data-th-main>本番の続きをする</button>'
       : m === 'played' ? '<button type="button" data-th-main>本番の結果を見る</button>'
       : '<button type="button" disabled>本番は準備中です</button>';
     sheet(`<small>TREASURE HUNTER</small><h3>トレジャーハンター</h3>
@@ -474,46 +512,35 @@
     bindMenuButtons();
   }
   async function playMain(btn){
-    if(menu.main === 'played' && menu.status){ start(menu.status, false); return; }
-    if(menu.main !== 'ready') return;
+    const eng = serverEngine();
     if(btn) btn.textContent = '準備しています…';
     try{
-      const res = await sb().rpc('play_treasure_hunter');
-      if(res && res.error) throw res.error;
-      const d = parse(res && res.data) || {};
-      if(d.ok === false) throw Object.assign(new Error(d.message || '開始できませんでした'), { user:true });
-      if(window.userProfile && Number.isFinite(Number(d.gem))) window.userProfile.gem = Math.max(0, Number(d.gem));
-      menu.main = 'played'; menu.status = d;
-      start(d, false);
+      const st = menu.main === 'ready' ? await eng.start() : await eng.state();
+      if(st.ok === false) throw Object.assign(new Error(st.message || '開始できませんでした'), { user:true });
+      menu.main = st.status === 'done' ? 'played' : 'playing';
+      begin(eng, st);
     }catch(err){
-      console.warn('[treasure hunter] play failed', err && (err.message || err));
+      console.warn('[treasure hunter] main failed', err && (err.message || err));
       toast(err && err.user ? err.message : '通信に失敗しました。もう一度お試しください');
-      if(btn){ btn.disabled = false; btn.textContent = '本番に挑戦する（1回きり）'; }
+      if(btn){ btn.disabled = false; btn.textContent = menu.main === 'ready' ? '本番に挑戦する（1回きり）' : '本番の続きをする'; }
     }
   }
 
   async function open(){
     if(root) return;
-    menu.main = 'off'; menu.status = null;
-    const client = sb();
+    menu.main = 'off';
+    let st = null;
     try{
-      if(!client || typeof client.rpc !== 'function') throw new Error('no client');
-      const res = await client.rpc('get_treasure_hunter');
-      if(res && res.error) throw res.error;
-      const st = parse(res && res.data) || {};
-      if(st.ok !== false){ menu.main = st.played ? 'played' : 'ready'; if(st.played) menu.status = st; }
+      st = await serverEngine().state();
+      if(st && st.ok !== false) menu.main = st.status === 'done' ? 'played' : st.status === 'playing' ? 'playing' : 'ready';
     }catch(err){
       if(!isMissingRpc(err)) console.warn('[treasure hunter] status failed', err && (err.message || err));
     }
     build();
-    // 本番を途中まで見ていたら、続きから
-    const saved = readLocal();
-    if(menu.main === 'played' && menu.status && saved && saved.seq === menu.status.seq && Number(saved.idx) < String(menu.status.seq).length){
-      start(menu.status, false); return;
-    }
+    if(menu.main === 'playing'){ begin(serverEngine(), st); return; }   // 本番の途中なら、そのまま続きから
     intro();
   }
 
   window.openTreasureHunter = open;
-  window.TreasureHunter = Object.freeze({ open, close, simulate, NEED, STAGES, MAX_GEMS });
+  window.TreasureHunter = Object.freeze({ open, close, practiceEngine, NEED, STAGES, MAX_GEMS, STAGE_DEF });
 })();
