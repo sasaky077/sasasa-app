@@ -247,6 +247,24 @@
       ])
     }),
     40: genericSet('オリビア'),
+    // build2344: シエン（ID55）— これまでの汎用効果（Lv.1〜4）はそのままに、Lv.3・Lv.4 に ULT の出血延長を追加。
+    //  出血：無凸〜2凸 4秒 → 3凸 6秒 → 完凸 8秒（2秒ごとに最大HPの2%）。
+    55: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', 'シエンの基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('射撃増幅', '通常射撃ダメージ +10%', '通常射撃の1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      3: bonus('深手', '連射速度 ×1.09\n出血 4秒 → 6秒', '通常射撃の連射速度を約1.09倍にし、「紫煙」の出血を6秒に延ばす（2秒ごとのダメージが3回になる）。', [
+        { type:'profileMultiply', field:'fireRate', multiplier:0.92 },
+        { type:'profileSet', field:'shienBleedSeconds', value:6 }
+      ]),
+      4: bonus('紫煙の呪い', 'ULTゲージ獲得量 +20%\n出血 6秒 → 8秒', '命中時のULTゲージ獲得量を20%増加し、「紫煙」の出血を8秒に延ばす（2秒ごとのダメージが4回になる）。', [
+        { type:'profileMultiply', field:'ultGainPerHit', multiplier:1.20 },
+        { type:'profileSet', field:'shienBleedSeconds', value:8 }
+      ])
+    }),
     // build2283: レクシア（ID58）— コンボ最強をさらに伸ばす共鳴
     58: Object.freeze({
       1: bonus('紅晶の共鳴', 'HP・ATK +5%', 'レクシアの基礎HPとATKが5%上昇する。', [
