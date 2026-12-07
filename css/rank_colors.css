@@ -43,7 +43,8 @@ html body #screen-memory-battle .mb-card.mb-clear-rank-s{
   background:linear-gradient(180deg,#fffefc,#faf6ff) padding-box,var(--zr-rank-s) border-box!important;
   box-shadow:inset 0 0 0 3px #fffdfd,0 1px 10px rgba(150,120,220,.16)!important}
 html body #screen-memory-battle .mb-card.mb-clear-rank-s .mb-ribbon{background:var(--zr-rank-s)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)!important}
-html body #screen-memory-battle .mb-card.mb-clear-rank-s .mb-ribbon b{color:#3d2a55!important}
+/* build2340: 虹の旗の上の番号は白（金・銀の旗は濃い色のまま） */
+html body #screen-memory-battle .mb-card.mb-clear-rank-s .mb-ribbon b{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 1px 2px rgba(61,42,85,.55),0 0 6px rgba(61,42,85,.35)!important}
 
 /* 画像のランク（紋章）は小さく使う時も形を崩さない */
 html body img.zr-rank-emblem{object-fit:contain}

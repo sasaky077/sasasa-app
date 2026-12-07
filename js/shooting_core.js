@@ -46485,6 +46485,8 @@
         border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 40% 35%,#ff8a9c,#c4102c 60%,#6a0012);
         animation:shienBleedDrop .7s ease-in forwards}
       @keyframes shienBleedDrop{from{opacity:1;translate:0 0}to{opacity:0;translate:0 22px}}
+      .shien-bleed-tick{animation:shienBleedTick .42s ease-out}
+      @keyframes shienBleedTick{0%{filter:drop-shadow(0 0 0 rgba(220,20,50,0))}30%{filter:drop-shadow(0 0 10px rgba(230,20,50,.95)) brightness(1.15) saturate(1.3)}100%{filter:drop-shadow(0 0 0 rgba(220,20,50,0))}}
     `;
     document.head.appendChild(st);
   }
@@ -46495,8 +46497,12 @@
     if (!arena) return;
     const now = performance.now();
     const lb = Math.max(0, Math.min(4, Math.floor(Number(getShootingResonanceLevel(c.id) || 0))));
-    const secList = Array.isArray(c.shienBleedSecondsByLb) ? c.shienBleedSecondsByLb : [2, 2, 3, 4, 5];
-    const bleedSec = Math.max(0, Number(secList[lb] ?? secList[secList.length - 1] ?? 2));
+    // build2344: 出血の秒数は共鳴（js/shooting_resonance.js の55）で決める：基本4秒 → Lv.3 で6秒 → Lv.4 で8秒。
+    //  shienBleedSeconds が無い古いデータの時だけ、凸段階の表で決める。
+    const secList = Array.isArray(c.shienBleedSecondsByLb) ? c.shienBleedSecondsByLb : [4, 4, 4, 6, 8];
+    const bleedSec = Number(c.shienBleedSeconds) > 0 ? Number(c.shienBleedSeconds)
+      : Math.max(0, Number(secList[lb] ?? secList[secList.length - 1] ?? 4));
+    const tickMs = Math.max(250, Number(c.shienBleedTickMs || 1000));
     showUltCut(c.ultName || '紫煙', c.effectKey, c);
     ultScreenFlash('ult-flash-element', c);
     ensureShienUltStyle();
@@ -46511,9 +46517,10 @@
       startAt: now, fromY, toY: -90, el, hit: new Set(), charId: c.id,
       damage: Math.max(0, Number(c.atk || 0) * Number(c.shienUltDamageAtkMultiplier || 3)),
       element: getUltAttackElement(c),
-      bleedMs: bleedSec * 1000,
+      bleedMs: bleedSec * 1000, tickMs,
       zakoRate: Number(c.shienBleedZakoHpRate ?? 0.03),
       bossTick: Math.max(0, Number(c.atk || 0) * Number(c.shienBleedBossAtkRate ?? 0.3)),
+      bossHpRate: Number(c.shienBleedBossHpRate || 0),   // build2342: ボスも最大HPの割合で削る（0なら旧仕様の ATK×倍率）
       atkMul: Number(c.shienBleedEnemyAtkMultiplier ?? 0.5),
     };
     try { shakeShienStrike(); } catch (_) {}
@@ -46524,9 +46531,11 @@
   function applyShienBleed(target, wave, now) {
     if (!target || !(wave.bleedMs > 0)) return;
     target.shienBleedUntil = Math.max(Number(target.shienBleedUntil || 0), now + wave.bleedMs);
-    if (!(Number(target.shienBleedNextAt || 0) > now)) target.shienBleedNextAt = now + 1000;
+    target.shienBleedTickMs = wave.tickMs || 1000;
+    if (!(Number(target.shienBleedNextAt || 0) > now)) target.shienBleedNextAt = now + target.shienBleedTickMs;
     target.shienBleedZakoRate = wave.zakoRate;
     target.shienBleedBossTick = wave.bossTick;
+    target.shienBleedBossHpRate = wave.bossHpRate;
     target.shienBleedAtkMul = wave.atkMul;
     state.shienBleedAnyUntil = Math.max(Number(state.shienBleedAnyUntil || 0), target.shienBleedUntil);
     const el = target === state.boss ? document.getElementById(BOSS_ID) : target.el;
@@ -46565,6 +46574,16 @@
     d.style.transform = `translate3d(${(x + (Math.random() - .5) * 20).toFixed(1)}px,${(y + 6).toFixed(1)}px,0)`;
     arena.appendChild(d);
     setTimeout(() => d.remove(), 720);
+  }
+
+  // build2341: 2秒ごとのダメージが分かるように、しずくを3つ散らし、敵を赤く一瞬光らせる
+  function spawnShienBleedBurst(t) {
+    const x = Number(t.x), y = Number(t.y);
+    spawnShienBleedDrop(x, y);
+    setTimeout(() => spawnShienBleedDrop(x - 14, y - 6), 70);
+    setTimeout(() => spawnShienBleedDrop(x + 14, y - 4), 140);
+    const el = t === state.boss ? document.getElementById(BOSS_ID) : t.el;
+    if (el) { el.classList.remove('shien-bleed-tick'); void el.offsetWidth; el.classList.add('shien-bleed-tick'); setTimeout(() => el.classList.remove('shien-bleed-tick'), 420); }
   }
 
   function endShienBleed(target) {
@@ -46614,10 +46633,10 @@
       if (!e || e.hp <= 0 || !e.shienBleedUntil) return;
       if (paused) { e.shienBleedUntil += dtMs; e.shienBleedNextAt += dtMs; return; }
       if (tickDue(e)) {
-        e.shienBleedNextAt = Number(e.shienBleedNextAt || now) + 1000;
+        e.shienBleedNextAt = Number(e.shienBleedNextAt || now) + Number(e.shienBleedTickMs || 1000);
         const dmg = Math.max(1, Math.round(Number(e.hpMax || e.hp || 0) * Number(e.shienBleedZakoRate || 0.03)));
         damageNormalEnemy(e, dmg, now, false, '');
-        spawnShienBleedDrop(Number(e.x), Number(e.y));
+        spawnShienBleedBurst(e);
         if (e.hp <= 0) killed = true;
       }
       if (e.hp > 0 && now >= e.shienBleedUntil) endShienBleed(e);
@@ -46629,13 +46648,16 @@
       else if (paused) { boss.shienBleedUntil += dtMs; boss.shienBleedNextAt += dtMs; }
       else {
         if (tickDue(boss)) {
-          boss.shienBleedNextAt = Number(boss.shienBleedNextAt || now) + 1000;
+          boss.shienBleedNextAt = Number(boss.shienBleedNextAt || now) + Number(boss.shienBleedTickMs || 1000);
           if (!isBossPassThrough()) {
-            const dmg = Math.min(boss.hp, Math.max(1, Math.round(Number(boss.shienBleedBossTick || 0))));
+            const tickRaw = Number(boss.shienBleedBossHpRate) > 0
+              ? Number(boss.hpMax || boss.hp || 0) * Number(boss.shienBleedBossHpRate)
+              : Number(boss.shienBleedBossTick || 0);
+            const dmg = Math.min(boss.hp, Math.max(1, Math.round(tickRaw)));
             boss.hp = Math.max(0, boss.hp - dmg);
             updateBossPhase();
             showBossDamageNumber(dmg, false, '');
-            spawnShienBleedDrop(Number(boss.x), Number(boss.y));
+            spawnShienBleedBurst(boss);
             renderHud();
             if (boss.hp <= 0) beginBossDefeat();
           }

@@ -3293,7 +3293,7 @@
 
   // build2267: シエン（55）。レイドボス「シエン」のプレイアブル。闇属性・STRIKE（前方を斬り払う近接型）。
   //  ULT「紫煙」：画面の横幅いっぱいの斬撃（衝撃波）を前方へ飛ばし、通過した敵全員に ATK×3.0。
-  //  当たった敵は出血（凸段階で 2/2/3/4/5秒）：毎秒ダメージ（ザコ＝最大HPの3%／ボス＝シエンのATK×0.3）＋攻撃力半減。
+  //  当たった敵は出血（build2343: 凸段階で4/4/4/6/8秒・2秒ごとに最大HPの2%。ボスも同じ割合）＋攻撃力半減。
   //  処理は shooting_core.js useShienPurpleSmokeUlt / updateShienUlt。
   SHOOTING_CHARACTERS[CHARACTER_ID.SHIEN] = buildShootingCharacter({
     ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
@@ -3307,9 +3307,12 @@
     ultName: '紫煙',
     ultBaseType: 'damage', ultAddons: ['damage', 'dot', 'atk_down'], ultType: 'shien_purple_smoke',
     shienUltDamageAtkMultiplier: 3.0,
-    shienBleedSecondsByLb: [2, 2, 3, 4, 5],     // 無凸・1凸・2凸・3凸・完凸
-    shienBleedZakoHpRate: 0.03,                 // ザコ：毎秒 最大HPの3%
-    shienBleedBossAtkRate: 0.3,                 // ボス：毎秒 ATK×0.3
+    // build2343: 出血は凸段階で 4/4/4/6/8秒、2秒ごとに全敵（ボス含む）最大HPの2%。HPの多いボスほど効く。
+    shienBleedTickMs: 2000,
+    shienBleedSeconds: 4,                       // build2344: 基本4秒。共鳴Lv.3で6秒・Lv.4で8秒（js/shooting_resonance.js）
+    shienBleedSecondsByLb: [4, 4, 4, 6, 8],     // 予備（shienBleedSeconds が無い時だけ使う）
+    shienBleedZakoHpRate: 0.02,                 // ザコ：1回ごとに 最大HPの2%
+    shienBleedBossHpRate: 0.02,                 // ボス：1回ごとに 最大HPの2%
     shienBleedEnemyAtkMultiplier: 0.5,          // 出血中の敵の攻撃力
   });
 
@@ -3413,7 +3416,7 @@
 
       // --- 行動妨害・防御 ---
       case 'shien_purple_smoke':
-        return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：2〜5秒間（凸段階で変動）、毎秒ダメージ（ザコは最大HPの' + pct(c.shienBleedZakoHpRate, 0.03) + '・ボスは' + atk(c.shienBleedBossAtkRate, 0.3) + '）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
+        return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
       case 'camilla_crimson_web':
         return '盤面全体に紅い蜘蛛の巣を展開し、' + MOVE_STOP + '：3〜7秒間（凸段階で変動）。射撃は継続。移動停止中の敵への与ダメージの2〜6%をHP吸収。';
       case 'deinova_raptoplasm': return '最も近い敵1体を赤いPLASMAで接続し、' + sec(c.deinovaBindDurationMs,3000) + '間、' + ACTION_STOP + '。' + note('ULT自体のダメージなし');
