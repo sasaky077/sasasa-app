@@ -121,8 +121,29 @@
   function normalizeStatus(raw){
     if(!raw) return null;
     if(typeof raw==='string'){ try{ raw=JSON.parse(raw); }catch(_){ } }
+    // build2345: 超レイド。レイドの状態に raid_mode が入っていれば、ランク基準の倍率を合わせる
+    if(raw&&typeof raw==='object'&&Object.prototype.hasOwnProperty.call(raw,'raid_mode')) raidRankScale=isSuperRaid(raw)?SUPER_RAID.rankScale:1;
+    // build2348: サーバーが超レイドに対応したら、レイドが無い日でも raid_mode_available:true を返す（募集時のモード選択を出す合図）
+    if(raw&&typeof raw==='object'&&(raw.raid_mode_available===true||Object.prototype.hasOwnProperty.call(raw,'raid_mode'))) superRaidAvailable=true;
     return raw;
   }
+  // =========================================================
+  // build2345: 超レイド
+  //  build2348: 募集主が「募集する」時に「通常／超」を選ぶ。その日のチームはそのモードで固定（あとから変えられない）。
+  //  超：敵の攻撃力2倍・弾幕が速く多い（js/shooting_core.js）。HP・討伐ランク基準が2倍（B 30万／A 33万／S 36万）。
+  //      S討伐の報酬「ボスの欠片」が2個。挑戦回数は通常と共通（1日3回）。
+  //  サーバー：create_daily_raid_recruitment(p_user_id, p_mode) で作る。get_my_daily_raid_room・list_recruiting_friend_raids が raid_mode を返す。
+  //  レイドが無い時も raid_mode_available:true を返す。それが来ない（サーバー未対応）間は、モード選択を出さず通常で募集する。
+  // =========================================================
+  const SUPER_RAID=Object.freeze({ rankScale:2, pieceCount:2 });
+  // build2347: 「超」の筆文字（images/super_raid_mark.webp。小さい所は _s の128px版）
+  const SUPER_MARK='images/super_raid_mark.webp?v=2347', SUPER_MARK_S='images/super_raid_mark_s.webp?v=2347';
+  const superWord=(cls)=>`<span class="drs-word${cls?' '+cls:''}"><img src="${SUPER_MARK_S}" alt="超" data-keep-src>レイド</span>`;
+  let raidRankScale=1;
+  function isSuperRaid(status){ return !!status&&String(status.raid_mode||'')==='super'; }
+  function supportsSuperRaid(status){ return !!status&&Object.prototype.hasOwnProperty.call(status,'raid_mode'); }
+  let adminSuperTest=false;
+  let superRaidAvailable=false;
 
   function ensureFriendNoticeDot(){
     const btn=document.getElementById('friend-home-entry');
@@ -1566,6 +1587,10 @@
                     </div>
                     <div class="daily-raid-hpmeta"><b id="daily-raid-status">CONNECTING...</b><span>RESET 00:00 JST</span></div>
                   </section>
+                  <section class="daily-raid-super raid-surface" id="daily-raid-super" hidden>
+                    <div class="drs-head"><small>RAID MODE</small><b data-drs-label>通常レイド</b></div>
+                    <p data-drs-note></p>
+                  </section>
                 </section>
 
                 <section class="daily-raid-swipe-page daily-raid-info-page" data-raid-page-index="1">
@@ -1615,7 +1640,7 @@
               <div><b>03</b><span>3回目終了時にBESTを共有HPへ反映</span></div>
               <div data-raid-rule-break hidden><b>04</b><span>BREAK：全員の全挑戦の合計ダメージで溜まる。満タンで以降の挑戦は全員ダメージ1.5倍</span></div>
               <div><b data-raid-rule-no>04</b><span data-raid-rule-rank>討伐ランク（チーム合計ダメージ）：B 15万（討伐）/ A 16.5万 / S 18万</span></div>
-              <div><b>05</b><span>討伐後、挑戦したメンバーは報酬を受け取れる。S ボスの欠片／A 聖霊花(R)／B 進化素材ランダム2つ。一覧はRAID INFOの「報酬一覧」</span></div>
+              <div><b>05</b><span>討伐後、挑戦したメンバーは報酬を受け取れる。S ボスの欠片<i data-raid-rule-piece></i>／A 聖霊花(R)／B 進化素材ランダム2つ。一覧はRAID INFOの「報酬一覧」</span></div>
               <div><b>06</b><span>累計討伐ボーナス：討伐した日数が節目に届くと結晶。30回ごとにくり返し、累計50回・100回は結晶100</span></div>
               <div><b>07</b><span>ボスの欠片を集めると、そのボスを入手できる。</span></div>
               <div><b>08</b><span>公開レイドは全国のプレイヤーが参加できます（フレンド登録は不要）。</span></div>
@@ -2013,14 +2038,22 @@
         const count=Math.max(1,n(room.member_count));
         const hp=n(room.current_hp), max=Math.max(1,n(room.max_hp)||100000);
         const pct=Math.max(0,Math.min(100,Math.round(hp/max*100)));
-        return `<button type="button" class="daily-raid-room-card raid-surface" data-room-id="${esc(room.raid_id)}">
-          <div class="daily-raid-room-card-top"><span>HOST</span><strong>${esc(room.host_display_name||room.host_user_id||'PLAYER')}</strong><b>${count} / 4</b></div>
+        // build2346: 募集しているモード（通常／超レイド）を参加前に表示。サーバーが raid_mode を返す時だけ
+        const hasMode=supportsSuperRaid(room), sup=isSuperRaid(room);
+        const modeTag=hasMode?(sup?`<em class="drr-mode is-super">${superWord()}</em>`:'<em class="drr-mode">通常</em>'):'';
+        return `<button type="button" class="daily-raid-room-card raid-surface${sup?' is-super':''}" data-room-id="${esc(room.raid_id)}" data-room-mode="${sup?'super':'normal'}">
+          <div class="daily-raid-room-card-top"><span>HOST</span><strong>${modeTag}${esc(room.host_display_name||room.host_user_id||'PLAYER')}</strong><b>${count} / 4</b></div>
           <div class="daily-raid-room-card-hp"><i style="width:${pct}%"></i></div>
           <div class="daily-raid-room-card-bottom"><span>${fmt(hp)} / ${fmt(max)} HP</span><b>このレイドに参加</b></div>
         </button>`;
       }).join('');
       applyRaidCanonicalSurfaces(root);
-      list.querySelectorAll('.daily-raid-room-card').forEach(btn=>btn.addEventListener('click',()=>joinRoom(btn.dataset.roomId,btn)));
+      ensureSuperStyle();
+      list.querySelectorAll('.daily-raid-room-card').forEach(btn=>btn.addEventListener('click',()=>{
+        // build2346: 超レイドに参加する時は確認する
+        if(btn.dataset.roomMode==='super'&&!confirm('このレイドは「超レイド」です。\n\n敵の攻撃力2倍・弾幕が速く多く、HPと討伐ランクの基準も2倍です（S 36万）。\nS討伐でボスの欠片が2個もらえます。\n\n参加しますか？')) return;
+        joinRoom(btn.dataset.roomId,btn);
+      }));
     }catch(err){
       console.error('[raid] list failed',err);
       list.innerHTML='<div class="daily-raid-room-empty raid-surface"><strong>募集情報を取得できません</strong><span>'+esc(err&&err.message||'通信エラー')+'</span></div>'; applyRaidCanonicalSurfaces(root);
@@ -2029,9 +2062,33 @@
 
   async function startRecruiting(){
     const btn=document.getElementById('daily-raid-recruit-btn');
+    // build2348: サーバーが超レイドに対応していれば、募集する時に通常／超を選ぶ
+    let mode='normal';
+    if(superRaidAvailable&&!isAdmin()){
+      // build2349: 選んだあと、もう一度確認する（募集後はその日のモードを変えられないため）
+      for(;;){
+        mode=await pickRecruitMode();
+        if(!mode) return;
+        const ok=mode==='super'
+          ?confirm('「超レイド」で募集します。超レイドでいいですか？\n\n敵の攻撃力2倍・弾幕が速く多くなり、HPと討伐ランクの基準も2倍（S 36万）になります。\nS討伐でボスの欠片が2個もらえます。\n\n募集したあとは、今日のモードを変えられません。')
+          :confirm('「通常レイド」で募集します。通常でいいですか？\n\n募集したあとは、今日のモードを変えられません。');
+        if(ok) break;
+      }
+    }
     if(btn) btn.disabled=true;
     try{
-      const status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid()}));
+      let status;
+      if(superRaidAvailable){
+        try{ status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid(),p_mode:mode})); }
+        catch(err){
+          if(!isMissingRpc(err)) throw err;
+          if(mode==='super') throw new Error('サーバーの更新が必要です（create_daily_raid_recruitment の p_mode が未適用）。');
+          status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid()}));
+        }
+      }else{
+        status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid()}));
+      }
+      if(status&&status.ok===false) throw new Error(status.message||'募集を開始できませんでした');
       currentStatus=status; await hydrateMemberPanels(status); render(status); refreshFriendHomeNotice();
     }catch(err){
       console.error('[raid] recruit failed',err); alert(err&&err.message?err.message:'募集を開始できませんでした。');
@@ -2155,10 +2212,10 @@
   const RAID_RULE_2176_AT=Date.parse('2026-11-25T00:00:00+09:00');
   function isRaidRule2176(){ return Date.now()>=RAID_RULE_2176_AT; }
   const RAID_RANK_OLD={B:150000,A:200000,S:250000}, RAID_RANK_NEW={B:150000,A:165000,S:180000};
-  function curRankCuts(){ return isRaidRule2176()?RAID_RANK_NEW:RAID_RANK_OLD; }
+  function curRankCuts(){ const c=isRaidRule2176()?RAID_RANK_NEW:RAID_RANK_OLD; const k=raidRankScale||1; return k===1?c:{B:c.B*k,A:c.A*k,S:c.S*k}; }
   const RAID_RANK_DAMAGE={get B(){return curRankCuts().B;},get A(){return curRankCuts().A;},get S(){return curRankCuts().S;}};
   function manText(v){ return (v/10000).toString()+'万'; }
-  const RANK_NOTE={get S(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.S)+'ダメージ';},get A(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.A)+'ダメージ';},B:'チーム合計15万ダメージ（討伐）',C:'討伐（旧基準）'};
+  const RANK_NOTE={get S(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.S)+'ダメージ';},get A(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.A)+'ダメージ';},get B(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.B)+'ダメージ（討伐）';},C:'討伐（旧基準）'};
   function rankCutsText(sep){ const c=RAID_RANK_DAMAGE; return 'B'+sep[0]+manText(c.B)+'（討伐）'+sep[1]+'A'+sep[0]+manText(c.A)+sep[1]+'S'+sep[0]+manText(c.S); }
   function syncRaidRuleText(root){
     const r=root||document; const on=isRaidRule2176();
@@ -2680,7 +2737,7 @@
       <div class="drp-bar"><i style="transform:scaleX(${ratio})"></i></div>
       ${hasNext?`<div class="drp-next"><span>あと${fmt(next-total)}回（${fmt(next)}回目）</span><b>${esc(itemsText(pr.next_items))}</b></div>`:`<div class="drp-next"><span>累計討伐ボーナスをすべて達成</span></div>`}
       ${n(status.rank_reward&&status.rank_reward.unclaimed_count)>0?`<div class="drp-piece drp-claim"><span style="grid-column:1/3">未受取の討伐報酬<small>${fmt(status.rank_reward.unclaimed_count)}件 · 受け取ると累計に加算されます</small></span><button type="button" id="daily-raid-claim-pending">受け取る</button></div>`:''}
-      ${boss&&boss.piece_item_id?`<div class="drp-piece"><img src="${esc(def.pieceImage||'')}" alt="" onerror="this.style.visibility='hidden'"><span>${esc(def.name)}の欠片<small>${fmt(have)} / ${fmt(need)}　S討伐で1個獲得<br>${fmt(need)}個獲得でキャラ入手。</small></span><button type="button" id="daily-raid-piece-exchange" ${canExchange?'':'disabled'}>交換</button></div>`:''}`;
+      ${boss&&boss.piece_item_id?`<div class="drp-piece"><img src="${esc(def.pieceImage||'')}" alt="" onerror="this.style.visibility='hidden'"><span>${esc(def.name)}の欠片<small>${fmt(have)} / ${fmt(need)}　S討伐で${isSuperRaid(status)?SUPER_RAID.pieceCount:1}個獲得<br>${fmt(need)}個獲得でキャラ入手。</small></span><button type="button" id="daily-raid-piece-exchange" ${canExchange?'':'disabled'}>交換</button></div>`:''}`;
     const ex=box.querySelector('#daily-raid-piece-exchange');
     if(ex) ex.addEventListener('click',()=>exchangeBossPiece(status));
     const tb=box.querySelector('#daily-raid-reward-table-open');
@@ -2932,6 +2989,89 @@
     }finally{ rankClaimInFlight=false; }
   }
 
+  // build2345 / build2348: 今日のモードの表示（敵情報ページのHPの下）。モードは募集する時に決まり、あとから変えられない
+  function renderSuperMode(root,status,cleared){
+    ensureSuperStyle();
+    const box=root.querySelector('#daily-raid-super');
+    const sup=isSuperRaid(status);
+    root.classList.toggle('is-super-raid',sup);
+    const rulePiece=root.querySelector('[data-raid-rule-piece]');
+    if(rulePiece) rulePiece.textContent=sup?' ×'+SUPER_RAID.pieceCount+'（超レイド）':'';
+    if(!box) return;
+    // 通常レイドの日は欄を出さない（超レイドの日だけ、内容を出す）
+    if(isAdmin()||!sup){ box.hidden=true; return; }
+    box.hidden=false;
+    box.classList.add('is-super');
+    box.querySelector('[data-drs-label]').innerHTML=superWord('is-label');
+    const c=curRankCuts();
+    box.querySelector('[data-drs-note]').textContent=`敵の攻撃力2倍・弾幕が速く多い。HPと討伐ランクの基準も2倍（B ${manText(c.B)} / A ${manText(c.A)} / S ${manText(c.S)}）。S討伐でボスの欠片 ×${SUPER_RAID.pieceCount}。`;
+  }
+  // build2348: 募集する時のモード選択。null＝やめる
+  function pickRecruitMode(){
+    ensureSuperStyle();
+    return new Promise(resolve=>{
+      document.getElementById('daily-raid-mode-picker')?.remove();
+      const root=ensureRoot();
+      const wrap=document.createElement('div'); wrap.id='daily-raid-mode-picker';
+      wrap.innerHTML=`<div class="drmp-card" role="dialog" aria-modal="true" aria-label="募集するレイドを選ぶ">
+        <small>RECRUIT</small><strong>募集するレイドを選ぶ</strong>
+        <button type="button" class="drmp-opt" data-mode="normal"><b>通常レイド</b><span>いつものレイド。S討伐でボスの欠片 ×1</span></button>
+        <button type="button" class="drmp-opt is-super" data-mode="super"><b>${superWord()}</b><span>敵の攻撃力2倍・弾幕が速く多い。HPとランク基準も2倍（S 36万）。<br>S討伐でボスの欠片 ×${SUPER_RAID.pieceCount}</span></button>
+        <p>募集したあとは、今日のモードを変えられません。</p>
+        <button type="button" class="drmp-cancel" data-mode="">やめる</button>
+      </div>`;
+      const finish=v=>{ wrap.remove(); resolve(v); };
+      wrap.addEventListener('click',e=>{
+        const b=e.target.closest('[data-mode]');
+        if(b) finish(b.getAttribute('data-mode')||null);
+        else if(e.target===wrap) finish(null);
+      });
+      document.body.appendChild(wrap);
+    });
+  }
+  function ensureSuperStyle(){
+    if(document.getElementById('daily-raid-super-style-v2345')) return;
+    const st=document.createElement('style'); st.id='daily-raid-super-style-v2345';
+    st.textContent=`
+      #daily-raid-root .daily-raid-super{margin-top:8px;padding:10px 12px 11px;display:grid;gap:7px}
+      #daily-raid-root .daily-raid-super[hidden]{display:none!important}
+      #daily-raid-root .daily-raid-super .drs-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+      #daily-raid-root .daily-raid-super .drs-head small{font:600 9px/1 "Cinzel",serif;letter-spacing:.22em;color:#7a5f3e}
+      #daily-raid-root .daily-raid-super .drs-head b{font:700 14px/1.2 "Noto Serif JP",serif;letter-spacing:.1em;color:#4b3a26}
+      #daily-raid-root .daily-raid-super.is-super .drs-head b{color:#9b1f2e}
+      #daily-raid-root .daily-raid-super p{margin:0;font:400 11px/1.6 "Noto Serif JP",serif;color:#6f5a39}
+      #daily-raid-root.is-super-raid .daily-raid-hero::after{content:"";position:absolute;z-index:6;left:6px;top:4px;width:74px;height:68px;pointer-events:none;
+        background:url('${SUPER_MARK}') center/contain no-repeat;
+        filter:drop-shadow(0 0 6px rgba(255,170,80,.75)) drop-shadow(0 2px 4px rgba(80,0,10,.45));animation:drsMarkIn .55s cubic-bezier(.2,1.6,.4,1) both}
+      @keyframes drsMarkIn{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}100%{opacity:1;transform:none}}
+      #daily-raid-root .drs-word{display:inline-flex;align-items:center;gap:1px;white-space:nowrap}
+      #daily-raid-root .drs-word img{height:1.75em;width:auto;margin:-.4em 0 -.35em -.1em;filter:drop-shadow(0 1px 1px rgba(80,0,10,.35))}
+      #daily-raid-root .drs-word.is-label{color:#9b1f2e}
+      #daily-raid-mode-picker{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(20,16,28,.55);padding:20px}
+      #daily-raid-mode-picker .drmp-card{width:min(100%,340px);display:grid;gap:10px;padding:18px 16px 12px;background:linear-gradient(180deg,#fffdf8,#f6efe2);
+        border:1px solid rgba(169,130,63,.6);box-shadow:inset 0 0 0 3px #fffdf8,inset 0 0 0 4px rgba(169,130,63,.35),0 14px 34px rgba(0,0,0,.35);text-align:center;color:#4b3a26}
+      #daily-raid-mode-picker small{font:600 9px/1 "Cinzel",serif;letter-spacing:.3em;color:#a2834a}
+      #daily-raid-mode-picker strong{font:700 17px/1.3 "Noto Serif JP",serif;letter-spacing:.1em;margin-top:-4px}
+      #daily-raid-mode-picker .drmp-opt{appearance:none;-webkit-appearance:none;display:grid;gap:4px;padding:11px 12px;text-align:left;cursor:pointer;
+        border:1px solid rgba(169,130,63,.55);background:rgba(255,253,247,.95);color:#4b3a26}
+      #daily-raid-mode-picker .drmp-opt b{font:700 15px/1.3 "Noto Serif JP",serif;letter-spacing:.08em}
+      #daily-raid-mode-picker .drmp-opt > span{font:400 11px/1.55 "Noto Serif JP",serif;color:#6f5a39}
+      #daily-raid-mode-picker .drmp-opt.is-super{border-color:rgba(155,31,46,.7);background:linear-gradient(180deg,#fff7f3,#fbe9e3)}
+      #daily-raid-mode-picker .drmp-opt.is-super b{color:#9b1f2e}
+      #daily-raid-mode-picker .drs-word{display:inline-flex;align-items:center;gap:1px;white-space:nowrap}
+      #daily-raid-mode-picker .drs-word img{height:1.9em;width:auto;margin:-.45em 0 -.4em -.1em;filter:drop-shadow(0 1px 1px rgba(80,0,10,.35))}
+      #daily-raid-mode-picker .drmp-opt:active{transform:translateY(1px)}
+      #daily-raid-mode-picker p{margin:0;font:400 10.5px/1.5 "Noto Serif JP",serif;color:#8f7a58}
+      #daily-raid-mode-picker .drmp-cancel{appearance:none;border:0;background:none;padding:6px;font:400 13px/1 "Noto Serif JP",serif;color:#8f7a58;cursor:pointer}
+      #daily-raid-root.is-super-raid #daily-raid-hpfill{filter:hue-rotate(-25deg) saturate(1.4)}
+      #daily-raid-root .drr-mode{display:inline-block;margin-right:6px;padding:1px 7px;font:700 10.5px/1.5 "Noto Serif JP",serif;font-style:normal;letter-spacing:.08em;
+        color:#5d4128;background:rgba(214,189,138,.35);border:1px solid rgba(169,130,63,.55);vertical-align:2px}
+      #daily-raid-root .daily-raid-room-card .drr-mode.is-super{color:#9b1f2e!important;-webkit-text-fill-color:#9b1f2e!important;background:transparent!important;border-color:transparent!important;padding:0 2px!important}
+      #daily-raid-root .daily-raid-room-card.is-super{box-shadow:inset 0 0 0 1px rgba(179,40,58,.55)!important}
+    `;
+    document.head.appendChild(st);
+  }
+
   function render(status){
     const root=ensureRoot();
     const lobbyWasHidden=!!(root.querySelector('#daily-raid-lobby')&&root.querySelector('#daily-raid-lobby').hidden);
@@ -2959,6 +3099,7 @@
     renderTeamRank(root,status);
     renderBossHero(root,status);
     renderProgress(root,status);
+    renderSuperMode(root,status,cleared);
     scheduleSwipeIndicatorSync();
     root.querySelector('#daily-raid-member-count').textContent=`${members.length} / 4`;
     root.querySelector('#daily-raid-attempt-count').textContent=admin?'∞ / 3':`${attemptCount} / 3`;
@@ -3221,8 +3362,9 @@
       const box=document.createElement('div');
       box.style.cssText='width:min(86vw,320px);background:#fff;border-radius:14px;padding:16px 14px 12px;box-shadow:0 10px 40px rgba(0,0,0,.4);color:#222';
       box.innerHTML='<div style="font-weight:700;font-size:15px;margin-bottom:4px">管理者試遊：ボスを選択</div>'+
-        '<div style="font-size:11px;color:#666;margin-bottom:10px">記録・報酬・挑戦回数には反映されません</div>';
-      const finish=v=>{ wrap.remove(); resolve(v); };
+        '<div style="font-size:11px;color:#666;margin-bottom:10px">記録・報酬・挑戦回数には反映されません</div>'+
+        '<label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f7ecec;font-size:13px;font-weight:700;color:#7a1f2b"><input type="checkbox" data-admin-super'+(adminSuperTest?' checked':'')+'>超レイドで試遊（敵の攻撃2倍・弾幕強化）</label>';
+      const finish=v=>{ const cb=box.querySelector('[data-admin-super]'); adminSuperTest=!!(cb&&cb.checked); wrap.remove(); resolve(v); };
       Object.keys(RAID_BOSS_DEFS).forEach(key=>{
         const def=RAID_BOSS_DEFS[key];
         const b=document.createElement('button');
@@ -3279,7 +3421,8 @@
             raidDate:status.raid_date||'',
             adminTest:true,
             pendingAttempt:false,
-            attemptStarted:true
+            attemptStarted:true,
+            superRaid:adminSuperTest   // build2345: 管理者試遊で超レイドを確認できる
           }
         });
         return;
@@ -3315,7 +3458,8 @@
           // build1662: 周回制
           lapMode:status.lap_mode===true,
           lap:Math.max(1,n(status.lap)||1),
-          lapHp:Math.max(1,n(status.lap_hp)||maxHp)
+          lapHp:Math.max(1,n(status.lap_hp)||maxHp),
+          superRaid:isSuperRaid(status)   // build2345
         }
       });
     }catch(err){

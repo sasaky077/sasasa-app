@@ -5491,7 +5491,13 @@
       1,
       Math.min(3, Number(state && state.boss && state.boss.phase || 1))
     );
-    return RAID_ENEMY_BULLET_LIMITS[phase] || RAID_ENEMY_BULLET_LIMITS[1];
+    const lim = RAID_ENEMY_BULLET_LIMITS[phase] || RAID_ENEMY_BULLET_LIMITS[1];
+    // build2345: 超レイドは弾が増えるので、上限も広げる（増やした弾がすぐ消されないように）
+    if (typeof isSuperRaidBattle === 'function' && isSuperRaidBattle()) {
+      const k = SUPER_RAID_BATTLE.bulletLimitMul;
+      return { soft: Math.round(lim.soft * k), hard: Math.round(lim.hard * k), recovery: Math.round(lim.recovery * k) };
+    }
+    return lim;
   }
 
   let lastEnemyBulletGuardLogAt = 0;
@@ -9631,9 +9637,33 @@
   }
 
   // build2267: 敵弾には発射位置を記録する（シエンの出血＝攻撃力半減で、どの敵の弾かを判定するため）
+  // build2345: 超レイド（js/raid_event.js で選ぶ）。敵の攻撃力2倍・敵弾が速く（×1.2）、半分の弾に「双子の弾」が付く（±11°）。
+  //  即死弾・WARNING・レーザー・律動の弾列など、特別な攻撃は対象外（形を変えない）。
+  const SUPER_RAID_BATTLE = Object.freeze({ damageMul: 2, bulletSpeedMul: 1.2, twinChance: 0.5, twinAngleDeg: 11, bulletLimitMul: 1.4 });
+  function isSuperRaidBattle() {
+    return !!(isRaidStage() && selectedRaidContext && selectedRaidContext.superRaid === true);
+  }
+  function isSuperRaidScalableBullet(cls) {
+    const c = String(cls || '');
+    return c.indexOf('shooting-enemy-bullet') >= 0 && !/danger|warning|laser|rhythm|maga|ambush|rail/i.test(c);
+  }
+  let superRaidTwinGuard = false;
   function makeProjectile(cls, x, y, vx, vy, damage, ownerId) {
+    const superScale = !superRaidTwinGuard && isSuperRaidBattle() && isSuperRaidScalableBullet(cls);
+    if (superScale) { vx = Number(vx || 0) * SUPER_RAID_BATTLE.bulletSpeedMul; vy = Number(vy || 0) * SUPER_RAID_BATTLE.bulletSpeedMul; }
     const p = makeProjectileBase(cls, x, y, vx, vy, damage, ownerId);
     if (p && String(cls || '').indexOf('shooting-enemy-bullet') >= 0) { p.spawnX = Number(x); p.spawnY = Number(y); }
+    if (superScale && p && state && Array.isArray(state.enemyBullets) && Math.random() < SUPER_RAID_BATTLE.twinChance) {
+      const sp = Math.hypot(Number(vx || 0), Number(vy || 0));
+      if (sp > 1) {
+        const a = Math.atan2(vy, vx) + (Math.random() < .5 ? -1 : 1) * SUPER_RAID_BATTLE.twinAngleDeg * Math.PI / 180;
+        superRaidTwinGuard = true;
+        try {
+          const twin = makeProjectileBase(cls, x, y, Math.cos(a) * sp, Math.sin(a) * sp, damage, ownerId);
+          if (twin) { twin.spawnX = Number(x); twin.spawnY = Number(y); twin.superRaidTwin = true; appendEnemyProjectile(twin); }
+        } catch (_) {} finally { superRaidTwinGuard = false; }
+      }
+    }
     return p;
   }
   function makeProjectileBase(cls, x, y, vx, vy, damage, ownerId) {
@@ -26875,7 +26905,8 @@
     const rawDamageBase = Number.isFinite(amount) ? Number(amount) : Number(BOSS.bulletDamage || 0);
     // build1970: 白飛び（夜明けの刻）中は被ダメージ2倍。判定は画面の白飛びと同じ1系統
     const rawDamage = (attackType!=='lethal' && isTowaDawnWhiteoutActive(now) ? rawDamageBase*2 : rawDamageBase)
-      * getShienBleedAttackMultiplier(attackType, hitSource, now); // build2267: 出血中の敵は攻撃力半減
+      * getShienBleedAttackMultiplier(attackType, hitSource, now) // build2267: 出血中の敵は攻撃力半減
+      * ((attackType || 'raw') !== 'lethal' && isSuperRaidBattle() ? SUPER_RAID_BATTLE.damageMul : 1); // build2345: 超レイドは敵の攻撃力2倍
     const incomingDamage = resolveIncomingDamage(member, rawDamage, attackType || 'raw');
     const activeCharacter = getBattleCharacter(member.id) || getCurrentCharacter();
     const targetElement = normalizeCombatElement(activeCharacter && activeCharacter.element) || 'neutral';
