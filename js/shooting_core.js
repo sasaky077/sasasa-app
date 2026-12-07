@@ -2738,7 +2738,7 @@
     const hp = getRaidLapHp(state.raidLap);
     state.boss.hp = hp;
     state.boss.hpMax = hp;
-    state.boss.gaugeHp = Math.ceil(hp / 3);
+    state.boss.gaugeHp = Math.ceil(hp / getRaidGaugeDivisor());
     state.boss.gaugeHps = null;
     state.boss.gauges = 3;
     state.boss.phase = 1;
@@ -6296,7 +6296,7 @@
               ),
         hp: isRaidStage() ? getRaidStartingHp() : (isAmbushStage() ? getAmbushWaveHp(1) : (isFacelessStage() ? getFacelessWaveHp(1) : stageBossTotalHp)),
         hpMax: isRaidStage() ? getRaidBattleHpMax() : (isAmbushStage() ? getAmbushWaveHp(1) : (isFacelessStage() ? getFacelessWaveHp(1) : stageBossTotalHp)),
-        gaugeHp: isRaidStage() ? Math.ceil(getRaidBattleHpMax() / 3) : (isAmbushStage() ? getAmbushWaveHp(1) : (isFacelessStage() ? getFacelessWaveHp(1) : stageBossGaugeHp)),
+        gaugeHp: isRaidStage() ? Math.ceil(getRaidBattleHpMax() / getRaidGaugeDivisor()) : (isAmbushStage() ? getAmbushWaveHp(1) : (isFacelessStage() ? getFacelessWaveHp(1) : stageBossGaugeHp)),
         gaugeHps: (!isRaidStage() && !isFacelessStage() && !isAmbushStage() && stageBossGaugeHps && stageBossGaugeHps.length)
           ? stageBossGaugeHps.slice()
           : null,
@@ -7693,13 +7693,19 @@
   }
 
   // build1749: レイドの段階＝この挑戦の今の周で自分が削った量 ÷ (その周のHP/3)
+  // build2359: 超レイドはHPが2倍なので、1本のゲージをHP÷3にすると1人では2本目の途中までしか削れず、PHASE3（最終ゲージ）を見られなかった。
+  //  超レイドでもゲージ1本の量は通常と同じ（HP÷6）にする。3本目（最終ゲージ）は削り切っても空のままにせず、満タンに戻して続ける。
+  function getRaidGaugeDivisor(){
+    return (typeof isSuperRaidBattle === 'function' && isSuperRaidBattle()) ? 3 * SUPER_RAID_BATTLE.hpScale : 3;
+  }
   function getRaidPersonalGaugeInfo(){
     if(!state || !state.boss) return { phase:1, gaugeHp:1, remaining:1 };
     const gaugeHp = Math.max(1, Number(state.boss.gaugeHp || 1));
     const lapStart = Number(state.raidLapStartHp || state.raidInitialHp || 0);
     const dealt = Math.max(0, lapStart - Number(state.boss.hp || 0));
     const phase = Math.max(1, Math.min(3, 1 + Math.floor(dealt / gaugeHp)));
-    const inGauge = gaugeHp - Math.max(0, dealt - (phase - 1) * gaugeHp);
+    let inGauge = gaugeHp - Math.max(0, dealt - (phase - 1) * gaugeHp);
+    if (phase >= 3 && inGauge <= 0 && isSuperRaidBattle()) inGauge = gaugeHp - ((dealt - 2 * gaugeHp) % gaugeHp);
     // 共有HPが少ない周では、ゲージが空になる前にボスが倒れるので残りHPで頭打ち
     const remaining = Math.max(0, Math.min(inGauge, Number(state.boss.hp || 0)));
     return { phase, gaugeHp, remaining };
@@ -9639,7 +9645,7 @@
   // build2267: 敵弾には発射位置を記録する（シエンの出血＝攻撃力半減で、どの敵の弾かを判定するため）
   // build2345: 超レイド（js/raid_event.js で選ぶ）。敵の攻撃力2倍・敵弾が速く（×1.2）、半分の弾に「双子の弾」が付く（±11°）。
   //  即死弾・WARNING・レーザー・律動の弾列など、特別な攻撃は対象外（形を変えない）。
-  const SUPER_RAID_BATTLE = Object.freeze({ damageMul: 2, bulletSpeedMul: 1.2, twinChance: 0.5, twinAngleDeg: 11, bulletLimitMul: 1.4 });
+  const SUPER_RAID_BATTLE = Object.freeze({ damageMul: 2, bulletSpeedMul: 1.2, twinChance: 0.5, twinAngleDeg: 11, bulletLimitMul: 1.4, hpScale: 2 });
   function isSuperRaidBattle() {
     return !!(isRaidStage() && selectedRaidContext && selectedRaidContext.superRaid === true);
   }
