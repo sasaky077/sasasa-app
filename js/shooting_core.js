@@ -15169,10 +15169,10 @@
   // build2283: レクシア（ID58）— 2門の結晶砲・オーバーヒート・フルバースト・ルビーカノン
   // ============================================================
   function ensureLexiaStyles() {
-    if (document.getElementById('lexia-style-v2286')) return;
+    if (document.getElementById('lexia-style-v2333')) return;
     try { const pre = new Image(); pre.src = 'images/chara_58_cannon.webp?v=2284'; const pre2 = new Image(); pre2.src = 'images/chara_58_bit.webp?v=2286'; } catch (_) {} // build2284/2286: 結晶砲・ビットの画像を先読み
     const style = document.createElement('style');
-    style.id = 'lexia-style-v2286';
+    style.id = 'lexia-style-v2333';
     // 結晶砲：画像 images/chara_58_cannon.webp（build2284）。--heat（0〜1）でコンボに応じて赤熱する
     style.textContent = `
       #shooting-arena .lexia-cannon{position:absolute;left:0;top:0;width:40px;height:65px;pointer-events:none;z-index:19;
@@ -15198,7 +15198,17 @@
       #shooting-arena .lexia-bit{position:absolute;left:0;top:0;width:34px;height:54px;pointer-events:none;z-index:20;
         animation:lexiaBitFloat 1.2s ease-in-out infinite;perspective:120px}
       #shooting-arena .lexia-bit::before{content:"";position:absolute;inset:0;background:url("images/chara_58_bit.webp?v=2286") center/contain no-repeat;
-        filter:drop-shadow(0 0 6px rgba(255,110,150,.85)) drop-shadow(0 0 14px rgba(255,80,120,.45));animation:lexiaBitSpin 2.6s ease-in-out infinite}
+        filter:drop-shadow(0 0 6px rgba(255,110,150,.85)) drop-shadow(0 0 14px rgba(255,80,120,.45));animation:lexiaBitTurn 1.8s ease-in-out infinite}
+      /* build2333：結晶は上下に尖った多面体なので、本物は回っても輪郭がほとんど変わらない。
+         rotateY で裏返す（真横で紙のように薄くなる）のをやめて、幅をわずかに揺らし、面の光（.glint）を横に流して回転に見せる */
+      #shooting-arena .lexia-bit .glint{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+        background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,240,248,.95) 46%,rgba(255,255,255,.35) 52%,rgba(255,255,255,0) 66%);
+        background-size:260% 100%;background-repeat:no-repeat;animation:lexiaBitGlint 1.8s linear infinite;
+        -webkit-mask:url("images/chara_58_bit.webp?v=2286") center/contain no-repeat;mask:url("images/chara_58_bit.webp?v=2286") center/contain no-repeat}
+      #shooting-arena .lexia-bit .glint.b{animation-delay:-.9s;opacity:.55}
+      @keyframes lexiaBitTurn{0%,100%{transform:scaleX(1);filter:drop-shadow(0 0 6px rgba(255,110,150,.85)) drop-shadow(0 0 14px rgba(255,80,120,.45)) brightness(1)}
+        25%{transform:scaleX(.86)}50%{transform:scaleX(1);filter:drop-shadow(0 0 8px rgba(255,140,170,.95)) drop-shadow(0 0 18px rgba(255,90,130,.55)) brightness(1.12)}75%{transform:scaleX(.86)}}
+      @keyframes lexiaBitGlint{0%{background-position:130% 0}100%{background-position:-30% 0}}
       #shooting-arena .lexia-bit::after{content:"";position:absolute;left:50%;top:-8px;width:20px;height:20px;margin-left:-10px;border-radius:50%;
         background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,150,180,.7) 40%,rgba(255,90,130,0) 72%);opacity:0;scale:.5}
       #shooting-arena .lexia-bit.fire::after{animation:lexiaBitShot .16s ease-out}
@@ -15384,6 +15394,7 @@
     const bits = [0, 1, 2, 3].map(i => {
       const el = document.createElement('div');
       el.className = 'lexia-bit spawn';
+      el.innerHTML = '<i class="glint"></i><i class="glint b"></i>';   // build2333：面を流れる光（回転に見せる）
       el.setAttribute('aria-hidden', 'true');
       arena.appendChild(el);
       return { el, base: i * Math.PI / 2, x: state.player.x, y: state.player.y };
