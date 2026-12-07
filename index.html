@@ -20913,10 +20913,6 @@ function fadeOutOpeningBgm(){
 
 </script>
 
-<!-- ランクアップトースト -->
-<div id="rankup-toast">
-  RANK UP　Rank <span id="rankup-toast-rank">-</span> になりました
-</div>
 <style>
   /* HUD 課金石＋ボタン */
   .hud-resource-gem {
@@ -21522,6 +21518,10 @@ function fadeOutOpeningBgm(){
     cursor: not-allowed;
   }
 </style>
+<!-- ランクアップトースト（build2336: 起動中にスタイルより先に表示されて一瞬見えてしまうので、スタイルの後ろへ移動） -->
+<div id="rankup-toast">
+  RANK UP　Rank <span id="rankup-toast-rank">-</span> になりました
+</div>
 
 
 <style id="toast-multiline-build978">
