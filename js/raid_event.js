@@ -1587,10 +1587,6 @@
                     </div>
                     <div class="daily-raid-hpmeta"><b id="daily-raid-status">CONNECTING...</b><span>RESET 00:00 JST</span></div>
                   </section>
-                  <section class="daily-raid-super raid-surface" id="daily-raid-super" hidden>
-                    <div class="drs-head"><small>RAID MODE</small><b data-drs-label>通常レイド</b></div>
-                    <p data-drs-note></p>
-                  </section>
                 </section>
 
                 <section class="daily-raid-swipe-page daily-raid-info-page" data-raid-page-index="1">
@@ -1601,6 +1597,10 @@
                     </div>
                   </section>
 
+                  <section class="daily-raid-super raid-surface" id="daily-raid-super" hidden>
+                    <div class="drs-head"><small>RAID MODE</small><b data-drs-label>通常レイド</b></div>
+                    <p data-drs-note></p>
+                  </section>
                   <section class="daily-raid-progress raid-surface" id="daily-raid-progress" hidden></section>
 
                   <section class="daily-raid-members raid-surface">
@@ -2989,7 +2989,7 @@
     }finally{ rankClaimInFlight=false; }
   }
 
-  // build2345 / build2348: 今日のモードの表示（敵情報ページのHPの下）。モードは募集する時に決まり、あとから変えられない
+  // build2345 / build2348: 今日のモードの表示（build2353: 敵情報ページでは下が見切れたので「レイド情報」ページへ移動）。モードは募集する時に決まり、あとから変えられない
   function renderSuperMode(root,status,cleared){
     ensureSuperStyle();
     const box=root.querySelector('#daily-raid-super');
@@ -3002,6 +3002,9 @@
     if(isAdmin()||!sup){ box.hidden=true; return; }
     box.hidden=false;
     box.classList.add('is-super');
+    // build2354: レイド情報ページのいちばん上に置く（ギミック欄より上）
+    const page=box.parentElement;
+    if(page&&page.firstElementChild!==box) page.insertBefore(box,page.firstElementChild);
     box.querySelector('[data-drs-label]').innerHTML=superWord('is-label');
     const c=curRankCuts();
     box.querySelector('[data-drs-note]').textContent=`敵の攻撃力2倍・弾幕が速く多い。HPと討伐ランクの基準も2倍（B ${manText(c.B)} / A ${manText(c.A)} / S ${manText(c.S)}）。S討伐でボスの欠片 ×${SUPER_RAID.pieceCount}。`;
@@ -3033,7 +3036,14 @@
     if(document.getElementById('daily-raid-super-style-v2345')) return;
     const st=document.createElement('style'); st.id='daily-raid-super-style-v2345';
     st.textContent=`
-      #daily-raid-root .daily-raid-super{margin-top:8px;padding:10px 12px 11px;display:grid;gap:7px}
+      #daily-raid-root .daily-raid-super{margin:0 0 8px;padding:10px 12px 11px;display:grid;gap:7px}
+      /* build2355: カードの透け方は他の欄（raid-surface）と同じまま、文字を不透明なエンジ色にして読みやすく */
+      html body #daily-raid-root#daily-raid-root .daily-raid-super :is(small,b,p,span){opacity:1!important}
+      html body #daily-raid-root#daily-raid-root .daily-raid-super .drs-head small{color:#7a1a28!important;-webkit-text-fill-color:#7a1a28!important;text-shadow:0 0 4px rgba(255,255,255,.9)!important}
+      html body #daily-raid-root#daily-raid-root .daily-raid-super .drs-head b{font-size:15px!important}
+      html body #daily-raid-root#daily-raid-root .daily-raid-super .drs-word.is-label{color:#8b1a2b!important;-webkit-text-fill-color:#8b1a2b!important;text-shadow:0 0 4px rgba(255,255,255,.9),0 0 8px rgba(255,255,255,.6)!important}
+      html body #daily-raid-root#daily-raid-root .daily-raid-super p{color:#7a1a28!important;-webkit-text-fill-color:#7a1a28!important;font-weight:700!important;font-size:11.5px!important;line-height:1.65!important;
+        text-shadow:0 0 3px rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.7)!important}
       #daily-raid-root .daily-raid-super[hidden]{display:none!important}
       #daily-raid-root .daily-raid-super .drs-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
       #daily-raid-root .daily-raid-super .drs-head small{font:600 9px/1 "Cinzel",serif;letter-spacing:.22em;color:#7a5f3e}
