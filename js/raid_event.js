@@ -2669,7 +2669,11 @@
     const ratio=!hasNext?1:(next>prev?Math.min(1,(total-prev)/(next-prev)):0);
     const def=getBossDef(status);
     const have=n(boss&&boss.pieces), need=Math.max(1,n(boss&&boss.piece_need)||10);
-    const canExchange=!!(boss&&boss.chara_id)&&have>=need;
+    // build2339: サーバーが chara_id を返さないと「交換」が押せなかった（シエンで発生）。character_id という名前で返っても読む。
+    const bossCid=boss?n(boss.chara_id||boss.character_id||boss.reward_chara_id):0;
+    if(boss&&!boss.chara_id&&bossCid) boss.chara_id=bossCid;
+    const canExchange=bossCid>0&&have>=need;
+    if(boss&&!bossCid&&have>=need) console.warn('[raid] 欠片はそろっているが、サーバーの status.boss に chara_id が無いので交換できない',boss);
     box.hidden=false;
     box.innerHTML=`
       <div class="drp-head"><small>TOTAL CLEAR</small><strong>${fmt(total)}<em>回</em></strong><button type="button" class="drp-table-open" id="daily-raid-reward-table-open">報酬一覧</button></div>
