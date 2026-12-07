@@ -399,3 +399,30 @@ html body:not(.ui-immersive) #daily-raid-root #daily-raid-back{
 html body:not(.ui-immersive) #daily-raid-root #daily-raid-back:active{
   transform:translateY(1px) !important;
 }
+
+/* ============================================================
+   build2337: 提供割合・ピックアップから開いたキャラ詳細は「戻る」ではなく
+   共通の×ボタン（images/button_close.webp。提供割合の一覧などと同じ）にする。
+   位置は style.css build832 の右上指定のまま。
+   ============================================================ */
+html body #detail-modal.modal-overlay.is-gacha-pool-preview > .detail-modal-back-btn,
+html body #detail-modal.modal-overlay.is-gacha-pickup-preview > .detail-modal-back-btn{
+  flex:0 0 40px !important;
+  width:40px !important;
+  min-width:40px !important;
+  max-width:40px !important;
+  height:40px !important;
+  min-height:40px !important;
+  max-height:40px !important;
+  background:transparent url('../images/button_close.webp') center/contain no-repeat !important;
+  opacity:1 !important;
+}
+/* ピックアップの長押しから開いた時も、提供割合と同じ右上に置く */
+html body #detail-modal.modal-overlay.is-gacha-pickup-preview > .detail-modal-back-btn{
+  top:calc(6vh + 10px) !important;
+  left:auto !important;
+  right:max(30px, calc((100vw - min(400px, calc(100vw - 36px))) / 2 + 10px)) !important;
+}
+@media (max-height:700px){
+  html body #detail-modal.modal-overlay.is-gacha-pickup-preview > .detail-modal-back-btn{ top:calc(4vh + 10px) !important; }
+}
