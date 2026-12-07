@@ -8362,7 +8362,9 @@ document.addEventListener('touchend', function (e) {
 
   function getGachaPoolCharacterImage(chara){
     if(!chara) return 'images/unknown.webp';
-    return chara.panelImg || chara.img || chara.upImg || 'images/unknown.webp';
+    var src = chara.panelImg || chara.img || chara.upImg || 'images/unknown.webp';
+    // build2338: 提供割合の小さな枠は256pxのサムネイルで（原寸1254pxだと表示が遅い）
+    return (typeof window.zsPanelThumb === 'function') ? window.zsPanelThumb(src) : src;
   }
 
   function formatGachaRate(value){
@@ -8422,7 +8424,7 @@ document.addEventListener('touchend', function (e) {
       var displayRate = getGachaRateValue(rateMap, id, eachRate);
       return '' +
         '<button class="zgr-entry is-character" type="button" onclick="openGachaPoolCharacterDetail(' + Number(id) + ')" aria-label="' + detailEscapeHTML(name + 'の能力を見る') + '">' +
-          '<img class="zgr-entry-img" src="' + detailEscapeHTML(img) + '" alt="' + detailEscapeHTML(name) + '"' + (Number(id) === 54 ? ' onerror="handleGachaHaoImageError(this)"' : '') + '>' +
+          '<img class="zgr-entry-img" src="' + detailEscapeHTML(img) + '" decoding="async" alt="' + detailEscapeHTML(name) + '"' + (Number(id) === 54 ? ' onerror="handleGachaHaoImageError(this)"' : '') + '>' +
           '<div class="zgr-entry-main">' +
             '<div class="zgr-entry-name">' + detailEscapeHTML(limitPlayerDisplayName(name)) + elementIcon + '</div>' +
             '<div class="zgr-entry-meta">' + detailEscapeHTML(element) + '</div>' +
