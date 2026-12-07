@@ -3040,9 +3040,10 @@
       #daily-raid-root .daily-raid-super .drs-head b{font:700 14px/1.2 "Noto Serif JP",serif;letter-spacing:.1em;color:#4b3a26}
       #daily-raid-root .daily-raid-super.is-super .drs-head b{color:#9b1f2e}
       #daily-raid-root .daily-raid-super p{margin:0;font:400 11px/1.6 "Noto Serif JP",serif;color:#6f5a39}
-      #daily-raid-root.is-super-raid .daily-raid-hero::after{content:"";position:absolute;z-index:6;left:6px;top:4px;width:74px;height:68px;pointer-events:none;
-        background:url('${SUPER_MARK}') center/contain no-repeat;
-        filter:drop-shadow(0 0 6px rgba(255,170,80,.75)) drop-shadow(0 2px 4px rgba(80,0,10,.45));animation:drsMarkIn .55s cubic-bezier(.2,1.6,.4,1) both}
+      /* build2350: 「超」はボス名の頭に並べる（左上に重ねるとボス名に被っていた） */
+      html body #daily-raid-root#daily-raid-root.is-super-raid .daily-raid-hero-copy strong::before{content:"";display:inline-block;width:1.12em;height:1.02em;
+        margin:0 .06em 0 -.04em;vertical-align:-.14em;background:url('${SUPER_MARK}') center/contain no-repeat;
+        filter:drop-shadow(0 0 5px rgba(255,170,80,.7)) drop-shadow(0 2px 3px rgba(80,0,10,.45));animation:drsMarkIn .55s cubic-bezier(.2,1.6,.4,1) both}
       @keyframes drsMarkIn{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}100%{opacity:1;transform:none}}
       #daily-raid-root .drs-word{display:inline-flex;align-items:center;gap:1px;white-space:nowrap}
       #daily-raid-root .drs-word img{height:1.75em;width:auto;margin:-.4em 0 -.35em -.1em;filter:drop-shadow(0 1px 1px rgba(80,0,10,.35))}

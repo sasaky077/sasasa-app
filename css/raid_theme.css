@@ -1057,3 +1057,28 @@ html body #daily-raid-root > .raid-loading-cover .raid-loading-mark img{display:
   animation:raidLoadSpin 2s linear infinite}
 html body #daily-raid-root > .raid-loading-cover .raid-loading-mark span{font:600 10px/1 "Cinzel",serif;letter-spacing:.42em;padding-left:.42em;color:#8a7454}
 @keyframes raidLoadSpin{to{transform:rotate(360deg)}}
+
+/* =========================================================
+   build2351: カミラのボス名・キャッチコピーが白い霞の上で読めなかった。
+   白い文字のまま、濃い深紅の縁取り（細い影を重ねる）＋暗い後光でくっきりさせる。
+   ※ 927行の「敵情報ページは白い後光」の指定の方が強かったので、IDを3つ重ねて確実に勝たせる（build2352）。
+   ========================================================= */
+html body #daily-raid-root#daily-raid-root#daily-raid-root[data-raid-theme="camilla"] :is(.daily-raid-entry-hero strong,.daily-raid-hero-copy strong){
+  font-weight:700!important;opacity:1!important;
+  color:#fff8f2!important;-webkit-text-fill-color:#fff8f2!important;-webkit-text-stroke:0!important;
+  text-shadow:
+    1px 0 0 #4a0612,-1px 0 0 #4a0612,0 1px 0 #4a0612,0 -1px 0 #4a0612,
+    1px 1px 0 #4a0612,-1px -1px 0 #4a0612,1px -1px 0 #4a0612,-1px 1px 0 #4a0612,
+    0 2px 4px rgba(40,0,8,.85),0 0 14px rgba(60,0,12,.75),0 0 28px rgba(40,0,8,.55)!important;
+}
+html body #daily-raid-root#daily-raid-root#daily-raid-root[data-raid-theme="camilla"] :is(.daily-raid-entry-hero span,.daily-raid-hero-copy span){
+  font-weight:700!important;opacity:1!important;
+  color:#fff4ee!important;-webkit-text-fill-color:#fff4ee!important;
+  text-shadow:
+    1px 0 0 #4a0612,-1px 0 0 #4a0612,0 1px 0 #4a0612,0 -1px 0 #4a0612,
+    0 1px 3px rgba(40,0,8,.9),0 0 10px rgba(60,0,12,.8),0 0 20px rgba(40,0,8,.5)!important;
+}
+html body #daily-raid-root#daily-raid-root#daily-raid-root[data-raid-theme="camilla"] :is(.daily-raid-entry-hero small,.daily-raid-hero-copy small){
+  color:#ffd9a8!important;-webkit-text-fill-color:#ffd9a8!important;
+  text-shadow:1px 0 0 #4a0612,-1px 0 0 #4a0612,0 1px 0 #4a0612,0 -1px 0 #4a0612,0 0 8px rgba(60,0,12,.8)!important;
+}
