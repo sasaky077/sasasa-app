@@ -106,6 +106,8 @@ window.ZERAPHIA_CHAPTER = {
   items: {
     hat:   { name: '赤い帽子', desc: '白いふわふわの縁のとんがり帽子。ほんのり甘い匂いがする。サンタの落とし物？' },
     bell:  { name: '金色の鈴', desc: '綿あめの屋台に隠されていた鈴。振ると、手紙と同じ澄んだ音がする。' },
+    bell2: { name: '銀の鈴', desc: '射的の棚から撃ち落とした鈴。金色の鈴と並べて振ると、ふたつの音がひとつに重なる。' },
+    letter4: { name: '4通目の手紙', desc: '金色の鈴の中に入っていた。「屋台通りの射的の棚に、わたしの鈴をひとつ置いてきたよ。うまく落とせるかな？」' },
     letter3: { name: '3通目の手紙', desc: '鈴の中に折りたたまれていた。「ツリーの飾りの色と同じ順番で、街灯の前で鈴を鳴らしてね。街灯には、色のリボンが結んであるよ♪」' },
   },
   // build2294: 管理者の確認用。?day=N&preset=N で、N日目の最初から始める（前の日までを終えた状態にする）
@@ -114,6 +116,10 @@ window.ZERAPHIA_CHAPTER = {
     2: { flags: ['b0_got', 'd0_phantom', 'd0_shop', 'd1_tree_solved', 'd1_glimpse', 'd1_clear'], done: ['d1_open', 'b0_first', 'd1_cue', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall'], items: { hat: 1 }, quest: 'q_wait2' },
     3: { flags: ['b0_got', 'd0_phantom', 'd0_shop', 'd1_tree_solved', 'd1_glimpse', 'd1_clear', 'd2_hunt', 'd2_jig', 'd2_mimosa', 'd2_arno', 'd2_place', 'd2_clear'],
          done: ['d1_open', 'b0_first', 'd1_cue', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall', 'd2_open', 'd2_letter', 'd2_think', 'd2_bell'], items: { hat: 1, bell: 1 }, quest: 'q_wait3' },
+    4: { flags: ['b0_got', 'd0_phantom', 'd0_shop', 'd1_tree_solved', 'd1_glimpse', 'd1_clear', 'd2_hunt', 'd2_jig', 'd2_mimosa', 'd2_arno', 'd2_place', 'd2_clear',
+                 'd3_letter', 'd3_saw_tree', 'd3_on_red', 'd3_on_green', 'd3_on_gold', 'd3_on_white', 'd3_lit', 'd3_lock_solved', 'd3_santa_gone', 'd3_clear'],
+         done: ['d1_open', 'b0_first', 'd1_cue', 'd1_letter', 'd1_tree', 'd1_hat', 'd1_stall', 'd2_open', 'd2_letter', 'd2_think', 'd2_bell', 'd3_open', 'd3_lit_scene', 'd3_lock', 'd3_santa'],
+         items: { hat: 1, bell: 1, letter3: 1 }, quest: 'q_wait4' },
   },
   quests: [
     // 序章（12/7〜）
@@ -137,8 +143,13 @@ window.ZERAPHIA_CHAPTER = {
     { id: 'q_lock',    type: 'event', event: 'd3_lock',  text: '光の道の先、住宅街の箱を開ける', at: [42, 23] },
     { id: 'q_d3gift',  type: 'event', event: 'd3_santa', text: 'サンタがいたところを調べる' },
     { id: 'q_wait4',   type: 'cond',  when: { day: 4 },   text: '続きの開放を待つ（12/19 0:00）' },
-    // 4日目以降は準備中
-    { type: 'end', text: '（4日目は準備中）' },
+    // 4日目
+    { id: 'q_shoot',   type: 'flag',  flag: 'd4_shot',     text: '屋台通りの射的で、銀の鈴を撃ち落とす', at: [12, 24] },
+    { id: 'q_d4bells', type: 'event', event: 'd4_got',     text: 'ふたつの鈴を、いっしょに鳴らす' },
+    { id: 'q_tower',   type: 'event', event: 'd4_tower',   text: '時計塔の前で、ふたつの鈴を鳴らす', at: [28, 20] },
+    { id: 'q_wait5',   type: 'cond',  when: { day: 5 },    text: '続きの開放を待つ（12/20 0:00）' },
+    // 5日目以降は準備中
+    { type: 'end', text: '（5日目は準備中）' },
   ],
   maps: {
     '灯街': {
@@ -158,6 +169,13 @@ window.ZERAPHIA_CHAPTER = {
         // アウラ：エリと一緒に聖夜の街を回る。話しかけると今の目的のヒント
         { id: 'aura', name: 'アウラ', x: 1275, y: 2625, sprite: 'images/chara_03_down_idle.webp', dir: 'right',
           talks: [
+            // 4日目
+            { when: { flag: 'd4_clear', dayBefore: 5 }, talk: [ S('アウラ', '時計塔の鐘、鳴ったよね……？　針は止まってたのに。') ] },
+            { when: { questIs: 'q_shoot' }, talk: [
+              S('アウラ', '射的の屋台、綿あめの屋台のとこだよ！　いちばん上の段の、銀色の鈴！'),
+              S('アウラ', '動いてるから、鈴が来るちょっと前をねらうといいかも！　1回じゃ落ちないみたいだから、2回当てよ！'),
+            ] },
+            { when: { questIs: 'q_tower' }, talk: [ S('アウラ', '時計塔って、広場のいちばん奥だよね。行ってみよ！') ] },
             // 3日目
             { when: { flag: 'd3_clear', dayBefore: 4 }, talk: [ S('アウラ', '扉を通り抜けるサンタなんて、聞いたことないよ……。でも、ちょっとワクワクする！') ] },
             { when: { questIs: 'q_tree3' }, talk: [ S('アウラ', 'まずは広場のツリー！　飾りの色、上から順番に見てみよ！') ] },
@@ -247,6 +265,15 @@ window.ZERAPHIA_CHAPTER = {
         { id: 'shadow_shop', name: '？？？', x: 610, y: 1705, sprite: 'images/chara_shadow_santa_down_idle.webp', frames: false, turn: false, dir: 'down',
           talks: [ { when: { flag: 'd0_phantom' }, talk: [ N('影は何も言わない。\n……ただ、棚の品を指さした。') ], do: [ { call: 'shop' } ] },
                    { talk: [ N('屋台の奥に、ぼんやりとした影が立っている。\n顔は……見えない。') ] } ] },
+        // build2335：4日目、綿あめの屋台が射的屋に。屋台の横にもうひとつの影が立つ（話しかけると射的）
+        { id: 'shadow_shoot', name: '？？？', x: 610, y: 1215, sprite: 'images/chara_shadow_santa_down_idle.webp', frames: false, turn: false, dir: 'down', when: { flag: 'd4_letter' },
+          talks: [
+            { when: { notFlag: 'd4_shot' }, talk: [ N('影が、コルクの銃を差し出した。\n棚のいちばん上で、銀色の鈴が揺れている。') ],
+              do: [ { choose: '射的をする？（コルク10発）', options: [
+                { text: '撃つ', do: [ { call: 'shooting', abortOnFail: true }, { flag: 'd4_shot' } ] },
+              ] } ] },
+            { talk: [ N('影は、空になった棚の前で、静かにこちらを見ている。\n……顔は、やっぱり見えない。') ] },
+          ] },
         // サンタクロース（正体はスマイル）。ふだんは隠れていて、イベントで一瞬だけ姿を見せる
         { id: 'santa', name: '？？？', x: 1475, y: 1275, sprite: 'images/chara_56x_down_idle.webp', hidden: true, turn: false },   // 4方向 × 立ち・歩き1・歩き2（右は左を反転した画像）
       ],
@@ -511,6 +538,80 @@ window.ZERAPHIA_CHAPTER = {
           { gift: 'd3_c' },
           { flag: 'd3_clear' },
           { popup: '続きは 12/19 0:00 に開放されます', ms: 3200 },
+        ] },
+        // ------------------------------------------------------------
+        // 4日目（12/19）：綿あめの屋台が射的屋に → 4通目の手紙（金色の鈴の中）→ 射的で銀の鈴を撃ち落とす（js/xmas_shooting.js）
+        //   → ふたつの鈴を鳴らすと音が重なり、5通目の手紙 → 時計塔の前で鳴らすと、止まっていた塔の鐘がひとつだけ鳴る
+        //  贈り物：d4_a（射的の景品）／d4_b（5通目の手紙）／d4_c（時計塔の前）
+        // ------------------------------------------------------------
+        { id: 'd4_open', trigger: 'auto', when: { day: 4, flag: 'd3_clear' }, do: [
+          { emote: 'aura', mark: '!', ms: 900 },
+          { talk: [
+            S('アウラ', 'エリ、見て！　綿あめの屋台が……射的屋さんになってる！'),
+            S('エリ', '……いつの間に。'),
+            N('屋台の横に、ぼんやりとした影がひとつ立っている。\n交換所の影と、同じ帽子をかぶっていた。'),
+            N('チリン、と金色の鈴がひとりでに鳴った。\n鈴の中に、また小さな紙が入っている。'),
+            N('「屋台通りの射的の棚に、\nわたしの鈴をひとつ置いてきたよ。」'),
+            N('「うまく落とせるかな？\n——Ｓ」'),
+            S('アウラ', '射的！　やるやる！　エリ、行こ！'),
+          ] },
+          { give: 'letter4' },
+          { flag: 'd4_letter' },
+        ] },
+        // 銀の鈴を撃ち落とした
+        { id: 'd4_got', trigger: 'auto', once: true, when: { flag: 'd4_shot' }, do: [
+          { talk: [
+            N('コルクの当たった銀の鈴が、棚から転がり落ちた。\n影が、それを拾ってエリの手にのせる。'),
+            S('アウラ', 'やったー！　すごいよエリ！'),
+            N('影は、棚の下から小さな包みも取り出した。\n……景品、ということらしい。'),
+          ] },
+          { if: { notItem: 'bell2' }, then: [ { give: 'bell2' } ] },   // 受け取りに失敗してやり直した時に2つにならないよう
+          { gift: 'd4_a' },
+          { talk: [
+            S('エリ', '……金色の鈴と、銀色の鈴。'),
+            S('アウラ', 'ねえ、いっしょに鳴らしてみようよ！'),
+          ] },
+          { fade: 'out', ms: 200, color: '#f3f6ff' },
+          { fade: 'in', ms: 700 },
+          { talk: [
+            N('ふたつの音が、ひとつに重なった。'),
+            N('銀の鈴の中から、折りたたまれた紙がこぼれ落ちる。'),
+            N('「鈴が、ふたつそろったね。」'),
+            N('「ふたつの音を重ねると、\n眠っている時計塔が、すこしだけ目をさますの。」'),
+            N('「——Ｓ」'),
+          ] },
+          { gift: 'd4_b' },
+          { talk: [
+            S('エリ', '……時計塔。アルノさん、針がずっと同じ時刻を指してるって言ってた。'),
+            S('アウラ', '広場のいちばん奥だね！　行ってみよ！'),
+          ] },
+        ] },
+        // 時計塔の前でふたつの鈴を鳴らす
+        { id: 'd4_tower', trigger: 'action', once: true, at: [25, 19], size: [7, 2], when: { done: 'd4_got' }, do: [
+          { choose: '大きな時計塔。針は止まったまま……\nふたつの鈴を鳴らす？', options: [
+            { text: '鈴を鳴らす', do: [] },
+          ] },
+          { talk: [ N('金と銀の鈴の音が、時計塔へ吸いこまれていく——') ] },
+          { shake: 400, power: 2 },
+          { talk: [
+            N('ゴォン……と。\n止まっていたはずの塔の鐘が、ひとつだけ鳴った。'),
+            S('アウラ', '……鳴った。今、鳴ったよね!?'),
+          ] },
+          { show: 'santa', at: [31, 20], dir: 'left' },
+          { emote: 'santa', mark: '♪', ms: 1100 },
+          { emote: 'player', mark: '!', ms: 800 },
+          { face: 'santa', dir: 'up' },
+          { move: 'santa', path: [[0, -2]], speed: 1.0 },
+          { hide: 'santa' },
+          { talk: [
+            S('エリ', '……今の、サンタ。'),
+            S('アウラ', '……消えちゃった。塔の中に、入っていったのかな……？'),
+            S('エリ', '……足もとに、包みがある。'),
+          ] },
+          { gift: 'd4_c' },
+          { talk: [ S('エリ', '……針は、まだ止まったまま。') ] },
+          { flag: 'd4_clear' },
+          { popup: '続きは 12/20 0:00 に開放されます', ms: 3200 },
         ] },
         ...pickups.map(p => p.ev),
       ],

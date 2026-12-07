@@ -341,6 +341,8 @@
   function callHandler(name, arg){
     if(name === 'shop') return openShop();
     if(name === 'phantom_drop') return phantomDrop(arg);
+    // build2335: 4日目の射的（js/xmas_shooting.js）
+    if(name === 'shooting') return window.XmasShooting ? window.XmasShooting.play() : Promise.resolve({ ok:false, message:'射的を読み込めませんでした' });
     return Promise.resolve({ ok:false, message:'（' + name + '）は使えません' });
   }
 
