@@ -243,6 +243,10 @@ window.ZERAPHIA_CHAPTER = {
               S('アルノ', '……針も、ずっと同じ時刻を指している。'),   // 伏線：時が止まった夜
             ] },
           ] },
+        // build2334：屋台の奥にいる、正体の分からない影（サンタ帽）。鈴の交換所の屋台の奥に立つ（話しかけても交換所が開く）
+        { id: 'shadow_shop', name: '？？？', x: 610, y: 1705, sprite: 'images/chara_shadow_santa_down_idle.webp', frames: false, turn: false, dir: 'down',
+          talks: [ { when: { flag: 'd0_phantom' }, talk: [ N('影は何も言わない。\n……ただ、棚の品を指さした。') ], do: [ { call: 'shop' } ] },
+                   { talk: [ N('屋台の奥に、ぼんやりとした影が立っている。\n顔は……見えない。') ] } ] },
         // サンタクロース（正体はスマイル）。ふだんは隠れていて、イベントで一瞬だけ姿を見せる
         { id: 'santa', name: '？？？', x: 1475, y: 1275, sprite: 'images/chara_56x_down_idle.webp', hidden: true, turn: false },   // 4方向 × 立ち・歩き1・歩き2（右は左を反転した画像）
       ],
