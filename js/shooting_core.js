@@ -1755,7 +1755,8 @@
   //  律動のリズム・オーバーシア・トワ・カミラ・シエン等が小さく表示されていた。
   const BOSS_UNIFIED_DISPLAY_SCALE = 1.18;
   function getResponsiveBossDisplayScale() {
-    return BOSS_UNIFIED_DISPLAY_SCALE * getResponsiveCombatScaleProfile().boss;
+    const azuraMul = (BOSS && BOSS.azuraMechanics) ? AZURA.bossScale : 1; // build2367: アジュラは自キャラより一回り大きい程度
+    return BOSS_UNIFIED_DISPLAY_SCALE * azuraMul * getResponsiveCombatScaleProfile().boss;
   }
 
   function refreshResponsiveCombatUnitScales() {
@@ -1976,7 +1977,8 @@
   function getBattleTimeLeft(now) {
     const limit = getBattleTimeLimitSeconds();
     if (!limit || !state) return 0;
-    const extra = getPartyExtraTimeSec(); // build2170: 懐中時計（パラレル・ソワレ）で延びた秒数
+    const extra = getPartyExtraTimeSec() // build2170: 懐中時計（パラレル・ソワレ）で延びた秒数
+      + (typeof getAzuraExtraTimeSec === 'function' ? getAzuraExtraTimeSec() : 0); // build2367: アジュラ戦・骸骨パペット撃破で延長
     return Math.max(0, limit + extra - (Number(now || performance.now()) - Number(state.startedAt || performance.now())) / 1000);
   }
 
@@ -25738,7 +25740,9 @@
     // これを止めないとフェイスレス等のAIが毎フレーム座標を上書きして
     // 吸引が見た目上ほぼ無効になっていた。
     if (!isNormalBattle() && !bossGrabbed && !bossStunned && !bossBlackHolePulled) {
-      if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
+      if (BOSS && BOSS.azuraMechanics) {
+        // build2367: アジュラの位置は updateAzuraMechanics だけが決める（共通の移動AIで上書きしない）
+      } else if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
         // 塔15F：ゆっくり大きな∞字を描いて漂う。PHASE2は振れ幅と速度が少し増す。
         const phase15 = Math.max(1, Number(state.boss.phase || 1));
         const tt = getBossMotionElapsedSeconds(now);
@@ -33669,27 +33673,34 @@
   }
 
   // ============================================================
-  // build2361 / build2362: DAILY RAID アジュラ（光）。嗤う死神。「さあ、迎えに来たよ。」
-  //  第一形態：髑髏の盾（髑髏型シールド）を纏う。300HITで砕ける（1HIT＝100ダメージとしてレイドの得点に入る）。
-  //   盾がある間、こちらの弾はすべて反射する（反射弾は敵弾。入射角どおりに跳ね返る）。レーザー・ULTなど弾以外は反射せず、1回＝1HIT。
-  //  盾が砕けると、従者「骸骨パペット」を召喚。
-  //   アジュラ：超速移動（瞬間移動）／横レーザー（→←→の3連）／遮蔽壁（PHASE2〜、こちらの弾を止める）
-  //            ／中央ブラックホール（PHASE3〜、3秒吸い寄せ→中央に縦レーザー500）
-  //   骸骨パペット：呪詛（移動速度50%・4秒）／高速レーザー（自機へ一直線）。倒すと20秒後に再召喚。ダメージはレイドの得点に入らない。
-  //  属性結界：光（闇属性の攻撃だけが通る）。
-  //  （内部の名前の「orb」＝第一形態の盾のこと）
+  // build2361〜2367: DAILY RAID アジュラ（光・嗤う死神）。「さあ、迎えに来たよ。」
+  //  髑髏の盾（髑髏型シールド）：300HITで砕ける。盾の間はダメージが入らない（HIT数だけ数える）。
+  //   盾がある間、こちらの弾はすべて反射する（反射弾は敵弾。入射角どおり）。レーザー・ULTなど弾以外は反射せず、1回＝1HIT。
+  //   戦闘開始時と、各ゲージ（PHASE2・3）の開始時に張り直す。最初の盾の間だけは攻撃してこない。
+  //  ゲージ1本はHP5万（通常レイド15万÷3／超レイド30万÷6）。
+  //  アジュラ：超速移動（予告のあと、遠く・前後へ一瞬で移る）／横レーザー（→←→の3連）
+  //   ／遮蔽壁（PHASE2〜）／即死弾・壁を跳ねるジグザグの即死弾（PHASE2〜）／中央ブラックホール（PHASE3〜）
+  //  骸骨パペット：ゲージごとに1体ずつ増える（PHASE1：1体、2：2体、3：3体）。呪詛・高速レーザー。
+  //   倒すとレイドの制限時間が20秒延びる（最大＋120秒）。20秒後に再召喚。ダメージはレイドの得点に入らない。
+  //  霊体化：束縛されると一瞬で透明になって抜け出し、すぐ別の場所へ。抜けたあと6秒間は束縛無効。
+  //  属性結界：光（闇属性の攻撃だけが通る）。（内部の名前の「orb」＝盾のこと）
   // ============================================================
   const AZURA = Object.freeze({
-    orbHits: 300, orbHitDamage: 100,
+    orbHits: 300,
     shieldImage: 'images/raid_azura_shield.webp?v=2362', shieldScale: 1.35,
+    bossScale: 0.85, // build2367: 自キャラより一回り大きい程度
     reflectDamage: 100, reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
-    teleportMs: [4000, 3200, 2600], teleportMoveMs: 170,
-    laserEveryMs: [7000, 6200, 5400], laserFirstMs: 2600, laserWarnMs: 900, laserGapMs: 350, laserFireMs: 260, laserBand: 30, laserDamage: 180,
+    teleportMs: [3000, 2600, 2200], teleportWarnMs: 380, teleportMinDistRate: .38,
+    laserEveryMs: [4200, 3600, 3000], laserFirstMs: 2200, laserWarnMs: 900, laserGapMs: 350, laserFireMs: 260, laserBand: 30, laserDamage: 180,
     wallFromPhase: 2, wallEveryMs: 9000, wallFirstMs: 3000, wallMs: 5000, wallWidthRate: 0.46, wallThick: 14,
+    dangerFromPhase: 2, dangerEveryMs: [0, 3400, 2700], dangerSpeed: 165,
+    bouncerEveryMs: [0, 6000, 4500], bouncerSpeed: 215,
     holeFromPhase: 3, holeEveryMs: 14000, holeFirstMs: 3500, holePullMs: 3000, holePull: 150, holeLaserWidth: 72, holeLaserDamage: 500, holeLaserMs: 450,
-    // build2365: 束縛対策。行動停止・時間停止などで縛られると0.7秒後に透明になって抜け出す（1.4秒は攻撃がすり抜ける）。抜けたあと6秒は束縛を受けつけない
-    bindEscapeDelayMs: 700, ghostMs: 1400, bindImmuneMs: 6000,
-    puppetHp: 6000, puppetRespawnMs: 20000, puppetFirstMs: 900,
+    // 霊体化：束縛されると0.15秒で抜け出し（その場で止まらない）、1秒間は攻撃がすり抜ける。抜けたあと6秒は束縛無効
+    bindEscapeDelayMs: 150, ghostMs: 1000, bindImmuneMs: 6000,
+    // build2368: パペットは10秒で姿を消す。10秒以内に倒すと制限時間＋20秒。消えても倒しても、30秒後に1体蘇生
+    puppetHp: 6000, puppetLifeMs: 10000, puppetRespawnMs: 30000, puppetFirstMs: 900, puppetExtendSec: 20, puppetExtendMaxSec: 120,
+    puppetSlots: [[.2, .22], [.8, .22], [.5, .36]],
     puppetCurseEveryMs: 8000, puppetCurseFirstMs: 3000, puppetCurseMs: 4000, puppetCurseMul: 0.5, puppetCurseDamage: 150,
     puppetLaserEveryMs: 6000, puppetLaserFirstMs: 5000, puppetLaserWarnMs: 600, puppetLaserFireMs: 220, puppetLaserDamage: 220, puppetLaserHalf: 9,
   });
@@ -33699,33 +33710,32 @@
   function ensureAzuraState() {
     if (!state) return null;
     if (!state.azura) {
-      state.azura = { orb: true, orbStartHp: null, startedAt: 0, nextTeleportAt: 0, move: null,
-        nextLaserAt: 0, hLasers: [], nextWallAt: 0, walls: [], nextHoleAt: 0, hole: null,
-        puppetNextAt: 0, puppetLaserAt: 0, puppetCurseAt: 0, puppetBeams: [], curseUntil: 0, layer: null };
+      state.azura = { orb: true, shieldHits: 0, firstBreakDone: false, lastPhase: 1, startedAt: 0, nextTeleportAt: 0, warp: null,
+        nextLaserAt: 0, hLasers: [], nextWallAt: 0, walls: [], nextHoleAt: 0, hole: null, nextDangerAt: 0, nextBouncerAt: 0, bouncers: [],
+        slots: [], puppetBeams: [], curseUntil: 0, extraSec: 0, layer: null };
     }
     return state.azura;
   }
   function isAzuraOrbActive() {
     return isAzuraBattle() && !!(state.azura ? state.azura.orb : true);
   }
-  function getAzuraOrbDealt() {
-    const e = state && state.azura;
-    if (!e || e.orbStartHp == null || !state.boss) return 0;
-    return Math.max(0, Number(e.orbStartHp) - Number(state.boss.hp || 0));
-  }
   function getAzuraOrbHits() {
-    return Math.min(AZURA.orbHits, Math.floor(getAzuraOrbDealt() / AZURA.orbHitDamage));
+    return Math.min(AZURA.orbHits, Number(state && state.azura && state.azura.shieldHits || 0));
   }
-  // 盾の間は、ULT・レーザーなど弾以外の攻撃も「1回＝1HIT（100）」にそろえる（applyElementDamage の最後で呼ぶ）
+  // 盾の間はダメージを入れない。ULT・レーザーなど弾以外の攻撃は1回＝1HITとして数える（applyElementDamage の最後で呼ぶ）
   function capAzuraOrbDamage(value, options) {
     if (!(value > 0) || (options && options.incoming)) return value;
     if (combatElementTarget !== (state && state.boss) || !isAzuraOrbActive()) return value;
-    return AZURA.orbHitDamage;
+    state.azura.shieldHits = Number(state.azura.shieldHits || 0) + 1;
+    return 0;
   }
-  // 盾の間の個人ゲージ：ゲージ1本＝盾（300HIT）
+  // 盾の間の個人ゲージ：ゲージ＝盾の残りHIT
   function getAzuraOrbGaugeInfo() {
-    const total = AZURA.orbHits * AZURA.orbHitDamage;
-    return { phase: 1, gaugeHp: total, remaining: Math.max(0, total - getAzuraOrbDealt()) };
+    return { phase: Math.max(1, Math.min(3, Number(state.boss && state.boss.phase || 1))), gaugeHp: AZURA.orbHits, remaining: Math.max(0, AZURA.orbHits - getAzuraOrbHits()) };
+  }
+  // build2367: 骸骨パペットを倒して延びたレイドの制限時間（秒）
+  function getAzuraExtraTimeSec() {
+    return isAzuraBattle() && state.azura ? Math.max(0, Number(state.azura.extraSec || 0)) : 0;
   }
   // 束縛（行動停止・移動停止・時間停止・マグダレーナの大鎌など）されているか
   function isAzuraBoundRaw(now) {
@@ -33751,12 +33761,65 @@
       layer.appendChild(g); setTimeout(() => g.remove(), 420);
     }
     showFacelessBattleCut('霊体化', '束縛をすり抜けた ── 6秒間 束縛無効');
+    // その場に留まらず、すぐ別の場所へ移る
+    const { w, h } = getShienArenaSize();
+    const t = pickAzuraTeleportTarget(w, h);
+    if (e.warp) cancelAzuraWarp(bossEl);
+    state.boss.x = t.x; state.boss.y = t.y;
+    if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
+    e.nextTeleportAt = now + AZURA.teleportMs[0];
   }
   function endAzuraGhost(now, bossEl) {
     const e = state.azura;
     e.ghostUntil = 0;
     if (bossEl) bossEl.classList.remove('azura-ghost');
-    if (!e.orb) e.nextTeleportAt = now; // 抜け出したら別の場所へ
+  }
+  // ---- 超速移動：遠く・前後へ。予告のあと一瞬で移る ----
+  function pickAzuraTeleportTarget(w, h) {
+    const bx = Number(state.boss.x || w / 2), by = Number(state.boss.y || h * .2);
+    const minD = Math.min(w, h) * AZURA.teleportMinDistRate;
+    let best = null, bestD = -1;
+    for (let i = 0; i < 14; i++) {
+      const x = clamp(w * (.12 + Math.random() * .76), 50, w - 50);
+      const y = h * (.1 + Math.random() * .4);
+      const d = Math.hypot(x - bx, y - by);
+      if (d >= minD) return { x, y };
+      if (d > bestD) { bestD = d; best = { x, y }; }
+    }
+    return best || { x: w / 2, y: h * .2 };
+  }
+  function startAzuraWarp(now, w, h, bossEl) {
+    const e = state.azura;
+    const t = pickAzuraTeleportTarget(w, h);
+    const layer = getAzuraLayer();
+    let mark = null;
+    if (layer) {
+      mark = document.createElement('div'); mark.className = 'eh-warp-mark';
+      mark.style.left = t.x + 'px'; mark.style.top = t.y + 'px';
+      layer.appendChild(mark);
+    }
+    if (bossEl) bossEl.classList.add('azura-warp');
+    e.warp = { x: t.x, y: t.y, at: now + AZURA.teleportWarnMs, mark };
+  }
+  function cancelAzuraWarp(bossEl) {
+    const e = state.azura;
+    if (e.warp && e.warp.mark) e.warp.mark.remove();
+    e.warp = null;
+    if (bossEl) bossEl.classList.remove('azura-warp');
+  }
+  function finishAzuraWarp(now, bossEl) {
+    const e = state.azura, wp = e.warp;
+    const layer = getAzuraLayer();
+    const flash = (x, y) => {
+      if (!layer) return;
+      const g = document.createElement('div'); g.className = 'eh-ghost';
+      g.style.left = x + 'px'; g.style.top = y + 'px';
+      layer.appendChild(g); setTimeout(() => g.remove(), 420);
+    };
+    flash(state.boss.x, state.boss.y);
+    state.boss.x = wp.x; state.boss.y = wp.y;
+    flash(wp.x, wp.y);
+    cancelAzuraWarp(bossEl);
   }
   // 霊体化の状態表示（ボスの上に「霊体化」→「束縛無効 ○.○秒」）
   function syncAzuraStatusTag(now, ghost, immune) {
@@ -33802,8 +33865,8 @@
     return layer;
   }
   function ensureAzuraStyle() {
-    if (document.getElementById('azura-style-v2361')) return;
-    const st = document.createElement('style'); st.id = 'azura-style-v2361';
+    if (document.getElementById('azura-style-v2367')) return;
+    const st = document.createElement('style'); st.id = 'azura-style-v2367';
     st.textContent = `
       #azura-layer{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
       #azura-layer .eh-laser{position:absolute;left:0;right:0;transform-origin:left center}
@@ -33838,6 +33901,12 @@
         font:700 12px/1.3 "Cinzel","Noto Serif JP",serif;letter-spacing:.08em;color:#6b4a10;background:rgba(255,250,232,.9);border:1px solid rgba(201,163,95,.9);
         box-shadow:0 2px 8px rgba(120,86,20,.3)}
       #azura-orb-hit.eh-orb-hit b{font-size:15px;color:#a0700c}
+      #shooting-event-root #${BOSS_ID}.azura-warp{animation:azWarp .38s ease-in forwards}
+      @keyframes azWarp{0%{filter:none}30%{filter:brightness(1.8) drop-shadow(0 0 10px rgba(200,170,255,.95))}100%{filter:brightness(2.6) blur(1px);transform:translate(-50%,-50%) scale(.82,1.12);opacity:.5}}
+      #azura-layer .eh-warp-mark{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px dashed rgba(190,150,255,.95);
+        box-shadow:0 0 14px rgba(190,150,255,.8),inset 0 0 14px rgba(190,150,255,.5);animation:azMark .38s ease-in forwards}
+      @keyframes azMark{from{transform:scale(1.6);opacity:0}to{transform:scale(.7);opacity:1}}
+      #azura-layer .eh-bounce-trail{position:absolute}
       #shooting-event-root #${BOSS_ID}.azura-ghost{opacity:.22!important;filter:blur(1.5px) saturate(.4) brightness(1.6)!important;transition:opacity .2s,filter .2s}
       #azura-status-tag{position:absolute;z-index:62;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;padding:3px 10px 3px 4px;border-radius:99px;
         font:700 11px/1.3 "Noto Serif JP",serif;color:#4a2e5e;background:rgba(250,246,255,.92);border:1px solid rgba(150,120,190,.75);box-shadow:0 0 10px rgba(170,140,230,.55)}
@@ -33848,6 +33917,11 @@
         font:900 18px/1 "Noto Serif JP",serif;letter-spacing:.14em;color:#fff;text-shadow:0 0 6px #6b48a8,0 0 14px rgba(150,110,220,.9),0 2px 2px rgba(40,20,70,.8);
         animation:azPop 1.1s ease-out forwards}
       @keyframes azPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}
+      .azura-pop.is-small{font-size:14px}
+      .azura-puppet-timer{position:absolute;z-index:31;transform:translate(-50%,0);pointer-events:none;padding:1px 8px;border-radius:99px;white-space:nowrap;
+        font:700 11px/1.4 "Cinzel","Noto Serif JP",serif;color:#fff;background:rgba(60,40,90,.78);box-shadow:0 0 8px rgba(170,140,230,.6)}
+      .azura-puppet-timer.is-low{background:rgba(150,30,50,.85);animation:azLow .4s ease-in-out infinite alternate}
+      @keyframes azLow{to{transform:translate(-50%,0) scale(1.12)}}
       #azura-shield{position:absolute;z-index:61;object-fit:contain;pointer-events:none;animation:ehShieldPulse 1.8s ease-in-out infinite;transition:opacity .2s}
       #azura-shield.is-break{animation:ehShieldBreak .6s ease-out forwards}
       @keyframes ehShieldPulse{50%{transform:scale(1.035)}}
@@ -33866,6 +33940,7 @@
     document.getElementById('azura-shield')?.remove();
     document.getElementById('azura-orb-hit')?.remove();
     document.getElementById('azura-status-tag')?.remove();
+    document.querySelectorAll('.azura-puppet-timer').forEach(el => el.remove());
     document.getElementById('azura-curse-tag')?.remove();
     document.getElementById(BOSS_ID)?.classList.remove('azura-orb', 'azura-flash', 'azura-ghost');
   }
@@ -33894,20 +33969,15 @@
         appendEnemyProjectile(q);
       }
     }
-    // 得点：闇（と無属性）だけ通る。属性結界の判定は applyElementDamage に任せる
+    // 盾の間はダメージなし。闇（と無属性）の弾だけ1HITと数える（属性結界）
     const ownerId = p.ownerId || state.activeCharacterId;
     const chara = getBattleCharacter(ownerId) || getCurrentCharacter();
     const attackElement = normalizeCombatElement(p.attackElement || p.element || chara?.element);
     const targetElement = getCombatTargetElement(boss);
-    const dmg = applyElementDamage(AZURA.orbHitDamage, attackElement, targetElement);
-    if (dmg > 0) {
-      const applied = Math.min(Number(boss.hp || 0), AZURA.orbHitDamage);
-      boss.hp = Math.max(0, Number(boss.hp || 0) - applied);
+    if (applyElementDamageBase(100, attackElement, targetElement) > 0) {
+      state.azura.shieldHits = Number(state.azura.shieldHits || 0) + 1;
       createHit(px, py, false);
       flashBossHit(false);
-      if (!addScoreAttackDamageScore(applied)) addLegacyCombatScore(Math.round(applied * 100));
-      updateBossPhase();
-      if (boss.hp <= 0) beginBossDefeat();
     }
   }
 
@@ -33919,7 +33989,13 @@
     const { w, h } = getShienArenaSize();
     const halted = state.ended || state.finishing || state.koTransition || state.phaseTransition || !(state.boss.hp > 0);
     const bossEl = document.getElementById(BOSS_ID);
-    // 束縛対策：縛られたら少しして透明になり抜け出す。抜けたあとしばらくは束縛を無視する
+    if (!e.startedAt) {
+      e.startedAt = now;
+      e.lastPhase = Math.max(1, Number(state.boss.phase || 1));
+      if (bossEl) bossEl.classList.add('azura-orb');
+      showFacelessBattleCut('髑髏の盾', '弾はすべて跳ね返る');
+    }
+    // 霊体化：束縛されたら一瞬で抜け出す。抜けたあとしばらくは束縛を無視する
     const immune = now < Number(e.bindImmuneUntil || 0);
     const bound = !immune && !halted && isAzuraBoundRaw(now);
     if (bound) {
@@ -33928,21 +34004,22 @@
     } else if (!immune) e.boundAt = 0;
     const ghost = now < Number(e.ghostUntil || 0);
     if (!ghost && e.ghostUntil) endAzuraGhost(now, bossEl);
-    const stopped = ghost || (!immune && isAzuraBoundRaw(now));
-    // 霊体化の間に束縛しようとした → 「束縛無効」と出す
+    const stopped = !immune && !ghost && isAzuraBoundRaw(now);
     const tryBind = immune && !ghost && isAzuraBoundRaw(now);
     if (tryBind && !e.tryBindShown) { e.tryBindShown = true; popAzuraText('束縛無効'); }
     if (!tryBind) e.tryBindShown = false;
     syncAzuraStatusTag(now, ghost, immune);
-    if (!e.startedAt) {
-      e.startedAt = now;
-      e.orbStartHp = Number(state.boss.hp || 0);
-      if (bossEl) bossEl.classList.add('azura-orb');
-      showFacelessBattleCut('髑髏の盾', '弾はすべて跳ね返る');
+
+    const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
+    // ゲージが進んだ：髑髏の盾を張り直し、骸骨パペットを1体増やす
+    // （PHASE切り替えの演出中は待ち、終わってから張り直す）
+    if (phase > e.lastPhase && !halted) {
+      e.lastPhase = phase;
+      startAzuraReshield(now, w, h, phase, bossEl);
     }
     const t = (now - e.startedAt) / 1000;
-    if (e.orb) {
-      // 盾の間はゆっくり漂うだけ
+    if (e.orb && !e.firstBreakDone) {
+      // 最初の盾の間は、ゆっくり漂うだけ（攻撃しない）
       if (!halted && !stopped) {
         state.boss.x = w * .5 + Math.sin(t * .55) * w * .22;
         state.boss.y = h * .24 + Math.sin(t * .9) * 18;
@@ -33950,40 +34027,48 @@
       if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
       syncAzuraShield(bossEl);
       syncAzuraOrbHud(now);
-      if (getAzuraOrbDealt() >= AZURA.orbHits * AZURA.orbHitDamage - .5 && state.boss.hp > 0) breakAzuraOrb(now, w, h);
+      if (getAzuraOrbHits() >= AZURA.orbHits && state.boss.hp > 0) breakAzuraOrb(now, w, h);
       return;
     }
-    const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
-    // 超速移動
-    if (!halted && !stopped && now >= e.nextTeleportAt) {
+    // 超速移動：予告のあと一瞬で移る
+    if (!halted && !stopped && !e.warp && now >= e.nextTeleportAt) startAzuraWarp(now, w, h, bossEl);
+    if (e.warp && now >= e.warp.at) {
+      finishAzuraWarp(now, bossEl);
       e.nextTeleportAt = now + AZURA.teleportMs[phase - 1];
-      const tx = clamp(w * (.15 + Math.random() * .7), 50, w - 50);
-      const ty = h * (.12 + Math.random() * .18);
-      e.move = { fx: Number(state.boss.x), fy: Number(state.boss.y), tx, ty, at: now };
-      const layer = getAzuraLayer();
-      if (layer) {
-        const g = document.createElement('div'); g.className = 'eh-ghost';
-        g.style.left = state.boss.x + 'px'; g.style.top = state.boss.y + 'px';
-        layer.appendChild(g); setTimeout(() => g.remove(), 420);
-      }
-    }
-    if (e.move) {
-      const k = clamp((now - e.move.at) / AZURA.teleportMoveMs, 0, 1), ease = 1 - Math.pow(1 - k, 3);
-      state.boss.x = e.move.fx + (e.move.tx - e.move.fx) * ease;
-      state.boss.y = e.move.fy + (e.move.ty - e.move.fy) * ease;
-      if (k >= 1) e.move = null;
     }
     if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
+    if (e.orb) {
+      syncAzuraShield(bossEl);
+      syncAzuraOrbHud(now);
+      if (getAzuraOrbHits() >= AZURA.orbHits && state.boss.hp > 0) breakAzuraOrb(now, w, h);
+    }
     if (!halted && !stopped) {
       if (now >= e.nextLaserAt) { e.nextLaserAt = now + AZURA.laserEveryMs[phase - 1]; fireAzuraHLasers(now, w, h); }
       if (phase >= AZURA.wallFromPhase && now >= e.nextWallAt) { e.nextWallAt = now + AZURA.wallEveryMs; spawnAzuraWall(now, w, h); }
+      if (phase >= AZURA.dangerFromPhase && now >= e.nextDangerAt) { e.nextDangerAt = now + AZURA.dangerEveryMs[phase - 1]; fireAzuraDanger(now); }
+      if (phase >= AZURA.dangerFromPhase && now >= e.nextBouncerAt) { e.nextBouncerAt = now + AZURA.bouncerEveryMs[phase - 1]; fireAzuraBouncer(now, w); }
       if (phase >= AZURA.holeFromPhase && !e.hole && now >= e.nextHoleAt) { e.nextHoleAt = now + AZURA.holeEveryMs; spawnAzuraHole(now, w, h); }
     }
+    updateAzuraBouncers(w);
     updateAzuraHLasers(now, w);
     updateAzuraWalls(now);
     updateAzuraHole(now, w, h);
-    updateAzuraPuppet(now, w, h, halted);
+    updateAzuraPuppets(now, w, h, halted, phase);
     syncAzuraCurseTag(now);
+  }
+
+  // ゲージ開始時：盾を張り直し、パペットの枠を増やす
+  function startAzuraReshield(now, w, h, phase, bossEl) {
+    const e = state.azura;
+    e.orb = true; e.shieldHits = 0;
+    document.getElementById('azura-shield')?.remove();
+    if (bossEl) bossEl.classList.add('azura-orb');
+    while (e.slots.length < phase) e.slots.push({ en: null, nextAt: now + 600 + e.slots.length * 400, curseAt: 0, laserAt: 0 });
+    // 即死弾は張り直しの少しあとから
+    if (phase >= AZURA.dangerFromPhase) { e.nextDangerAt = Math.max(e.nextDangerAt, now + 1800); e.nextBouncerAt = Math.max(e.nextBouncerAt, now + 3200); }
+    if (phase >= AZURA.holeFromPhase) e.nextHoleAt = Math.max(e.nextHoleAt, now + AZURA.holeFirstMs);
+    if (phase >= AZURA.wallFromPhase) e.nextWallAt = Math.max(e.nextWallAt, now + AZURA.wallFirstMs);
+    showFacelessBattleCut('髑髏の盾', `PHASE ${phase} ── 盾を張り直した`);
   }
 
   // 髑髏の盾：アジュラに重ねて表示（ボスの絵の大きさに合わせる）
@@ -34024,31 +34109,61 @@
     const e = state.azura;
     e.orb = false;
     document.getElementById('azura-orb-hit')?.remove();
-    // 盾が砕ける
     const sh = document.getElementById('azura-shield');
     if (sh) { sh.classList.add('is-break'); setTimeout(() => sh.remove(), 650); }
-    // 盾で削った分は確定済みにして、アジュラ本体の個人ゲージは満タンから始める（得点の合計は変わらない）
-    if (isRaidStage()) {
-      const lapStart = Number(state.raidLapStartHp || state.raidInitialHp || 0);
-      state.raidLapBase = Number(state.raidLapBase || 0) + Math.max(0, lapStart - Number(state.boss.hp || 0));
-      state.raidLapStartHp = Number(state.boss.hp || 0);
-    }
-    state.boss.phase = 1;
-    clearEnemyBulletsOnly();
     const bossEl = document.getElementById(BOSS_ID);
     if (bossEl) {
       bossEl.classList.remove('azura-orb');
       bossEl.classList.remove('azura-flash'); void bossEl.offsetWidth; bossEl.classList.add('azura-flash');
       setTimeout(() => bossEl.classList.remove('azura-flash'), 800);
     }
-    state.boss.x = w * .5; state.boss.y = h * .2;
-    e.nextTeleportAt = now + 1800;
-    e.nextLaserAt = now + AZURA.laserFirstMs;
-    e.nextWallAt = now + AZURA.wallFirstMs;
-    e.nextHoleAt = now + AZURA.holeFirstMs;
-    e.puppetNextAt = now + AZURA.puppetFirstMs;
-    showFacelessBattleCut('アジュラ', 'さあ、迎えに来たよ。');
+    if (!e.firstBreakDone) {
+      e.firstBreakDone = true;
+      clearEnemyBulletsOnly();
+      state.boss.x = w * .5; state.boss.y = h * .2;
+      e.nextTeleportAt = now + 1600;
+      e.nextLaserAt = now + AZURA.laserFirstMs;
+      e.nextWallAt = now + AZURA.wallFirstMs;
+      e.nextHoleAt = now + AZURA.holeFirstMs;
+      const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
+      while (e.slots.length < phase) e.slots.push({ en: null, nextAt: now + AZURA.puppetFirstMs + e.slots.length * 400, curseAt: 0, laserAt: 0 });
+      showFacelessBattleCut('アジュラ', 'さあ、迎えに来たよ。');
+    } else {
+      showFacelessBattleCut('髑髏の盾', '砕けた');
+    }
     renderHud();
+  }
+
+  // ---- 即死弾（PHASE2〜） ----
+  function fireAzuraDanger(now) {
+    if (!state.boss) return;
+    const aim = getEnemyAimPosition();
+    const base = Math.atan2(aim.y - state.boss.y, aim.x - state.boss.x);
+    const sp = AZURA.dangerSpeed;
+    const p = makeProjectile('shooting-enemy-bullet shooting-danger-bullet azura-danger-bullet', state.boss.x, state.boss.y + 20, Math.cos(base) * sp, Math.sin(base) * sp, 999999);
+    if (p) appendEnemyProjectile(p);
+  }
+  // 壁を跳ねるジグザグの即死弾
+  function fireAzuraBouncer(now, w) {
+    if (!state.boss) return;
+    const sp = AZURA.bouncerSpeed, dir = Math.random() < .5 ? -1 : 1;
+    const p = makeProjectile('shooting-enemy-bullet shooting-danger-bullet azura-bounce-bullet', state.boss.x, state.boss.y + 20, dir * sp * .8, sp * .6, 999999);
+    if (!p) return;
+    p.azuraBounce = true;
+    appendEnemyProjectile(p);
+    state.azura.bouncers.push(p);
+  }
+  function updateAzuraBouncers(w) {
+    const e = state.azura;
+    if (!e.bouncers.length) return;
+    const list = state.enemyBullets || [];
+    e.bouncers = e.bouncers.filter(p => {
+      if (!list.includes(p)) return false;
+      const r = 10;
+      if (p.x <= r && p.vx < 0) { p.vx = -p.vx; p.x = r; }
+      else if (p.x >= w - r && p.vx > 0) { p.vx = -p.vx; p.x = w - r; }
+      return true;
+    });
   }
 
   // ---- 横レーザー（→ ← → の3連） ----
@@ -34168,48 +34283,107 @@
     state.player.y += dy / d * step;
   }
 
-  // ---- 中ボス：骸骨パペット ----
-  function getAzuraPuppet() {
-    return (state.normalEnemies || []).find(en => en && en.azuraPuppet && en.hp > 0 && en.el) || null;
-  }
-  function spawnAzuraPuppet(now, w, h) {
+  // ---- 従者：骸骨パペット（ゲージごとに1体ずつ増える） ----
+  function spawnAzuraPuppet(now, w, h, slotIndex) {
     const def = getShootingEnemy(window.ShootingEnemies?.SHOOTING_ENEMY_ID?.RAID_AZURA_PUPPET || 'shooting_raid_azura_puppet');
     if (!def) return null;
     const en = createNormalEnemy(def, now, { noElementIcon: false });
     if (!en) return null;
+    const pos = AZURA.puppetSlots[slotIndex % AZURA.puppetSlots.length];
     en.azuraPuppet = true;
     en.hp = AZURA.puppetHp; en.hpMax = AZURA.puppetHp;
-    en.azuraSide = Math.random() < .5 ? -1 : 1;
-    en.x = w * (en.azuraSide < 0 ? .2 : .8); en.y = h * .2; en.bornAt = now;
+    en.azuraHome = pos;
+    en.x = w * pos[0]; en.y = h * pos[1]; en.bornAt = now;
     en.azuraSeed = Math.random() * Math.PI * 2;
     renderMiniEnemyHp(en, false);
     positionUnit(en.el, en.x, en.y);
     positionMiniEnemyHp(en);
     state.normalEnemies.push(en);
-    state.azura.puppetCurseAt = now + AZURA.puppetCurseFirstMs;
-    state.azura.puppetLaserAt = now + AZURA.puppetLaserFirstMs;
     showFacelessBattleCut('骸骨パペット', '召喚');
     return en;
   }
-  function updateAzuraPuppet(now, w, h, halted) {
+  // 10秒たったパペットは姿を消す（ボーナスなし）
+  function vanishAzuraPuppet(en) {
+    en.azuraVanished = true;
+    en.hp = 0;
+    const parts = [en.el, en.hpEl, en.elementEl, en.weaknessBarrierEl].filter(Boolean);
+    parts.forEach(el => { el.style.transition = 'opacity .45s, filter .45s'; el.style.opacity = '0'; el.style.filter = 'blur(3px) brightness(1.6)'; });
+    setTimeout(() => parts.forEach(el => el.remove()), 480);
+    state.normalEnemies = (state.normalEnemies || []).filter(x => x !== en);
+    popAzuraTextAt('消えた', en.x, en.y);
+  }
+  function updateAzuraPuppets(now, w, h, halted, phase) {
     const e = state.azura;
-    let puppet = getAzuraPuppet();
-    if (!puppet) {
-      if (e.hadPuppet) { e.hadPuppet = false; e.puppetNextAt = now + AZURA.puppetRespawnMs; } // 倒された → 20秒後に再召喚
-      if (!halted && e.puppetNextAt && now >= e.puppetNextAt) { e.puppetNextAt = 0; puppet = spawnAzuraPuppet(now, w, h); if (puppet) e.hadPuppet = true; }
-    }
+    e.slots.forEach((slot, i) => {
+      const en = slot.en;
+      if (en && !en.azuraVanished && en.hp > 0 && !halted && now - Number(slot.spawnedAt || now) >= AZURA.puppetLifeMs) {
+        // 10秒以内に倒せなかった → 消える。30秒後に蘇生
+        vanishAzuraPuppet(en);
+        slot.en = null;
+        slot.nextAt = now + AZURA.puppetRespawnMs;
+        return;
+      }
+      if (en && !(en.hp > 0 && en.el && en.el.isConnected && (state.normalEnemies || []).includes(en))) {
+        // 10秒以内に倒した → 制限時間＋20秒
+        if (!(en.hp > 0) && !en.azuraVanished) {
+          const before = Number(e.extraSec || 0);
+          const add = Math.max(0, Math.min(AZURA.puppetExtendSec, AZURA.puppetExtendMaxSec - before));
+          if (add > 0) {
+            e.extraSec = before + add;
+            popAzuraTextAt('レイド時間 +' + add + '秒', en.x, en.y);
+            showFacelessBattleCut('骸骨パペット撃破', `レイド時間 +${add}秒`);
+          }
+        }
+        slot.en = null;
+        slot.nextAt = now + AZURA.puppetRespawnMs;
+      }
+      if (!slot.en && !halted && slot.nextAt && now >= slot.nextAt) {
+        slot.en = spawnAzuraPuppet(now, w, h, i);
+        slot.nextAt = 0;
+        slot.spawnedAt = now;
+        slot.curseAt = now + 1600 + i * 500;
+        slot.laserAt = now + 3200 + i * 700;
+      }
+      const p = slot.en;
+      if (!p) return;
+      const tt = (now - p.bornAt) / 1000;
+      p.x = clamp(w * p.azuraHome[0] + Math.sin(tt * .8 + p.azuraSeed) * w * .08, 40, w - 40);
+      p.y = h * p.azuraHome[1] + Math.sin(tt * 1.3 + p.azuraSeed) * 14;
+      positionUnit(p.el, p.x, p.y);
+      positionMiniEnemyHp(p);
+      // 残り時間（消えるまで）をHPバーの横に
+      syncAzuraPuppetTimer(p, Math.max(0, AZURA.puppetLifeMs - (now - Number(slot.spawnedAt || now))));
+      const pStopped = now < Number(p.ayaneGrabUntil || 0) || now < Number(p.stunUntil || 0) || now < getNormalEnemyLockUntil(p, now);
+      if (halted || pStopped) return;
+      if (now >= slot.curseAt) { slot.curseAt = now + AZURA.puppetCurseEveryMs; fireAzuraPuppetCurse(p, now); }
+      if (now >= slot.laserAt) { slot.laserAt = now + AZURA.puppetLaserEveryMs; fireAzuraPuppetLaser(p, now); }
+    });
     updateAzuraPuppetBeams(now);
-    if (!puppet) return;
-    e.hadPuppet = true;
-    const t = (now - puppet.bornAt) / 1000;
-    puppet.x = clamp(w * (puppet.azuraSide < 0 ? .2 : .8) + Math.sin(t * .8 + puppet.azuraSeed) * w * .08, 40, w - 40);
-    puppet.y = h * .22 + Math.sin(t * 1.3 + puppet.azuraSeed) * 14;
-    positionUnit(puppet.el, puppet.x, puppet.y);
-    positionMiniEnemyHp(puppet);
-    const stopped = now < Number(puppet.ayaneGrabUntil || 0) || now < Number(puppet.stunUntil || 0);
-    if (halted || stopped) return;
-    if (now >= e.puppetCurseAt) { e.puppetCurseAt = now + AZURA.puppetCurseEveryMs; fireAzuraPuppetCurse(puppet, now); }
-    if (now >= e.puppetLaserAt) { e.puppetLaserAt = now + AZURA.puppetLaserEveryMs; fireAzuraPuppetLaser(puppet, now); }
+  }
+  function syncAzuraPuppetTimer(p, leftMs) {
+    let tag = p.azuraTimerEl;
+    if (!tag || !tag.isConnected) {
+      const arena = document.getElementById('shooting-arena');
+      if (!arena) return;
+      tag = document.createElement('div'); tag.className = 'azura-puppet-timer';
+      arena.appendChild(tag); p.azuraTimerEl = tag;
+      const prevEl = p.el;
+      // パペットのDOMが消える時にいっしょに消す
+      const mo = setInterval(() => { if (!prevEl.isConnected || p.hp <= 0) { tag.remove(); clearInterval(mo); } }, 250);
+    }
+    const sec = (leftMs / 1000).toFixed(1);
+    if (tag.dataset.v !== sec) { tag.dataset.v = sec; tag.textContent = sec + '秒'; }
+    tag.classList.toggle('is-low', leftMs <= 3000);
+    const ph = p.el ? (p.el.offsetHeight || 90) : 90;
+    tag.style.left = p.x + 'px';
+    tag.style.top = (Number(p.y) + ph * .5 + 4) + 'px';
+  }
+  function popAzuraTextAt(text, x, y) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const el = document.createElement('div'); el.className = 'azura-pop is-small'; el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    arena.appendChild(el); setTimeout(() => el.remove(), 1100);
   }
   function fireAzuraPuppetCurse(puppet, now) {
     const aim = getEnemyAimPosition();

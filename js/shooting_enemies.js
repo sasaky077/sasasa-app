@@ -844,13 +844,13 @@
       azuraMechanics: true,
       uiScale: 1.2,
     }),
-    // build2362: アジュラが召喚する骸骨パペット。倒してもレイドの得点には入らない。移動・攻撃は updateAzuraMechanics。
+    // build2362 / build2368: アジュラが召喚する骸骨パペット。無属性（属性バリアなし）。10秒で消える。倒してもレイドの得点には入らない。移動・攻撃は updateAzuraMechanics。
     [SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET]: Object.freeze({
       id: SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET, kind: 'normal', implemented: true,
       name: '骸骨パペット', displayName: 'RAID　骸骨パペット',
-      element: 'light', attackType: 'none', image: 'images/raid_azura_puppet_battle.webp',
+      element: 'neutral', attackType: 'none', image: 'images/raid_azura_puppet_battle.webp', // build2368: 属性バリアを張らない（無属性）
       hp: 6000, contactDamage: 0, moveSpeed: 0, scoreValue: 0,
-      behavior: 'azura_puppet_v1', uiScale: 0.95,
+      behavior: 'azura_puppet_v1', uiScale: 1.7, // build2367: アジュラの約0.8倍の大きさ
     }),
     // build2125: ネリサの分裂体。一撃300超えの液状化から再生する時に生まれる（build2135: HP1000）。
     // 移動・弾幕（本体と同じ）は shooting_core.js updateNerisaClones。倒してもレイドのスコアには入らない。
