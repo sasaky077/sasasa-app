@@ -33673,7 +33673,7 @@
   }
 
   // ============================================================
-  // build2361〜2367: DAILY RAID アジュラ（光・嗤う死神）。「さあ、迎えに来たよ。」
+  // build2361〜2367: DAILY RAID アジュラ（光・嗤う死神）。「終わりの音が、近づいてくる。」
   //  髑髏の盾（髑髏型シールド）：300HITで砕ける。盾の間はダメージが入らない（HIT数だけ数える）。
   //   盾がある間、こちらの弾はすべて反射する（反射弾は敵弾。入射角どおり）。レーザー・ULTなど弾以外は反射せず、1回＝1HIT。
   //   戦闘開始時と、各ゲージ（PHASE2・3）の開始時に張り直す。最初の盾の間だけは攻撃してこない。
@@ -33953,15 +33953,13 @@
     const px = Number(p.x || 0), py = Number(p.y || 0);
     let vx = px - Number(prevX || px), vy = py - Number(prevY || py);
     if (Math.hypot(vx, vy) < .5) { vx = Number(p.vx || 0); vy = Number(p.vy || -1); }
-    let nx = px - Number(boss.x || 0), ny = py - Number(boss.y || 0);
-    const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-    const dot = vx * nx + vy * ny;
-    let rx = vx, ry = vy;
-    if (dot < 0) { rx = vx - 2 * dot * nx; ry = vy - 2 * dot * ny; } // 玉の外向きの面で鏡映
+    // build2369: 盾を「下向きの平らな鏡」として扱う。縦の向きだけ反転し、横の向きはそのまま
+    //  （真上に撃った弾は真下へ、斜めに撃った弾は同じ角度で斜めに返る＝入射角どおり）
+    const rx = vx, ry = Math.abs(vy) > .01 ? Math.abs(vy) : 1;
     const rl = Math.hypot(rx, ry) || 1;
     const sp = clamp(Math.hypot(Number(p.vx || 0), Number(p.vy || 0)) * .55 || 380, AZURA.reflectSpeedMin, AZURA.reflectSpeedMax);
     if ((state.enemyBullets || []).length < AZURA.reflectMaxBullets) {
-      const sx = Number(boss.x || 0) + nx * (nl + 4), sy = Number(boss.y || 0) + ny * (nl + 4);
+      const sx = px, sy = py + 6; // 当たった場所から返す
       const q = makeProjectile('shooting-enemy-bullet azura-reflect-bullet', sx, sy, rx / rl * sp, ry / rl * sp, AZURA.reflectDamage, 'boss');
       if (q) {
         q.attackElement = 'light'; q.element = 'light';
@@ -34127,7 +34125,7 @@
       e.nextHoleAt = now + AZURA.holeFirstMs;
       const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
       while (e.slots.length < phase) e.slots.push({ en: null, nextAt: now + AZURA.puppetFirstMs + e.slots.length * 400, curseAt: 0, laserAt: 0 });
-      showFacelessBattleCut('アジュラ', 'さあ、迎えに来たよ。');
+      showFacelessBattleCut('アジュラ', '終わりの音が、近づいてくる。');
     } else {
       showFacelessBattleCut('髑髏の盾', '砕けた');
     }
@@ -34310,7 +34308,7 @@
     parts.forEach(el => { el.style.transition = 'opacity .45s, filter .45s'; el.style.opacity = '0'; el.style.filter = 'blur(3px) brightness(1.6)'; });
     setTimeout(() => parts.forEach(el => el.remove()), 480);
     state.normalEnemies = (state.normalEnemies || []).filter(x => x !== en);
-    popAzuraTextAt('消えた', en.x, en.y);
+    popAzuraTextAt('消滅', en.x, en.y);
   }
   function updateAzuraPuppets(now, w, h, halted, phase) {
     const e = state.azura;

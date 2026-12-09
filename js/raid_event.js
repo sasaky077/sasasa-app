@@ -2499,7 +2499,7 @@
     // build2361 / build2362: アジュラ（光）。嗤う死神。第一形態は髑髏の盾（300HIT・反射）→ 従者「骸骨パペット」を召喚。
     //  絵：bg_raid_05.webp（ロビー背景）/ raid_enemy_05_battle.webp（戦闘）/ raid_enemy_05_battle_start.webp（開始）/ raid_azura_shield.webp（盾）
     //      raid_azura_puppet_battle.webp（骸骨パペット）/ raid_piece_azura.webp（欠片）/ raid_banner_azura.webp（バナー：未作成）
-    azura:{name:'アジュラ',line:'さあ、迎えに来たよ。',lobbyBg:'images/bg_raid_05.webp',lobbyImage:'images/raid_enemy_05_battle.webp',banner:'images/raid_banner_azura.webp',enemyId:'shooting_raid_azura',pieceImage:'images/raid_piece_azura.webp',
+    azura:{name:'アジュラ',line:'終わりの音が、近づいてくる。',lobbyBg:'images/bg_raid_05.webp',lobbyImage:'images/raid_enemy_05_battle.webp',banner:'images/raid_banner_azura.webp',enemyId:'shooting_raid_azura',pieceImage:'images/raid_piece_azura.webp',
       gimmicks:[
         {name:'属性結界',desc:'闇属性の攻撃だけが通る。'},
         {name:'髑髏の盾',desc:'戦闘開始時と、各ゲージの開始時に張る。300HITで砕ける。盾の間はダメージが入らず、弾はすべて入射角どおりに跳ね返る（反射弾に当たると被弾）。レーザーや斬撃など弾以外は反射しない。'},
@@ -2509,7 +2509,7 @@
         {name:'即死弾',desc:'PHASE2から。自機を狙う即死弾と、左右の壁を跳ねながらジグザグに落ちてくる即死弾。'},
         {name:'ブラックホール',desc:'PHASE3から。中央に現れて3秒間吸い寄せ、そのあと中央に縦レーザー（500ダメージ）。'},
         {name:'霊体化',desc:'行動停止・時間停止などで縛られると、すぐ透明になって抜け出し、別の場所へ移る（1秒間は攻撃がすり抜ける）。抜けたあと6秒間は束縛が効かない。'},
-        {name:'骸骨パペット',desc:'ゲージごとに1体ずつ増える従者（最大3体）。属性バリアなし（どの属性でも倒せる）。呪詛（移動速度50%・4秒）と、自機を狙う高速レーザー。出現から10秒で姿を消す。10秒以内に倒すとレイドの制限時間が20秒延びる（1回の挑戦で最大＋120秒）。消えても倒しても、30秒後に蘇生。'},
+        {name:'骸骨パペット',desc:'ゲージごとに1体ずつ増える従者（最大3体）。属性バリアなし（どの属性でも倒せる）。呪詛（移動速度50%・4秒）と、自機を狙う高速レーザー。出現から10秒で消滅する。10秒以内に倒すとレイドの制限時間が20秒延びる（1回の挑戦で最大＋120秒）。消滅しても倒しても、30秒後に蘇生。'},
       ]},
     // boss3:{name:'',line:'',lobbyBg:'images/bg_raid_03.webp',lobbyImage:'images/raid_enemy_03_battle.webp',enemyId:'shooting_raid_boss3',pieceImage:'images/raid_piece_boss3.webp'},
   };
@@ -3436,6 +3436,10 @@
         window.__shootingReturnContext={type:'raidLobby'};
         const todayKey=status&&status.boss&&status.boss.key;
         const adminBossDef=pickedKey===todayKey?getBossDef(status):Object.assign({key:pickedKey},RAID_BOSS_DEFS[pickedKey]);
+        // build2370: 管理者試遊のHPは「通常HP」を基準に、試遊する方式（通常／超）で決める。
+        //  その日のレイドが超（HP2倍）のまま通常で試遊すると、ゲージ1本が10万になっていた
+        const adminBaseHp=isSuperRaid(status)?Math.max(1,Math.round(maxHp/2)):maxHp;
+        const adminMaxHp=adminSuperTest?adminBaseHp*2:adminBaseHp;
         window.openShootingEvent({
           stageId:STAGE_ID,
           enemyId:adminBossDef.enemyId,
@@ -3443,8 +3447,8 @@
             bossKey:adminBossDef.key,
             enemyId:adminBossDef.enemyId,
             raidId:status.raid_id||'admin-test',
-            currentHp:maxHp,
-            maxHp,
+            currentHp:adminMaxHp,
+            maxHp:adminMaxHp,
             raidDate:status.raid_date||'',
             adminTest:true,
             pendingAttempt:false,
