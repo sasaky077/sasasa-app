@@ -34478,6 +34478,7 @@
     stageAtPercent: [0, 30, 60, 80],
     stageAtSec: [0, 70, 140, 200],
     rushFromSec: 180, rushPerMin: 0.6, rushMax: 2.2,
+    maxBullets: 280, // build2380: 画面の敵弾の上限（これ以上は撃たない）
     // 段階ごとのコア：[輪の大きさ倍率, 個数, 回る速さ rad/s]
     still: { fromStage: 1, movePx: 18, warnMs: 900, fireMs: 1600, bombMs: 550 },
     cuts: [
@@ -34513,15 +34514,25 @@
     return Math.max(0, (Number(now || performance.now()) - Number(state && state.startedAt || performance.now())) / 1000);
   }
   // 輪の中心（アリーナ座標）と半径
+  // build2380: 軽量化。ボスの絵の大きさ・アリーナの位置は0.5秒ごとにだけ測り（毎フレームのレイアウト計算をやめる）、
+  //  あとはボスの座標（state.boss.x/y）からの差で求める
   function getOriginHaloGeom() {
-    const arena = document.getElementById('shooting-arena');
-    const bossEl = document.getElementById(BOSS_ID);
-    if (!arena || !bossEl || !state.boss) return null;
-    const img = bossEl.querySelector('img') || bossEl;
-    const ar = arena.getBoundingClientRect(), br = img.getBoundingClientRect();
-    if (!(br.width > 0)) return null;
-    return { x: br.left - ar.left + br.width * ORIGIN.haloCx, y: br.top - ar.top + br.height * ORIGIN.haloCy, r: br.width * ORIGIN.haloR,
-      cx: br.left - ar.left + br.width * ORIGIN.chestX, cy: br.top - ar.top + br.height * ORIGIN.chestY };
+    const e = state.origin;
+    if (!e || !state.boss) return null;
+    const now = performance.now();
+    let c = e.geomCache;
+    if (!c || now - c.at > 500) {
+      const arena = document.getElementById('shooting-arena');
+      const bossEl = document.getElementById(BOSS_ID);
+      if (!arena || !bossEl) return null;
+      const img = bossEl.querySelector('img') || bossEl;
+      const ar = arena.getBoundingClientRect(), br = img.getBoundingClientRect();
+      if (!(br.width > 0)) return null;
+      c = e.geomCache = { at: now, dx: br.left - ar.left - Number(state.boss.x || 0), dy: br.top - ar.top - Number(state.boss.y || 0), w: br.width, h: br.height, arL: ar.left, arT: ar.top };
+    }
+    const left = Number(state.boss.x || 0) + c.dx, top = Number(state.boss.y || 0) + c.dy;
+    return { x: left + c.w * ORIGIN.haloCx, y: top + c.h * ORIGIN.haloCy, r: c.w * ORIGIN.haloR,
+      cx: left + c.w * ORIGIN.chestX, cy: top + c.h * ORIGIN.chestY, arL: c.arL, arT: c.arT };
   }
   // build2376: ダメージはコアに当たった弾だけ。それ以外（本体・レーザーなど）は当たらない（0）
   function capOriginBodyDamage(value, options) {
@@ -34556,10 +34567,12 @@
     return Math.min(ORIGIN.rushMax, 1 + Math.max(0, t - ORIGIN.rushFromSec) / 60 * ORIGIN.rushPerMin);
   }
   function fireOriginBullet(x, y, ang, sp, lethal, extra) {
+    // build2380: 軽量化。画面の敵弾が上限に達している間は新しく撃たない（古い弾を消さないので、弾幕の形は崩れない）
+    if ((state.enemyBullets || []).length >= ORIGIN.maxBullets && !(extra && extra.force)) return null;
     const cls = lethal ? 'shooting-enemy-bullet shooting-danger-bullet origin-lethal-bullet' : 'shooting-enemy-bullet origin-bullet';
     const p = makeProjectile(cls, x, y, Math.cos(ang) * sp, Math.sin(ang) * sp, lethal ? 999999 : 240);
     if (!p) return null;
-    if (lethal) { p.canvasRadius = 7; p.canvasHalfWidth = 7; p.canvasHalfHeight = 7; }
+    if (lethal) { p.canvasRadius = 7; p.canvasHalfWidth = 7; p.canvasHalfHeight = 7; p._hw = 7; p._hh = 7; } // build2380: 当たり判定も見た目と同じ半径7に
     if (extra) Object.assign(p, extra);
     appendEnemyProjectile(p);
     return p;
@@ -34592,7 +34605,7 @@
 @keyframes osMsg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes osArenaShake{0%,100%{translate:0 0}30%{translate:0 3px}60%{translate:0 -2px}}
 html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #shooting-result #shooting-result-retry{display:none!important}
-.origin-core{position:absolute;z-index:58;width:${ORIGIN.coreRadius * 2}px;height:${ORIGIN.coreRadius * 2}px;margin:-${ORIGIN.coreRadius}px 0 0 -${ORIGIN.coreRadius}px;border-radius:50%;pointer-events:none;
+.origin-core{position:absolute;left:0;top:0;z-index:58;will-change:transform;width:${ORIGIN.coreRadius * 2}px;height:${ORIGIN.coreRadius * 2}px;margin:-${ORIGIN.coreRadius}px 0 0 -${ORIGIN.coreRadius}px;border-radius:50%;pointer-events:none;
   background:#fff;border:1.5px solid #d6283a;box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 8px 2px rgba(255,255,255,.95)}
 .origin-core::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:1px solid rgba(255,255,255,.75);animation:originCorePulse 1s ease-out infinite}
 @keyframes originCorePulse{0%{transform:scale(.35);opacity:1}100%{transform:scale(1);opacity:0}}
@@ -34659,10 +34672,9 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (!arena) return;
     let el = e.coreEls[0];
     if (!el) { el = document.createElement('div'); el.className = 'origin-core'; arena.appendChild(el); e.coreEls[0] = el; }
-    el.style.left = geom.cx + 'px'; el.style.top = geom.cy + 'px';
+    el.style.transform = `translate3d(${geom.cx.toFixed(1)}px,${geom.cy.toFixed(1)}px,0)`; // build2380: transformで動かす（レイアウト計算なし）
     // 当たり判定はページ座標で持つ（弾の矩形と同じ座標系）
-    const ar = arena.getBoundingClientRect();
-    e.coreRects = [{ x: ar.left + geom.cx, y: ar.top + geom.cy }];
+    e.coreRects = [{ x: geom.arL + geom.cx, y: geom.arT + geom.cy }];
   }
   // build2378: ボスのHPは「コアに当たった弾」の時しか減らない（DoT・ビット・爆風・レーザーなど、どの経路でも）
   function installOriginHpGuard() {
@@ -34726,7 +34738,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (held >= S.fireMs) {
       if (e.stillEl) { e.stillEl.remove(); e.stillEl = null; }
       // 置き弾：止まっていた場所に即死弾。少しして全方向へ弾ける
-      const p = fireOriginBullet(e.still.x, e.still.y, 0, 0, true);
+      const p = fireOriginBullet(e.still.x, e.still.y, 0, 0, true, { force: true });
       if (p) e.bombs.push({ p, at: now + S.bombMs, x: e.still.x, y: e.still.y });
       const mark = document.createElement('div'); mark.className = 'origin-bomb-mark';
       mark.style.left = e.still.x + 'px'; mark.style.top = e.still.y + 'px'; arena.appendChild(mark); setTimeout(() => mark.remove(), 600);
