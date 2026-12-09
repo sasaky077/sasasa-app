@@ -1970,7 +1970,7 @@
       bossElement: 'neutral',
       enemyElement: 'neutral',
       bossGauges: 1,
-      bossGaugeHps: Object.freeze([25000]), // build2376: 上手い人（育ったパーティ）が3〜4分で削りきる目安（コアが小さくなった分、4.5万→2.5万）
+      bossGaugeHps: Object.freeze([10000]), // build2378: 上手い人（育ったパーティ）が3〜4分で削りきる目安（コアにしか当たらないので1万）
       mission: Object.freeze({
         type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
         text: '― 全てを捨てて、挑め。',
@@ -1978,7 +1978,7 @@
       origin: Object.freeze({
         gimmicks: Object.freeze([
           Object.freeze({ name:'シンプル', desc:'ULTは使えない。自機が倒れるまで続く耐久戦（制限時間なし）。削ったHPの%で結晶がもらえる。' }),
-          Object.freeze({ name:'コア', desc:'当たり判定は、輪の上を回る小さなコア（自機の当たり判定くらいの大きさ）だけ。本体には何も当たらない。' }),
+          Object.freeze({ name:'コア', desc:'当たり判定は、オリジンの胸にある小さなコア（自機の当たり判定くらいの大きさ）だけ。ほかの場所には何も当たらない。' }),
           Object.freeze({ name:'即死弾', desc:'深紅の弾は即死。弾幕の3割が即死弾。' }),
           Object.freeze({ name:'置き弾', desc:'PHASE2（30%）から。立ち止まると足元に赤い輪が縮み、閉じると即死弾が置かれる。' }),
           Object.freeze({ name:'加速', desc:'30%・60%・80%で弾幕が変わる。時間がたっても進み、3分を過ぎると弾が一気に増える。' }),

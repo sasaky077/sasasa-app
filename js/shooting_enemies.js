@@ -855,7 +855,7 @@
       displayName: 'ORIGIN　オリジン',
       image: 'images/origin_battle.webp',
       element: 'neutral',
-      gaugeHp: 25000,
+      gaugeHp: 10000,
       gauges: 1,
       bulletSpeed: 200,
       fireRate: 99999,

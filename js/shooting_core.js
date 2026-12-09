@@ -34464,7 +34464,7 @@
   //  ― 全てを捨てて、挑め。
   //  ・耐久戦：自機（パーティ全員）が倒れるまで続く。制限時間なし。ULTは使えない（HP制・キャラ性能はそのまま）。
   //  ・こちらの弾は、オリジンの輪（ヘイロー）の上を回る小さな「コア」にだけ当たる（本体はすり抜ける）。
-  //    build2376: コアは自機の当たり判定くらいの大きさ。本体・レーザーなど、コア以外には何も当たらない。
+  //    build2376/2378: コアは自機の当たり判定くらいの大きさで、オリジンの胸に1つ。コア以外には何も当たらない（HPはコアに当たった弾でしか減らない）。
   //  ・弾幕：通常弾7割・即死弾（深紅）3割。削った%で4段階（0/30/60/80%）に厳しくなる。
   //    時間でも段階が進む（70秒・140秒・200秒）。3分を過ぎると弾の量が一気に増える。
   //  ・PHASE2（30%）から：立ち止まると足元に「置き弾」（即死）。
@@ -34473,12 +34473,12 @@
   const ORIGIN = Object.freeze({
     // 絵（images/origin_battle.webp）の中の輪：中心（幅・高さに対する割合）と半径（幅に対する割合）
     haloCx: 0.5127, haloCy: 0.1552, haloR: 0.1867,
+    chestX: 0.505, chestY: 0.35, // build2378: コアの位置（胸）
     coreRadius: 5, coreHitPad: 2, // build2376: コアは自機の当たり判定（直径9px）と同じくらい
     stageAtPercent: [0, 30, 60, 80],
     stageAtSec: [0, 70, 140, 200],
     rushFromSec: 180, rushPerMin: 0.6, rushMax: 2.2,
     // 段階ごとのコア：[輪の大きさ倍率, 個数, 回る速さ rad/s]
-    cores: [[1, 1, 0.9], [1, 2, 1.3], [1.9, 2, 1.6], [1.9, 3, 2.0]],
     still: { fromStage: 1, movePx: 18, warnMs: 900, fireMs: 1600, bombMs: 550 },
     cuts: [
       ['オリジン', '― 全てを捨てて、挑め。'],
@@ -34520,14 +34520,15 @@
     const img = bossEl.querySelector('img') || bossEl;
     const ar = arena.getBoundingClientRect(), br = img.getBoundingClientRect();
     if (!(br.width > 0)) return null;
-    return { x: br.left - ar.left + br.width * ORIGIN.haloCx, y: br.top - ar.top + br.height * ORIGIN.haloCy, r: br.width * ORIGIN.haloR };
+    return { x: br.left - ar.left + br.width * ORIGIN.haloCx, y: br.top - ar.top + br.height * ORIGIN.haloCy, r: br.width * ORIGIN.haloR,
+      cx: br.left - ar.left + br.width * ORIGIN.chestX, cy: br.top - ar.top + br.height * ORIGIN.chestY };
   }
   // build2376: ダメージはコアに当たった弾だけ。それ以外（本体・レーザーなど）は当たらない（0）
   function capOriginBodyDamage(value, options) {
     if (!(value > 0) || (options && options.incoming)) return value;
     if (combatElementTarget !== (state && state.boss) || !isOriginBattle()) return value;
     const e = state.origin;
-    if (e && e.coreHit) { e.coreHit = false; return value; }
+    if (e && performance.now() - Number(e.coreHitAt || -1e9) <= 6) return value; // build2378: 直前にコアへ当たった弾のダメージだけ
     return 0;
   }
   // こちらの弾がコアに当たったか（当たったら次のダメージを満額にする印を付ける）
@@ -34539,7 +34540,7 @@
     const rr = ORIGIN.coreRadius + ORIGIN.coreHitPad;
     for (const c of e.coreRects) {
       const dx = Math.max(0, Math.abs(cx - c.x) - hw), dy = Math.max(0, Math.abs(cy - c.y) - hh);
-      if (dx * dx + dy * dy <= rr * rr) { e.coreHit = true; return true; }
+      if (dx * dx + dy * dy <= rr * rr) { e.coreHitAt = performance.now(); return true; }
     }
     return false;
   }
@@ -34652,32 +34653,33 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       }, d * 1000 + 190);
     });
   }
-  function syncOriginCores(now, geom, stageIdx, dt) {
+  // build2378: コアはオリジンの胸に1つだけ（オリジンと一緒に漂うが、体の上では動かない）
+  function syncOriginCores(now, geom) {
     const e = state.origin, arena = document.getElementById('shooting-arena');
-    const cfg = ORIGIN.cores[stageIdx];
-    const [mul, n, speed] = cfg;
-    while (e.coreAngle.length < n) e.coreAngle.push(e.coreAngle.length * Math.PI * 2 / Math.max(1, n) + Math.PI / 2);
-    // 輪（本来の輪より大きい段階は、薄い線で描く）
-    const ringR = geom.r * mul;
-    if (!e.ringEl && arena) { e.ringEl = document.createElement('div'); e.ringEl.className = 'origin-ring'; arena.appendChild(e.ringEl); }
-    if (e.ringEl) {
-      e.ringEl.style.display = mul > 1.05 ? '' : 'none';
-      e.ringEl.style.left = (geom.x - ringR) + 'px'; e.ringEl.style.top = (geom.y - ringR) + 'px';
-      e.ringEl.style.width = e.ringEl.style.height = (ringR * 2) + 'px';
-    }
-    e.coreRects = [];
-    for (let i = 0; i < 3; i++) {
-      let el = e.coreEls[i];
-      if (i >= n) { if (el) el.style.display = 'none'; continue; }
-      if (!el && arena) { el = document.createElement('div'); el.className = 'origin-core'; arena.appendChild(el); e.coreEls[i] = el; }
-      const dir = i % 2 === 0 ? 1 : -1;
-      e.coreAngle[i] += dir * speed * dt;
-      const x = geom.x + Math.cos(e.coreAngle[i]) * ringR, y = geom.y + Math.sin(e.coreAngle[i]) * ringR;
-      if (el) { el.style.display = ''; el.style.left = x + 'px'; el.style.top = y + 'px'; }
-      // 当たり判定はページ座標で持つ（弾の矩形と同じ座標系）
-      const ar = arena ? arena.getBoundingClientRect() : { left: 0, top: 0 };
-      e.coreRects.push({ x: ar.left + x, y: ar.top + y });
-    }
+    if (!arena) return;
+    let el = e.coreEls[0];
+    if (!el) { el = document.createElement('div'); el.className = 'origin-core'; arena.appendChild(el); e.coreEls[0] = el; }
+    el.style.left = geom.cx + 'px'; el.style.top = geom.cy + 'px';
+    // 当たり判定はページ座標で持つ（弾の矩形と同じ座標系）
+    const ar = arena.getBoundingClientRect();
+    e.coreRects = [{ x: ar.left + geom.cx, y: ar.top + geom.cy }];
+  }
+  // build2378: ボスのHPは「コアに当たった弾」の時しか減らない（DoT・ビット・爆風・レーザーなど、どの経路でも）
+  function installOriginHpGuard() {
+    const e = state.origin, boss = state.boss;
+    if (!e || !boss || e.hpGuard) return;
+    let hp = Number(boss.hp || 0);
+    Object.defineProperty(boss, 'hp', {
+      configurable: true, enumerable: true,
+      get() { return hp; },
+      set(v) {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return;
+        if (n < hp && isOriginBattle() && !(performance.now() - Number(state.origin && state.origin.coreHitAt || -1e9) <= 6)) return; // コア以外のダメージは無効
+        hp = n;
+      }
+    });
+    e.hpGuard = true;
   }
   function syncOriginHud(now, stageIdx) {
     const e = state.origin, root = document.getElementById(ROOT_ID);
@@ -34834,7 +34836,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     e.pctStage = Math.max(e.pctStage, st.byPct);
     const geom = getOriginHaloGeom();
-    if (geom) syncOriginCores(now, geom, e.stage, halted ? 0 : dt);
+    installOriginHpGuard();
+    if (geom) syncOriginCores(now, geom);
     syncOriginHud(now, e.stage);
     updateOriginBombs(now);
     if (halted || !geom) { updateOriginStill(now, true); return; }
