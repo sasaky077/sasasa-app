@@ -55,6 +55,8 @@
     // build2119: DAILY RAID ネリサ（水属性）
     RAID_NERISA: 'shooting_raid_nerisa',
     RAID_NERISA_CLONE: 'shooting_raid_nerisa_clone',
+    RAID_AZURA: 'shooting_raid_azura',             // build2361: レイド・アジュラ（光）
+    RAID_AZURA_PUPPET: 'shooting_raid_azura_puppet', // build2362: アジュラが召喚する骸骨パペット（従者）
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
     PARTY_DISH: 'event_party_dish',
@@ -818,6 +820,37 @@
         Object.freeze({ name: 'ヴェール', desc: 'すべての攻撃を無に帰す防御。爆風判定のある攻撃を当てると、ヴェールが爆散して剥がれる。' }),
         Object.freeze({ name: '液状分裂', desc: 'ネリサの固有ギミック。1撃300ダメージ以上の攻撃を食らうと、分裂する。分身体は最大2体まで召喚する。' }),
       ]),
+    }),
+    // build2361 / build2362: DAILY RAID アジュラ（光）。嗤う死神。第一形態は髑髏の盾を纏う（300HIT・弾を反射）。
+    //  攻撃はすべて shooting_core.js updateAzuraMechanics（超速移動・横レーザー・遮蔽壁・ブラックホール・骸骨パペット召喚）。
+    [SHOOTING_ENEMY_ID.RAID_AZURA]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.RAID_AZURA,
+      kind: 'boss',
+      implemented: true,
+      name: 'アジュラ',
+      displayName: 'RAID ENEMY　アジュラ',
+      raidStageTitle: '嗤う死神',
+      image: 'images/raid_enemy_05_battle.webp',
+      element: 'light',
+
+      gaugeHp: 33334,
+      gauges: 3,
+      bulletSpeed: 240,
+      fireRate: 900,
+      bulletDamage: 180,
+      contactDamage: 0,
+
+      behavior: 'azura_v1',
+      azuraMechanics: true,
+      uiScale: 1.2,
+    }),
+    // build2362: アジュラが召喚する骸骨パペット。倒してもレイドの得点には入らない。移動・攻撃は updateAzuraMechanics。
+    [SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET, kind: 'normal', implemented: true,
+      name: '骸骨パペット', displayName: 'RAID　骸骨パペット',
+      element: 'light', attackType: 'none', image: 'images/raid_azura_puppet_battle.webp',
+      hp: 6000, contactDamage: 0, moveSpeed: 0, scoreValue: 0,
+      behavior: 'azura_puppet_v1', uiScale: 0.95,
     }),
     // build2125: ネリサの分裂体。一撃300超えの液状化から再生する時に生まれる（build2135: HP1000）。
     // 移動・弾幕（本体と同じ）は shooting_core.js updateNerisaClones。倒してもレイドのスコアには入らない。

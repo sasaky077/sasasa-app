@@ -1128,3 +1128,12 @@ html body #daily-raid-root#daily-raid-root#daily-raid-root#daily-raid-root[data-
   -webkit-backdrop-filter:blur(1.5px)!important;backdrop-filter:blur(1.5px)!important;
 }
 html body #daily-raid-root#daily-raid-root#daily-raid-root#daily-raid-root[data-raid-theme] .daily-raid-lobby .drt-rank-card::before{opacity:.7!important}
+
+/* =========================================================
+   build2361 / build2362: アジュラ（光・嗤う死神）。白金と淡い金。文字は深い金茶で締める
+   ========================================================= */
+#daily-raid-root[data-raid-theme="azura"]{
+  --rt-deep:#6b4a10; --rt-mid:#b8862a; --rt-light:#f3d98c; --rt-ink:#3a2706;
+  --rt-glow:rgba(214,170,70,.34); --rt-tint:rgba(214,170,70,.08);
+  --rt-deep-a:rgba(107,74,16,.70); --rt-mid-a:rgba(184,134,42,.56);
+}

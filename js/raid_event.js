@@ -2496,6 +2496,20 @@
         {name:'ヴェール',desc:'すべての攻撃を無に帰す防御。爆風判定のある攻撃を当てると、ヴェールが爆散して剥がれる。'},
         {name:'液状分裂',desc:'ネリサの固有ギミック。1撃300ダメージ以上の攻撃を食らうと、分裂する。分身体は最大2体まで召喚する。'},
       ]},
+    // build2361 / build2362: アジュラ（光）。嗤う死神。第一形態は髑髏の盾（300HIT・反射）→ 従者「骸骨パペット」を召喚。
+    //  絵：bg_raid_05.webp（ロビー背景）/ raid_enemy_05_battle.webp（戦闘）/ raid_enemy_05_battle_start.webp（開始）/ raid_azura_shield.webp（盾）
+    //      raid_azura_puppet_battle.webp（骸骨パペット）/ raid_piece_azura.webp（欠片）/ raid_banner_azura.webp（バナー：未作成）
+    azura:{name:'アジュラ',line:'さあ、迎えに来たよ。',lobbyBg:'images/bg_raid_05.webp',lobbyImage:'images/raid_enemy_05_battle.webp',banner:'images/raid_banner_azura.webp',enemyId:'shooting_raid_azura',pieceImage:'images/raid_piece_azura.webp',
+      gimmicks:[
+        {name:'属性結界',desc:'闇属性の攻撃だけが通る。'},
+        {name:'髑髏の盾',desc:'最初は髑髏の盾を纏っている。300HITで砕ける（1HIT＝100ダメージ）。盾がある間、弾はすべて入射角どおりに跳ね返り、反射弾に当たると被弾する。レーザーは反射しない。'},
+        {name:'超速移動',desc:'瞬間移動で位置を変え続ける。'},
+        {name:'横レーザー',desc:'3つの高さに予告のあと、→←→の順に横レーザーが走る。'},
+        {name:'遮蔽壁',desc:'PHASE2から。自機とボスの間に光の壁が現れ、こちらの弾を止める。'},
+        {name:'ブラックホール',desc:'PHASE3から。中央に現れて3秒間吸い寄せ、そのあと中央に縦レーザー（500ダメージ）。'},
+        {name:'霊体化',desc:'行動停止・時間停止などで縛られると、0.7秒後に透明になって抜け出す（1.4秒間は攻撃がすり抜ける）。抜けたあと6秒間は束縛が効かない。'},
+        {name:'骸骨パペット',desc:'盾が砕けると召喚される従者。呪詛（移動速度50%・4秒）と、自機を狙う高速レーザー。倒すと20秒後に再召喚（レイドの得点には入らない）。'},
+      ]},
     // boss3:{name:'',line:'',lobbyBg:'images/bg_raid_03.webp',lobbyImage:'images/raid_enemy_03_battle.webp',enemyId:'shooting_raid_boss3',pieceImage:'images/raid_piece_boss3.webp'},
   };
   // build1711: レイドボスの欠片。アイテム名は「〇〇の欠片」、画像は images/raid_piece_<キャラ名>.webp に統一。
@@ -2506,6 +2520,7 @@
     { re:/shien/i,       key:'shien',   name:'シエン', bossKey:'shien'   },
     { re:/camilla/i,     key:'camilla', name:'カミラ', bossKey:'camilla' },
     { re:/nerisa/i,      key:'nerisa',  name:'ネリサ', bossKey:'nerisa'  },
+    { re:/azura/i,       key:'azura',   name:'アジュラ', bossKey:'azura' }, // build2361
   ];
   const RAID_PIECE_NEED=10; // build2235: 欠片の必要数（サーバー側でも同じ値で判定）
   function getRaidPieceItemMeta(itemId){

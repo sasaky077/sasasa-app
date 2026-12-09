@@ -615,7 +615,7 @@
     '</div>';
   }
   // build2237: 「その他」タブのレイド欠片（所持しているものだけ、ボス順）
-  const RAID_PIECE_ORDER=['sigma','shien','camilla','nerisa'];
+  const RAID_PIECE_ORDER=['sigma','shien','camilla','nerisa','azura']; // build2361: アジュラ
   function raidPieceRowsHtml(){
     const ids=Object.keys(state.items||{}).filter(id=>raidPieceMeta(id) && Number(state.items[id]||0)>0);
     ids.sort((a,b)=>RAID_PIECE_ORDER.indexOf(raidPieceMeta(a).bossKey)-RAID_PIECE_ORDER.indexOf(raidPieceMeta(b).bossKey));
