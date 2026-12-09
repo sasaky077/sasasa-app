@@ -107,6 +107,7 @@
     RAID_TEST: 'shooting_raid_test',
     BULLET_HELL_TEST: 'shooting_event_bullet_hell_test',
     INORI_SPECIAL: 'shooting_special_inori',
+    ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
     PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
     DEINOVA_SPECIAL: 'shooting_special_deinova', // build2057: 特別巡行「最恐 -デイノヴァ-」（挑戦無制限・S確定/A50%でデイノヴァ）
     TOWA_DAWN: 'shooting_towa_dawn',                    // build1877: 隠しステージ「夜明け」（残響の塔20Fクリア後 1/30）          // build1819: 特別巡行「境界者 -イノリ-」（欠片9つでイノリ解放）
@@ -1952,6 +1953,40 @@
     //  OPパネル（ビンゴ）の効果は party_event.js が出撃時に渡す（window.PartyEvent.getBattleOptions）。
     //  設定値は party にまとめる（shooting_core.js updatePartyMechanics が読む）。
     // ============================================================
+    // build2373: 期間限定イベント「― オリジン ―」。ルール「シンプル」：ULT禁止・自機が倒れるまで続く耐久戦。
+    //  削った%（0.1刻み）で結晶。報酬の段は js/origin_event.js（サーバーが付与）。弾幕は shooting_core.js updateOriginMechanics。
+    [SHOOTING_STAGE_ID.ORIGIN]: Object.freeze({
+      id: SHOOTING_STAGE_ID.ORIGIN,
+      chapter: 0,
+      stageNo: 7,
+      eventId: 'origin',
+      eventTitle: 'オリジン',
+      stageInfoName: '― オリジン ―',
+      difficultyLabel: '',
+      type: 'boss',
+      background: 'images/origin_bg.webp',
+      introImage: 'images/origin_battle_start.webp',
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.ORIGIN]),
+      bossElement: 'neutral',
+      enemyElement: 'neutral',
+      bossGauges: 1,
+      bossGaugeHps: Object.freeze([25000]), // build2376: 上手い人（育ったパーティ）が3〜4分で削りきる目安（コアが小さくなった分、4.5万→2.5万）
+      mission: Object.freeze({
+        type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
+        text: '― 全てを捨てて、挑め。',
+      }),
+      origin: Object.freeze({
+        gimmicks: Object.freeze([
+          Object.freeze({ name:'シンプル', desc:'ULTは使えない。自機が倒れるまで続く耐久戦（制限時間なし）。削ったHPの%で結晶がもらえる。' }),
+          Object.freeze({ name:'コア', desc:'当たり判定は、輪の上を回る小さなコア（自機の当たり判定くらいの大きさ）だけ。本体には何も当たらない。' }),
+          Object.freeze({ name:'即死弾', desc:'深紅の弾は即死。弾幕の3割が即死弾。' }),
+          Object.freeze({ name:'置き弾', desc:'PHASE2（30%）から。立ち止まると足元に赤い輪が縮み、閉じると即死弾が置かれる。' }),
+          Object.freeze({ name:'加速', desc:'30%・60%・80%で弾幕が変わる。時間がたっても進み、3分を過ぎると弾が一気に増える。' }),
+        ]),
+      }),
+      playable: true,
+    }),
+
     [SHOOTING_STAGE_ID.PARTY_EVENT]: Object.freeze({
       id: SHOOTING_STAGE_ID.PARTY_EVENT,
       chapter: 0,

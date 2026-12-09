@@ -240,7 +240,7 @@
     if(document.getElementById('xmas-shop-style-v2301')) return;
     const st = document.createElement('style'); st.id = 'xmas-shop-style-v2301';
     st.textContent = `
-#xmas-shop{position:fixed;inset:0;z-index:515000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,16,22,.62);opacity:0;transition:opacity .22s;font-family:"Noto Serif JP",serif}
+#xmas-shop{position:fixed;inset:0;z-index:2147483000;visibility:visible!important;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,16,22,.62);opacity:0;transition:opacity .22s;font-family:"Noto Serif JP",serif}
 #xmas-shop.show{opacity:1}
 #xmas-shop .xs-card{position:relative;width:min(92vw,420px);max-height:86vh;display:flex;flex-direction:column;overflow:hidden;color:#f6efdf;border:1px solid rgba(226,196,128,.6);
   background:radial-gradient(circle at 80% -10%,rgba(255,232,160,.2),transparent 45%),linear-gradient(165deg,#22402f 0%,#182b21 58%,#3a161b 135%);box-shadow:0 24px 60px rgba(0,0,0,.5)}
@@ -275,7 +275,7 @@
     if(shopOpen) return shopOpen;
     shopOpen = new Promise(resolve => {
       ensureShopStyle();
-      const el = document.createElement('div'); el.id = 'xmas-shop';
+      const el = document.createElement('div'); el.id = 'xmas-shop'; el.className = 'zr-over-rpg';
       el.innerHTML = `<div class="xs-card" role="dialog" aria-modal="true" aria-label="鈴の交換所">
         <div class="xs-head"><small>HOLY NIGHT EXCHANGE</small><h3>鈴の交換所</h3>
           <p>屋台の奥の影が、鈴と品物を引き換えてくれる。</p>

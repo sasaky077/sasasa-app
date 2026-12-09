@@ -7703,12 +7703,13 @@
   function getRaidPersonalGaugeInfo(){
     if(!state || !state.boss) return { phase:1, gaugeHp:1, remaining:1 };
     if (isAzuraOrbActive()) return getAzuraOrbGaugeInfo(); // build2361: 盾の間はゲージ1本＝盾
-    const gaugeHp = Math.max(1, Number(state.boss.gaugeHp || 1));
+    // build2377: アジュラはゲージ1本＝1万5千（1回の挑戦でPHASE2・3まで届くように。通常・超とも）
+    const gaugeHp = isAzuraBattle() ? AZURA.gaugeHp : Math.max(1, Number(state.boss.gaugeHp || 1));
     const lapStart = Number(state.raidLapStartHp || state.raidInitialHp || 0);
     const dealt = Math.max(0, lapStart - Number(state.boss.hp || 0));
     const phase = Math.max(1, Math.min(3, 1 + Math.floor(dealt / gaugeHp)));
     let inGauge = gaugeHp - Math.max(0, dealt - (phase - 1) * gaugeHp);
-    if (phase >= 3 && inGauge <= 0 && isSuperRaidBattle()) inGauge = gaugeHp - ((dealt - 2 * gaugeHp) % gaugeHp);
+    if (phase >= 3 && inGauge <= 0 && (isSuperRaidBattle() || isAzuraBattle())) inGauge = gaugeHp - ((dealt - 2 * gaugeHp) % gaugeHp);
     // 共有HPが少ない周では、ゲージが空になる前にボスが倒れるので残りHPで頭打ち
     const remaining = Math.max(0, Math.min(inGauge, Number(state.boss.hp || 0)));
     return { phase, gaugeHp, remaining };
@@ -7793,13 +7794,20 @@
         : (isChapter43BossStage() ? getChapter43WaveMaxHp(phase) : state.boss.hpMax);
       const maxHp = Math.max(1, Math.ceil(Number(shownMax) || 1));
       const remainingHp = Math.max(0, Math.min(maxHp, Math.ceil(Number(shownCurrent) || 0)));
-      const value = isInfiniteHp ? 'HP ∞' : `${remainingHp.toLocaleString('ja-JP')} / ${maxHp.toLocaleString('ja-JP')}`;
+      let value = isInfiniteHp ? 'HP ∞' : `${remainingHp.toLocaleString('ja-JP')} / ${maxHp.toLocaleString('ja-JP')}`;
+      // build2377: レイドはバーの下の数字も「いまのゲージ（個人）」にする（チームの残りHPは右上のBOSS HPに出ている）
+      if (raidGauge && !ch702Boss) {
+        value = isAzuraOrbActive()
+          ? `盾 残り ${Math.max(0, Math.ceil(raidGauge.remaining)).toLocaleString('ja-JP')} / ${Math.ceil(raidGauge.gaugeHp).toLocaleString('ja-JP')} HIT`
+          : `${Math.max(0, Math.ceil(raidGauge.remaining)).toLocaleString('ja-JP')} / ${Math.ceil(raidGauge.gaugeHp).toLocaleString('ja-JP')}`;
+      }
       if (bossHpValue.textContent !== value) bossHpValue.textContent = value;
       bossHpValue.classList.toggle('is-infinite', isInfiniteHp);
     }
     if (bossPhase) {
       const phaseLabel = ch702Boss
         ? 'BOSS'
+        : isOriginStage() ? `PHASE ${Math.max(0, Number(state.origin && state.origin.stage || 0)) + 1} / 4` // build2373
         : (isScoreAttackStage()
           ? 'SCORE ATTACK'
           : (isAmbushStage()
@@ -12543,6 +12551,7 @@
   // build2361: アジュラの髑髏の盾の間は、ボスへの1回のダメージを「1HIT＝100」にそろえる
   function applyElementDamage(amount, attackElement, targetElement, options) {
     const v = applyElementDamageBase(amount, attackElement, targetElement, options);
+    if (BOSS && BOSS.originMechanics) return capOriginBodyDamage(v, options); // build2373: オリジンはコア以外25%
     return (BOSS && BOSS.azuraMechanics) ? capAzuraOrbDamage(v, options) : v;
   }
   function applyElementDamageBase(amount, attackElement, targetElement, options) {
@@ -25154,6 +25163,7 @@
     if (isCamillaBattle()) return;
     // build2361: アジュラは専用の攻撃のみ（updateAzuraMechanics）
     if (isAzuraBattle()) return;
+    if (isOriginBattle()) return; // build2373: オリジンは専用の弾幕のみ（updateOriginMechanics）
     // build2125: ネリサは雫に散っている間は撃たない
     if (isNerisaBattle() && isNerisaLiquid(now)) return;
     // build2057: ディノヴァはPLASMA（扇状＋狙い撃ち）のみ。突進中は撃たない。
@@ -25740,7 +25750,8 @@
     // これを止めないとフェイスレス等のAIが毎フレーム座標を上書きして
     // 吸引が見た目上ほぼ無効になっていた。
     if (!isNormalBattle() && !bossGrabbed && !bossStunned && !bossBlackHolePulled) {
-      if (BOSS && BOSS.azuraMechanics) {
+      if (BOSS && (BOSS.azuraMechanics || BOSS.originMechanics)) {
+        // build2373: オリジンも位置は updateOriginMechanics が決める
         // build2367: アジュラの位置は updateAzuraMechanics だけが決める（共通の移動AIで上書きしない）
       } else if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
         // 塔15F：ゆっくり大きな∞字を描いて漂う。PHASE2は振れ幅と速度が少し増す。
@@ -26108,7 +26119,7 @@
         bossRect &&
         p.bombIgnoreTarget !== state.boss &&
         !(p.pierce && p.piercedTargets && state.boss && p.piercedTargets.has(state.boss)) &&
-        rectsHit(r, bossRect, 0, 22);
+        (isOriginBattle() ? originCoreHitTest(r) : rectsHit(r, bossRect, 0, 22)); // build2373: オリジンはコアだけに当たる
       // build2361: 髑髏の盾はこちらの弾をすべて反射する（反射弾は敵弾）。闇属性なら1HIT
       if (hitBoss && isAzuraOrbActive()) {
         reflectAzuraOrbBullet(p, projectilePrevX, projectilePrevY, now);
@@ -33677,7 +33688,7 @@
   //  髑髏の盾（髑髏型シールド）：300HITで砕ける。盾の間はダメージが入らない（HIT数だけ数える）。
   //   盾がある間、こちらの弾はすべて反射する（反射弾は敵弾。入射角どおり）。レーザー・ULTなど弾以外は反射せず、1回＝1HIT。
   //   戦闘開始時と、各ゲージ（PHASE2・3）の開始時に張り直す。最初の盾の間だけは攻撃してこない。
-  //  ゲージ1本はHP5万（通常レイド15万÷3／超レイド30万÷6）。
+  //  build2377: 個人ゲージ1本＝1万5千（通常・超とも。PHASE2＝1万5千、PHASE3＝3万ダメージで）。
   //  アジュラ：超速移動（予告のあと、遠く・前後へ一瞬で移る）／横レーザー（→←→の3連）
   //   ／遮蔽壁（PHASE2〜）／即死弾・壁を跳ねるジグザグの即死弾（PHASE2〜）／中央ブラックホール（PHASE3〜）
   //  骸骨パペット：ゲージごとに1体ずつ増える（PHASE1：1体、2：2体、3：3体）。呪詛・高速レーザー。
@@ -33686,6 +33697,7 @@
   //  属性結界：光（闇属性の攻撃だけが通る）。（内部の名前の「orb」＝盾のこと）
   // ============================================================
   const AZURA = Object.freeze({
+    gaugeHp: 15000, // build2377: 個人ゲージ1本（PHASE2＝1万5千、PHASE3＝3万）
     orbHits: 300,
     shieldImage: 'images/raid_azura_shield.webp?v=2362', shieldScale: 1.35,
     bossScale: 0.85, // build2367: 自キャラより一回り大きい程度
@@ -34445,6 +34457,399 @@
     const sec = Math.max(0, (state.azura.curseUntil - now) / 1000).toFixed(1);
     const html = `<b>呪詛</b>移動速度50%ダウン　${sec}秒`;
     if (tag.innerHTML !== html) tag.innerHTML = html;
+  }
+
+  // ============================================================
+  // build2373: 期間限定イベント「― オリジン ―」（ルール：シンプル）
+  //  ― 全てを捨てて、挑め。
+  //  ・耐久戦：自機（パーティ全員）が倒れるまで続く。制限時間なし。ULTは使えない（HP制・キャラ性能はそのまま）。
+  //  ・こちらの弾は、オリジンの輪（ヘイロー）の上を回る小さな「コア」にだけ当たる（本体はすり抜ける）。
+  //    build2376: コアは自機の当たり判定くらいの大きさ。本体・レーザーなど、コア以外には何も当たらない。
+  //  ・弾幕：通常弾7割・即死弾（深紅）3割。削った%で4段階（0/30/60/80%）に厳しくなる。
+  //    時間でも段階が進む（70秒・140秒・200秒）。3分を過ぎると弾の量が一気に増える。
+  //  ・PHASE2（30%）から：立ち止まると足元に「置き弾」（即死）。
+  //  ・結果は削った%（0.1刻み）。報酬（結晶）は js/origin_event.js がサーバーへ送る。
+  // ============================================================
+  const ORIGIN = Object.freeze({
+    // 絵（images/origin_battle.webp）の中の輪：中心（幅・高さに対する割合）と半径（幅に対する割合）
+    haloCx: 0.5127, haloCy: 0.1552, haloR: 0.1867,
+    coreRadius: 5, coreHitPad: 2, // build2376: コアは自機の当たり判定（直径9px）と同じくらい
+    stageAtPercent: [0, 30, 60, 80],
+    stageAtSec: [0, 70, 140, 200],
+    rushFromSec: 180, rushPerMin: 0.6, rushMax: 2.2,
+    // 段階ごとのコア：[輪の大きさ倍率, 個数, 回る速さ rad/s]
+    cores: [[1, 1, 0.9], [1, 2, 1.3], [1.9, 2, 1.6], [1.9, 3, 2.0]],
+    still: { fromStage: 1, movePx: 18, warnMs: 900, fireMs: 1600, bombMs: 550 },
+    cuts: [
+      ['オリジン', '― 全てを捨てて、挑め。'],
+      ['白い雨', '止まれば、終わる。'],
+      ['すべてを捨てて', '赤に、触れるな。'],
+      ['オリジン', '……ここまで、来たのね。'],
+    ],
+  });
+  function isOriginStage() {
+    return !!(selectedStage && selectedStage.eventId === 'origin');
+  }
+  function isOriginBattle() {
+    return !!(state && BOSS && BOSS.originMechanics && isOriginStage() && !isNormalBattle());
+  }
+  function ensureOriginState() {
+    if (!state) return null;
+    if (!state.origin) {
+      state.origin = { startedAt: 0, stage: -1, pctStage: 0, timers: {}, spinA: 0, spinB: 0, coreAngle: [], still: null, bombs: [],
+        stillEl: null, hud: null, rings: [], coreEls: [], coreHit: false, lastPct: 0 };
+    }
+    return state.origin;
+  }
+  function getOriginPercent() {
+    if (!state || !state.boss) return 0;
+    const max = Math.max(1, Number(state.boss.hpMax || 1));
+    const hp = Math.max(0, Number(state.boss.hp || 0));
+    const pct = (max - hp) / max * 100;
+    return hp <= 0 ? 100 : Math.max(0, Math.min(99.9, Math.floor(pct * 10) / 10));
+  }
+  window.getShootingOriginPercent = function () { return isOriginStage() ? getOriginPercent() : 0; };
+  function getOriginElapsedSec(now) {
+    return Math.max(0, (Number(now || performance.now()) - Number(state && state.startedAt || performance.now())) / 1000);
+  }
+  // 輪の中心（アリーナ座標）と半径
+  function getOriginHaloGeom() {
+    const arena = document.getElementById('shooting-arena');
+    const bossEl = document.getElementById(BOSS_ID);
+    if (!arena || !bossEl || !state.boss) return null;
+    const img = bossEl.querySelector('img') || bossEl;
+    const ar = arena.getBoundingClientRect(), br = img.getBoundingClientRect();
+    if (!(br.width > 0)) return null;
+    return { x: br.left - ar.left + br.width * ORIGIN.haloCx, y: br.top - ar.top + br.height * ORIGIN.haloCy, r: br.width * ORIGIN.haloR };
+  }
+  // build2376: ダメージはコアに当たった弾だけ。それ以外（本体・レーザーなど）は当たらない（0）
+  function capOriginBodyDamage(value, options) {
+    if (!(value > 0) || (options && options.incoming)) return value;
+    if (combatElementTarget !== (state && state.boss) || !isOriginBattle()) return value;
+    const e = state.origin;
+    if (e && e.coreHit) { e.coreHit = false; return value; }
+    return 0;
+  }
+  // こちらの弾がコアに当たったか（当たったら次のダメージを満額にする印を付ける）
+  function originCoreHitTest(r) {
+    const e = state.origin;
+    if (!e || !e.coreRects || !e.coreRects.length) return false;
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    const hw = Math.max(2, (r.right - r.left) / 2), hh = Math.max(2, (r.bottom - r.top) / 2);
+    const rr = ORIGIN.coreRadius + ORIGIN.coreHitPad;
+    for (const c of e.coreRects) {
+      const dx = Math.max(0, Math.abs(cx - c.x) - hw), dy = Math.max(0, Math.abs(cy - c.y) - hh);
+      if (dx * dx + dy * dy <= rr * rr) { e.coreHit = true; return true; }
+    }
+    return false;
+  }
+  function getOriginStageIndex(now) {
+    const e = state.origin, pct = getOriginPercent(), t = getOriginElapsedSec(now);
+    let byPct = 0, byTime = 0;
+    ORIGIN.stageAtPercent.forEach((v, i) => { if (pct >= v) byPct = i; });
+    ORIGIN.stageAtSec.forEach((v, i) => { if (t >= v) byTime = i; });
+    return { stage: Math.max(byPct, byTime), byPct };
+  }
+  function getOriginRush(now) {
+    const t = getOriginElapsedSec(now);
+    return Math.min(ORIGIN.rushMax, 1 + Math.max(0, t - ORIGIN.rushFromSec) / 60 * ORIGIN.rushPerMin);
+  }
+  function fireOriginBullet(x, y, ang, sp, lethal, extra) {
+    const cls = lethal ? 'shooting-enemy-bullet shooting-danger-bullet origin-lethal-bullet' : 'shooting-enemy-bullet origin-bullet';
+    const p = makeProjectile(cls, x, y, Math.cos(ang) * sp, Math.sin(ang) * sp, lethal ? 999999 : 240);
+    if (!p) return null;
+    if (lethal) { p.canvasRadius = 7; p.canvasHalfWidth = 7; p.canvasHalfHeight = 7; }
+    if (extra) Object.assign(p, extra);
+    appendEnemyProjectile(p);
+    return p;
+  }
+  function originEvery(e, key, now, ms, firstMs) {
+    if (!e.timers[key]) e.timers[key] = now + (firstMs == null ? ms : firstMs);
+    if (now < e.timers[key]) return false;
+    e.timers[key] = now + ms;
+    return true;
+  }
+  function ensureOriginStyle() {
+    if (document.getElementById('origin-style-v2373')) return;
+    const st = document.createElement('style'); st.id = 'origin-style-v2373';
+    st.textContent = `
+#${ROOT_ID}.origin-battle #shooting-ult-side.origin-sealed .shooting-ult-side-track{filter:grayscale(1) brightness(.55);transition:filter .3s}
+#${ROOT_ID}.origin-battle #shooting-ult-side.origin-sealed .shooting-ult-side-copy{opacity:.45}
+.origin-seal{position:absolute;z-index:66;pointer-events:none}
+.origin-seal .os-chain{position:absolute;left:-26px;right:-26px;height:16px;margin-top:-8px;transform:translateX(-170%) rotate(var(--rot,0deg));
+  animation:osChainIn .2s cubic-bezier(.3,1,.4,1.15) forwards;animation-delay:var(--d,0s);filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.origin-seal .os-chain svg{display:block;width:100%;height:100%}
+@keyframes osChainIn{0%{transform:translateX(-170%) rotate(var(--rot,0deg))}100%{transform:translateX(0) rotate(var(--rot,0deg))}}
+.origin-seal .os-spark{position:absolute;left:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.95) 0 12%,rgba(255,235,200,.55) 30%,transparent 65%);animation:osSpark .32s ease-out forwards}
+@keyframes osSpark{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.5)}}
+#shooting-ult-side.origin-seal-shake{animation:osShake .2s ease-in-out}
+@keyframes osShake{0%,100%{translate:0 0}25%{translate:-5px 1px}50%{translate:4px -1px}75%{translate:-2px 0}}
+#shooting-arena.origin-seal-shake{animation:osArenaShake .16s ease-in-out}
+#shooting-countdown .origin-ult-msg{display:block;font:700 22px/1.6 "Noto Serif JP",serif!important;letter-spacing:.12em!important;color:#fff!important;white-space:nowrap;
+  text-shadow:0 0 10px rgba(0,0,0,.9),0 0 18px rgba(214,40,58,.55)!important;-webkit-text-stroke:0!important;animation:osMsg .35s ease-out both}
+@keyframes osMsg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes osArenaShake{0%,100%{translate:0 0}30%{translate:0 3px}60%{translate:0 -2px}}
+html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #shooting-result #shooting-result-retry{display:none!important}
+.origin-core{position:absolute;z-index:58;width:${ORIGIN.coreRadius * 2}px;height:${ORIGIN.coreRadius * 2}px;margin:-${ORIGIN.coreRadius}px 0 0 -${ORIGIN.coreRadius}px;border-radius:50%;pointer-events:none;
+  background:#fff;border:1.5px solid #d6283a;box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 8px 2px rgba(255,255,255,.95)}
+.origin-core::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:1px solid rgba(255,255,255,.75);animation:originCorePulse 1s ease-out infinite}
+@keyframes originCorePulse{0%{transform:scale(.35);opacity:1}100%{transform:scale(1);opacity:0}}
+.origin-ring{position:absolute;z-index:57;border-radius:50%;pointer-events:none;border:1.5px solid rgba(235,235,240,.55);box-shadow:0 0 8px rgba(255,255,255,.25)}
+.origin-still{position:absolute;z-index:57;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;border:2px solid rgba(214,40,58,.95);box-shadow:0 0 10px rgba(214,40,58,.7);animation:originStill var(--ms,700ms) linear forwards}
+@keyframes originStill{0%{scale:1.25;opacity:.4}100%{scale:.25;opacity:1}}
+.origin-bomb-mark{position:absolute;z-index:57;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(214,40,58,.55),rgba(214,40,58,0) 70%);animation:originBomb .55s ease-out forwards}
+@keyframes originBomb{0%{scale:.4}100%{scale:2.2;opacity:0}}
+.origin-pop{position:absolute;z-index:63;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.14em;color:#fff;
+  text-shadow:0 0 6px rgba(214,40,58,.9),0 2px 2px rgba(0,0,0,.8);animation:originPop 1.2s ease-out forwards}
+@keyframes originPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}
+.origin-hud{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 96px);z-index:70;pointer-events:none;font-family:"Cinzel","Noto Serif JP",serif;color:#f4f4f6;text-shadow:0 1px 4px rgba(0,0,0,.8);line-height:1.15}
+.origin-hud small{display:block;font-size:9px;letter-spacing:.28em;opacity:.8}
+.origin-hud b{font-size:22px;letter-spacing:.02em}
+.origin-hud b i{font-style:normal;font-size:12px;margin-left:2px}
+.origin-hud span{display:block;font-size:10px;letter-spacing:.06em;opacity:.85;margin-top:2px}
+.origin-hud em{display:block;font-style:normal;font-size:10px;color:#ffd1d6;margin-top:2px}
+`;
+    document.head.appendChild(st);
+  }
+  // build2373: 開始時の「ULT封印」演出（ULTゲージを鎖で縛って、錠をかける）。戦闘中も鎖は残る
+  function makeOriginChainSvg(id) {
+    return `<svg viewBox="0 0 220 16" preserveAspectRatio="none" aria-hidden="true"><defs>
+      <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f2f6"/><stop offset=".5" stop-color="#9a9aa4"/><stop offset="1" stop-color="#55555e"/></linearGradient>
+      <pattern id="${id}p" width="22" height="16" patternUnits="userSpaceOnUse">
+        <ellipse cx="7" cy="8" rx="6.2" ry="4.4" fill="none" stroke="url(#${id}g)" stroke-width="2.6"/>
+        <rect x="12.5" y="6.3" width="10" height="3.4" rx="1.7" fill="url(#${id}g)" stroke="#3a3a42" stroke-width=".6"/>
+      </pattern></defs><rect width="220" height="16" fill="url(#${id}p)"/></svg>`;
+  }
+  function playOriginUltSeal() {
+    if (!isOriginStage()) return;
+    ensureOriginStyle();
+    const arena = document.getElementById('shooting-arena');
+    const side = document.getElementById('shooting-ult-side');
+    if (!arena || !side) return;
+    arena.querySelectorAll('.origin-seal').forEach(el => el.remove());
+    side.classList.remove('origin-sealed');
+    { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.add('origin-battle'); }
+    const track = side.querySelector('.shooting-ult-side-track') || side;
+    const ar = arena.getBoundingClientRect(), tr = track.getBoundingClientRect();
+    if (!(tr.height > 0)) return;
+    const seal = document.createElement('div');
+    seal.className = 'origin-seal';
+    seal.style.left = (tr.left - ar.left) + 'px'; seal.style.top = (tr.top - ar.top) + 'px';
+    seal.style.width = tr.width + 'px'; seal.style.height = tr.height + 'px';
+    // 鎖が1本ずつ「ガン、ガン、ガン、ガン」と巻き付く（当たるたびに火花と揺れ）
+    const bands = [[.16, -14, .05], [.38, 11, .33], [.62, -9, .61], [.84, 13, .89]];
+    seal.innerHTML = bands.map(([y, rot, d], i) => `<div class="os-chain" style="top:${y * 100}%;--rot:${rot}deg;--d:${d}s">${makeOriginChainSvg('osc' + i)}</div>`).join('');
+    arena.appendChild(seal);
+    side.classList.add('origin-sealed');
+    bands.forEach(([y, , d]) => {
+      setTimeout(() => {
+        if (!seal.isConnected) return;
+        const sp = document.createElement('div'); sp.className = 'os-spark'; sp.style.top = (y * 100) + '%';
+        seal.appendChild(sp); setTimeout(() => sp.remove(), 360);
+        [side, arena].forEach(el => { el.classList.remove('origin-seal-shake'); void el.offsetWidth; el.classList.add('origin-seal-shake'); });
+        setTimeout(() => [side, arena].forEach(el => el.classList.remove('origin-seal-shake')), 220);
+      }, d * 1000 + 190);
+    });
+  }
+  function syncOriginCores(now, geom, stageIdx, dt) {
+    const e = state.origin, arena = document.getElementById('shooting-arena');
+    const cfg = ORIGIN.cores[stageIdx];
+    const [mul, n, speed] = cfg;
+    while (e.coreAngle.length < n) e.coreAngle.push(e.coreAngle.length * Math.PI * 2 / Math.max(1, n) + Math.PI / 2);
+    // 輪（本来の輪より大きい段階は、薄い線で描く）
+    const ringR = geom.r * mul;
+    if (!e.ringEl && arena) { e.ringEl = document.createElement('div'); e.ringEl.className = 'origin-ring'; arena.appendChild(e.ringEl); }
+    if (e.ringEl) {
+      e.ringEl.style.display = mul > 1.05 ? '' : 'none';
+      e.ringEl.style.left = (geom.x - ringR) + 'px'; e.ringEl.style.top = (geom.y - ringR) + 'px';
+      e.ringEl.style.width = e.ringEl.style.height = (ringR * 2) + 'px';
+    }
+    e.coreRects = [];
+    for (let i = 0; i < 3; i++) {
+      let el = e.coreEls[i];
+      if (i >= n) { if (el) el.style.display = 'none'; continue; }
+      if (!el && arena) { el = document.createElement('div'); el.className = 'origin-core'; arena.appendChild(el); e.coreEls[i] = el; }
+      const dir = i % 2 === 0 ? 1 : -1;
+      e.coreAngle[i] += dir * speed * dt;
+      const x = geom.x + Math.cos(e.coreAngle[i]) * ringR, y = geom.y + Math.sin(e.coreAngle[i]) * ringR;
+      if (el) { el.style.display = ''; el.style.left = x + 'px'; el.style.top = y + 'px'; }
+      // 当たり判定はページ座標で持つ（弾の矩形と同じ座標系）
+      const ar = arena ? arena.getBoundingClientRect() : { left: 0, top: 0 };
+      e.coreRects.push({ x: ar.left + x, y: ar.top + y });
+    }
+  }
+  function syncOriginHud(now, stageIdx) {
+    const e = state.origin, root = document.getElementById(ROOT_ID);
+    if (!root) return;
+    if (!e.hud) { e.hud = document.createElement('div'); e.hud.className = 'origin-hud'; root.appendChild(e.hud); }
+    const pct = getOriginPercent(), t = getOriginElapsedSec(now);
+    const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
+    const tiers = (window.OriginEvent && window.OriginEvent.TIERS) || [];
+    const next = tiers.find(tt => tt.pct > pct);
+    const rush = getOriginRush(now) > 1.01;
+    const sig = [pct, mm, ss, stageIdx, rush ? 1 : 0].join('|');
+    if (e.hudSig === sig) return;
+    e.hudSig = sig;
+    e.hud.innerHTML = `<small>ORIGIN</small><b>${pct.toFixed(1)}<i>%</i></b><span>${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</span>`
+      + (next ? `<span>次 ${next.pct}%：結晶+${next.gem}</span>` : '')
+      + (rush ? '<em>弾幕 加速中</em>' : '');
+  }
+  function popOriginText(text, x, y) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const el = document.createElement('div'); el.className = 'origin-pop'; el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    arena.appendChild(el); setTimeout(() => el.remove(), 1250);
+  }
+  function originBurstRing(x, y, n, sp, lethal, offset) {
+    for (let i = 0; i < n; i++) fireOriginBullet(x, y, (offset || 0) + i / n * Math.PI * 2, sp, lethal);
+  }
+  function updateOriginStill(now, halted) {
+    const e = state.origin, arena = document.getElementById('shooting-arena');
+    const P = state.player; if (!P || !arena) return;
+    const S = ORIGIN.still;
+    if (halted) { e.still = null; if (e.stillEl) { e.stillEl.remove(); e.stillEl = null; } return; }
+    if (!e.still || Math.hypot(P.x - e.still.x, P.y - e.still.y) > S.movePx) {
+      e.still = { x: P.x, y: P.y, since: now };
+      if (e.stillEl) { e.stillEl.remove(); e.stillEl = null; }
+      return;
+    }
+    const held = now - e.still.since;
+    if (held >= S.warnMs && !e.stillEl) {
+      const el = document.createElement('div'); el.className = 'origin-still';
+      el.style.left = e.still.x + 'px'; el.style.top = e.still.y + 'px'; el.style.setProperty('--ms', (S.fireMs - S.warnMs) + 'ms');
+      arena.appendChild(el); e.stillEl = el;
+    }
+    if (held >= S.fireMs) {
+      if (e.stillEl) { e.stillEl.remove(); e.stillEl = null; }
+      // 置き弾：止まっていた場所に即死弾。少しして全方向へ弾ける
+      const p = fireOriginBullet(e.still.x, e.still.y, 0, 0, true);
+      if (p) e.bombs.push({ p, at: now + S.bombMs, x: e.still.x, y: e.still.y });
+      const mark = document.createElement('div'); mark.className = 'origin-bomb-mark';
+      mark.style.left = e.still.x + 'px'; mark.style.top = e.still.y + 'px'; arena.appendChild(mark); setTimeout(() => mark.remove(), 600);
+      e.still = { x: P.x, y: P.y, since: now };
+    }
+  }
+  function updateOriginBombs(now) {
+    const e = state.origin;
+    if (!e.bombs.length) return;
+    e.bombs = e.bombs.filter(b => {
+      if (now < b.at) return true;
+      try { b.p.el.remove(); } catch (_) {}
+      state.enemyBullets = (state.enemyBullets || []).filter(q => q !== b.p);
+      originBurstRing(b.x, b.y, 8, 95, true, Math.random());
+      return false;
+    });
+  }
+  function updateOriginPatterns(now, w, h, geom, stageIdx) {
+    const e = state.origin;
+    const rush = getOriginRush(now);
+    const iv = ms => ms / rush;
+    const hx = geom.x, hy = geom.y;
+    const P = getEnemyAimPosition();
+    const aim = Math.atan2(P.y - hy, P.x - hx);
+    if (stageIdx === 0) {
+      // 輪：3本腕の回転弾（1本は即死）＋ときどき自機狙いの5WAY
+      if (originEvery(e, 'spiral', now, iv(140), 900)) {
+        e.spinA += 0.21;
+        for (let k = 0; k < 3; k++) fireOriginBullet(hx, hy, e.spinA + k * Math.PI * 2 / 3, 140, k === 0);
+      }
+      if (originEvery(e, 'fan', now, iv(3000), 2000)) for (let k = -2; k <= 2; k++) fireOriginBullet(hx, hy, aim + k * 0.16, 200, false);
+    } else if (stageIdx === 1) {
+      // 白い雨：上から降る弾（4発に1発は即死）＋自機狙いの即死5連＋全方向の輪
+      if (originEvery(e, 'rain', now, iv(90), 300)) {
+        const x = 8 + Math.random() * (w - 16);
+        fireOriginBullet(x, 4, Math.PI / 2 + (Math.random() - .5) * 0.25, 150 + Math.random() * 60, Math.random() < 0.25);
+      }
+      if (originEvery(e, 'burst', now, iv(1600), 1200)) {
+        e.burstLeft = 5; e.burstAng = aim; e.timers.burstShot = now;
+      }
+      if (e.burstLeft > 0 && now >= Number(e.timers.burstShot || 0)) {
+        fireOriginBullet(hx, hy, e.burstAng, 260, true); e.burstLeft--; e.timers.burstShot = now + 90;
+      }
+      if (originEvery(e, 'ring', now, iv(2400), 1800)) originBurstRing(hx, hy, 20, 130, false, Math.random());
+    } else {
+      const final = stageIdx >= 3;
+      // 回転弾：PHASE3は4本腕（1本即死）、最終は逆回りの3本腕×2（各1本即死）
+      if (originEvery(e, 'spiral', now, iv(final ? 120 : 110), 600)) {
+        e.spinA += final ? 0.19 : 0.23;
+        if (final) {
+          e.spinB -= 0.17;
+          for (let k = 0; k < 3; k++) fireOriginBullet(hx, hy, e.spinA + k * Math.PI * 2 / 3, 150, k === 0);
+          for (let k = 0; k < 3; k++) fireOriginBullet(hx, hy, e.spinB + k * Math.PI * 2 / 3, 135, k === 1);
+        } else {
+          for (let k = 0; k < 4; k++) fireOriginBullet(hx, hy, e.spinA + k * Math.PI / 2, 150, k === 0);
+        }
+      }
+      if (!final && originEvery(e, 'rain', now, iv(70), 300)) {
+        fireOriginBullet(8 + Math.random() * (w - 16), 4, Math.PI / 2 + (Math.random() - .5) * 0.2, 170 + Math.random() * 50, false);
+      }
+      if (final && originEvery(e, 'ring', now, iv(2000), 1500)) originBurstRing(hx, hy, 28, 125, false, Math.random());
+      if (originEvery(e, 'burst', now, iv(final ? 1700 : 2000), 1400)) { e.burstLeft = 5; e.burstAng = aim; e.timers.burstShot = now; }
+      if (e.burstLeft > 0 && now >= Number(e.timers.burstShot || 0)) {
+        fireOriginBullet(hx, hy, e.burstAng, 270, true); e.burstLeft--; e.timers.burstShot = now + 85;
+      }
+      // 迫る壁：左右の端に即死弾の列が降る。幅は6秒周期で広がったり狭まったりする
+      if (originEvery(e, 'wall', now, iv(160), 500)) {
+        const t = getOriginElapsedSec(now);
+        const minR = final ? 0.12 : 0.08, maxR = final ? 0.25 : 0.22;
+        const m = w * (minR + (maxR - minR) * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 6)));
+        fireOriginBullet(Math.random() * m, 2, Math.PI / 2, 240, true);
+        fireOriginBullet(w - Math.random() * m, 2, Math.PI / 2, 240, true);
+      }
+    }
+  }
+  function updateOriginMechanics(now) {
+    if (!isOriginBattle()) return;
+    const e = ensureOriginState();
+    if (!e || !state.boss) return;
+    ensureOriginStyle();
+    const root = document.getElementById(ROOT_ID);
+    if (root && !root.classList.contains('origin-battle')) root.classList.add('origin-battle');
+    const { w, h } = getShienArenaSize();
+    const halted = !!(state.ended || state.finishing || state.koTransition || state.phaseTransition || state.countdown || !(state.boss.hp > 0));
+    const dt = Math.min(0.05, Math.max(0, (now - Number(e.lastAt || now)) / 1000)); e.lastAt = now;
+    if (!e.startedAt) { e.startedAt = now; }
+    // オリジンの位置：上の方をゆっくり漂う（最終段階は振れ幅が大きい）
+    const t = getOriginElapsedSec(now);
+    const st = getOriginStageIndex(now);
+    const sway = st.stage >= 3 ? 0.22 : (st.stage >= 2 ? 0.16 : 0.1);
+    if (!halted) {
+      state.boss.x = w * 0.5 + Math.sin(t * 0.42) * w * sway;
+      state.boss.y = Math.max(150, h * 0.28 + Math.sin(t * 0.8) * 10); // build2376: 輪とコアがHPバーに隠れない高さ
+    }
+    // 段階の切り替え（削った%で進んだ時だけ弾を消してひと息つかせる）
+    if (st.stage !== e.stage) {
+      const first = e.stage < 0;
+      const byPctUp = st.byPct > e.pctStage;
+      if (first || byPctUp) {
+        if (!first) clearEnemyBulletsOnly();
+        const cut = ORIGIN.cuts[st.stage] || ORIGIN.cuts[0];
+        showFacelessBattleCut(cut[0], cut[1]);
+      } else {
+        popOriginText('弾幕が濃くなる', state.boss.x, state.boss.y + 70);
+      }
+      e.stage = st.stage; e.timers = {}; e.burstLeft = 0;
+    }
+    e.pctStage = Math.max(e.pctStage, st.byPct);
+    const geom = getOriginHaloGeom();
+    if (geom) syncOriginCores(now, geom, e.stage, halted ? 0 : dt);
+    syncOriginHud(now, e.stage);
+    updateOriginBombs(now);
+    if (halted || !geom) { updateOriginStill(now, true); return; }
+    // 開始直後は少しだけ待つ
+    if (now - e.startedAt < 1200) return;
+    updateOriginStill(now, e.stage < ORIGIN.still.fromStage);
+    updateOriginPatterns(now, w, h, geom, e.stage);
+  }
+  function cleanupOriginDom() {
+    const e = state && state.origin;
+    if (!e) return;
+    [e.hud, e.stillEl, e.ringEl, ...(e.coreEls || [])].forEach(el => { try { el && el.remove(); } catch (_) {} });
+    e.hud = null; e.stillEl = null; e.ringEl = null; e.coreEls = [];
+    document.querySelectorAll('.origin-seal').forEach(el => el.remove());
+    { const sd = document.getElementById('shooting-ult-side'); if (sd) sd.classList.remove('origin-sealed'); }
   }
 
   // ============================================================
@@ -35416,6 +35821,8 @@
     updateNerisaMechanics(ts);
     // build2361 RAID アジュラ: 髑髏の盾（反射）/ 超速移動 / 横レーザー / 遮蔽壁 / ブラックホール / 骸骨パペット
     try { updateAzuraMechanics(ts); } catch (err) { if (!state.azuraErrLogged) { state.azuraErrLogged = true; console.warn('[azura] update skipped', err); } }
+    // build2373 イベント「オリジン」: コア / 段階ごとの弾幕 / 置き弾
+    try { updateOriginMechanics(ts); } catch (err) { if (!state.originErrLogged) { state.originErrLogged = true; console.warn('[origin] update skipped', err); } }
     // build2150 イベント「パラレル・ソワレ」: 夜会の客・祝杯のグラス・ボーナスタイム
     updatePartyMechanics(ts);
     // build1630: リズム弾幕（譜面・仮ドラム・判定）
@@ -35954,6 +36361,10 @@
     if (!stage) return [];
 
     const gimmicks = [];
+    // build2373: イベント「オリジン」のルール
+    if (stage.origin && Array.isArray(stage.origin.gimmicks)) {
+      return stage.origin.gimmicks.map(g => ({ id:'raidGimmick', label:g.name, desc:g.desc }));
+    }
     // build2137: レイドは全ボス共通ステージなので、その日のボスの説明一覧（BOSS.raidGimmicks）からギミックを出す。
     if (stage.raid && BOSS && Array.isArray(BOSS.raidGimmicks) && BOSS.raidGimmicks.length) {
       for (const g of BOSS.raidGimmicks) {
@@ -36652,8 +37063,14 @@
         // ready-popを付けると1.18秒でopacity:0になるため専用フラグで固定表示する。
         { text:'このステージでは、\n左右の操作が反転します', phase:'chapter4-rule-phase', hold:4400, holdVisible:true }
       ] : []),
+      // build2373: オリジンは「ARE YOU READY」の代わりに、ULTゲージを鎖で封印する演出
+      ...(isOriginStage() ? [
+        { text:'', phase:'chapter4-rule-phase', hold:1450, holdVisible:true, onShow: playOriginUltSeal },
+        { html:'<b class="origin-ult-msg">このステージは<br>ULT使用ができません。</b>', phase:'chapter4-rule-phase', hold:2200, holdVisible:true }
+      ] : [
       // build1686: 位相回遊でSUB MISSIONのバナーを出す階は、読めるようにARE YOU READYを少し長く
       { text:'ARE YOU READY', phase:'ready-phase',  hold:getPhaseOdysseyVariant() ? 2300 : 1250 },
+      ]),
       { text:'3',             phase:'number-phase', hold:850 },
       { text:'2',             phase:'number-phase', hold:850 },
       { text:'1',             phase:'number-phase', hold:850 },
@@ -36677,6 +37094,7 @@
       countdown.classList.add(step.phase);
       if (step.phase === 'number-phase') hidePhaseOdysseyVarietyBanner(); // build1686: 3・2・1の前に消す
       if (isChapter04Stage() && i === 0) countdown.classList.add('chapter4-rule-first');
+      if (typeof step.onShow === 'function') { try { step.onShow(); } catch (err) { console.warn('[countdown] step effect skipped', err); } } // build2373
 
       if (step.html) {
         span.innerHTML = step.html;
@@ -38234,7 +38652,7 @@
   // v163: first-clear gem reward must be tied to a server-issued shooting run.
   // A stage_id alone is no longer enough to claim gems from the console.
   async function beginSecureShootingRun() {
-    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage()) return null;
+    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage()) return null;
     if (state.secureRunToken) return state.secureRunToken;
     if (state.secureRunPromise) return state.secureRunPromise;
 
@@ -38958,8 +39376,30 @@
     } else if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage()) {
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = 'none';
+    } else if (isOriginStage()) {
+      // build2373: イベント「オリジン」：削った%を表示し、サーバーへ送る（結晶はサーバーが付与）
+      const originPct = getOriginPercent();
+      state.originPercent = originPct;
+      const originLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label');
+      if (originLabel) originLabel.textContent = 'ORIGIN 到達';
+      if (raidRow) raidRow.style.display = '';
+      if (raidDamageEl) raidDamageEl.textContent = originPct.toFixed(1) + '%';
+      if (retryBtn) retryBtn.style.display = 'none';
+      cleanupOriginDom();
+      if (!state.originFinished && window.OriginEvent && typeof window.OriginEvent.finishRun === 'function') {
+        state.originFinished = true;
+        state.originFinishPromise = Promise.resolve(window.OriginEvent.finishRun({
+          percent: originPct, elapsedMs: Math.round(Number(state.clearTimeMs || 0)), win: !!win,
+          partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : []
+        })).then(r => {
+          const g = Number(r && r.granted || 0);
+          if (raidDamageEl && g > 0) raidDamageEl.textContent = originPct.toFixed(1) + '%（結晶 +' + g + '）';
+          return r;
+        }).catch(err => { console.warn('[origin] finish failed', err); return null; });
+      }
     } else if (isRaidStage()) {
       state.raidDamageDealt = getRaidDamageDealt(); // build1662: 周をまたいだ合計
+      { const raidLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label'); if (raidLabel) raidLabel.textContent = 'RAID DAMAGE'; } // build2373
       if (raidRow) raidRow.style.display = '';
       if (raidDamageEl) raidDamageEl.textContent = state.raidDamageDealt.toLocaleString('ja-JP') + (isRaidLapMode() && Number(state.raidLap || 1) > Math.max(1, Number(selectedRaidContext.lap) || 1) ? `（${Number(state.raidLap)}周目まで到達）` : '');
       if (retryBtn) retryBtn.style.display = 'none';
@@ -38988,7 +39428,8 @@
 
     // ステージ別最高スコアをローカルへ即時反映し、Supabaseへ非同期保存。
     // v172: score/result is accepted only against this battle's server run token.
-    state.secureFinalizePromise = dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win);
+    state.secureFinalizePromise = isOriginStage() ? Promise.resolve(state.originFinishPromise || null) // build2373: オリジンはスコア・初回クリア報酬の対象外
+      : (dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win));
     // build2150: サーバー未設定（RPC未作成）の間は、パネルの進み具合を端末に記録して試せるようにする（報酬は付かない）
     if (isPartyEventStage()) {
       const partyStats = state.partyRunStats;
@@ -41091,6 +41532,17 @@
       }
     }
 
+    // build2373: イベント「オリジン」：サーバーの出撃記録（run token）を取ってから始める
+    if (isOriginStage()) {
+      const originApi = window.OriginEvent;
+      if (!originApi || typeof originApi.beginRun !== 'function') {
+        if (typeof window.showToast === 'function') window.showToast('オリジンの出撃記録を開始できません。通信状態を確認してください。');
+        return;
+      }
+      const originRun = await originApi.beginRun(selectedPartyIds.slice());
+      if (!originRun || !originRun.ok) return;
+    }
+
     // Raid: record the accepted sortie, even if the boss is not defeated.
     // This executes only after the raid attempt token was successfully obtained.
     if (isRaidStage()) saveRaidLastSortie(selectedPartyIds.slice());
@@ -41772,7 +42224,7 @@
     // 先に退避してからクリアし、古い戻り先が次回起動へ残らないようにする。
     const returnContext = window.__shootingReturnContext || null;
     window.__shootingReturnContext = null;
-    if (returnContext && (returnContext.type === 'resonanceTower' || returnContext.type === 'phaseOdyssey' || returnContext.type === 'memoryBattle') && resultWasVisible) { // build1877: 20Fの夜明け抽選もここで待つ
+    if (returnContext && (returnContext.type === 'resonanceTower' || returnContext.type === 'phaseOdyssey' || returnContext.type === 'memoryBattle' || returnContext.type === 'originEvent') && resultWasVisible) { // build1877: 20Fの夜明け抽選もここで待つ
       try { await (state?.secureFinalizePromise || Promise.resolve()); } catch (err) { console.warn('[tower] finalization not confirmed',err); }
     }
 
@@ -41809,6 +42261,15 @@
       state.raidAttemptFinished = true;
       void window.RaidEvent.finishAttempt(state.raidDamageDealt, { aborted: true });
     }
+
+    // build2373: オリジンを途中で抜けた場合も、そこまでの%を記録する
+    if (isOriginStage() && state && state.origin && state.origin.startedAt && !state.originFinished && window.OriginEvent && typeof window.OriginEvent.finishRun === 'function') {
+      state.originFinished = true;
+      void Promise.resolve(window.OriginEvent.finishRun({ percent: getOriginPercent(), elapsedMs: Math.round(performance.now() - Number(state.startedAt || performance.now())), win: false, aborted: true,
+        partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : [] })).catch(() => {});
+    }
+    if (state && state.origin) cleanupOriginDom();
+    { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.remove('origin-battle'); }
 
     // ④パーティ編成 → ③無貌の天使 の戻りだけは、先に③を最前面へ完成表示する。
     // その後で④のshooting rootを破棄することで、背面の②特別巡行を一瞬も見せない。
@@ -41947,6 +42408,11 @@
     }
     if (returnContext && returnContext.type === 'memoryBattle') {
       if (typeof window.openMemoryBattle==='function') window.openMemoryBattle();
+      clearShootingResultExitFade();
+      return;
+    }
+    if (returnContext && returnContext.type === 'originEvent') { // build2373
+      if (typeof window.openOriginEvent==='function') window.openOriginEvent({ afterBattle: true });
       clearShootingResultExitFade();
       return;
     }
@@ -46308,6 +46774,7 @@
 
   function isUltReady() {
     if (!state || state.ended || state.phaseTransition || state.finishing || state.countdown) return false;
+    if (isOriginStage()) return false; // build2373: イベント「オリジン」はULT禁止
     // build1255: CH04でも通常どおりULTを使用可能。
     // CH04-3の演出上の攻撃封印中だけULTを止める。
     if (isChapter43BossStage() && state.chapter43AttackSealed) return false;

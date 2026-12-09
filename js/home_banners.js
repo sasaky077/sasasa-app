@@ -44,6 +44,18 @@ if(typeof window.isXmasEventOpenNow !== 'function'){
 
 window.HOME_EVENT_BANNERS = [
   {
+    // build2373: 期間限定イベント「― オリジン ―」（js/origin_event.js）。ゲリラ開催なので、サーバーが開催中と返した時だけ出す（管理者は常に）
+    id: 'event_origin',
+    img: 'images/home_banner_origin.webp',
+    alt: '期間限定イベント ― オリジン ―',
+    actionName: 'openOriginEventFromHome',
+    get hidden(){
+      let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());
+      try{ admin = admin || localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){}
+      return !(admin || (typeof window.isOriginEventOpenNow === 'function' && window.isOriginEventOpenNow()));
+    }
+  },
+  {
     // build2273: クリスマスイベント「ドリーム・ナイト ～笑う聖夜の贈り主～」（js/xmas_event.js）。開催期間外（管理者以外）は出さない
     id: 'event_xmas_dream_night',
     img: 'images/home_banner_xmas.webp',

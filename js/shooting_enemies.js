@@ -57,6 +57,7 @@
     RAID_NERISA_CLONE: 'shooting_raid_nerisa_clone',
     RAID_AZURA: 'shooting_raid_azura',             // build2361: レイド・アジュラ（光）
     RAID_AZURA_PUPPET: 'shooting_raid_azura_puppet', // build2362: アジュラが召喚する骸骨パペット（従者）
+    ORIGIN: 'event_origin_boss',                   // build2373: 期間限定イベント「オリジン」
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
     PARTY_DISH: 'event_party_dish',
@@ -843,6 +844,26 @@
       behavior: 'azura_v1',
       azuraMechanics: true,
       uiScale: 1.2,
+    }),
+    // build2373: 期間限定イベント「― オリジン ―」のボス。弾幕・コア・置き弾は shooting_core.js updateOriginMechanics。
+    //  HPはステージ（shooting_stages.js の ORIGIN）の bossGaugeHps が正本。
+    [SHOOTING_ENEMY_ID.ORIGIN]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.ORIGIN,
+      kind: 'boss',
+      implemented: true,
+      name: 'オリジン',
+      displayName: 'ORIGIN　オリジン',
+      image: 'images/origin_battle.webp',
+      element: 'neutral',
+      gaugeHp: 25000,
+      gauges: 1,
+      bulletSpeed: 200,
+      fireRate: 99999,
+      bulletDamage: 240,
+      contactDamage: 0,
+      behavior: 'origin_v1',
+      originMechanics: true,
+      uiScale: 1.5,
     }),
     // build2362 / build2368: アジュラが召喚する骸骨パペット。無属性（属性バリアなし）。10秒で消える。倒してもレイドの得点には入らない。移動・攻撃は updateAzuraMechanics。
     [SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET]: Object.freeze({
