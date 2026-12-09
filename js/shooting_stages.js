@@ -1965,7 +1965,7 @@
       difficultyLabel: '',
       type: 'boss',
       background: 'images/origin_bg.webp',
-      introImage: 'images/origin_battle_start.webp',
+      introImage: 'images/origin_battle_start.webp?v=2379',
       enemyIds: Object.freeze([SHOOTING_ENEMY_ID.ORIGIN]),
       bossElement: 'neutral',
       enemyElement: 'neutral',
