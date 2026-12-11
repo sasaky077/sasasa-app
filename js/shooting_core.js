@@ -1035,7 +1035,9 @@
   function preloadStageEnemyImages(stage) {
     try {
       const urls = new Set();
-      const ids = Array.isArray(stage && stage.enemyIds) ? stage.enemyIds : [];
+      const ids = (Array.isArray(stage && stage.enemyIds) ? stage.enemyIds : []).slice();
+      // build2382: 双星律の雑魚・中ボスは PHASE で出すので enemyIds に無い。ここで一緒に先読みする
+      if (stage && stage.subShotLab) [stage.subShotLab.zakoEnemyId, stage.subShotLab.midbossEnemyId].forEach(id => { if (id) ids.push(id); });
       ids.forEach(id => {
         const def = typeof getShootingEnemy === 'function' ? getShootingEnemy(id) : null;
         if (def && def.image) urls.add(String(def.image));
@@ -1070,6 +1072,7 @@
     add(selectedStage && selectedStage.normalBattle && selectedStage.normalBattle.enemyImage);
     (Array.isArray(selectedStage && selectedStage.enemyIds) ? selectedStage.enemyIds : []).forEach(addEnemy);
     (Array.isArray(selectedStage && selectedStage.bossAdds && selectedStage.bossAdds.enemyIds) ? selectedStage.bossAdds.enemyIds : []).forEach(addEnemy);
+    if (selectedStage && selectedStage.subShotLab) [selectedStage.subShotLab.zakoEnemyId, selectedStage.subShotLab.midbossEnemyId].forEach(id => { if (id) addEnemy(id); }); // build2382
     try {
       (Array.isArray(selectedPartyIds) ? selectedPartyIds : []).slice(0, PARTY_SIZE).forEach(id => {
         const c = SHOOTING_CHARACTERS[Number(id)];
@@ -1279,6 +1282,8 @@
   //  画面上の外から、自機を狙って煌めく流れ星が高速で走る。出る直前に細い軌道の予告線。
   //  1本につき1回だけ当たる。金と青が交互（双星）。ボス戦のほうが間隔が短く、2本同時もある。
   //  敵の射出停止（時間停止など）中は新しく出さず、移動停止中は止まる。PHASE切り替えで消える。
+  //  最終ゲージ（PHASE 3）でボスのHPが1/3を切ると「流星群」：最後の花火のように、上空から流星が降り続ける
+  //  （自機狙いの流星もそのまま続く。降る流星にもすべて予告線が出る）。
   // ------------------------------------------------------------
   function ensureSubShotLabMeteorStyle() {
     if (document.getElementById('sublab-meteor-style-v2382')) return;
@@ -1301,6 +1306,11 @@
       #shooting-arena .sl-meteor-spark{position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;pointer-events:none;z-index:30;
         background:#fff;box-shadow:0 0 6px 2px rgba(var(--mc),.9);animation:slMeteorSpark .5s ease-out forwards}
       @keyframes slMeteorSpark{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+      #shooting-arena .sl-shower-veil{position:absolute;inset:0;pointer-events:none;z-index:2;
+        background:radial-gradient(ellipse at 25% -5%,rgba(255,200,96,.32),transparent 55%),radial-gradient(ellipse at 78% -5%,rgba(120,180,255,.32),transparent 55%);
+        animation:slShowerIn .8s ease-out both,slShowerPulse 2.4s ease-in-out .8s infinite alternate}
+      @keyframes slShowerIn{from{opacity:0}to{opacity:1}}
+      @keyframes slShowerPulse{from{opacity:.75}to{opacity:1}}
     `;
     document.head.appendChild(st);
   }
@@ -1309,9 +1319,10 @@
     if (!sl || !Array.isArray(sl.meteors)) return;
     sl.meteors.forEach(m => { if (m.warnEl) m.warnEl.remove(); if (m.el) m.el.remove(); });
     sl.meteors = [];
-    document.querySelectorAll('#shooting-arena .sl-meteor-spark').forEach(el => el.remove());
+    document.querySelectorAll('#shooting-arena .sl-meteor-spark, #shooting-arena .sl-shower-veil').forEach(el => el.remove());
   }
-  function spawnSubShotLabMeteor(now, mc, isBoss, spreadRad) {
+  function spawnSubShotLabMeteor(now, mc, isBoss, spreadRad, opts) {
+    opts = opts || {};
     const arena = document.getElementById('shooting-arena');
     if (!arena || !state || !state.player) return;
     const cfg = getSubShotLabPhaseConfig().meteor || {};
@@ -1319,10 +1330,10 @@
     ensureSubShotLabMeteorStyle();
     const w = arena.clientWidth || 390;
     const aim = getEnemyAimPosition();
-    const sx = w * (0.08 + Math.random() * 0.84);
+    const sx = Number.isFinite(opts.x) ? opts.x : w * (0.08 + Math.random() * 0.84);
     const sy = -30;
     const spread = Number(spreadRad || 0); // 1本目は自機をまっすぐ狙う。2本目は少しずらして逃げ道をふさぐ
-    const ang = Math.atan2(Number(aim.y) - sy, Number(aim.x) - sx) + spread;
+    const ang = Number.isFinite(opts.angle) ? opts.angle : Math.atan2(Number(aim.y) - sy, Number(aim.x) - sx) + spread;
     const color = mc === 'blue' ? '120,180,255' : '255,200,96';
     const warnEl = document.createElement('div');
     warnEl.className = 'sl-meteor-warn';
@@ -1332,10 +1343,10 @@
     arena.appendChild(warnEl);
     sl.meteors.push({
       x: sx, y: sy, ang, color, warnEl, el: null,
-      fireAt: now + Math.max(200, Number(cfg.warnMs || 450)),
-      speed: Math.max(400, Number(isBoss ? cfg.speedBoss : cfg.speedMid) || 1200),
-      damage: Math.max(1, Number(isBoss ? cfg.damageBoss : cfg.damageMid) || 150),
-      tail: 150, hit: false, sparkAt: 0,
+      fireAt: now + Math.max(200, Number(opts.warnMs || cfg.warnMs || 450)),
+      speed: Math.max(400, Number(opts.speed || (isBoss ? cfg.speedBoss : cfg.speedMid)) || 1200),
+      damage: Math.max(1, Number(opts.damage || (isBoss ? cfg.damageBoss : cfg.damageMid)) || 150),
+      tail: opts.rain ? 120 : 150, hit: false, sparkAt: 0, sparkEvery: opts.rain ? 75 : 45,
     });
   }
   function updateSubShotLabMeteors(now) {
@@ -1365,6 +1376,41 @@
     } else if (!firing) {
       sl.meteorNextAt = 0;
     }
+    // 流星群（最終ゲージでボスのHPが1/3を切ったら）
+    const shower = mcfg.shower || null;
+    if (bossPhase && shower && firing) {
+      const g3 = Math.max(1, Number(Array.isArray(state.boss.gaugeHps) ? state.boss.gaugeHps[2] : state.boss.hp) || 1);
+      if (!sl.showerStarted && Number(state.boss.hp) <= g3 * Number(shower.hpRatio || 1 / 3)) {
+        sl.showerStarted = true;
+        sl.showerNextAt = now + 1000;
+        try { showFacelessBattleCut('流星群', 'METEOR SHOWER'); } catch (_) {}
+        const arena0 = document.getElementById('shooting-arena');
+        if (arena0 && !arena0.querySelector('.sl-shower-veil')) {
+          ensureSubShotLabMeteorStyle();
+          const veil = document.createElement('div');
+          veil.className = 'sl-shower-veil';
+          arena0.appendChild(veil);
+        }
+      }
+      if (sl.showerStarted && !caps.shot && now >= Number(sl.showerNextAt || 0) &&
+          sl.meteors.length < Math.max(4, Number(shower.maxOnScreen || 12))) {
+        const arena1 = document.getElementById('shooting-arena');
+        const aw = arena1 ? arena1.clientWidth : 390;
+        const spreadA = Number(shower.angleSpread || 0.35);
+        sl.meteorColor = sl.meteorColor === 'gold' ? 'blue' : 'gold';
+        const sMin = Number(shower.speedMin || 1000), sMax = Number(shower.speedMax || 1400);
+        spawnSubShotLabMeteor(now, sl.meteorColor, true, 0, {
+          rain: true,
+          x: aw * (0.04 + Math.random() * 0.92),
+          angle: Math.PI / 2 + (Math.random() * 2 - 1) * spreadA,
+          speed: sMin + Math.random() * Math.max(0, sMax - sMin),
+          damage: Number(shower.damage || 120),
+          warnMs: Number(shower.warnMs || 380),
+        });
+        const iv = Math.max(120, Number(shower.intervalMs || 320));
+        sl.showerNextAt = now + iv * (0.7 + Math.random() * 0.6);
+      }
+    }
     if (!sl.meteors.length) return;
     const paused = caps.move || caps.time || caps.action;
     const arena = document.getElementById('shooting-arena');
@@ -1389,7 +1435,7 @@
       m.el.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px) rotate(${m.ang}rad)`;
       // 煌めき（後ろに光の粒を少し撒く）
       if (arena && !paused && now >= m.sparkAt) {
-        m.sparkAt = now + 45;
+        m.sparkAt = now + m.sparkEvery;
         const sp = document.createElement('i');
         sp.className = 'sl-meteor-spark';
         sp.style.setProperty('--mc', m.color);

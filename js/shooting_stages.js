@@ -2217,7 +2217,9 @@
         phase2Name: '厳選の番人',
         // 流星レーザー：中ボスは約3.4秒ごとに1本、ボスは約1.9秒ごと（35%で2本同時）。予告0.45秒のあと高速で走る
         meteor: Object.freeze({ warnMs: 450, midIntervalMs: 3400, bossIntervalMs: 1900, bossDoubleChance: 0.35,
-          speedMid: 1150, speedBoss: 1400, damageMid: 130, damageBoss: 180 }),
+          speedMid: 1150, speedBoss: 1400, damageMid: 130, damageBoss: 180,
+          // 流星群：最終ゲージでボスのHPが1/3を切ったら、約0.32秒ごとに上空から流星が降る（予告0.38秒・真下±20°・120ダメージ・同時に最大12本）
+          shower: Object.freeze({ hpRatio: 1 / 3, intervalMs: 320, warnMs: 380, angleSpread: 0.35, speedMin: 1000, speedMax: 1400, damage: 120, maxOnScreen: 12 }) }),
       }),
       timeLimitSeconds: 240,
       mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '3つのPHASEを突破し、厳選の主を倒せ' }),

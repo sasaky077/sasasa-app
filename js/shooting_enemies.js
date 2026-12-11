@@ -302,14 +302,15 @@
       uiScale: 1.0,
     }),
 
-    // build2382: サブショット厳選 STAGE 2 の中ボス（無属性・絵は仮にすこあちゃん）
+    // build2382: 双星律 PHASE 2 の中ボス「厳選の番人」（無属性）
     [SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS]: Object.freeze({
       id: SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS,
       kind: 'normal',
       implemented: true,
       name: '厳選の番人',
       displayName: '厳選の番人',
-      image: 'images/testenemy_battle_up.webp',
+      image: 'images/sublab_midboss_battle.webp',
+      fallbackImage: 'images/testenemy_battle_up.webp',
       element: 'neutral',
       hp: 7000,
       bulletDamage: 110,
@@ -319,7 +320,8 @@
       scoreValue: 0,
       behavior: 'mini_barrage_v1',
       strongEnemy: true,
-      uiScale: 1.6,
+      // ボス（128pxの枠）と同じくらいの大きさ：通常敵の枠60〜66px × 端末補正1.12 × 1.9 ≒ 128px
+      uiScale: 1.9,
     }),
 
     [SHOOTING_ENEMY_ID.MINI_02]: Object.freeze({
