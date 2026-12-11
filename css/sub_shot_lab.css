@@ -1,0 +1,258 @@
+/* =========================================================
+   build2382 — 双星律 -DUAL STAR-（サブショット厳選。js/sub_shot_lab.js）
+   見た目はゼラフィアの白・金・ベージュ。戦闘画面（z-index 240000）の下に置き、戦闘中は隠す。
+   ========================================================= */
+#sub-shot-lab{position:fixed;inset:0;z-index:230000;display:flex;flex-direction:column;align-items:center;color:#5c4627;font-family:"Noto Serif JP",serif;
+  background:radial-gradient(circle at 50% -8%,rgba(230,199,132,.35),transparent 52%),radial-gradient(circle at 50% 110%,rgba(214,180,110,.18),transparent 55%),
+  linear-gradient(180deg,#fbf8f1 0%,#f4ecdc 60%,#efe4cf 100%);
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);opacity:0;transition:opacity .22s;overflow:hidden;-webkit-user-select:none;user-select:none}
+#sub-shot-lab::before{content:"";position:absolute;inset:8px;border:1px solid rgba(183,145,75,.28);pointer-events:none}
+#sub-shot-lab.show{opacity:1}
+#sub-shot-lab.is-busy .ssl-btn{opacity:.55;pointer-events:none}
+#sub-shot-lab .ssl-top{width:min(100%,440px);display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:6px;position:relative;z-index:2}
+#sub-shot-lab .ssl-title{text-align:center;grid-column:2}
+#sub-shot-lab .ssl-title small{display:block;font-family:"Cinzel",serif;font-size:9px;letter-spacing:.3em;color:#b58b3d}
+#sub-shot-lab .ssl-title b{display:block;font-size:17px;letter-spacing:.06em;font-weight:600;color:#705630;white-space:nowrap}
+#sub-shot-lab .ssl-back{grid-column:1;grid-row:1;width:38px;height:38px;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.7);color:#8a6214;font-size:24px;line-height:1;cursor:pointer}
+#sub-shot-lab .ssl-back[hidden]{display:none}
+#sub-shot-lab .ssl-close{grid-column:3;grid-row:1;appearance:none;-webkit-appearance:none;width:38px;height:38px;padding:0;margin:0;border:0;background:transparent;cursor:pointer}
+#sub-shot-lab .ssl-close img{display:block;width:100%;height:100%;object-fit:contain}
+#sub-shot-lab .ssl-mode{width:min(100%,440px);margin-top:8px;font-size:10.5px;line-height:1.5;padding:5px 8px;border:1px solid rgba(183,145,75,.45);color:#8a6214;background:#fff6dc}
+#sub-shot-lab .ssl-mode[hidden]{display:none}
+#sub-shot-lab .ssl-body{width:min(100%,440px);flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:12px;display:flex;flex-direction:column;gap:12px;padding-bottom:6px;position:relative;z-index:1}
+
+#sub-shot-lab .ssl-card{border:1px solid rgba(183,145,75,.45);background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(248,240,224,.94));box-shadow:0 10px 24px rgba(105,78,37,.10),inset 0 1px 0 #fff;padding:14px 14px}
+#sub-shot-lab .ssl-card h3{margin:10px 0 6px;font-size:12.5px;letter-spacing:.08em;color:#8a6214;font-weight:600}
+#sub-shot-lab .ssl-card h3:first-child{margin-top:0}
+#sub-shot-lab .ssl-center{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+#sub-shot-lab .ssl-lead{margin:0;font-size:15px;line-height:1.6;color:#5c4627;font-weight:600}
+#sub-shot-lab .ssl-note{margin:0;font-size:11.5px;line-height:1.6;color:#8a7553}
+#sub-shot-lab .ssl-kicker{font-family:"Cinzel",serif;font-size:11px;letter-spacing:.28em;color:#b58b3d}
+#sub-shot-lab .ssl-rules{margin:10px 0 0;padding:0 0 0 1.1em;font-size:12px;line-height:1.75;color:#6b5634}
+#sub-shot-lab .ssl-stats{display:flex;gap:10px}
+#sub-shot-lab .ssl-stats>div{flex:1;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.75);padding:8px 10px;text-align:center}
+#sub-shot-lab .ssl-stats small{display:block;font-size:10.5px;letter-spacing:.1em;color:#9a835e}
+#sub-shot-lab .ssl-stats b{font-family:"Cinzel",serif;font-size:24px;color:#9b6a18;font-weight:600}
+#sub-shot-lab .ssl-stats b em{font-style:normal;font-family:"Noto Serif JP",serif;font-size:11px;margin-left:3px;color:#9a835e}
+#sub-shot-lab .ssl-stats.is-small b{font-size:20px}
+#sub-shot-lab .ssl-btn{appearance:none;-webkit-appearance:none;width:100%;min-height:46px;padding:10px 12px;border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf7,#f5ead2);color:#6b4f22;font-family:"Noto Serif JP",serif;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 6px rgba(105,78,37,.10)}
+#sub-shot-lab .ssl-btn.is-primary{background:linear-gradient(180deg,#3a3550,#24203a);color:#fff3d6;border-color:#c9a14e;box-shadow:0 4px 12px rgba(36,32,58,.28),inset 0 0 0 1px rgba(236,213,154,.35)}
+#sub-shot-lab .ssl-btn:active{transform:translateY(1px)}
+#sub-shot-lab .ssl-row2{display:flex;gap:10px}
+#sub-shot-lab .ssl-row2>.ssl-btn{flex:1}
+#sub-shot-lab .ssl-link{appearance:none;border:0;background:none;color:#9a835e;font-size:11.5px;text-decoration:underline;cursor:pointer;padding:6px;font-family:inherit}
+
+#sub-shot-lab .ssl-el{width:18px;height:18px;object-fit:contain;vertical-align:-4px}
+#sub-shot-lab .ssl-grade{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:20px;padding:0 5px;font-family:"Cinzel",serif;font-size:12px;font-weight:700;letter-spacing:.04em;border-radius:3px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+#sub-shot-lab .ssl-grade.g-ss{background:linear-gradient(90deg,#ff6b9a,#ffb34d,#ffe866,#5fdc9b,#5ab7ff,#a37bff);background-size:200% 100%;animation:sslRainbow 3s linear infinite}
+#sub-shot-lab .ssl-grade.g-s{background:linear-gradient(180deg,#f3d27a,#c99a2e)}
+#sub-shot-lab .ssl-grade.g-a{background:linear-gradient(180deg,#d9dde3,#9aa2ad)}
+#sub-shot-lab .ssl-grade.g-b{background:linear-gradient(180deg,#e1a679,#a8673b)}
+#sub-shot-lab .ssl-grade.g-c{background:linear-gradient(180deg,#e9dcc0,#bba57c)}
+@keyframes sslRainbow{from{background-position:0 0}to{background-position:200% 0}}
+
+/* サブのカード */
+#sub-shot-lab .ssl-sub{position:relative;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.85);padding:9px 11px;text-align:left;width:100%;box-sizing:border-box}
+#sub-shot-lab .ssl-sub .cap{display:block;font-size:10px;letter-spacing:.12em;color:#9a835e;margin-bottom:4px}
+#sub-shot-lab .ssl-sub .cap:empty{display:none}
+#sub-shot-lab .ssl-sub .row{display:flex;align-items:center;gap:7px}
+#sub-shot-lab .ssl-sub .ty{font-family:"Cinzel",serif;font-size:15px;letter-spacing:.06em;color:#5c4627;flex:1}
+#sub-shot-lab .ssl-sub .pw{display:flex;align-items:baseline;gap:6px;margin-top:4px}
+#sub-shot-lab .ssl-sub .pw span{font-size:10.5px;color:#9a835e}
+#sub-shot-lab .ssl-sub .pw strong{font-family:"Cinzel",serif;font-size:22px;color:#9b6a18}
+#sub-shot-lab .ssl-sub .pw em{font-style:normal;font-size:11px;color:#8a7553;margin-left:auto}
+#sub-shot-lab .ssl-sub .dps{font-size:10.5px;color:#9a835e;margin-top:2px;line-height:1.5}
+#sub-shot-lab .ssl-sub.is-empty p{margin:2px 0 0;font-size:13px;color:#a89574}
+#sub-shot-lab .ssl-sub.is-big{padding:14px 14px}
+#sub-shot-lab .ssl-sub.is-big .ty{font-size:19px}
+#sub-shot-lab .ssl-sub.is-big .pw strong{font-size:34px}
+#sub-shot-lab .ssl-sub.g-ss.is-big{border-color:transparent;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(163,123,255,.55),0 0 22px rgba(255,179,77,.55)}
+#sub-shot-lab .ssl-sub.g-s.is-big{border-color:#c99a2e;box-shadow:0 0 18px rgba(201,154,46,.45)}
+
+#sub-shot-lab .who{display:flex;align-items:center;gap:8px}
+#sub-shot-lab .who img{width:40px;height:40px;object-fit:cover;border:1px solid rgba(183,145,75,.45);background:#efe4cf}
+#sub-shot-lab .who b{font-size:14px;color:#5c4627}
+
+/* ステージの間 */
+#sub-shot-lab .ssl-between .who{justify-content:center}
+#sub-shot-lab .ssl-steps{display:flex;align-items:center;gap:0}
+#sub-shot-lab .ssl-steps i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-family:"Cinzel",serif;font-size:14px;border:1px solid rgba(183,145,75,.5);color:#b1a07c;background:#fff}
+#sub-shot-lab .ssl-steps i.done{background:linear-gradient(180deg,#f3d27a,#c99a2e);color:#fff;border-color:#c99a2e}
+#sub-shot-lab .ssl-steps i.next{border-color:#3a3550;color:#3a3550;box-shadow:0 0 0 3px rgba(58,53,80,.15)}
+#sub-shot-lab .ssl-steps span{width:26px;height:1px;background:rgba(183,145,75,.5)}
+#sub-shot-lab .ssl-meter{width:100%;display:grid;grid-template-columns:36px 1fr 44px;align-items:center;gap:8px;font-size:11px;color:#8a7553}
+#sub-shot-lab .ssl-meter span{font-family:"Cinzel",serif;letter-spacing:.1em}
+#sub-shot-lab .ssl-meter i{height:9px;border:1px solid rgba(183,145,75,.45);background:rgba(183,145,75,.12);position:relative;overflow:hidden}
+#sub-shot-lab .ssl-meter i b{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#4e9b62,#a7d99d)}
+#sub-shot-lab .ssl-meter.is-ult i b{background:linear-gradient(90deg,#c9a14e,#f0d58c)}
+#sub-shot-lab .ssl-meter em{font-style:normal;font-family:"Cinzel",serif;text-align:right;color:#6b5634}
+
+/* 抽選結果 */
+#sub-shot-lab .ssl-result{display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center}
+#sub-shot-lab .ssl-result .who{justify-content:center}
+#sub-shot-lab .ssl-result.is-reveal .ssl-reveal{animation:sslReveal .7s cubic-bezier(.2,.9,.3,1.2) both}
+#sub-shot-lab .ssl-result.is-reveal.g-ss .ssl-reveal{animation:sslReveal .7s cubic-bezier(.2,.9,.3,1.2) both,sslGlow 1.6s ease-in-out .7s infinite alternate}
+#sub-shot-lab .ssl-vs{opacity:.85}
+#sub-shot-lab .ssl-diff{margin:-4px 0 0;font-family:"Cinzel",serif;font-size:18px;color:#8a7553}
+#sub-shot-lab .ssl-diff.up{color:#2f8a4a}
+#sub-shot-lab .ssl-diff.down{color:#b0473a}
+@keyframes sslReveal{0%{opacity:0;transform:scale(.6) rotateX(70deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes sslGlow{from{filter:drop-shadow(0 0 4px rgba(255,179,77,.4))}to{filter:drop-shadow(0 0 14px rgba(163,123,255,.7))}}
+
+/* 再構成 */
+#sub-shot-lab .ssl-rrlist{display:flex;flex-direction:column;gap:6px}
+#sub-shot-lab .ssl-rr{appearance:none;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:8px;padding:5px 8px 5px 5px;border:1px solid rgba(183,145,75,.4);background:rgba(255,255,255,.85);cursor:pointer;font-family:inherit;text-align:left}
+#sub-shot-lab .ssl-rr .pic{width:42px;height:42px;object-fit:cover;background:#efe4cf}
+#sub-shot-lab .ssl-rr .nm{font-size:13px;color:#5c4627}
+#sub-shot-lab .ssl-rr .nm em{display:block;font-style:normal;font-size:10px;color:#b0473a}
+#sub-shot-lab .ssl-rr .sb{display:flex;align-items:center;gap:5px;font-family:"Cinzel",serif;font-size:11px;color:#6b5634}
+#sub-shot-lab .ssl-rr .sb b{font-size:14px;color:#9b6a18}
+
+/* 提供割合 */
+#sub-shot-lab .ssl-rate-line{margin:0;font-size:12.5px;line-height:1.9;color:#5c4627}
+#sub-shot-lab .ssl-types{display:flex;flex-wrap:wrap;gap:4px}
+#sub-shot-lab .ssl-types span{font-family:"Cinzel",serif;font-size:10.5px;padding:2px 6px;border:1px solid rgba(183,145,75,.4);background:rgba(255,255,255,.7)}
+#sub-shot-lab .ssl-table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 8px}
+#sub-shot-lab .ssl-table th,#sub-shot-lab .ssl-table td{border-bottom:1px solid rgba(183,145,75,.25);padding:5px 4px;text-align:center}
+#sub-shot-lab .ssl-table th{font-size:10.5px;color:#9a835e;font-weight:600}
+
+/* 確認の小窓 */
+#sub-shot-lab .ssl-modal{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(60,48,30,.35)}
+#sub-shot-lab .ssl-modal[hidden]{display:none}
+#sub-shot-lab .ssl-sheet{width:min(100%,360px);border:1px solid #c9a14e;background:linear-gradient(180deg,#fffdf7,#f6eddb);padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 34px rgba(36,32,58,.3)}
+#sub-shot-lab .ssl-sheet>b{font-size:15px;color:#5c4627;text-align:center}
+#sub-shot-lab .ssl-sheet p{margin:0;font-size:12.5px;line-height:1.7;color:#6b5634;text-align:center}
+
+/* 低い画面 */
+@media (max-height:700px){
+  #sub-shot-lab .ssl-rules{font-size:11px;line-height:1.6}
+  #sub-shot-lab .ssl-sub.is-big .pw strong{font-size:28px}
+  #sub-shot-lab .ssl-btn{min-height:42px}
+}
+
+/* 戦闘の背景（ステージ定義の background は使われないため、ステージIDで指定する） */
+#shooting-event-root[data-shooting-stage="shooting_sublab"] .shooting-bg{background-size:cover;background-position:center top;filter:none;opacity:1;
+  background-image:url('../images/bg_dual_star_battle.webp'),url('../images/battle_bg_01.webp')}
+/* PHASE 1・2 はボス本体が姿を消している（攻撃もすり抜ける。js/shooting_core.js） */
+#shooting-event-root.sublab-boss-hidden #shooting-boss{opacity:0 !important;visibility:hidden !important;pointer-events:none !important}
+
+/* 巡行の左タブ「双星律 / DUAL STAR」 */
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab{
+  background:linear-gradient(140deg,rgba(58,40,78,.86),rgba(36,32,58,.78)) !important;
+  border-color:rgba(214,189,138,.9) !important;
+  outline-color:rgba(255,246,220,.55) !important;
+}
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab .junkou-tab-icon{color:#ecd59a !important;text-shadow:0 0 6px rgba(255,230,160,.6) !important;}
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab .ninmu-cat-jp{color:#fff8ea !important;text-shadow:0 1px 3px rgba(10,10,30,.85) !important;}
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab .ninmu-cat-en{color:#e6d3a6 !important;text-shadow:0 1px 2px rgba(10,10,30,.8) !important;white-space:nowrap !important;letter-spacing:.06em !important;} /* DUAL STAR は他のタブの英語より長いので字間を詰める */
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab::before,
+#screen-ninmu.junkou-rebuilt .junkou-tabs .junkou-tab.sub-shot-lab-tab::after{color:rgba(236,213,154,.95) !important;}
+
+/* キャラ詳細のSUB欄（js/sub_shot_lab.js が差し込む） */
+.ssl-detail-sub{margin:8px 0 0;padding:7px 10px;border:1px solid rgba(183,145,75,.45);background:rgba(255,253,247,.9);display:flex;align-items:center;gap:7px;font-family:"Noto Serif JP",serif;color:#5c4627;font-size:12px}
+.ssl-detail-sub small{font-family:"Cinzel",serif;font-size:9.5px;letter-spacing:.2em;color:#b58b3d}
+.ssl-detail-sub img{width:16px;height:16px;object-fit:contain}
+.ssl-detail-sub b{font-family:"Cinzel",serif;font-size:13px}
+.ssl-detail-sub em{font-style:normal;font-family:"Cinzel",serif;color:#9b6a18;margin-left:auto}
+
+/* =========================================================
+   トップ画面（全画面・スクロールなし。モック準拠）
+   上：星空の絵（images/dual_star_hero.webp）／下：生成りのパネル
+   高さは dvh で配分し、iPhone SE〜Pro Max まで1画面に収める
+   ========================================================= */
+#sub-shot-lab.is-top{padding:0;background:#f3ead8}
+#sub-shot-lab.is-top::before{display:none}
+#sub-shot-lab.is-top .ssl-top,#sub-shot-lab.is-top .ssl-mode{display:none}
+#sub-shot-lab.is-top .ssl-body{width:100%;max-width:520px;margin:0;padding:0;overflow:hidden;gap:0;flex:1 1 auto;min-height:0}
+#sub-shot-lab .ssl-home{display:flex;flex-direction:column;height:100%;min-height:0}
+#sub-shot-lab .ssl-hero{position:relative;flex:0 0 auto;width:100%;aspect-ratio:940/438;max-height:30dvh;overflow:hidden;background:#1b2350}
+#sub-shot-lab .ssl-hero>img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 46%}
+#sub-shot-lab .ssl-hero-close{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;width:clamp(36px,5dvh,44px);height:clamp(36px,5dvh,44px);padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#sub-shot-lab .ssl-hero-close img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+#sub-shot-lab .ssl-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  margin:clamp(6px,1dvh,10px) clamp(8px,2.4vw,12px) calc(env(safe-area-inset-bottom,0px) + clamp(8px,1.4dvh,14px));
+  padding:clamp(12px,2.4dvh,26px) clamp(12px,3.6vw,20px) clamp(12px,2dvh,20px);
+  border:1px solid rgba(183,145,75,.6);outline:1px solid rgba(183,145,75,.28);outline-offset:-5px;
+  background:radial-gradient(circle at 50% 0,rgba(255,255,255,.75),transparent 60%),linear-gradient(180deg,#fbf6ea,#f4ead6);box-shadow:inset 0 1px 0 #fff}
+#sub-shot-lab .ssl-local{margin:0;font-size:10px;color:#8a6214;background:#fff6dc;border:1px solid rgba(183,145,75,.45);padding:2px 8px}
+#sub-shot-lab .ssl-catch{margin:0;font-size:clamp(22px,4.3dvh,38px);font-weight:700;letter-spacing:.06em;color:#2f2618;line-height:1.2;white-space:nowrap}
+#sub-shot-lab .ssl-divider{position:relative;width:86%;height:9px;flex:0 0 auto}
+#sub-shot-lab .ssl-divider::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,#b8914b 20%,#b8914b 80%,transparent)}
+#sub-shot-lab .ssl-divider i{position:absolute;left:50%;top:50%;width:7px;height:7px;background:#b8914b;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 3px #f8f1e2}
+#sub-shot-lab .ssl-detail-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:8px;padding:clamp(5px,.9dvh,9px) clamp(16px,5vw,26px);
+  border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf7,#f3e7cd);color:#2f2618;font-family:"Noto Serif JP",serif;font-weight:700;
+  font-size:clamp(15px,2.7dvh,22px);letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 6px rgba(105,78,37,.10)}
+#sub-shot-lab .ssl-detail-btn span{font-size:1.15em;line-height:1;color:#b8914b}
+#sub-shot-lab .ssl-detail-btn:active{transform:translateY(1px)}
+#sub-shot-lab .ssl-facts{width:100%;display:flex;align-items:center;justify-content:space-evenly}
+#sub-shot-lab .ssl-facts .f{flex:0 1 auto;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.2vw,8px);padding:2px clamp(5px,2vw,12px);border-left:1px solid rgba(183,145,75,.55);min-width:0}
+#sub-shot-lab .ssl-facts .f:first-child{border-left:0;padding-left:0}
+#sub-shot-lab .ssl-facts .f:last-child{padding-right:0}
+#sub-shot-lab .ssl-facts svg{flex:0 0 auto;width:clamp(22px,min(4.6dvh,8vw),42px);height:clamp(22px,min(4.6dvh,8vw),42px);color:#b8914b}
+#sub-shot-lab .ssl-facts span{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+#sub-shot-lab .ssl-facts small{font-size:clamp(10.5px,min(1.9dvh,3.4vw),16px);color:#4a3c27;font-weight:600;white-space:nowrap}
+#sub-shot-lab .ssl-facts b{font-family:"Cinzel","Noto Serif JP",serif;font-size:clamp(14px,min(3dvh,4.6vw),26px);color:#2f2618;white-space:nowrap}
+#sub-shot-lab .ssl-facts b em{font-style:normal;font-family:"Noto Serif JP",serif;font-size:.72em;margin-left:1px}
+#sub-shot-lab .ssl-ptbox{width:min(46%,220px);text-align:center;border:1px solid rgba(183,145,75,.6);background:linear-gradient(180deg,#fffdf7,#f3e9d4);padding:clamp(5px,1dvh,10px) 8px;box-shadow:inset 0 1px 0 #fff}
+#sub-shot-lab .ssl-ptbox small{display:block;font-size:clamp(12px,2dvh,16px);font-weight:600;color:#4a3c27}
+#sub-shot-lab .ssl-ptbox b{font-family:"Cinzel",serif;font-size:clamp(26px,5.2dvh,46px);color:#8a5f14;line-height:1.05}
+#sub-shot-lab .ssl-ptbox b em{font-style:normal;font-size:.55em;margin-left:6px}
+/* 出撃する：角を落とした紺のボタン（金の縁） */
+#sub-shot-lab .ssl-sortie{appearance:none;-webkit-appearance:none;position:relative;width:100%;height:clamp(54px,8.6dvh,80px);border:0;padding:0;cursor:pointer;
+  --cut:14px;clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  background:linear-gradient(180deg,#f0d58c,#b8914b 55%,#d9b86a);filter:drop-shadow(0 4px 8px rgba(36,32,58,.3))}
+#sub-shot-lab .ssl-sortie::before{content:"";position:absolute;inset:3px;--cut2:12px;
+  clip-path:polygon(var(--cut2) 0,calc(100% - var(--cut2)) 0,100% var(--cut2),100% calc(100% - var(--cut2)),calc(100% - var(--cut2)) 100%,var(--cut2) 100%,0 calc(100% - var(--cut2)),0 var(--cut2));
+  background:radial-gradient(ellipse at 50% 0,rgba(110,120,210,.45),transparent 70%),linear-gradient(180deg,#2c2f78,#17194a)}
+#sub-shot-lab .ssl-sortie .tx{position:relative;font-family:"Noto Serif JP",serif;font-weight:700;font-size:clamp(24px,4.6dvh,40px);letter-spacing:.16em;color:#fff8ea;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+#sub-shot-lab .ssl-sortie .ar{position:absolute;right:clamp(16px,6vw,30px);top:50%;transform:translateY(-52%);font-size:clamp(26px,4.4dvh,40px);color:#f3e3b8;line-height:1}
+#sub-shot-lab .ssl-sortie:active{transform:translateY(1px)}
+#sub-shot-lab .ssl-home-row{width:100%}
+#sub-shot-lab .ssl-sub2{height:clamp(52px,8.6dvh,80px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 6px;border-radius:4px;background:linear-gradient(180deg,#fffdf7,#f4ead4)}
+#sub-shot-lab .ssl-sub2 b{font-size:clamp(17px,3dvh,26px);color:#2f2618;letter-spacing:.08em}
+#sub-shot-lab .ssl-sub2 small{font-size:clamp(10px,1.65dvh,14px);color:#4a3c27;font-weight:500;letter-spacing:0;white-space:nowrap}
+#sub-shot-lab .ssl-soon{text-align:center;display:flex;flex-direction:column;gap:6px}
+#sub-shot-lab .ssl-soon b{font-size:clamp(18px,3dvh,24px);color:#5c4627}
+#sub-shot-lab .ssl-soon small{font-size:12px;color:#8a7553}
+/* コンテンツ詳細 */
+#sub-shot-lab .ssl-detail-sheet{width:min(100%,400px);max-height:84dvh;overflow-y:auto}
+#sub-shot-lab .ssl-detail-sheet .ssl-rules{margin:0;text-align:left}
+
+/* =========================================================
+   編成画面（双星律のステージだけ。js/shooting_core.js が差し込む）
+   キャラ一覧の各カードの下に現在のサブショット／編成枠の横に選んだキャラの現在のサブショット
+   ========================================================= */
+#shooting-event-root .shooting-character-option .ssl-roster-sub{display:flex !important;align-items:center;justify-content:center;gap:2px;width:100%;box-sizing:border-box;
+  padding:2px 1px 2px;border-top:1px solid rgba(199,163,94,.35);background:rgba(255,254,251,.94);
+  font:700 clamp(8px,2.1vw,10.5px)/1.15 'Cinzel','Noto Serif JP',serif;color:#5c452b;white-space:nowrap;overflow:hidden;letter-spacing:0}
+#shooting-event-root .shooting-character-option .ssl-roster-sub img{width:clamp(9px,2.6vw,12px);height:clamp(9px,2.6vw,12px);object-fit:contain;flex:0 0 auto}
+#shooting-event-root .shooting-character-option .ssl-roster-sub.none{font-family:'Noto Serif JP',serif;font-weight:500;color:#b1a07c}
+#shooting-event-root .shooting-character-option .ssl-roster-sub.g-ss{color:#8a4dd6}
+#shooting-event-root .shooting-character-option .ssl-roster-sub.g-s{color:#a87514}
+#shooting-event-root .zpf-slots > .ssl-slot-sub{flex:0 1 210px;align-self:center;min-width:0;box-sizing:border-box;padding:8px 10px;
+  border:1px solid rgba(185,144,71,.55);background:rgba(255,253,247,.9);font-family:'Noto Serif JP',serif;color:#5c4627}
+#shooting-event-root .zpf-slots > .ssl-slot-sub small{display:block;font-size:10px;letter-spacing:.1em;color:#9a835e;margin-bottom:3px}
+#shooting-event-root .zpf-slots > .ssl-slot-sub p{margin:0;font-size:12px;line-height:1.35}
+#shooting-event-root .zpf-slots > .ssl-slot-sub.is-empty p{color:#a89574}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dl{margin:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-items:center}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dt{font-size:10.5px;color:#9a835e;white-space:nowrap}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dd{margin:0;display:flex;align-items:center;gap:4px;font-size:12.5px;color:#5c4627;white-space:nowrap;min-width:0}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dd img{width:16px;height:16px;object-fit:contain}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dd b{font-family:'Cinzel',serif;font-size:13.5px;color:#5c4627}
+#shooting-event-root .zpf-slots > .ssl-slot-sub dd b.pw{font-size:16px;color:#9b6a18}
+#shooting-event-root .zpf-slots > .ssl-slot-sub .org{display:block;margin-top:3px;font-style:normal;font-size:10px;color:#9a835e}
+#shooting-event-root .zpf-slots > .ssl-slot-sub .gr{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:17px;padding:0 4px;border-radius:3px;
+  font:700 11px/1 'Cinzel',serif;color:#fff;background:linear-gradient(180deg,#e9dcc0,#bba57c)}
+#shooting-event-root .zpf-slots > .ssl-slot-sub.g-ss .gr{background:linear-gradient(90deg,#ff6b9a,#ffb34d,#ffe866,#5fdc9b,#5ab7ff,#a37bff)}
+#shooting-event-root .zpf-slots > .ssl-slot-sub.g-s .gr{background:linear-gradient(180deg,#f3d27a,#c99a2e)}
+#shooting-event-root .zpf-slots > .ssl-slot-sub.g-a .gr{background:linear-gradient(180deg,#d9dde3,#9aa2ad)}
+#shooting-event-root .zpf-slots > .ssl-slot-sub.g-b .gr{background:linear-gradient(180deg,#e1a679,#a8673b)}
+
+/* =========================================================
+   サブショットのRAY：トワの金色の閃光・刻印・爆発を、サブの属性の色に染める（js/shooting_core.js が sub-ray-属性 を付ける）
+   ========================================================= */
+#shooting-event-root .sub-ray-fire{filter:hue-rotate(-38deg) saturate(1.5)}
+#shooting-event-root .sub-ray-aqua{filter:hue-rotate(160deg) saturate(1.3)}
+#shooting-event-root .sub-ray-wood{filter:hue-rotate(80deg) saturate(1.3)}
+#shooting-event-root .sub-ray-dark{filter:hue-rotate(228deg) saturate(1.4)}
+#shooting-event-root .sub-ray-light{filter:none}

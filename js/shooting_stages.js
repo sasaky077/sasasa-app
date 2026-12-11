@@ -113,6 +113,7 @@
     TOWA_DAWN: 'shooting_towa_dawn',                    // build1877: 隠しステージ「夜明け」（残響の塔20Fクリア後 1/30）          // build1819: 特別巡行「境界者 -イノリ-」（欠片9つでイノリ解放）
     SCORE_ATTACK_NORMAL: 'shooting_score_attack_normal',
     SCORE_ATTACK_HARD: 'shooting_score_attack_hard',
+    SUBLAB: 'shooting_sublab', // build2382: 双星律（PHASE 1 雑魚戦 → PHASE 2 中ボス戦 → PHASE 3 ボス戦）
     OVERSEER_AMBUSH: 'shooting_event_overseer_ambush',
     RHYTHM_TEST: 'shooting_event_rhythm_test',         // 律動 -仮面舞踏会- 最上級（3PHASE）
     RHYTHM_ADVANCED: 'shooting_event_rhythm_advanced', // build1637 律動 -仮面舞踏会- 上級（2PHASE・少し遅い）
@@ -2193,6 +2194,36 @@
     // 60秒固定タイムライン。同じ難易度では毎回同じ弾幕。
     // NORMAL / HARD は弾道構成を共通にし、速度・被ダメージだけ変更。
     // ============================================================
+    // ============================================================
+    // build2382: 双星律 -DUAL STAR-（サブショット厳選）
+    //  出撃は1人。1回の戦闘で PHASE 1（雑魚戦）→ PHASE 2（中ボス戦）→ PHASE 3（ボス戦）。
+    //  ゲージ3本：1本目＝雑魚12体のHPの合計、2本目＝中ボスのHP、3本目＝ボス本体のHP（js/shooting_core.js の updateSubShotLab）。
+    //  敵はすべて無属性（どの属性のキャラでも周回できるように）。スコア・ランクなし。RESULT画面は出さない。
+    //  抽選はサーバー（js/sub_shot_lab.js）。
+    // ============================================================
+    [SHOOTING_STAGE_ID.SUBLAB]: Object.freeze({
+      id: SHOOTING_STAGE_ID.SUBLAB,
+      chapter: 0, stageNo: 1,
+      eventId: 'sub_shot_lab', eventTitle: '双星律',
+      name: '双星律', difficultyLabel: '',
+      type: 'boss', maxPartySize: 1,
+      background: 'images/bg_dual_star_battle.webp', // 先読み用。表示は css/sub_shot_lab.css
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.SUBLAB_BOSS]),
+      bossGaugeHps: Object.freeze([10800, 7000, 14000]),
+      subShotLab: Object.freeze({
+        zakoEnemyId: SHOOTING_ENEMY_ID.MINI_01, zakoCount: 12, zakoHp: 900, zakoMaxActive: 4, zakoSpawnIntervalMs: 1100,
+        phase1Name: '観測眼の群れ',
+        midbossEnemyId: SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS, midbossHp: 7000,
+        phase2Name: '厳選の番人',
+        // 流星レーザー：中ボスは約3.4秒ごとに1本、ボスは約1.9秒ごと（35%で2本同時）。予告0.45秒のあと高速で走る
+        meteor: Object.freeze({ warnMs: 450, midIntervalMs: 3400, bossIntervalMs: 1900, bossDoubleChance: 0.35,
+          speedMid: 1150, speedBoss: 1400, damageMid: 130, damageBoss: 180 }),
+      }),
+      timeLimitSeconds: 240,
+      mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '3つのPHASEを突破し、厳選の主を倒せ' }),
+      playable: true,
+    }),
+
     [SHOOTING_STAGE_ID.SCORE_ATTACK_NORMAL]: Object.freeze({
       id: SHOOTING_STAGE_ID.SCORE_ATTACK_NORMAL,
       chapter: 0,

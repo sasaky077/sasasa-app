@@ -3532,6 +3532,101 @@
     return terms.every(t => text.includes(t));
   }
 
+  // ============================================================
+  // build2382: サブショット厳選
+  //  種類ごとの基準値（威力100%）。100%＝ノアの元のサブ（火属性HOMING・2発×ATK0.070・0.285秒ごと）。
+  //  単体に当てた時の理論火力を ATK×0.491/秒 にそろえる。
+  //  範囲や貫通で複数に当たる種類は、単体の火力を0.8倍（ATK×0.393/秒）に抑える。
+  //  shotPowerRate＝1発の威力（ATKに対する倍率）。抽選した威力%をこれに掛ける。
+  // ============================================================
+  const SUB_SHOT_TYPES = Object.freeze([
+    'parallel', 'spread', 'laser', 'bomb', 'cluster', 'homing',
+    'lightning', 'orbit', 'ray', 'shotgun', 'boomerang', 'piercing',
+  ]);
+  const SUB_SHOT_ELEMENTS = Object.freeze(['fire', 'water', 'wood', 'light', 'dark']);
+  const SUB_SHOT_DPS_BASE = 0.491;      // 普通の種類（威力100%・単体）
+  const SUB_SHOT_DPS_BASE_AREA = 0.393; // 範囲・貫通の種類
+  const SUB_SHOT_PRESETS = Object.freeze({
+    // 2発同時・単体に2発とも当たる：0.0589×2÷0.24秒＝0.491
+    parallel:  Object.freeze({ count: 2, fireRate: 240, shotPowerRate: 0.0589, bulletSpeed: 820, shotSpacing: 14 }),
+    // 3方向・単体には平均1.5発：0.0982×1.5÷0.30秒＝0.491
+    spread:    Object.freeze({ count: 3, fireRate: 300, shotPowerRate: 0.0982, bulletSpeed: 760, shotAngleStep: 0.2 }),
+    // ノアの元のサブと同じ（＝100%）：0.070×2÷0.285秒＝0.491
+    homing:    Object.freeze({ count: 2, fireRate: 285, shotPowerRate: 0.070, bulletSpeed: 860, shotSpacing: 28,
+                               wolfCurveDurationMs: 360, wolfRetreatDepth: 52, wolfOuterOffset: 42, wolfConvergeLead: 44 }),
+    // 螺旋を描いて進む1発：0.1277÷0.26秒＝0.491
+    orbit:     Object.freeze({ count: 1, fireRate: 260, shotPowerRate: 0.1277, bulletSpeed: 455,
+                               orbitRadius: 26, orbitAngularSpeed: 13.5, orbitForwardLoopRate: 0.30 }),
+    // 以下は範囲・貫通（単体 ATK×0.393/秒）
+    // 行きと帰りで2回当たる：0.1179×2÷0.60秒＝0.393
+    boomerang: Object.freeze({ count: 1, fireRate: 600, shotPowerRate: 0.1179, boomerangReach: 200, boomerangDurationMs: 1000, area: true }),
+    // 直撃のみで計算（爆風は周りの敵へ直撃の50%）：0.1769÷0.45秒＝0.393
+    bomb:      Object.freeze({ count: 1, fireRate: 450, shotPowerRate: 0.1769, bulletSpeed: 640, splashRadius: 60, splashDamageRate: 0.5, area: true }),
+    // 直撃のみで計算（分裂した4発は直撃の50%）：0.1493÷0.38秒＝0.393
+    cluster:   Object.freeze({ count: 1, fireRate: 380, shotPowerRate: 0.1493, bulletSpeed: 680, splitCount: 4, fragmentDamageRate: 0.5, area: true }),
+    // 貫通弾の連射：0.0786÷0.20秒＝0.393
+    piercing:  Object.freeze({ count: 1, fireRate: 200, shotPowerRate: 0.0786, bulletSpeed: 900, area: true }),
+    // 高威力の単発貫通：0.3144÷0.80秒＝0.393
+    shotgun:   Object.freeze({ count: 1, fireRate: 800, shotPowerRate: 0.3144, bulletSpeed: 1300, area: true }),
+    // 細い貫通レーザー（MAINの少し右）：0.0472÷0.12秒＝0.393
+    laser:     Object.freeze({ count: 1, fireRate: 120, shotPowerRate: 0.0472, laserWidth: 6, laserHitWidth: 22, laserVisualHoldMs: 150, offsetX: 14, area: true }),
+    // 一番近い敵へ放電し2体まで連鎖（50%ずつ）：0.1415÷0.36秒＝0.393
+    lightning: Object.freeze({ count: 1, fireRate: 360, shotPowerRate: 0.1415, lightningRange: 260, lightningChainRange: 150,
+                               lightningMaxTargets: 3, lightningChainDecay: 0.5, area: true }),
+    // 閃光＋1秒後の刻印の爆発（1.8倍）：0.0983×2.8÷0.70秒＝0.393
+    ray:       Object.freeze({ count: 1, fireRate: 700, shotPowerRate: 0.0983, rayHitHalfWidth: 10, rayBlastMultiplier: 1.8,
+                               rayBlastDelayMs: 1000, rayBlastRadius: 56, rayMaxMarks: 10, area: true }),
+  });
+  const SUB_SHOT_TYPE_LABEL = Object.freeze({
+    parallel: 'PARALLEL', spread: 'SPREAD', laser: 'LASER', bomb: 'BOMB', cluster: 'CLUSTER', homing: 'HOMING',
+    lightning: 'LIGHTNING', orbit: 'ORBIT', ray: 'RAY', shotgun: 'SHOTGUN', boomerang: 'BOOMERANG', piercing: 'PIERCING',
+  });
+  const SUB_SHOT_ELEMENT_LABEL = Object.freeze({ fire: '火', water: '水', wood: '木', light: '光', dark: '闇' });
+  const SUB_SHOT_POWER_MIN = 70;
+  const SUB_SHOT_POWER_MAX = 130;
+
+  function getSubShotGrade(pct) {
+    const v = Math.round(Number(pct) || 0);
+    if (v >= 128) return 'SS';
+    if (v >= 118) return 'S';
+    if (v >= 105) return 'A';
+    if (v >= 90) return 'B';
+    return 'C';
+  }
+
+  function normalizeSubShotElement(value) {
+    const raw = String(value || '').trim().toLowerCase();
+    if (raw === 'aqua' || raw === 'water') return 'water';
+    return SUB_SHOT_ELEMENTS.includes(raw) ? raw : '';
+  }
+
+  // サーバーの1行（element / shot_type / power_pct）から、戦闘で使うSUBスロットを作る。
+  function buildLearnedSubShot(entry) {
+    if (!entry) return null;
+    const type = String(entry.shot_type || entry.shotType || entry.type || '').trim().toLowerCase();
+    const preset = SUB_SHOT_PRESETS[type];
+    const element = normalizeSubShotElement(entry.element);
+    const pct = Math.round(Number(entry.power_pct ?? entry.powerPct));
+    if (!preset || !element || !Number.isFinite(pct)) return null;
+    const clamped = Math.max(SUB_SHOT_POWER_MIN, Math.min(SUB_SHOT_POWER_MAX, pct));
+    return Object.freeze({
+      ...preset,
+      type,
+      element,
+      powerPct: clamped,
+      grade: getSubShotGrade(clamped),
+      shotPowerRate: Number(preset.shotPowerRate) * clamped / 100,
+      learned: true,
+    });
+  }
+
+  // 単体に当てた時の理論火力（ATKに対する毎秒の倍率）。表示用。
+  function getSubShotDpsRate(type, pct) {
+    const preset = SUB_SHOT_PRESETS[String(type || '').toLowerCase()];
+    if (!preset) return 0;
+    return (preset.area ? SUB_SHOT_DPS_BASE_AREA : SUB_SHOT_DPS_BASE) * (Number(pct) || 0) / 100;
+  }
+
   window.ShootingCharacters = Object.freeze({
     getShootingUltSearchText,
     matchesShootingUltQuery,
@@ -3560,6 +3655,16 @@
     getShootingBaseOrderRank,
     compareShootingBaseOrder,
     getShootingRosterHtml,
+    SUB_SHOT_TYPES,
+    SUB_SHOT_ELEMENTS,
+    SUB_SHOT_PRESETS,
+    SUB_SHOT_TYPE_LABEL,
+    SUB_SHOT_ELEMENT_LABEL,
+    SUB_SHOT_POWER_MIN,
+    SUB_SHOT_POWER_MAX,
+    getSubShotGrade,
+    buildLearnedSubShot,
+    getSubShotDpsRate,
   });
   // 旧UI互換。実体は上の統合マスターのみ。
   window.CHARACTERS = CHARACTER_CATALOG;

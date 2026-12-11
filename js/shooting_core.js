@@ -1188,6 +1188,331 @@
     try { return Math.max(0, Math.min(1, Number(api.getBarrierPierce(normalizeCombatElement(targetElement))) || 0)); }
     catch (_) { return 0; }
   }
+  // build2382: サブショット厳選（出撃1人・3ステージ連戦。進行と抽選は window.SubShotLab）
+  function isSubShotLabStage() {
+    return !!(selectedStage && selectedStage.eventId === 'sub_shot_lab' && selectedStage.subShotLab);
+  }
+  // ------------------------------------------------------------
+  // 双星律は1回の戦闘で PHASE 1（雑魚戦）→ PHASE 2（中ボス戦）→ PHASE 3（ボス戦）。
+  //  ボスのゲージ3本のうち、1本目＝雑魚の残りHPの合計、2本目＝中ボスの残りHP、3本目＝ボス本体のHP。
+  //  PHASE 1・2 の間、ボス本体は姿を消していて、攻撃もせず、こちらの攻撃もすり抜ける（HPは減らない）。
+  //  ゲージがなくなると、いつものPHASE切り替え（PHASE表示・弾消し・2秒の間）で次へ進む。
+  // ------------------------------------------------------------
+  function getSubShotLabPhaseConfig() {
+    return (isSubShotLabStage() && selectedStage.subShotLab) || null;
+  }
+  function ensureSubShotLabState() {
+    if (!state) return null;
+    if (!state.sublab) state.sublab = { phase: 1, spawned: 0, lastSpawnAt: 0, zakos: [], mid: null, midAt: 0, writing: false };
+    return state.sublab;
+  }
+  function isSubShotLabBossHidden() {
+    return !!(isSubShotLabStage() && state && (!state.sublab || state.sublab.phase < 3));
+  }
+  // PHASE 1・2 の間は、ボスのHPを外から減らせないようにする（ULT・継続ダメージ・爆風なども含めて）
+  function installSubShotLabHpGuard() {
+    const boss = state && state.boss;
+    if (!boss || boss._sublabHpGuard) return;
+    let hpValue = Number(boss.hp || 0);
+    Object.defineProperty(boss, 'hp', {
+      configurable: true, enumerable: true,
+      get() { return hpValue; },
+      set(v) {
+        const next = Number(v);
+        if (!Number.isFinite(next)) return;
+        const sl = state && state.sublab;
+        if (next < hpValue && isSubShotLabBossHidden() && !(sl && sl.writing)) return;
+        hpValue = next;
+      },
+    });
+    boss._sublabHpGuard = true;
+  }
+  function setSubShotLabBossHp(v) {
+    const sl = ensureSubShotLabState();
+    if (!sl || !state.boss) return;
+    sl.writing = true;
+    try { state.boss.hp = Math.max(1, Math.round(v)); } finally { sl.writing = false; }
+  }
+  function syncSubShotLabBossVisibility() {
+    const root = document.getElementById(ROOT_ID);
+    if (root) root.classList.toggle('sublab-boss-hidden', isSubShotLabBossHidden());
+  }
+  function getSubShotLabPhaseName() {
+    const cfg = getSubShotLabPhaseConfig();
+    const ph = Number(state && state.sublab && state.sublab.phase || 1);
+    if (!cfg) return '';
+    return ph === 1 ? String(cfg.phase1Name || '敵の群れ') : (ph === 2 ? String(cfg.phase2Name || '中ボス') : '');
+  }
+  // ミッションの帯：PHASE 1「雑魚を殲滅せよ 倒した数/12」／PHASE 2「中ボスを討伐せよ 0/1」／PHASE 3「ボスを討伐せよ 0/1」
+  function getSubShotLabMission() {
+    const cfg = getSubShotLabPhaseConfig();
+    if (!cfg || !state) return null;
+    const sl = state.sublab || { phase: 1, spawned: 0, zakos: [] };
+    const ph = Number(sl.phase || 1);
+    if (ph === 1) {
+      const total = Math.max(1, Number(cfg.zakoCount || 12));
+      const alive = (sl.zakos || []).filter(isSubShotLabEnemyAlive).length;
+      const defeated = Math.max(0, Math.min(total, Number(sl.spawned || 0) - alive));
+      return { text: 'PHASE 1 雑魚を殲滅せよ', progress: `${defeated} / ${total}` };
+    }
+    if (ph === 2) {
+      const done = sl.mid && !isSubShotLabEnemyAlive(sl.mid) ? 1 : 0;
+      return { text: 'PHASE 2 中ボスを討伐せよ', progress: `${done} / 1` };
+    }
+    const bossDone = state.boss && Number(state.boss.hp || 0) <= 0 ? 1 : 0;
+    return { text: 'PHASE 3 ボスを討伐せよ', progress: `${bossDone} / 1` };
+  }
+  function spawnSubShotLabEnemy(enemyId, hp, now) {
+    const def = getShootingEnemy(enemyId);
+    if (!def || !def.implemented) return null;
+    const enemy = createNormalEnemy(Object.assign({}, def, { element: 'neutral' }), now);
+    if (!enemy) return null;
+    enemy.hp = Math.max(1, Number(hp || enemy.hp || 1));
+    enemy.hpMax = enemy.hp;
+    state.normalEnemies.push(enemy);
+    state.normalSpawned = Number(state.normalSpawned || 0) + 1;
+    state.normalLastSpawnAt = now;
+    return enemy;
+  }
+  // ------------------------------------------------------------
+  // 流星レーザー（PHASE 2 中ボス・PHASE 3 ボス）
+  //  画面上の外から、自機を狙って煌めく流れ星が高速で走る。出る直前に細い軌道の予告線。
+  //  1本につき1回だけ当たる。金と青が交互（双星）。ボス戦のほうが間隔が短く、2本同時もある。
+  //  敵の射出停止（時間停止など）中は新しく出さず、移動停止中は止まる。PHASE切り替えで消える。
+  // ------------------------------------------------------------
+  function ensureSubShotLabMeteorStyle() {
+    if (document.getElementById('sublab-meteor-style-v2382')) return;
+    const st = document.createElement('style');
+    st.id = 'sublab-meteor-style-v2382';
+    st.textContent = `
+      #shooting-arena .sl-meteor-warn{position:absolute;left:0;top:0;height:2px;transform-origin:0 50%;pointer-events:none;z-index:29;
+        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.55) 12%,rgba(var(--mc),.35) 70%,rgba(var(--mc),0));
+        box-shadow:0 0 6px rgba(var(--mc),.55);animation:slMeteorWarn .45s ease-in-out infinite alternate}
+      @keyframes slMeteorWarn{from{opacity:.35}to{opacity:.95}}
+      #shooting-arena .sl-meteor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:31}
+      #shooting-arena .sl-meteor>i{position:absolute;right:-6px;top:-3px;width:var(--len);height:6px;border-radius:6px;
+        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.55) 55%,#fff);filter:drop-shadow(0 0 6px rgba(var(--mc),.95))}
+      #shooting-arena .sl-meteor>b{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
+        background:radial-gradient(circle,#fff 0 28%,rgba(var(--mc),.95) 46%,rgba(var(--mc),0) 72%)}
+      #shooting-arena .sl-meteor>b::before,#shooting-arena .sl-meteor>b::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:2px;
+        margin:-1px 0 0 -15px;background:linear-gradient(90deg,transparent,#fff,transparent);animation:slMeteorTwinkle .22s linear infinite}
+      #shooting-arena .sl-meteor>b::after{transform:rotate(90deg)}
+      @keyframes slMeteorTwinkle{0%,100%{opacity:.5}50%{opacity:1}}
+      #shooting-arena .sl-meteor-spark{position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;pointer-events:none;z-index:30;
+        background:#fff;box-shadow:0 0 6px 2px rgba(var(--mc),.9);animation:slMeteorSpark .5s ease-out forwards}
+      @keyframes slMeteorSpark{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+    `;
+    document.head.appendChild(st);
+  }
+  function clearSubShotLabMeteors() {
+    const sl = state && state.sublab;
+    if (!sl || !Array.isArray(sl.meteors)) return;
+    sl.meteors.forEach(m => { if (m.warnEl) m.warnEl.remove(); if (m.el) m.el.remove(); });
+    sl.meteors = [];
+    document.querySelectorAll('#shooting-arena .sl-meteor-spark').forEach(el => el.remove());
+  }
+  function spawnSubShotLabMeteor(now, mc, isBoss, spreadRad) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || !state || !state.player) return;
+    const cfg = getSubShotLabPhaseConfig().meteor || {};
+    const sl = state.sublab;
+    ensureSubShotLabMeteorStyle();
+    const w = arena.clientWidth || 390;
+    const aim = getEnemyAimPosition();
+    const sx = w * (0.08 + Math.random() * 0.84);
+    const sy = -30;
+    const spread = Number(spreadRad || 0); // 1本目は自機をまっすぐ狙う。2本目は少しずらして逃げ道をふさぐ
+    const ang = Math.atan2(Number(aim.y) - sy, Number(aim.x) - sx) + spread;
+    const color = mc === 'blue' ? '120,180,255' : '255,200,96';
+    const warnEl = document.createElement('div');
+    warnEl.className = 'sl-meteor-warn';
+    warnEl.style.setProperty('--mc', color);
+    warnEl.style.width = '1600px';
+    warnEl.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) rotate(${ang}rad)`;
+    arena.appendChild(warnEl);
+    sl.meteors.push({
+      x: sx, y: sy, ang, color, warnEl, el: null,
+      fireAt: now + Math.max(200, Number(cfg.warnMs || 450)),
+      speed: Math.max(400, Number(isBoss ? cfg.speedBoss : cfg.speedMid) || 1200),
+      damage: Math.max(1, Number(isBoss ? cfg.damageBoss : cfg.damageMid) || 150),
+      tail: 150, hit: false, sparkAt: 0,
+    });
+  }
+  function updateSubShotLabMeteors(now) {
+    const cfg = getSubShotLabPhaseConfig();
+    const sl = state && state.sublab;
+    if (!cfg || !sl || !state.player) return;
+    if (!Array.isArray(sl.meteors)) sl.meteors = [];
+    const mcfg = cfg.meteor || {};
+    const caps = getEnemyStopCapabilities(now);
+    const dt = Math.max(0, Math.min(0.05, (now - Number(sl.meteorTickAt || now)) / 1000));
+    sl.meteorTickAt = now;
+    // 出す：PHASE 2（中ボスが生きている間）・PHASE 3（ボス戦）
+    const bossPhase = sl.phase === 3;
+    const firing = (sl.phase === 2 && sl.mid && isSubShotLabEnemyAlive(sl.mid)) || (bossPhase && state.boss && state.boss.hp > 0);
+    if (firing && !caps.shot) {
+      if (!sl.meteorNextAt) sl.meteorNextAt = now + (bossPhase ? 1400 : 2200);
+      if (now >= sl.meteorNextAt) {
+        sl.meteorColor = sl.meteorColor === 'gold' ? 'blue' : 'gold';
+        spawnSubShotLabMeteor(now, sl.meteorColor, bossPhase);
+        if (bossPhase && Math.random() < Number(mcfg.bossDoubleChance ?? 0.35)) {
+          sl.meteorColor = sl.meteorColor === 'gold' ? 'blue' : 'gold';
+          spawnSubShotLabMeteor(now, sl.meteorColor, true, (Math.random() < 0.5 ? -1 : 1) * (0.10 + Math.random() * 0.08));
+        }
+        const base = Math.max(600, Number(bossPhase ? mcfg.bossIntervalMs : mcfg.midIntervalMs) || 3000);
+        sl.meteorNextAt = now + base * (0.85 + Math.random() * 0.3);
+      }
+    } else if (!firing) {
+      sl.meteorNextAt = 0;
+    }
+    if (!sl.meteors.length) return;
+    const paused = caps.move || caps.time || caps.action;
+    const arena = document.getElementById('shooting-arena');
+    const w = arena ? arena.clientWidth : 390, h = arena ? arena.clientHeight : 700;
+    const px = Number(state.player.x || 0), py = Number(state.player.y || 0);
+    sl.meteors = sl.meteors.filter(m => {
+      if (now < m.fireAt) return true;
+      if (!m.el) {
+        if (m.warnEl) { m.warnEl.remove(); m.warnEl = null; }
+        m.el = document.createElement('div');
+        m.el.className = 'sl-meteor';
+        m.el.style.setProperty('--mc', m.color);
+        m.el.style.setProperty('--len', m.tail + 'px');
+        m.el.innerHTML = '<i></i><b></b>';
+        if (arena) arena.appendChild(m.el);
+      }
+      const step = paused ? 0 : m.speed * dt;
+      if (step) {
+        m.x += Math.cos(m.ang) * step;
+        m.y += Math.sin(m.ang) * step;
+      }
+      m.el.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px) rotate(${m.ang}rad)`;
+      // 煌めき（後ろに光の粒を少し撒く）
+      if (arena && !paused && now >= m.sparkAt) {
+        m.sparkAt = now + 45;
+        const sp = document.createElement('i');
+        sp.className = 'sl-meteor-spark';
+        sp.style.setProperty('--mc', m.color);
+        sp.style.setProperty('--dx', ((Math.random() - 0.5) * 22).toFixed(0) + 'px');
+        sp.style.setProperty('--dy', ((Math.random() - 0.5) * 22).toFixed(0) + 'px');
+        sp.style.left = (m.x - Math.cos(m.ang) * 30).toFixed(1) + 'px';
+        sp.style.top = (m.y - Math.sin(m.ang) * 30).toFixed(1) + 'px';
+        arena.appendChild(sp);
+        setTimeout(() => sp.remove(), 520);
+      }
+      // 当たり判定：流星の頭から尾の手前（40px）までの線と、自機の中心の距離
+      if (!m.hit && now >= Number(state.player.invulnUntil || 0)) {
+        const dx = px - m.x, dy = py - m.y;
+        const along = -(dx * Math.cos(m.ang) + dy * Math.sin(m.ang));
+        const perp = Math.abs(-dx * Math.sin(m.ang) + dy * Math.cos(m.ang));
+        if (along >= -8 && along <= 40 + step && perp <= 9) { // このフレームで進んだ分も含める（速くても通り抜けない）
+          m.hit = true;
+          damagePlayer(now, m.damage, 'boss-heavy', 'neutral', 'enemy-bullet');
+        }
+      }
+      const out = m.x < -200 || m.x > w + 200 || m.y > h + 200;
+      if (out) { m.el.remove(); return false; }
+      return true;
+    });
+  }
+  function isSubShotLabEnemyAlive(e) {
+    return !!(e && Number(e.hp || 0) > 0 && (state.normalEnemies || []).includes(e));
+  }
+  function updateSubShotLab(now) {
+    const cfg = getSubShotLabPhaseConfig();
+    if (!cfg || !state || !state.boss || state.ended || state.finishing) return;
+    const sl = ensureSubShotLabState();
+    installSubShotLabHpGuard();
+    const g = Array.isArray(state.boss.gaugeHps) && state.boss.gaugeHps.length >= 3
+      ? state.boss.gaugeHps.map(Number) : [1, 1, Math.max(1, Number(state.boss.hp || 1))];
+    if (sl.phase === 1) {
+      const count = Math.max(1, Number(cfg.zakoCount || 12));
+      const zakoHp = Math.max(1, Number(cfg.zakoHp || 900));
+      const alive = sl.zakos.filter(isSubShotLabEnemyAlive);
+      if (!state.phaseTransition && sl.spawned < count && alive.length < Math.max(1, Number(cfg.zakoMaxActive || 4)) &&
+          now - Number(state.startedAt || 0) >= 600 && now - sl.lastSpawnAt >= Math.max(300, Number(cfg.zakoSpawnIntervalMs || 1100))) {
+        const e = spawnSubShotLabEnemy(cfg.zakoEnemyId, zakoHp, now);
+        if (e) { sl.zakos.push(e); sl.spawned += 1; sl.lastSpawnAt = now; }
+      }
+      const remaining = (count - sl.spawned) * zakoHp + sl.zakos.filter(isSubShotLabEnemyAlive).reduce((t, e) => t + Math.max(0, Number(e.hp || 0)), 0);
+      if (remaining <= 0 && sl.spawned >= count) {
+        sl.phase = 2;
+        sl.midAt = now + 2300; // PHASE切り替えの間（2秒）のあとに中ボス
+        clearSubShotLabMeteors();
+        setSubShotLabBossHp(g[1] + g[2]);
+        updateBossPhase();
+      } else {
+        setSubShotLabBossHp(g[1] + g[2] + g[0] * Math.min(1, remaining / (count * zakoHp)));
+      }
+    } else if (sl.phase === 2) {
+      const midHp = Math.max(1, Number(cfg.midbossHp || 7000));
+      if (!sl.mid && !state.phaseTransition && now >= sl.midAt) sl.mid = spawnSubShotLabEnemy(cfg.midbossEnemyId, midHp, now);
+      const rest = sl.mid ? (isSubShotLabEnemyAlive(sl.mid) ? Math.max(0, Number(sl.mid.hp || 0)) / Math.max(1, Number(sl.mid.hpMax || midHp)) : 0) : 1;
+      if (sl.mid && rest <= 0) {
+        sl.phase = 3;
+        clearSubShotLabMeteors();
+        sl.meteorNextAt = 0;
+        setSubShotLabBossHp(g[2]);
+        state.lastBossShotAt = now;
+        updateBossPhase();
+      } else {
+        setSubShotLabBossHp(g[2] + g[1] * rest);
+      }
+    }
+    if (!state.phaseTransition) updateSubShotLabMeteors(now); // 流星レーザー
+    syncSubShotLabBossVisibility();
+    // ミッションの帯（PHASE・倒した数）が変わった時だけHUDを描き直す
+    const mission = getSubShotLabMission();
+    const key = mission ? mission.text + '|' + mission.progress : '';
+    if (key !== sl.missionKey) { sl.missionKey = key; renderHud(); }
+  }
+  // 戦闘の終わり：サーバーの抽選（勝ち）／失敗の記録（負け）を始める。RESULTは他のステージと同じ共通の画面
+  function beginSubShotLabResult(win) {
+    if (!state) return null;
+    const member = (Array.isArray(state.party) ? state.party : []).find(Boolean) || null;
+    const info = {
+      win: !!win,
+      phase: Number(state.sublab && state.sublab.phase || 1),
+      charaId: member ? Number(member.id) : 0,
+      clearMs: Math.max(0, performance.now() - Number(state.startedAt || performance.now())),
+    };
+    state.subShotLabFinished = true;
+    state.subShotLabInfo = info;
+    clearSubShotLabMeteors();
+    { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.remove('sublab-boss-hidden'); }
+    const api = window.SubShotLab;
+    let p = null;
+    try { p = api && typeof api.onBattleResult === 'function' ? api.onBattleResult(info) : null; } catch (err) { console.warn('[sub shot lab] result failed', err); }
+    return Promise.resolve(p).catch(err => { console.warn('[sub shot lab] result failed', err); return null; });
+  }
+  // 編成画面：キャラ一覧の各カードに現在のサブショットを表示（双星律のステージだけ。ほかのステージでは消す）
+  function getSubShotLabBadgeHtml(id) {
+    const api = window.SubShotLab;
+    const b = api && typeof api.getSubBadge === 'function' ? api.getSubBadge(Number(id)) : null;
+    if (!b) return '<span class="ssl-roster-sub none">サブなし</span>';
+    return `<span class="ssl-roster-sub g-${b.grade.toLowerCase()}"><img src="images/type_${b.icon}.webp" alt="" draggable="false">${b.type} ${b.pct}%</span>`;
+  }
+  function syncSubShotLabRosterBadges(roster) {
+    if (!roster) return;
+    roster.querySelectorAll('.ssl-roster-sub').forEach(el => el.remove());
+    if (!isSubShotLabStage()) return;
+    roster.querySelectorAll('.shooting-character-option[data-character-id]:not(.locked)').forEach(btn => {
+      btn.insertAdjacentHTML('beforeend', getSubShotLabBadgeHtml(btn.getAttribute('data-character-id')));
+    });
+  }
+  // 編成枠の横：選んだキャラの現在のサブショット（属性 / ショット種 / 威力）
+  function getSubShotLabSlotInfoHtml(id) {
+    const api = window.SubShotLab;
+    const head = '<small>現在のサブショット</small>';
+    if (!id) return `<div class="ssl-slot-sub is-empty">${head}<p>キャラを1人選んでください</p></div>`;
+    const b = api && typeof api.getSubBadge === 'function' ? api.getSubBadge(Number(id)) : null;
+    if (!b) return `<div class="ssl-slot-sub is-empty">${head}<p>なし</p></div>`;
+    return `<div class="ssl-slot-sub g-${b.grade.toLowerCase()}">${head}<dl>`
+      + `<dt>属性</dt><dd><img src="images/type_${b.icon}.webp" alt="" draggable="false">${b.elementLabel}</dd>`
+      + `<dt>ショット種</dt><dd><b>${b.type}</b></dd>`
+      + `<dt>威力</dt><dd><b class="pw">${b.pct}%</b><span class="gr">${b.grade}</span></dd>`
+      + `</dl>${b.original ? '<em class="org">ノアの元のサブショット</em>' : ''}</div>`;
+  }
   function isPhaseOdysseyTestStage(){ return isPhaseOdysseyStage() && !!window.PhaseOdyssey?.isTest?.(); }
 
   function getPhaseOdysseyApi() {
@@ -2844,6 +3169,11 @@
   }
 
   function getSelectedStoryFixedPartyIds() {
+    // build2382: サブショット厳選は選んだ1人で固定
+    if (isSubShotLabStage()) {
+      const ids = window.SubShotLab?.getRunMembers?.();
+      return Array.isArray(ids) && ids.length ? ids.map(Number) : null;
+    }
     // build1643: 位相回遊はrun開始時の3人で固定（編成画面では変更不可）。
     if (isPhaseOdysseyStage()) {
       const runIds = getPhaseOdysseyApi()?.getRunMembers?.();
@@ -3139,6 +3469,7 @@
     HIDDEN_SHOOTING_CHARACTER_IDS.forEach(id => {
       roster.querySelectorAll('[data-character-id="' + id + '"]').forEach(el => el.remove());
     });
+    syncSubShotLabRosterBadges(roster); // build2382: 双星律のサブ表示
 
     const selectableStoryParty = getSelectedStorySelectablePartyConfig();
     if (selectableStoryParty) {
@@ -3324,6 +3655,7 @@
     if (!selectedStage) return false;
     if (isStoryShootingStage() || isScoreAttackStage() || isRpgEncounterStage() || isGachaTrialStage()) return false;
     if (isPhaseOdysseyStage()) return false; // build2087: 位相回遊は連れていけない
+    if (isSubShotLabStage()) return false; // build2382: サブショット厳選は1人で出撃
     if (typeof getSelectedStoryFixedPartyIds === 'function' && getSelectedStoryFixedPartyIds()) return false;
     return true;
   }
@@ -3878,7 +4210,8 @@
       if (partyChapter) partyChapter.textContent = isPhaseOdysseyTestStage() ? 'DEVELOPER TEST' : isSpecialEvent ? 'SPECIAL EVENT' : `CHAPTER ${String(selectedStage?.chapter || 1).padStart(2, '0')}`;
       if (partyStage) partyStage.textContent = stageTitle;
       if (partySubtitle) {
-        partySubtitle.textContent = isSpecialEvent ? String(selectedStage?.difficultyLabel || '') : String(selectedStage?.name || selectedStage?.displayName || '');
+        partySubtitle.textContent = isSubShotLabStage() ? '' // build2382: 双星律の編成画面にはステージ表記を出さない
+          : (isSpecialEvent ? String(selectedStage?.difficultyLabel || '') : String(selectedStage?.name || selectedStage?.displayName || ''));
         if (selectedStage?.eventId === 'party_event') partySubtitle.textContent = '～並行世界への招待状～'; // build2173
         partySubtitle.style.display = partySubtitle.textContent ? '' : 'none';
       }
@@ -4396,6 +4729,17 @@
       catch (err) { console.warn('[shooting] phase odyssey profile skipped:', err); }
     }
 
+    // build2382: サブショット厳選で習得したサブ（ノアは元のサブより優先）
+    try {
+      const learned = window.SubShotLab && typeof window.SubShotLab.getLearnedSub === 'function'
+        ? window.SubShotLab.getLearnedSub(numericId) : null;
+      const slot = learned && window.ShootingCharacters && typeof window.ShootingCharacters.buildLearnedSubShot === 'function'
+        ? window.ShootingCharacters.buildLearnedSubShot(learned) : null;
+      if (slot) profile = { ...profile, subShot: slot };
+    } catch (err) {
+      console.warn('[shooting] learned sub shot skipped:', err);
+    }
+
     return profile;
   }
 
@@ -4786,7 +5130,7 @@
   function saveShootingResumeState(reason) {
     if (isPhaseOdysseyTestStage()) return false;
     // Unintentional interruptions keep a checkpoint in all modes including Phase Odyssey.
-    if (isGachaTrialStage() || isRpgEncounterStage() || suppressShootingResumeSave) return false;
+    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || suppressShootingResumeSave) return false;
     try {
       const noLivingParty = !!(
         state &&
@@ -5919,7 +6263,7 @@
             ${getShootingPartySlotElementIconHtml(c)}
             <img src="${getCharacterPanelImage(c)}" alt="${c.name}" draggable="false"><small>${c.name}</small><i>×</i>
           </button>`;
-    }).join('');
+    }).join('') + (isSubShotLabStage() ? getSubShotLabSlotInfoHtml(selectedPartyIds[0]) : ''); // build2382
   }
 
   function renderShootingBlessingPicker() {
@@ -7841,7 +8185,8 @@
       // build1795: 記憶決戦は「MEMORY / ボス名」（レイド用の「RAID ENEMY」表記を出さない）
       const memoryBossName = isMemoryBattleStage() && selectedStage && selectedStage.memoryBattle && selectedStage.memoryBattle.bossName
         ? 'MEMORY　' + selectedStage.memoryBattle.bossName : '';
-      const displayName = ch702Boss ? ch702Boss.name : (memoryBossName || String(BOSS.displayName || BOSS.name || 'BOSS'));
+      const subLabName = isSubShotLabStage() ? getSubShotLabPhaseName() : ''; // build2382: 双星律のPHASE 1・2は雑魚・中ボスの名前
+      const displayName = ch702Boss ? ch702Boss.name : (subLabName || memoryBossName || String(BOSS.displayName || BOSS.name || 'BOSS'));
       if (bossName && bossName.textContent !== displayName) bossName.textContent = displayName;
     }
     renderBossElementIcon();
@@ -7876,10 +8221,13 @@
         }
       }
 
-      if (missionText) missionText.textContent = m.text || '敵を撃破';
+      const subLabMission = isSubShotLabStage() ? getSubShotLabMission() : null; // build2382: 双星律はPHASEごとのミッション
+      if (missionText) missionText.textContent = subLabMission ? subLabMission.text : (m.text || '敵を撃破');
 
       if (missionProgress) {
-        if (isChapter43MemoryBossStage()) {
+        if (subLabMission) {
+          missionProgress.textContent = subLabMission.progress;
+        } else if (isChapter43MemoryBossStage()) {
           const count = Math.max(0, Number(state.chapter43MemoryFragmentsCollected || 0));
           missionProgress.textContent = `MEMORY ${count} / 3`;
         } else if (isChapter43BossStage()) {
@@ -10369,7 +10717,7 @@
       targets.push({ kind:'object', ref:obj, x:Number(obj.x || 0), y:Number(obj.y || 0) });
     });
 
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0 && !isTowaDawnPhantom()) { // build1977
+    if (!isNormalBattle() && state.boss && state.boss.hp > 0 && !isTowaDawnPhantom() && !isSubShotLabBossHidden()) { // build1977 / build2382
       targets.push({
         kind:'boss',
         ref:state.boss,
@@ -10833,7 +11181,7 @@
     const cx = m.x + m.ox, cy = m.y + m.oy;
     if (arena) {
       const fx = document.createElement('div');
-      fx.className = 'towa-ray-blast';
+      fx.className = 'towa-ray-blast' + (m.subTint ? ' ' + m.subTint : ''); // build2382: サブのRAYは属性の色
       fx.setAttribute('aria-hidden', 'true');
       fx.style.setProperty('--rb', `${Math.round(m.radius * 2)}px`);
       // build1972: 白い核が弾け、大きな十字の光と破片。範囲はやわらかい光のにじみで示す（円環は使わない）
@@ -15549,54 +15897,386 @@
     updateConjureUlt(now);
   }
 
+  // ============================================================
+  // build2382: サブショット（厳選で手に入る12種＋ノアの既存HOMING）
+  //  ・MAINとは独立した射撃間隔。全キャラ共通で、指を置いている間だけ撃つ（firePlayer の先頭から呼ぶ）
+  //  ・属性はサブ自身の属性。相性の倍率も属性結界も、この属性で判定する
+  //  ・HITはMAINと同じくULT回収・コンボに数える（弾の持ち主＝キャラID）
+  //  ・威力：ATK × sub.shotPowerRate（種類の基準 × 威力%）× バフ
+  // ============================================================
+  function ensureSubShotStyles() {
+    if (document.getElementById('sub-shot-style-v2382')) return;
+    const st = document.createElement('style');
+    st.id = 'sub-shot-style-v2382';
+    st.textContent = `
+      #shooting-arena .sub-shot-bullet{opacity:.84}
+      #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:30px!important;height:30px!important}
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:.8}
+      #shooting-arena .sub-shot-zap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:22;overflow:visible}
+      #shooting-arena .sub-shot-zap polyline{fill:none;stroke-linecap:round;stroke-linejoin:round;animation:subShotZapFade .18s ease-out forwards}
+      @keyframes subShotZapFade{from{opacity:1}to{opacity:0}}
+    `;
+    document.head.appendChild(st);
+  }
+
+  const SUB_SHOT_ZAP_COLOR = Object.freeze({
+    fire: '#ff7a45', aqua: '#4fb6ff', wood: '#5fd46f', dark: '#b07cff', light: '#ffd34d', neutral: '#e8e8f0',
+  });
+
   function fireCharacterSubShot(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier) {
-    if (!state || !c || !c.subShot) return;
+    if (!state || !c || !c.subShot || !state.player) return;
     const sub = c.subShot;
     const subType = String(sub.type || '').toLowerCase();
     if (!subType) return;
 
-    const fireRate = Math.max(1, Number(sub.fireRate || 300));
+    const fireRate = Math.max(40, Number(sub.fireRate || 300));
     state.lastSubShotAtByCharacter = state.lastSubShotAtByCharacter || Object.create(null);
     const key = String(c.id || 'active');
     const lastAt = Number(state.lastSubShotAtByCharacter[key] ?? -9999);
     if (now - lastAt < fireRate) return;
     state.lastSubShotAtByCharacter[key] = now;
+    state.subShotIndex = (state.subShotIndex || 0) + 1;
 
-    const subElement = String(sub.element || c.element || '').toLowerCase();
-    const subConfig = {
+    ensureSubShotStyles();
+    const subElement = normalizeCombatElement(sub.element || c.element) || 'neutral';
+    // キャラの値（ULT回収量など）を引き継ぎ、ショットに関わる値だけサブで上書きする
+    const cfg = {
       ...c,
       ...sub,
-      element: subElement || c.element,
+      id: c.id,
+      atk: c.atk,
+      element: subElement,
+      shotElement: subElement,
+      laserElement: subElement,
       shotType: subType,
       shotCount: Math.max(1, Math.floor(Number(sub.count || 1))),
-      shotSpacing: Number(sub.shotSpacing ?? c.shotSpacing ?? 28),
-      bulletSpeed: Number(sub.bulletSpeed ?? c.bulletSpeed ?? 780),
+      shotSpacing: Number(sub.shotSpacing ?? 24),
+      bulletSpeed: Number(sub.bulletSpeed ?? 780),
+      shotOffsetY: Number(sub.shotOffsetY ?? 30),
+      shotPowerRate: Number(sub.shotPowerRate ?? 0.05),
+      shotOffsets: null,
+      laserVAngles: null,
+      laserCross: false,
+      chargedEvery: 0,
     };
-    const subPower =
+    const power =
       Number(c.atk || 0) *
-      Number(sub.shotPowerRate ?? c.shotPowerRate ?? 0.095) *
+      cfg.shotPowerRate *
       Number(powerMultiplier || 1) *
       Number(itemAtkBuffMultiplier || 1) *
       Number(wolfFieldAtkMultiplier || 1);
-    const startY = state.player.y - Number(sub.shotOffsetY ?? c.shotOffsetY ?? 38);
-    const styleClass = getCharacterShotStyleClass(c);
-    const elementClass = getCharacterBulletClass({ element: subElement || c.element });
-    const bulletClass = 'shooting-bullet' + styleClass + elementClass;
+    if (!(power > 0)) return;
 
-    // v542: SUBは汎用スロット。現時点ではノアの Homing のみ実装・使用する。
-    if (subType === 'homing') {
-      const count = subConfig.shotCount;
-      const sides = count <= 1 ? [1] : Array.from({ length: count }, (_, i) => i - (count - 1) / 2);
-      for (let i = 0; i < count; i++) {
-        const sideValue = Number(sides[i] ?? 0);
-        const side = sideValue === 0 ? 1 : (sideValue < 0 ? -1 : 1);
-        const p = createWolfJHomingProjectile(subConfig, side, startY, subPower, bulletClass, now);
-        if (!p) continue;
-        p.element = subElement || c.element;
-        p.attackElement = subElement || c.element;
-        state.bullets.push(p);
+    const x0 = Number(state.player.x || 0) + Number(sub.offsetX || 0);
+    const y = Number(state.player.y || 0) - cfg.shotOffsetY;
+    // サブの弾は、キャラ固有の弾の見た目（ノアの灰白など）を使わず、必ずサブの属性の色にする
+    const elementClass = getCharacterBulletClass({ element: subElement });
+    const bulletClass = 'shooting-bullet sub-shot-bullet' + elementClass;
+    const speed = cfg.bulletSpeed;
+    const push = p => {
+      if (!p) return null;
+      p.attackElement = subElement;
+      p.element = subElement;
+      p.isSubShot = true;
+      state.bullets.push(p);
+      return p;
+    };
+
+    switch (subType) {
+      case 'parallel': {
+        for (let i = 0; i < cfg.shotCount; i++) {
+          const offset = getCenteredShotOffset(i, cfg.shotCount, cfg.shotSpacing);
+          push(makeProjectile(bulletClass, x0 + offset, y, 0, -speed, power, c.id));
+        }
+        return;
+      }
+      case 'spread': {
+        const angleStep = Number(cfg.shotAngleStep || 0.22);
+        for (let i = 0; i < cfg.shotCount; i++) {
+          const angle = -Math.PI / 2 + angleStep * (i - (cfg.shotCount - 1) / 2);
+          const p = makeProjectile(bulletClass, x0, y, Math.cos(angle) * speed, Math.sin(angle) * speed, power, c.id);
+          if (p) push(applyShotFx(p, 'spread', false));
+        }
+        return;
+      }
+      case 'piercing':
+      case 'shotgun': {
+        for (let i = 0; i < cfg.shotCount; i++) {
+          const offset = getCenteredShotOffset(i, cfg.shotCount, cfg.shotSpacing);
+          const p = makeProjectile(bulletClass + (subType === 'shotgun' ? ' charged' : ''), x0 + offset, y, 0, -speed, power, c.id);
+          if (!p) continue;
+          applyShotFx(p, 'pierce', false);
+          p.pierce = true;
+          p.piercedTargets = new WeakSet();
+          push(p);
+        }
+        return;
+      }
+      case 'homing': {
+        const count = cfg.shotCount;
+        const sides = count <= 1 ? [1] : Array.from({ length: count }, (_, i) => i - (count - 1) / 2);
+        for (let i = 0; i < count; i++) {
+          const sideValue = Number(sides[i] ?? 0);
+          const side = sideValue === 0 ? 1 : (sideValue < 0 ? -1 : 1);
+          push(createWolfJHomingProjectile(cfg, side, y, power, bulletClass, now));
+        }
+        return;
+      }
+      case 'orbit': {
+        for (let i = 0; i < cfg.shotCount; i++) {
+          const p = createArnoOrbitProjectile(cfg, now, power);
+          if (!p) continue;
+          p.orbitPhase = i * (Math.PI * 2 / cfg.shotCount) + (state.subShotIndex % 2) * Math.PI;
+          if (p.el && p.el.classList) p.el.classList.add('sub-shot-bullet');
+          push(p);
+        }
+        return;
+      }
+      case 'bomb': {
+        ensureBombVisualStyles();
+        const visual = getBombElementVisual(subElement);
+        const p = makeProjectile(bulletClass + ' shooting-bullet-splash', x0, y, 0, -speed, power, c.id);
+        if (!p) return;
+        p.kind = 'generic_bomb';
+        p.bombSize = 'M';
+        p.splashRadius = Math.max(30, Number(cfg.splashRadius || 60));
+        p.splashDamageRate = Math.max(0, Number(cfg.splashDamageRate ?? 0.5));
+        p._hw = 8;
+        p._hh = 8;
+        if (p.el && p.el.style) {
+          p.el.style.setProperty('--bomb-color', visual.color);
+          p.el.style.setProperty('--bomb-rgb', visual.rgb);
+        }
+        push(p);
+        return;
+      }
+      case 'cluster': {
+        ensureBombVisualStyles();
+        const p = makeProjectile(bulletClass + ' shooting-cluster-projectile', x0, y, 0, -speed, power, c.id);
+        if (!p) return;
+        p.kind = 'generic_splash';
+        p.clusterSize = 'M';
+        p.clusterSplitCount = Math.max(4, Math.min(8, Math.floor(Number(cfg.splitCount || 4))));
+        p.clusterFragmentDamageRate = Math.max(0, Number(cfg.fragmentDamageRate ?? 0.5));
+        p.clusterPattern = cfg.clusterPattern === 'cross' ? 'cross' : 'x';
+        p.clusterFragmentSpeed = Math.max(120, Number(cfg.fragmentSpeed || 430));
+        p.clusterFragmentClass = bulletClass;
+        p.bombBornAt = now;
+        p._hw = 2;
+        p._hh = 11;
+        push(p);
+        return;
+      }
+      case 'boomerang': {
+        const p = fireBoomerangProjectile(cfg, power, y, bulletClass, x0);
+        if (p) { p.attackElement = subElement; p.isSubShot = true; }
+        return;
+      }
+      case 'laser':
+        fireSubShotLaser(c, cfg, power, now, x0, y);
+        return;
+      case 'lightning':
+        fireSubShotLightning(c, cfg, power, now, x0, y);
+        return;
+      case 'ray': {
+        // RAYの閃光と刻印はトワの金色なので、サブの時は属性の色に染める
+        const arena = document.getElementById('shooting-arena');
+        const before = arena ? new Set(arena.children) : null;
+        const markCount = Array.isArray(state.towaRayMarks) ? state.towaRayMarks.length : 0;
+        fireTowaRay(cfg, power, now);
+        const tint = 'sub-ray-' + subElement;
+        if (arena && before) Array.from(arena.children).forEach(el => { if (!before.has(el) && /\btowa-ray/.test(el.className)) el.classList.add(tint); });
+        if (Array.isArray(state.towaRayMarks)) state.towaRayMarks.slice(markCount).forEach(m => { m.subTint = tint; if (m.el) m.el.classList.add(tint); });
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  // サブのLASER：MAINのレーザーとは別の細い光線（MAINがLASERでも見た目が重ならない）
+  function fireSubShotLaser(c, cfg, power, now, x0, startY) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || !state) return;
+    const hitWidth = Math.max(8, Number(cfg.laserHitWidth || 22));
+    const width = Math.max(3, Number(cfg.laserWidth || 6));
+    let targets = getIgnisLaserTargets(x0, startY, hitWidth);
+    let beamHeight = Math.max(18, startY - 12);
+    if (state.nerisa) {
+      const block = getNerisaLaserBlockDist(x0, startY, 0, width / 2 + 2, now);
+      if (Number.isFinite(block)) {
+        targets = targets.filter(t => startY - Number(t.y || 0) < block);
+        beamHeight = Math.max(18, block);
       }
     }
+    let el = state.subLaserEl;
+    if (!el || !el.isConnected) {
+      el = document.createElement('div');
+      el.className = 'shooting-ignis-laser sub-shot-laser';
+      el.innerHTML = '<i></i><b></b>';
+      arena.appendChild(el);
+      state.subLaserEl = el;
+    }
+    ['fire', 'aqua', 'wood', 'dark', 'light'].forEach(n => el.classList.remove('shooting-bullet-' + n));
+    const elementClass = getCharacterBulletClass({ element: cfg.element }).trim();
+    if (elementClass) el.classList.add(elementClass);
+    el.dataset.laserSize = 'M';
+    el.dataset.attackElement = cfg.element;
+    el.style.setProperty('--ignis-laser-width', `${width}px`);
+    el.style.left = `${x0}px`;
+    el.style.top = `${startY}px`;
+    el.style.height = `${beamHeight}px`;
+    el.classList.add('active');
+    state.subLaserHideAt = now + Number(cfg.laserVisualHoldMs || 150);
+
+    if (!targets.length) return;
+    const hitCount = applyLaserDamageToEntries(cfg, targets, power, cfg.element, now, true);
+    state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
+    if (hitCount <= 0) return;
+    state.shotsHit += hitCount;
+    for (let i = 0; i < hitCount; i++) registerComboHit(c.id, now);
+    grantUltGaugeForHits(c, hitCount, c.id);
+  }
+
+  // サブのLIGHTNING：一番近い敵へ放電し、近くの敵へ連鎖（連鎖するたびに威力は lightningChainDecay 倍）
+  function fireSubShotLightning(c, cfg, power, now, x0, y0) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || !state) return;
+    const targets = getNinaConductiveTargets();
+    if (!targets.length) return;
+    const range = Math.max(40, Number(cfg.lightningRange || 260));
+    const chainRange = Math.max(40, Number(cfg.lightningChainRange || 150));
+    const maxTargets = Math.max(1, Math.min(4, Math.floor(Number(cfg.lightningMaxTargets || 3))));
+    const decay = Math.max(0, Math.min(1, Number(cfg.lightningChainDecay ?? 0.5)));
+
+    let first = null, best = Infinity;
+    for (const t of targets) {
+      const d = Math.hypot(t.x - x0, t.y - y0);
+      if (d <= range && d < best) { best = d; first = t; }
+    }
+    if (!first) return;
+    const chain = [first];
+    const used = new Set([first.ref]);
+    while (chain.length < maxTargets) {
+      const last = chain.at(-1);
+      let next = null, nd = Infinity;
+      for (const t of targets) {
+        if (used.has(t.ref)) continue;
+        const d = Math.hypot(t.x - last.x, t.y - last.y);
+        if (d <= chainRange && d < nd) { nd = d; next = t; }
+      }
+      if (!next) break;
+      used.add(next.ref);
+      chain.push(next);
+    }
+
+    let amount = power;
+    let connected = false;
+    const pts = [[x0, y0]];
+    chain.forEach(t => {
+      const applied = damageNinaConductiveTarget(t, amount, now, { element: cfg.element }, false);
+      if (applied > 0) connected = true;
+      pts.push([t.x, t.y]);
+      amount *= decay;
+    });
+
+    // ぎざぎざの稲妻を一瞬だけ描く
+    const color = SUB_SHOT_ZAP_COLOR[cfg.element] || SUB_SHOT_ZAP_COLOR.neutral;
+    const jag = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const segs = 5;
+      for (let k = 0; k < segs; k++) {
+        const t = k / segs;
+        const nx = ax + (bx - ax) * t, ny = ay + (by - ay) * t;
+        const j = k === 0 ? 0 : 7;
+        jag.push(`${(nx + (Math.random() - 0.5) * j).toFixed(1)},${(ny + (Math.random() - 0.5) * j).toFixed(1)}`);
+      }
+    }
+    jag.push(`${pts.at(-1)[0].toFixed(1)},${pts.at(-1)[1].toFixed(1)}`);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'sub-shot-zap');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML =
+      `<polyline points="${jag.join(' ')}" stroke="${color}" stroke-opacity=".35" stroke-width="6"/>` +
+      `<polyline points="${jag.join(' ')}" stroke="#ffffff" stroke-width="1.6"/>`;
+    arena.appendChild(svg);
+    setTimeout(() => svg.remove(), 200);
+
+    state.shotsHit = Number(state.shotsHit || 0) + 1;
+    registerComboHit(c.id, now, connected ? 1 : 0);
+    if (connected) grantUltGaugeForHits(c, 1, c.id);
+    state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0);
+    if (isNormalBattle()) evaluateNormalMission(now);
+  }
+
+  // build2382: イノリのBOOMERANG を関数に（サブショットでも使う）。damage は1ヒットの威力。
+  function fireBoomerangProjectile(c, damage, y, bulletClass, startX) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return null;
+    if (!document.getElementById('inori-boomerang-style-v2095')) {
+      ['inori-boomerang-style-v2092','inori-boomerang-style-v2094'].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
+      const style = document.createElement('style');
+      style.id = 'inori-boomerang-style-v2095';
+      style.textContent = `
+        #shooting-arena .shooting-bullet.inori-boomerang-shot{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36);width:42px!important;height:42px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;pointer-events:none;z-index:21}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot::before,#shooting-arena .shooting-bullet.inori-boomerang-shot::after{content:none!important;display:none!important}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-fire{--bm-hi:#ffe9d6;--bm-mid:#ff6b3d;--bm-deep:#b02a14;--bm-glow:rgba(255,107,61,.36)}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-aqua{--bm-hi:#e3f7ff;--bm-mid:#38a8ff;--bm-deep:#1556a8;--bm-glow:rgba(56,168,255,.36)}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-wood{--bm-hi:#ecffe2;--bm-mid:#46c25e;--bm-deep:#1f7432;--bm-glow:rgba(70,194,94,.36)}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-dark{--bm-hi:#f3e8ff;--bm-mid:#9b5cf0;--bm-deep:#4f2394;--bm-glow:rgba(155,92,240,.36)}
+        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-light{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36)}
+        #shooting-arena .inori-boomerang-shot>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;animation:inoriBoomSpin .3s linear infinite}
+        @keyframes inoriBoomSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+      `;
+      document.head.appendChild(style);
+    }
+    if (!document.getElementById('inori-bm-sym')) {
+      // 刃1枚：ハブから立ち上がり、時計回りへ湾曲して鋭い切っ先へ。外縁は凸・内縁は凹の三日月形。
+      const blade = 'M-10 -3 C-14 -20 -4 -35 14 -42 C25 -46 36 -46 46 -42 C33 -39 21 -33 13 -23 C8 -16 7 -10 10 -3 Z';
+      // 刃の帯（2本）は刃の形で切り抜く
+      const bands = '<g clip-path="url(#inori-bm-clip)" style="stroke:var(--bm-hi)" stroke-width="2.6" stroke-linecap="butt">'
+        + '<path d="M-18 -27 L18 -15"/><path d="M-12 -34 L24 -22"/></g>';
+      let glow = '', edge = '', body = '';
+      [0, 120, 240].forEach(r => {
+        glow += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
+        edge += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
+        body += '<g transform="rotate(' + r + ')"><use href="#inori-bm-blade"/>' + bands + '</g>';
+      });
+      const sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      sprite.setAttribute('aria-hidden', 'true');
+      sprite.setAttribute('width', '0'); sprite.setAttribute('height', '0');
+      sprite.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      sprite.innerHTML = '<defs>'
+        + '<path id="inori-bm-blade" d="' + blade + '"/>'
+        + '<clipPath id="inori-bm-clip"><use href="#inori-bm-blade"/></clipPath>'
+        + '<symbol id="inori-bm-sym" viewBox="-52 -52 104 104" overflow="visible">'
+        + '<g style="fill:var(--bm-glow);stroke:var(--bm-glow)" stroke-width="8" stroke-linejoin="round">' + glow + '<circle r="15"/></g>'
+        + '<g style="fill:var(--bm-deep);stroke:var(--bm-deep)" stroke-width="3.6" stroke-linejoin="round">' + edge + '<circle r="14"/></g>'
+        + '<g style="fill:var(--bm-mid)">' + body + '<circle r="12.5"/></g>'
+        + '<circle r="8" fill="none" style="stroke:var(--bm-hi)" stroke-width="2.6"/>'
+        + '<circle r="4.6" style="fill:var(--bm-mid)"/>'
+        + '</symbol></defs>';
+      document.body.appendChild(sprite);
+    }
+    const el = document.createElement('i');
+    el.className = bulletClass + ' inori-boomerang-shot';
+    el.innerHTML = '<svg viewBox="-52 -52 104 104" aria-hidden="true" overflow="visible"><use href="#inori-bm-sym" x="-52" y="-52" width="104" height="104"/></svg>';
+    arena.appendChild(el);
+    // 常に右45°へ射出 → 頭上で弧を描いて左側へ回り込み → 左上から手元へ戻る（1パターンのみ）。
+    const angleRad = Number(c.boomerangAngleDeg ?? 45) * Math.PI / 180;
+    const reach = Number(c.boomerangReach || 230);
+    const p = {el, ownerId:c.id, kind:'inori_boomerang', x:startX, y, vx:0, vy:0,
+      damage,
+      attackElement:normalizeCombatElement(c.element) || 'light', pierce:true,
+      piercedTargets:new WeakSet(), boomAge:0, boomDuration:Math.max(.65,Number(c.boomerangDurationMs || 1050)/1000),
+      // 縦の到達高さ boomReach、横の振れ幅は射出角から算出（出だしの接線が真上から angle になる）
+      boomReach:reach, boomWidth:reach * Math.tan(angleRad) / 2,
+      boomReturned:false,
+      boomOriginX:startX,boomOriginY:y, _hw:16,_hh:16};
+    positionUnit(el,p.x,p.y);
+    state.bullets.push(p);
+    return p;
   }
 
   function firePlayer(now) {
@@ -15609,6 +16289,18 @@
     // ロゼULT: 壁展開中はロゼの通常射撃だけ停止。味方への交代・移動は可能。
     if (c && Number(c.id) === CHARACTER_ID.ROSE &&
         state.roseFortress && now < Number(state.roseFortress.endAt || 0)) return;
+
+    // build2382: サブショットは全キャラ共通で、指を置いている間だけ撃つ。
+    //  CHARGE / CONJURE / TRAP 型（MAINを自動で撃たないキャラ）でも撃つので、下の早期 return より前に置く。
+    if (c && c.subShot && pointerActive) {
+      const subMoonlight = c.id === CHARACTER_ID.HAYATE && now < (state.hayateMoonlightUntil || 0);
+      const subPowerMultiplier = subMoonlight ? Number(c.moonlightPowerMultiplier || 1) : 1;
+      const subMember = getActiveMember();
+      const subItemAtkBuffMultiplier = subMember && now < (subMember.atkBuffUntil || 0)
+        ? Number(subMember.atkBuffMultiplier || 1) : 1;
+      const subFieldAtkMultiplier = getWolfAtkFieldStatus(now).multiplier * getSuiTimeDomainAtkMultiplier(now) * getHazeBurnAtkMultiplier(now);
+      fireCharacterSubShot(c, now, subPowerMultiplier, subItemAtkBuffMultiplier, subFieldAtkMultiplier);
+    }
 
     // ミアは自動射撃を行わず、pointerup時のCHARGE RELEASEだけで攻撃する。
     if (c && c.shotType === 'charge') return;
@@ -15654,8 +16346,7 @@
       wolfFieldAtkMultiplier *
       getAinaStealthShotMultiplier(c, now);
 
-    // SUBはMAINとは独立した射撃間隔を持つ。現時点でSUB所持はノアのみ。
-    fireCharacterSubShot(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier);
+    // build2382: SUBの射撃は firePlayer の先頭へ移動（全キャラ共通）。
 
     if (now - state.lastShotAt < effectiveFireRate) return;
 
@@ -15670,70 +16361,7 @@
     //  DOM弾（SVG）にして環境依存のCanvas置換を回避。形状は共有シンボルを<use>で参照し、弾ごとのDOMを最小化。
     //  回転は内側SVGのみ（外側transformは座標用）。
     if (c.shotType === 'boomerang') {
-      const arena = document.getElementById('shooting-arena');
-      if (!arena) return;
-      if (!document.getElementById('inori-boomerang-style-v2095')) {
-        ['inori-boomerang-style-v2092','inori-boomerang-style-v2094'].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
-        const style = document.createElement('style');
-        style.id = 'inori-boomerang-style-v2095';
-        style.textContent = `
-          #shooting-arena .shooting-bullet.inori-boomerang-shot{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36);width:42px!important;height:42px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;pointer-events:none;z-index:21}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot::before,#shooting-arena .shooting-bullet.inori-boomerang-shot::after{content:none!important;display:none!important}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-fire{--bm-hi:#ffe9d6;--bm-mid:#ff6b3d;--bm-deep:#b02a14;--bm-glow:rgba(255,107,61,.36)}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-aqua{--bm-hi:#e3f7ff;--bm-mid:#38a8ff;--bm-deep:#1556a8;--bm-glow:rgba(56,168,255,.36)}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-wood{--bm-hi:#ecffe2;--bm-mid:#46c25e;--bm-deep:#1f7432;--bm-glow:rgba(70,194,94,.36)}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-dark{--bm-hi:#f3e8ff;--bm-mid:#9b5cf0;--bm-deep:#4f2394;--bm-glow:rgba(155,92,240,.36)}
-          #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-light{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36)}
-          #shooting-arena .inori-boomerang-shot>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;animation:inoriBoomSpin .3s linear infinite}
-          @keyframes inoriBoomSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-        `;
-        document.head.appendChild(style);
-      }
-      if (!document.getElementById('inori-bm-sym')) {
-        // 刃1枚：ハブから立ち上がり、時計回りへ湾曲して鋭い切っ先へ。外縁は凸・内縁は凹の三日月形。
-        const blade = 'M-10 -3 C-14 -20 -4 -35 14 -42 C25 -46 36 -46 46 -42 C33 -39 21 -33 13 -23 C8 -16 7 -10 10 -3 Z';
-        // 刃の帯（2本）は刃の形で切り抜く
-        const bands = '<g clip-path="url(#inori-bm-clip)" style="stroke:var(--bm-hi)" stroke-width="2.6" stroke-linecap="butt">'
-          + '<path d="M-18 -27 L18 -15"/><path d="M-12 -34 L24 -22"/></g>';
-        let glow = '', edge = '', body = '';
-        [0, 120, 240].forEach(r => {
-          glow += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
-          edge += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
-          body += '<g transform="rotate(' + r + ')"><use href="#inori-bm-blade"/>' + bands + '</g>';
-        });
-        const sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        sprite.setAttribute('aria-hidden', 'true');
-        sprite.setAttribute('width', '0'); sprite.setAttribute('height', '0');
-        sprite.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-        sprite.innerHTML = '<defs>'
-          + '<path id="inori-bm-blade" d="' + blade + '"/>'
-          + '<clipPath id="inori-bm-clip"><use href="#inori-bm-blade"/></clipPath>'
-          + '<symbol id="inori-bm-sym" viewBox="-52 -52 104 104" overflow="visible">'
-          + '<g style="fill:var(--bm-glow);stroke:var(--bm-glow)" stroke-width="8" stroke-linejoin="round">' + glow + '<circle r="15"/></g>'
-          + '<g style="fill:var(--bm-deep);stroke:var(--bm-deep)" stroke-width="3.6" stroke-linejoin="round">' + edge + '<circle r="14"/></g>'
-          + '<g style="fill:var(--bm-mid)">' + body + '<circle r="12.5"/></g>'
-          + '<circle r="8" fill="none" style="stroke:var(--bm-hi)" stroke-width="2.6"/>'
-          + '<circle r="4.6" style="fill:var(--bm-mid)"/>'
-          + '</symbol></defs>';
-        document.body.appendChild(sprite);
-      }
-      const el = document.createElement('i');
-      el.className = bulletClass + ' inori-boomerang-shot';
-      el.innerHTML = '<svg viewBox="-52 -52 104 104" aria-hidden="true" overflow="visible"><use href="#inori-bm-sym" x="-52" y="-52" width="104" height="104"/></svg>';
-      arena.appendChild(el);
-      // 常に右45°へ射出 → 頭上で弧を描いて左側へ回り込み → 左上から手元へ戻る（1パターンのみ）。
-      const angleRad = Number(c.boomerangAngleDeg ?? 45) * Math.PI / 180;
-      const reach = Number(c.boomerangReach || 230);
-      const p = {el, ownerId:c.id, kind:'inori_boomerang', x:state.player.x, y, vx:0, vy:0,
-        damage:effectivePower * Number(c.boomerangDamageRate || .11) / Math.max(.001,Number(c.shotPowerRate || .095)),
-        attackElement:normalizeCombatElement(c.element) || 'light', pierce:true,
-        piercedTargets:new WeakSet(), boomAge:0, boomDuration:Math.max(.65,Number(c.boomerangDurationMs || 1050)/1000),
-        // 縦の到達高さ boomReach、横の振れ幅は射出角から算出（出だしの接線が真上から angle になる）
-        boomReach:reach, boomWidth:reach * Math.tan(angleRad) / 2,
-        boomReturned:false,
-        boomOriginX:state.player.x,boomOriginY:y, _hw:16,_hh:16};
-      positionUnit(el,p.x,p.y);
-      state.bullets.push(p);
+      fireBoomerangProjectile(c, effectivePower * Number(c.boomerangDamageRate || .11) / Math.max(.001,Number(c.shotPowerRate || .095)), y, bulletClass, state.player.x);
       return;
     }
 
@@ -17956,6 +18584,7 @@
     if (isNerisaBattle()) return true; // build2125: ネリサの分裂体
     if (isAzuraBattle()) return true; // build2361: アジュラの召喚する骸骨パペット
     if (isPartyEventStage()) return true; // build2150: 夜会の客
+    if (isSubShotLabStage()) return true; // build2382: 双星律の雑魚・中ボス（updateSubShotLab が出す）
     return !!(cfg && Array.isArray(cfg.enemyIds) && cfg.enemyIds.length);
   }
 
@@ -25139,6 +25768,7 @@
     }
     // build1630: リズム弾幕は譜面のゲートだけ（updateRhythmStageで出現）。
     if (isRhythmStage()) return;
+    if (isSubShotLabBossHidden()) return; // build2382: 双星律のPHASE 1・2はボスは撃たない
     // build1485: 塔15F BOSSは専用パターンのみ（汎用WARNING攻撃は使わない）。
     if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
       if (isTowaDawnPhantom()) return; // build1977: 透けている間は援護射撃（updateTowaDawn）だけ
@@ -25900,7 +26530,7 @@
     lastArenaSize.w = arena.clientWidth; lastArenaSize.h = arena.clientHeight; lastArenaSize.at = performance.now(); // build1666
     const playerRect = player.getBoundingClientRect();
     const playerCoreRect = playerCore.getBoundingClientRect();
-    const bossRect = boss && !isNormalBattle() && !isTowaDawnPhantom() ? boss.getBoundingClientRect() : null; // build1977: 透けたトワはすり抜ける
+    const bossRect = boss && !isNormalBattle() && !isTowaDawnPhantom() && !isSubShotLabBossHidden() ? boss.getBoundingClientRect() : null; // build1977: 透けたトワはすり抜ける / build2382: 双星律のPHASE 1・2
 
     return {
       arena, player, playerCore, boss,
@@ -28801,7 +29431,8 @@
   // build1775: 弾がボスをすり抜ける状態（シエンの霞化／記憶決戦の守護者がいる間）
   function isBossPassThrough() {
     return isShienIntangible() || isMemoryGuardShieldUp() || (isNerisaBattle() && isNerisaLiquid()) || // build2125: ネリサ液状化中
-      isAzuraGhostActive(); // build2365: アジュラが束縛を抜ける間（透明）は攻撃がすり抜ける
+      isAzuraGhostActive() || // build2365: アジュラが束縛を抜ける間（透明）は攻撃がすり抜ける
+      isSubShotLabBossHidden(); // build2382: 双星律のPHASE 1・2（ボスは姿を消している）
   }
 
   function getShienArenaSize() {
@@ -35773,6 +36404,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     )) {
       hideIgnisLaser();
     }
+    if (state.subLaserEl && ts >= Number(state.subLaserHideAt || 0)) state.subLaserEl.classList.remove('active'); // build2382
     const ultLocked = ts < (state.ultLockUntil || 0);
     const camillaRootedBoss = (state.boss && ts<Number(state.boss.camillaWebRootUntil||0))
       ? {x:state.boss.x,y:state.boss.y} : null;
@@ -35807,6 +36439,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       } else {
         if (hasBossAdds()) {
           spawnBossAdds(ts);
+          updateSubShotLab(ts); // build2382: 双星律（PHASE 1 雑魚 → PHASE 2 中ボス → PHASE 3 ボス）
           updateCamillaRootedEnemies(dt, ts);
           updateVerdantGrowth(dt, ts); // build1659: 樹獣の森の配下（動いている敵だけ成長）
         }
@@ -38667,7 +39300,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   // v163: first-clear gem reward must be tied to a server-issued shooting run.
   // A stage_id alone is no longer enough to claim gems from the console.
   async function beginSecureShootingRun() {
-    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage()) return null;
+    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage() || isSubShotLabStage()) return null;
     if (state.secureRunToken) return state.secureRunToken;
     if (state.secureRunPromise) return state.secureRunPromise;
 
@@ -39388,7 +40021,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (dailyQuestAtResult) {
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = 'none';
-    } else if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage()) {
+    } else if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isSubShotLabStage()) { // build2382: 双星律もRESULTから再挑戦しない
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = 'none';
     } else if (isOriginStage()) {
@@ -39440,10 +40073,14 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     // build1687: RETRYなしの時の1列レイアウトはクラスで切り替える（CSSの :has([style*=…]) は全DOMのstyle変更で再計算を誘発していた）
     if (retryBtn && retryBtn.parentElement) retryBtn.parentElement.classList.toggle('no-retry', retryBtn.style.display === 'none');
+    // build2382: 双星律は、勝ったら「抽選」（押すと抽選結果へ）、負けたら「戻る」。ほかのステージは常に「戻る」
+    { const backBtn = result && result.querySelector('.shooting-result-actions button.sub');
+      if (backBtn) backBtn.textContent = (isSubShotLabStage() && win) ? '抽選' : '戻る'; }
 
     // ステージ別最高スコアをローカルへ即時反映し、Supabaseへ非同期保存。
     // v172: score/result is accepted only against this battle's server run token.
     state.secureFinalizePromise = isOriginStage() ? Promise.resolve(state.originFinishPromise || null) // build2373: オリジンはスコア・初回クリア報酬の対象外
+      : isSubShotLabStage() ? beginSubShotLabResult(!!win) // build2382: 双星律はスコアを送らず、サーバーで抽選する
       : (dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win));
     // build2150: サーバー未設定（RPC未作成）の間は、パネルの進み具合を端末に記録して試せるようにする（報酬は付かない）
     if (isPartyEventStage()) {
@@ -39477,7 +40114,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     } catch (_) {}
     // STORY進捗へシューティング結果を通知。
     // build1643: 位相回遊の階層は無限に増えるため、STORY記録・各種イベントへは通知しない。
-    if (!isPhaseOdysseyStage()) try {
+    if (!isPhaseOdysseyStage() && !isSubShotLabStage()) try {
       window.dispatchEvent(new CustomEvent('shooting-stage-result', {
         detail: {
           stageId: state.stageId || (selectedStage && selectedStage.id) || null,
@@ -40767,7 +41404,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 
   // build1664: ポーズの「最初からやり直す」。サーバーの挑戦権・進行が絡むステージ（残響の塔・位相回遊・デイリー巡行・レイド）では出さない。
   function canRestartShootingStageFromPause() {
-    return !!selectedStage && !(isResonanceTowerStage() || isPhaseOdysseyStage() || isDailyQuestStage() || isRaidStage());
+    return !!selectedStage && !(isResonanceTowerStage() || isPhaseOdysseyStage() || isDailyQuestStage() || isRaidStage() || isSubShotLabStage());
   }
   function syncShootingPauseMenuActions(menu) {
     if (!menu) return;
@@ -41429,6 +42066,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 
   let towerBattleStartPending=false;
   let memoryBattleStartPending=false;
+  let subShotLabStartPending=false; // build2382
   window.startSelectedShootingCharacter = async function (options = {}) {
     if (isGachaTrialStage()) return; // 試遊の開始は下記の専用経路からのみ
     if (isNoahStage() && !options.noahTicketConfirmed) {
@@ -41529,6 +42167,24 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       phaseOdysseyBattleCommitted = true;
     }
 
+    // build2382: サブショット厳選。STAGE 1 はここで出撃トークンを発行（STAGE 2・3 はトークンの確認だけ）
+    if (isSubShotLabStage()) {
+      if (subShotLabStartPending) return;
+      subShotLabStartPending = true;
+      const confirmedStageId = String(selectedStage?.id || '');
+      let accepted = false;
+      try {
+        accepted = !!(window.SubShotLab && typeof window.SubShotLab.prepareStage === 'function' &&
+          await window.SubShotLab.prepareStage(1, selectedPartyIds.slice()));
+      } catch (err) {
+        console.warn('[sub shot lab] prepare failed', err);
+      } finally {
+        subShotLabStartPending = false;
+      }
+      if (!accepted || String(selectedStage?.id || '') !== confirmedStageId ||
+          !document.getElementById(ROOT_ID)?.classList.contains('open')) return;
+    }
+
     // build2031: 記憶決戦はサーバーの出撃トークンと編成登録が完了するまで戦闘を開始しない。
     if (memoryBattleStart) {
       const memoryBattleApi = window.MemoryBattle;
@@ -41583,6 +42239,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     resetState();
     setupFriendSupport(); // build2068: お助けフレンド
     applyPhaseOdysseyCarryover();
+    if (isSubShotLabStage()) { ensureSubShotLabState(); installSubShotLabHpGuard(); syncSubShotLabBossVisibility(); } // build2382: 双星律はPHASE 1（雑魚戦）から
     // v163: issue/restore a server-side run token before battle can produce a first-clear reward.
     void beginSecureShootingRun();
     clearProjectiles();
@@ -41944,6 +42601,11 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         .filter(id => isShootingCharacterAvailableForCurrentParty(id))
         .slice(0, PARTY_SIZE);
       selectedCharacterId = selectedPartyIds[0] || firstOwned || CHARACTER_ID.ERI;
+    } else if (isSubShotLabStage()) {
+      // build2382: 双星律のSTAGE 1は編成画面で1人を選ぶ（前回出撃したキャラを初期配置）
+      const draft = Number(window.SubShotLab?.getDraftMember?.() || 0);
+      selectedPartyIds = draft && isShootingCharacterAvailableForCurrentParty(draft) ? [draft] : [];
+      selectedCharacterId = selectedPartyIds[0] || firstOwned || CHARACTER_ID.ERI;
     } else if (isRpgEncounterStage()) {
       // build2040: STORY10 RPGエンカウントは前回の出撃編成を初期配置（初回は空＝編成画面で選ぶ）
       selectedPartyIds = readRpgEncounterParty()
@@ -42284,7 +42946,17 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : [] })).catch(() => {});
     }
     if (state && state.origin) cleanupOriginDom();
-    { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.remove('origin-battle'); }
+    { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.remove('origin-battle', 'sublab-boss-hidden'); }
+
+    // build2382: サブショット厳選を途中で抜けた（編成画面から戻る・ステージを終了する）
+    const subShotLabAborted = isSubShotLabStage() && !(state && state.subShotLabFinished);
+    const subShotLabAbortPhase = subShotLabAborted ? Number(state && state.sublab && state.sublab.phase || 1) : 0;
+
+    // build2382: 双星律は、戦闘画面を消す前にその下へ双星律の画面を出しておく（一瞬ホームが見えないように）
+    if (returnContext && returnContext.type === 'subShotLab') {
+      try { window.SubShotLab?.returnFromBattle?.({ aborted: subShotLabAborted, phase: subShotLabAbortPhase }); }
+      catch (err) { console.warn('[sub shot lab] return failed', err); }
+    }
 
     // ④パーティ編成 → ③無貌の天使 の戻りだけは、先に③を最前面へ完成表示する。
     // その後で④のshooting rootを破棄することで、背面の②特別巡行を一瞬も見せない。
@@ -42408,6 +43080,10 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         return;
       }
       if (typeof window.openResonanceTower==='function') window.openResonanceTower();
+      clearShootingResultExitFade();
+      return;
+    }
+    if (returnContext && returnContext.type === 'subShotLab') {
       clearShootingResultExitFade();
       return;
     }

@@ -34,6 +34,9 @@
     // build2331：クリスマスイベント「ドリーム・ナイト」の聖夜の幻影
     XMAS_PHANTOM: 'xmas_phantom',
     XMAS_PHANTOM_GREATER: 'xmas_phantom_greater',
+    // build2382：サブショット厳選（絵が届くまで、すこあちゃんの絵を仮に使う）
+    SUBLAB_MIDBOSS: 'sublab_midboss',
+    SUBLAB_BOSS: 'sublab_boss',
 
     // Remnant bosses
     REMNANT_01: 'shooting_remnant_01',
@@ -297,6 +300,26 @@
       scoreValue: 650,
       behavior: 'mini_eye_v1',
       uiScale: 1.0,
+    }),
+
+    // build2382: サブショット厳選 STAGE 2 の中ボス（無属性・絵は仮にすこあちゃん）
+    [SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS,
+      kind: 'normal',
+      implemented: true,
+      name: '厳選の番人',
+      displayName: '厳選の番人',
+      image: 'images/testenemy_battle_up.webp',
+      element: 'neutral',
+      hp: 7000,
+      bulletDamage: 110,
+      bulletSpeed: 225,
+      fireRate: 1150,
+      moveSpeed: 36,
+      scoreValue: 0,
+      behavior: 'mini_barrage_v1',
+      strongEnemy: true,
+      uiScale: 1.6,
     }),
 
     [SHOOTING_ENEMY_ID.MINI_02]: Object.freeze({
@@ -1023,6 +1046,24 @@
       uiScale: 1.0,
     }),
 
+
+    // build2382: サブショット厳選 STAGE 3 のボス（無属性・PHASE2段・絵は仮にすこあちゃん）
+    [SHOOTING_ENEMY_ID.SUBLAB_BOSS]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.SUBLAB_BOSS,
+      kind: 'boss',
+      implemented: true,
+      name: '厳選の主',
+      displayName: 'DUAL STAR　厳選の主',
+      image: 'images/testenemy_battle_up.webp',
+      element: 'neutral',
+      gaugeHps: Object.freeze([9000, 11000]),
+      gauges: 2,
+      bulletSpeed: 240,
+      fireRate: 860,
+      bulletDamage: 150,
+      behavior: 'barrage_v1',
+      uiScale: 1.0,
+    }),
 
     // ------------------------------------------------------------
     // build1691: 死線（build1692: 位相回遊の「死線」階専用。HPはステージ側 bossGaugeHps で決める）
