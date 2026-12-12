@@ -1966,7 +1966,7 @@
       difficultyLabel: '',
       type: 'boss',
       background: 'images/origin_bg.webp',
-      introImage: 'images/origin_battle_start.webp?v=2379',
+      introImage: 'images/origin_battle_start.webp?v=2383', // build2383: 新しい絵に差し替え（番号を変えて古い絵のキャッシュを使わせない）
       enemyIds: Object.freeze([SHOOTING_ENEMY_ID.ORIGIN]),
       bossElement: 'neutral',
       enemyElement: 'neutral',

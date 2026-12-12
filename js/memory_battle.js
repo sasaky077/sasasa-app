@@ -288,7 +288,7 @@
   }
   // カードの立ち絵：ステージ定義の panelImage（images/rivia_panel.webp 等）。無ければ戦闘画像。
   function panelImage(def){
-    const portraits = {1:'images/memory_rivia.webp',3:'images/memory_test.webp',4:'images/memory_haze.webp',5:'images/memory_oversheer.webp',6:'images/memory_nerisa.webp',7:'images/memory_azura.webp'}; // build2240 / build2383
+    const portraits = {1:'images/memory_rivia.webp',3:'images/memory_test.webp',4:'images/memory_haze.webp',5:'images/memory_oversheer.webp',6:'images/memory_nerisa.webp',7:'images/memory_azura.webp?v=2383'}; // build2240 / build2383
     return portraits[Number(def.no)] || String(def.panelImage || '') || bossImage(def);
   }
 
