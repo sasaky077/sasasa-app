@@ -2,7 +2,7 @@
 // ZERAPHIA build2382 — 双星律 -DUAL STAR-（サブショット厳選の恒常コンテンツ）
 // ---------------------------------------------------------
 // ・キャラを1人選んで出撃する。1回の戦闘で PHASE 1（雑魚戦）→ PHASE 2（中ボス戦）→ PHASE 3（ボス戦）。
-// ・ボスを倒すと、そのキャラのサブショットが1つ抽選される（属性5種 × ショット種12種 × 威力70〜130%）。
+// ・ボスを倒すと、そのキャラのサブショットが1つ抽選される（属性5種 × ショット種11種 × 威力70〜130%）。
 // ・結果は「習得」か「破棄」を選ぶ。破棄すると再構成pt（SS 8 / S 5 / A 3 / B 2 / C 1）。
 // ・再構成：20ptで、習得済みサブの威力だけを引き直す。結果を見て「新しい値／元の値」を選ぶ（ptは戻らない）。
 // ・サブはキャラ単位で1つ。ノアは習得したら元の火属性HOMINGと入れ替わる。
@@ -154,7 +154,7 @@
   function rint(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
   function randomSub(charaId){
     const api = charApi();
-    const types = (api && api.SUB_SHOT_TYPES) || ['parallel'];
+    const types = (api && (api.SUB_SHOT_DRAW_TYPES || api.SUB_SHOT_TYPES)) || ['parallel']; // build2383: 抽選は11種
     return { chara_id: charaId, element: ELEMENTS[rint(0, 4)], shot_type: types[rint(0, types.length - 1)], power_pct: rint(70, 130) };
   }
   function withGrade(s){ return s ? Object.assign({}, s, { grade: gradeOf(s.power_pct) }) : null; }
@@ -373,8 +373,8 @@
     body().innerHTML = `
       <div class="ssl-home2">
         <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
-          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
-          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp" alt="" aria-hidden="true" decoding="async" draggable="false">
+          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2383-11" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
+          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2383-11" alt="" aria-hidden="true" decoding="async" draggable="false">
           <button type="button" class="ssl-h2-hit is-close" data-ssl-close aria-label="閉じる"></button>
           <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
           <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
@@ -397,7 +397,7 @@
         <li>キャラを1人選んで出撃します。</li>
         <li>PHASE 1 は雑魚戦、PHASE 2 は中ボス戦、PHASE 3 はボス戦です。</li>
         <li>ボスを倒すと、出撃したキャラのサブショットを1つ抽選します。</li>
-        <li>抽選：属性5種 × ショット種12種 × 威力70〜130%</li>
+        <li>抽選：属性5種 × ショット種11種 × 威力70〜130%</li>
         <li>結果を見て「習得」か「破棄」を選びます。サブショットは1キャラに1つ。習得すると現在のサブショットと入れ替わります。</li>
         <li>破棄すると、グレードに応じて再構成ptを獲得します（SS 8 / S 5 / A 3 / B 2 / C 1）。</li>
         <li>再構成：${REROLL_COST}ptで、習得済みサブの威力だけを引き直します。新しい値と元の値を選べます。</li>
@@ -512,7 +512,7 @@
   function renderRates(){
     view = 'rates'; setBack(true); setCloseVisible(true);
     const api = charApi();
-    const types = (api && api.SUB_SHOT_TYPES) || [];
+    const types = (api && (api.SUB_SHOT_DRAW_TYPES || api.SUB_SHOT_TYPES)) || []; // build2383: 抽選は11種
     const typePct = types.length ? (100 / types.length).toFixed(2) : '0';
     body().innerHTML = `
       <div class="ssl-card">

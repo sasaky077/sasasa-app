@@ -26807,7 +26807,7 @@
       ) {
         facelessObjectTarget = null;
       }
-      // build2361: アジュラの遮蔽壁はこちらの弾を止める
+      // build2361: アジュラの遮蔽壁はこちらの弾を止める（build2383: 貫通する弾は抜ける）
       if (isAzuraBattle() && isAzuraWallBlocking(p, projectilePrevX, projectilePrevY)) {
         try { p.el.remove(); } catch (_) {}
         return false;
@@ -34943,6 +34943,8 @@
   function isAzuraWallBlocking(p, prevX, prevY) {
     const e = state && state.azura;
     if (!e || !e.walls.length || !isAzuraBattle()) return false;
+    // build2383: 既存の遮蔽物（FACELESSの仮面など）と同じく、貫通する弾（p.pierce：PIERCING・SHOTGUNなど）は壁を抜ける
+    if (p && p.pierce) return false;
     const x = Number(p.x || 0), y = Number(p.y || 0);
     for (const W of e.walls) {
       const minY = Math.min(y, Number(prevY ?? y)), maxY = Math.max(y, Number(prevY ?? y));

@@ -3543,6 +3543,12 @@
     'parallel', 'spread', 'laser', 'bomb', 'cluster', 'homing',
     'lightning', 'orbit', 'ray', 'shotgun', 'boomerang', 'piercing',
   ]);
+  // build2383: 双星律で抽選するのは11種。SHOTGUN はゲーム内で「PIERCING」と表示されていて PIERCING と重なるため抽選から外す
+  //  （すでに習得した SHOTGUN のサブはそのまま使える。表示は PIERCING）。LIGHTNING の表示名はゲーム内に合わせて「PLASMA」。
+  const SUB_SHOT_DRAW_TYPES = Object.freeze([
+    'parallel', 'spread', 'laser', 'bomb', 'cluster', 'homing',
+    'lightning', 'orbit', 'ray', 'boomerang', 'piercing',
+  ]);
   const SUB_SHOT_ELEMENTS = Object.freeze(['fire', 'water', 'wood', 'light', 'dark']);
   const SUB_SHOT_DPS_BASE = 0.491;      // 普通の種類（威力100%・単体）
   const SUB_SHOT_DPS_BASE_AREA = 0.393; // 範囲・貫通の種類
@@ -3579,7 +3585,7 @@
   });
   const SUB_SHOT_TYPE_LABEL = Object.freeze({
     parallel: 'PARALLEL', spread: 'SPREAD', laser: 'LASER', bomb: 'BOMB', cluster: 'CLUSTER', homing: 'HOMING',
-    lightning: 'LIGHTNING', orbit: 'ORBIT', ray: 'RAY', shotgun: 'SHOTGUN', boomerang: 'BOOMERANG', piercing: 'PIERCING',
+    lightning: 'PLASMA', orbit: 'ORBIT', ray: 'RAY', shotgun: 'PIERCING', boomerang: 'BOOMERANG', piercing: 'PIERCING',
   });
   const SUB_SHOT_ELEMENT_LABEL = Object.freeze({ fire: '火', water: '水', wood: '木', light: '光', dark: '闇' });
   const SUB_SHOT_POWER_MIN = 70;
@@ -3656,6 +3662,7 @@
     compareShootingBaseOrder,
     getShootingRosterHtml,
     SUB_SHOT_TYPES,
+    SUB_SHOT_DRAW_TYPES,
     SUB_SHOT_ELEMENTS,
     SUB_SHOT_PRESETS,
     SUB_SHOT_TYPE_LABEL,
