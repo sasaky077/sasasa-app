@@ -3,13 +3,13 @@
   "short_name": "Zeraphia",
   "icons": [
     {
-      "src": "images/zeraphia-192.png",
+      "src": "images/zeraphia-192-v2.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "images/zeraphia-512.png",
+      "src": "images/zeraphia-512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
