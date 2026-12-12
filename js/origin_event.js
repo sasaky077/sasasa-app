@@ -62,20 +62,40 @@
   }
 
   // ---------- サーバー ----------
-  async function fetchStatus(){
+  // build2382: 起動直後はログイン（匿名認証）の準備が終わる前に呼んでしまい、
+  // サーバーの本人確認（is_my_game_user）で not authorized になって、開催中でもバナーが出ないことがあった。
+  // ログインの準備を待ってから呼び、本人確認で弾かれたら少し待って数回やり直す。
+  function isNotAuthorized(err){
+    const code = String(err && err.code || ''), msg = String(err && (err.message || err) || '');
+    return code === '28000' || /not authorized/i.test(msg);
+  }
+  let statusBusy = null;
+  function fetchStatus(){
+    if(statusBusy) return statusBusy;
+    statusBusy = fetchStatusInner().finally(() => { statusBusy = null; });
+    return statusBusy;
+  }
+  async function fetchStatusInner(){
     const client = sb(), id = uid();
     if(!client || typeof client.rpc !== 'function' || !id) return status;
-    try{
-      const res = await client.rpc('get_origin_event_status', { p_user_id: id });
-      if(res && res.error) throw res.error;
-      const d = parse(res && res.data);
-      if(d && typeof d === 'object'){ status = d; saveCache(); }
-    }catch(err){
-      if(isMissingRpc(err)){ status = { available:false, missing:true }; saveCache(); }
-      else console.warn('[origin] status failed', err);
+    try{ if(window.zsAuthReady) await window.zsAuthReady; }catch(_){}
+    for(let attempt = 0; attempt < 4; attempt++){
+      try{
+        const res = await client.rpc('get_origin_event_status', { p_user_id: id });
+        if(res && res.error) throw res.error;
+        const d = parse(res && res.data);
+        if(d && typeof d === 'object'){ status = d; saveCache(); }
+        return status;
+      }catch(err){
+        if(isMissingRpc(err)){ status = { available:false, missing:true }; saveCache(); return status; }
+        if(isNotAuthorized(err) && attempt < 3){ await sleep(2000 + attempt * 2000); continue; }
+        console.warn('[origin] status failed', err);
+        return status;
+      }
     }
     return status;
   }
+  function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
   async function beginRun(partyIds){
     run = null;
     const client = sb(), id = uid();
@@ -323,7 +343,12 @@
       if(typeof window.renderHomeEventBanners === 'function'){ window.renderHomeEventBanners(); if(typeof window.initHomeBannerSwipe === 'function') window.initHomeBannerSwipe(); }
     }catch(err){ console.warn('[origin] banner refresh failed', err); }
   }
-  bannerSig = isOpenNow() ? '1' : '0';
+  // build2382: ホームのバナーは、このファイルより先（index.html の途中）で一度描かれる。その時点ではまだ開催判定が無いので、
+  // オリジンは「非表示」で描かれている。以前はここで前回の開催状況（端末に覚えた分）を初期値にしていたため、
+  // 前回も開催中だと「変化なし」と判断して描き直さず、開催中でもバナーが出なかった。
+  // 初期値は「非表示で描かれた」にそろえ、開催中なら今すぐ描き直す。
+  bannerSig = '0';
+  setTimeout(refreshBanner, 0);
   // 起動時と、アプリに戻った時に開催状況を確かめる（ゲリラ開催）
   function poll(){ if(uid()) fetchStatus().then(refreshBanner).catch(() => {}); }
   setTimeout(poll, 2500);

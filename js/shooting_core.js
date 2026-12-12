@@ -35145,6 +35145,7 @@
   //  ・弾幕：通常弾7割・即死弾（深紅）3割。削った%で4段階（0/30/60/80%）に厳しくなる。
   //    時間でも段階が進む（70秒・140秒・200秒）。3分を過ぎると弾の量が一気に増える。
   //  ・PHASE2（25%）から：立ち止まると足元に「置き弾」（即死）。build2381: ゲージ4本×2万5千（1本ごとにPHASE）。
+  //  ・build2382: HP残り25%（削った%が75%）から「図形投げ」。目の前に図形（長方形・立方体・三角・細長い板）を描き、描き終えたら自機へ投げる（即死）。
   //  ・結果は削った%（0.1刻み）。報酬（結晶）は js/origin_event.js がサーバーへ送る。
   // ============================================================
   const ORIGIN = Object.freeze({
@@ -35158,6 +35159,10 @@
     maxBullets: 280, // build2380: 画面の敵弾の上限（これ以上は撃たない）
     // 段階ごとのコア：[輪の大きさ倍率, 個数, 回る速さ rad/s]
     still: { fromStage: 1, movePx: 18, warnMs: 900, fireMs: 1600, bombMs: 550 },
+    // build2382: 図形投げ（HP残り25%＝削った%が75%から）。オリジンが目の前に図形を描き、描き終えたら自機へ投げつける。
+    //  狙いは「描き始めた瞬間の自機の位置」。描き始めに気づいてすぐ動けば避けられる。当たると即死（深紅＝即死のルール）。
+    shapes: { fromPercent: 75, fastFromPercent: 90, intervalMs: 3400, fastIntervalMs: 2600, firstMs: 1800,
+      drawMs: 620, fastDrawMs: 500, holdMs: 140, speed: 760, spin: 5.5, frontPx: 86, playerR: 5 },
     cuts: [
       ['オリジン', '― 全てを捨てて、挑め。'],
       ['白い雨', '止まれば、終わる。'],
@@ -35175,7 +35180,7 @@
     if (!state) return null;
     if (!state.origin) {
       state.origin = { startedAt: 0, stage: -1, pctStage: 0, timers: {}, spinA: 0, spinB: 0, coreAngle: [], still: null, bombs: [],
-        stillEl: null, hud: null, rings: [], coreEls: [], coreHit: false, lastPct: 0 };
+        stillEl: null, hud: null, rings: [], coreEls: [], coreHit: false, lastPct: 0, shapes: [] };
     }
     return state.origin;
   }
@@ -35291,6 +35296,18 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 @keyframes originStill{0%{scale:1.25;opacity:.4}100%{scale:.25;opacity:1}}
 .origin-bomb-mark{position:absolute;z-index:57;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(214,40,58,.55),rgba(214,40,58,0) 70%);animation:originBomb .55s ease-out forwards}
 @keyframes originBomb{0%{scale:.4}100%{scale:2.2;opacity:0}}
+.origin-shape{position:absolute;left:0;top:0;z-index:59;pointer-events:none;will-change:transform;overflow:visible}
+.origin-shape svg{position:absolute;left:0;top:0;overflow:visible}
+.origin-shape .osh-line{fill:none;stroke:#d6283a;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;
+  filter:drop-shadow(0 0 3px rgba(255,255,255,.95)) drop-shadow(0 0 7px rgba(214,40,58,.9));animation:oshDraw var(--draw,600ms) linear forwards}
+.origin-shape .osh-fill{fill:rgba(214,40,58,.0);transition:fill .12s}
+.origin-shape.is-ready .osh-fill{fill:rgba(214,40,58,.28)}
+.origin-shape.is-ready .osh-line{stroke:#ff3b4f;stroke-width:3.6}
+.origin-shape.is-flying .osh-fill{fill:rgba(214,40,58,.34)}
+.origin-shape .osh-pen{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(255,255,255,.9),0 0 14px 4px rgba(214,40,58,.8)}
+.origin-shape-break{position:absolute;z-index:59;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;pointer-events:none;border:2px solid rgba(255,59,79,.9);animation:oshBreak .32s ease-out forwards}
+@keyframes oshDraw{to{stroke-dashoffset:0}}
+@keyframes oshBreak{0%{scale:.4;opacity:1}100%{scale:1.6;opacity:0}}
 .origin-pop{position:absolute;z-index:63;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.14em;color:#fff;
   text-shadow:0 0 6px rgba(214,40,58,.9),0 2px 2px rgba(0,0,0,.8);animation:originPop 1.2s ease-out forwards}
 @keyframes originPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}
@@ -35433,6 +35450,139 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       return false;
     });
   }
+  // ---------- build2382: 図形投げ ----------
+  // 図形ごと：輪郭（中心0,0の点の列。閉じた形）、当たり判定の半幅・半高（図形の向きに合わせて回す）
+  const ORIGIN_SHAPE_DEFS = Object.freeze({
+    rect:  { hw: 46, hh: 27, lines: [[[-46,-27],[46,-27],[46,27],[-46,27]]] },
+    bar:   { hw: 66, hh: 13, lines: [[[-66,-13],[66,-13],[66,13],[-66,13]]] },
+    tri:   { hw: 30, hh: 26, lines: [[[0,-40],[40,30],[-40,30]]] },
+    // 立方体（斜めから見た箱）：前の面＋奥の面＋つなぐ辺
+    cube:  { hw: 38, hh: 38, lines: [[[-40,-22],[18,-22],[18,36],[-40,36]], [[-18,-40],[40,-40],[40,18],[-18,18]],
+      [[-40,-22],[-18,-40]], [[18,-22],[40,-40]], [[18,36],[40,18]], [[-40,36],[-18,18]]], open: [false, false, true, true, true, true] },
+  });
+  const ORIGIN_SHAPE_KINDS = ['rect', 'cube', 'tri', 'bar', 'cube', 'rect'];
+  function buildOriginShapeSvg(kind, drawMs) {
+    const d = ORIGIN_SHAPE_DEFS[kind];
+    // 各線を順番に描く（立方体は前の面→奥の面→辺）
+    const total = d.lines.length;
+    const per = drawMs / total;
+    const paths = d.lines.map((pts, i) => {
+      const open = d.open && d.open[i];
+      const dd = 'M' + pts.map(pt => pt[0] + ' ' + pt[1]).join(' L') + (open ? '' : ' Z');
+      const fill = open ? '' : `<path class="osh-fill" d="${dd}"/>`;
+      return fill + `<path class="osh-line" pathLength="1" d="${dd}" style="--draw:${per.toFixed(0)}ms;animation-delay:${(per * i).toFixed(0)}ms"/>`;
+    }).join('');
+    return `<svg width="1" height="1" viewBox="0 0 1 1" aria-hidden="true">${paths}</svg><i class="osh-pen"></i>`;
+  }
+  // 描いている途中のペン先の位置（図形の輪郭をなぞる）
+  function getOriginShapePen(kind, t) {
+    const d = ORIGIN_SHAPE_DEFS[kind];
+    const n = d.lines.length;
+    const li = Math.min(n - 1, Math.floor(t * n));
+    const lt = Math.max(0, Math.min(1, t * n - li));
+    const pts = d.lines[li].slice();
+    if (!(d.open && d.open[li])) pts.push(pts[0]);
+    let len = 0; const seg = [];
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); len += l; }
+    let rest = lt * len;
+    for (let i = 0; i < seg.length; i++) {
+      if (rest <= seg[i] || i === seg.length - 1) {
+        const k = seg[i] > 0 ? Math.min(1, rest / seg[i]) : 0;
+        return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k];
+      }
+      rest -= seg[i];
+    }
+    return pts[0];
+  }
+  function clearOriginShapes(withBreak) {
+    const e = state && state.origin;
+    if (!e || !Array.isArray(e.shapes)) return;
+    e.shapes.forEach(sh => {
+      if (withBreak) originShapeBreak(sh.x, sh.y);
+      try { sh.el && sh.el.remove(); } catch (_) {}
+    });
+    e.shapes = [];
+  }
+  function originShapeBreak(x, y) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const b = document.createElement('div'); b.className = 'origin-shape-break';
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+    arena.appendChild(b); setTimeout(() => b.remove(), 340);
+  }
+  function spawnOriginShape(now, geom, fast) {
+    const e = state.origin, arena = document.getElementById('shooting-arena'), P = state.player;
+    if (!arena || !P) return;
+    const C = ORIGIN.shapes;
+    e.shapeKindIdx = ((e.shapeKindIdx || 0) + 1 + Math.floor(Math.random() * 2)) % ORIGIN_SHAPE_KINDS.length;
+    const kind = ORIGIN_SHAPE_KINDS[e.shapeKindIdx];
+    // 狙い：描き始めた瞬間の自機の位置（ここで固定）
+    const tx = Number(P.x || 0), ty = Number(P.y || 0);
+    const ang0 = Math.atan2(ty - geom.cy, tx - geom.cx);
+    const x = geom.cx + Math.cos(ang0) * C.frontPx, y = geom.cy + Math.sin(ang0) * C.frontPx;
+    const drawMs = fast ? C.fastDrawMs : C.drawMs;
+    const el = document.createElement('div'); el.className = 'origin-shape';
+    el.innerHTML = buildOriginShapeSvg(kind, drawMs);
+    const rot = (Math.random() - 0.5) * 0.6; // 少しだけ傾けて描く
+    el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${rot}rad)`;
+    arena.appendChild(el);
+    e.shapes.push({ kind, el, pen: el.querySelector('.osh-pen'), x, y, rot, tx, ty, t0: now, drawMs, ang: Math.atan2(ty - y, tx - x), state: 'draw', hit: false,
+      spinDir: Math.random() < 0.5 ? -1 : 1 });
+  }
+  function originShapeHitsPlayer(sh, px, py) {
+    const d = ORIGIN_SHAPE_DEFS[sh.kind], r = ORIGIN.shapes.playerR;
+    const dx = px - sh.x, dy = py - sh.y;
+    const c = Math.cos(-sh.rot), sn = Math.sin(-sh.rot);
+    const lx = dx * c - dy * sn, ly = dx * sn + dy * c;
+    return Math.abs(lx) <= d.hw + r && Math.abs(ly) <= d.hh + r;
+  }
+  function updateOriginShapes(now, w, h, geom, stageIdx, halted) {
+    const e = state.origin;
+    if (!Array.isArray(e.shapes)) e.shapes = [];
+    if (halted) { if (e.shapes.length) clearOriginShapes(false); return; }
+    const C = ORIGIN.shapes, pct = getOriginPercent();
+    const caps = getEnemyStopCapabilities(now);
+    const frozen = !!(caps.move || caps.time || caps.action);
+    const dtMs = Math.min(50, Math.max(0, now - Number(e.shapeTickAt || now))); e.shapeTickAt = now;
+    // 出す：HP残り25%（削った%が75%）から。90%からは間隔と描く時間が短くなる
+    if (stageIdx >= 3 && pct >= C.fromPercent && geom && !frozen) {
+      const fast = pct >= C.fastFromPercent;
+      if (originEvery(e, 'shape', now, (fast ? C.fastIntervalMs : C.intervalMs) / getOriginRush(now), C.firstMs)) spawnOriginShape(now, geom, fast);
+    }
+    if (!e.shapes.length) return;
+    const P = state.player;
+    const px = Number(P && P.x || 0), py = Number(P && P.y || 0);
+    e.shapes = e.shapes.filter(sh => {
+      if (frozen) { sh.t0 += dtMs; return true; } // 時間停止などの間は止まる
+      const age = now - sh.t0;
+      if (sh.state === 'draw') {
+        const t = Math.min(1, age / sh.drawMs);
+        if (sh.pen) { const pt = getOriginShapePen(sh.kind, t); sh.pen.style.transform = `translate(${pt[0].toFixed(1)}px,${pt[1].toFixed(1)}px)`; }
+        if (age >= sh.drawMs) { sh.state = 'hold'; sh.el.classList.add('is-ready'); if (sh.pen) { sh.pen.remove(); sh.pen = null; } }
+        return true;
+      }
+      if (sh.state === 'hold') {
+        if (age >= sh.drawMs + C.holdMs) { sh.state = 'fly'; sh.el.classList.remove('is-ready'); sh.el.classList.add('is-flying'); }
+        return true;
+      }
+      // 投げる：まっすぐ、回りながら飛ぶ。速いので2回に分けて当たりを見る（通り抜け防止）
+      const step = C.speed * dtMs / 1000;
+      for (let k = 0; k < 2; k++) {
+        sh.x += Math.cos(sh.ang) * step / 2; sh.y += Math.sin(sh.ang) * step / 2;
+        sh.rot += sh.spinDir * C.spin * dtMs / 2000;
+        if (!sh.hit && P && now >= Number(P.invulnUntil || 0) && originShapeHitsPlayer(sh, px, py)) {
+          sh.hit = true;
+          damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet');
+          originShapeBreak(sh.x, sh.y);
+          try { sh.el.remove(); } catch (_) {}
+          return false;
+        }
+      }
+      sh.el.style.transform = `translate3d(${sh.x.toFixed(1)}px,${sh.y.toFixed(1)}px,0) rotate(${sh.rot.toFixed(3)}rad)`;
+      if (sh.x < -160 || sh.x > w + 160 || sh.y < -160 || sh.y > h + 160) { try { sh.el.remove(); } catch (_) {} return false; }
+      return true;
+    });
+  }
   function updateOriginPatterns(now, w, h, geom, stageIdx) {
     const e = state.origin;
     const rush = getOriginRush(now);
@@ -35521,6 +35671,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       } else {
         popOriginText('弾幕が濃くなる', state.boss.x, state.boss.y + 70);
       }
+      if (first || byPctUp) clearOriginShapes(false); // build2382: 段階が進んで弾を消す時は、図形も消す
       e.stage = st.stage; e.timers = {}; e.burstLeft = 0;
     }
     e.pctStage = Math.max(e.pctStage, st.byPct);
@@ -35529,16 +35680,18 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (geom) syncOriginCores(now, geom);
     syncOriginHud(now, e.stage);
     updateOriginBombs(now);
-    if (halted || !geom) { updateOriginStill(now, true); return; }
+    if (halted || !geom) { updateOriginStill(now, true); updateOriginShapes(now, w, h, geom, e.stage, true); return; }
     // 開始直後は少しだけ待つ
     if (now - e.startedAt < 1200) return;
     updateOriginStill(now, e.stage < ORIGIN.still.fromStage);
     updateOriginPatterns(now, w, h, geom, e.stage);
+    updateOriginShapes(now, w, h, geom, e.stage, false);
   }
   function cleanupOriginDom() {
     const e = state && state.origin;
     if (!e) return;
     [e.hud, e.stillEl, e.ringEl, ...(e.coreEls || [])].forEach(el => { try { el && el.remove(); } catch (_) {} });
+    clearOriginShapes(false);
     e.hud = null; e.stillEl = null; e.ringEl = null; e.coreEls = [];
     document.querySelectorAll('.origin-seal').forEach(el => el.remove());
     { const sd = document.getElementById('shooting-ult-side'); if (sd) sd.classList.remove('origin-sealed'); }
