@@ -3,16 +3,28 @@
   "short_name": "Zeraphia",
   "icons": [
     {
-      "src": "images/zeraphia-192-v2.png",
+      "src": "images/zeraphia-192-any-v3.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "images/zeraphia-512-v2.png",
+      "src": "images/zeraphia-512-any-v3.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "images/zeraphia-192-maskable-v3.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "images/zeraphia-512-maskable-v3.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "start_url": "index.html",

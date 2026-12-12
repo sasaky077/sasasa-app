@@ -425,12 +425,13 @@
   }
 
   // --- エラー（通信など） ---
-  function renderError(msg, retryAct){
+  function renderError(msg, retryAct, detail){
     view = 'error'; setBack(false); setCloseVisible(true); show();
     body().innerHTML = `
       <div class="ssl-card ssl-center">
         <small class="ssl-kicker">ERROR</small>
         <p class="ssl-lead">${esc(msg)}</p>
+        ${detail ? `<p class="ssl-note" style="font-size:11px;word-break:break-all;opacity:.75;user-select:text">${esc(detail)}</p>` : ''}
         ${retryAct ? `<button type="button" class="ssl-btn is-primary" data-ssl-act="${esc(retryAct)}">もう一度試す</button>` : ''}
         <button type="button" class="ssl-btn" data-ssl-go="top">トップへ</button>
       </div>`;
@@ -704,7 +705,7 @@
         if (!d || d.ok === false || !d.result) {
           await refresh();
           if (data.pending) return { drawn: true };
-          return { drawn: false, error: (d && d.error) || 'failed' };
+          return { drawn: false, error: (d && (d.error || d.reason || d.message)) || 'failed', detail: JSON.stringify(d || null).slice(0, 300) };
         }
         const p = normSub(d.result);
         data.pending = p ? Object.assign(p, { run_token: token }) : null;
@@ -712,7 +713,9 @@
       } catch (err) {
         console.warn('[sub shot lab] finish failed', err);
         try { await refresh(); } catch(_) {}
-        return data.pending ? { drawn: true } : { drawn: false, error: 'network' };
+        // build2382: 原因を調べられるよう、サーバーの返事（エラーの中身）を画面に小さく出す
+        const detail = [err && err.code, err && (err.message || String(err)), err && err.details, err && err.hint].filter(Boolean).join(' / ').slice(0, 300);
+        return data.pending ? { drawn: true } : { drawn: false, error: 'network', detail };
       }
     })();
     return run.result;
@@ -740,7 +743,7 @@
       run.charaId = charaId;
       if (data.pending) { renderResult(true); return; }
       if (r && r.error) {
-        renderError(r.error === 'too_fast' ? 'クリアが早すぎるため、記録できませんでした' : '抽選できませんでした。通信状態を確認してください', '');
+        renderError(r.error === 'too_fast' ? 'クリアが早すぎるため、記録できませんでした' : '抽選できませんでした。通信状態を確認してください', '', r.detail || (r.error !== 'network' ? r.error : ''));
         return;
       }
       renderTop();
