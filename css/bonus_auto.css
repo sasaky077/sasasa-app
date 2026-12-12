@@ -45,3 +45,43 @@ html body #screen-bonus .bonus-mixed-day.is-just-next .bonus-day-mark-next{anima
   html body #screen-bonus .bonus-mixed-day.is-just-next,
   html body #screen-bonus .bonus-mixed-day.is-just-next .bonus-day-mark-next{animation:none}
 }
+
+/* =========================================================
+   build2382 — 🎄聖夜のログボのページ送り（js/xmas_login.js・build2328）の中でカードがつぶれる不具合
+   ログインボーナスのカードは「画面の残りの高さいっぱいに広がり、その高さを7日分のマスで分け合う」作り。
+   ページ送りの枠に高さが決まっていなかったため、カードが縮んで日付のマスがつぶれていた
+   （DAYの文字が切れる・受取済み/NEXTの札が重なる・結晶の絵が欠ける）。
+   枠 → ページ → カードの順に、残りの高さいっぱいを渡す。
+   ========================================================= */
+html body #screen-bonus #bonus-page-list > #xl-pager-wrap{flex:1 1 auto;height:100%;max-height:100%;min-height:0;box-sizing:border-box}
+html body #screen-bonus #xl-pager{flex:1 1 0;min-height:0;align-items:stretch}
+html body #screen-bonus #xl-pager > .xl-page{height:100%;min-height:0;justify-content:center}
+html body #screen-bonus #xl-pager > .xl-page > .bonus-page-card{flex:1 1 0 !important;height:100% !important;max-height:100% !important;min-height:0 !important}
+
+/* build2382 — スマホの細いマスで札が「DAY ○」の文字を隠さないように
+   受取済み：絵の上に重ねるスタンプにする（DAYの数字にかからない）
+   NEXT：マスの上の縁にのせる小さな札にする（DAYの文字にかからない） */
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day{overflow:visible !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day .bonus-day-mark-claimed{
+  top:54% !important;left:50% !important;right:auto !important;
+  transform:translate(-50%,-50%) rotate(-8deg);
+  min-width:0 !important;width:max-content;max-width:92%;height:auto !important;
+  padding:4px 10px !important;font-size:clamp(9px,2.6vw,11px) !important;line-height:1.2;white-space:nowrap;
+}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-special .bonus-day-mark-claimed{top:52% !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day .bonus-day-mark-next{
+  top:0 !important;left:50% !important;right:auto !important;
+  transform:translate(-50%,-55%);
+  min-width:0 !important;height:auto !important;padding:3px 12px !important;
+  font-size:clamp(9px,2.6vw,11px) !important;line-height:1.2;z-index:4;white-space:nowrap;
+}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-claimed .bonus-day-mark-claimed{animation:bonusStampIn2382 .55s cubic-bezier(.2,1.5,.4,1) both}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-next .bonus-day-mark-next{animation:bonusNextIn2382 .45s .35s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes bonusStampIn2382{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2) rotate(-14deg)}60%{opacity:1;transform:translate(-50%,-50%) scale(.92) rotate(-6deg)}100%{opacity:1;transform:translate(-50%,-50%) rotate(-8deg)}}
+@keyframes bonusNextIn2382{0%{opacity:0;transform:translate(-50%,-55%) translateY(-8px) scale(.6)}100%{opacity:1;transform:translate(-50%,-55%)}}
+@media(prefers-reduced-motion:reduce){html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-claimed .bonus-day-mark-claimed,html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-next .bonus-day-mark-next{animation:none}}
+
+/* build2382 — 背の低い画面ではマスを縮めすぎず、ページを縦にスクロールさせる */
+html body #screen-bonus #xl-pager > .xl-page{overflow-y:auto;overflow-x:hidden;justify-content:flex-start;-webkit-overflow-scrolling:touch}
+html body #screen-bonus #xl-pager > .xl-page > .bonus-page-card{flex:1 0 auto !important;height:auto !important;max-height:none !important;min-height:100% !important}
+html body #screen-bonus #xl-pager > .xl-page > .bonus-page-card .bonus-mixed-row{grid-template-rows:repeat(2,minmax(128px,1fr)) !important;flex:1 0 auto !important}

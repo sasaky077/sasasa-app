@@ -3415,7 +3415,7 @@ html body[data-ui-immersive-reason="raid"] #bottom-nav-shared.bottom-nav .bottom
 <link rel="stylesheet" href="css/shinju_v2.css?v=1790-slot-cost">
 <link rel="stylesheet" href="css/notice_dot.css?v=1618-notice-dot">
 <link rel="stylesheet" href="css/home_icon_size.css?v=1619-home-icon">
-<link rel="stylesheet" href="css/bonus_auto.css?v=1620-bonus-auto">
+<link rel="stylesheet" href="css/bonus_auto.css?v=2382-bonus-layout">
 <style id="premium-sr-single-style">#screen-summon #summon-detail-btns:has(> .btn-gacha-premium){display:flex!important;justify-content:center!important;grid-template-columns:none!important}#screen-summon .btn-gacha-premium{display:block;width:min(78%,360px);min-height:56px;flex:0 0 auto;padding:0;border:none;background:none;box-shadow:none;margin:0 auto}#screen-summon .btn-gacha-premium img{display:block;width:100%;height:auto}#screen-summon:has([data-gacha-id="gacha_sr_ticket"]) #pity-counter{display:none!important}</style><style id="special-piece-ticket-button-build1829">
   /* チケット枚数はボタンの内部に収め、欠片の説明文と重ならない。 */
   #noah-piece-overlay .noah-piece-challenge,
@@ -5076,6 +5076,15 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
+    // build2382: 双星律 -DUAL STAR-（サブショット厳選）のリリース。js/sub_shot_lab.js
+    id: 'notice_dual_star_release_2382',
+    date: '2026.12.12',
+    title: '新コンテンツ「双星律 -DUAL STAR-」リリース！',
+    body: '双星律 -DUAL STAR- をリリースしました。\nステージをクリアして、サブショットを獲得し、自分だけのキャラに育てよう！\n\n・キャラを1人選んで出撃（お助けフレンドも連れていけます）\n・ボスを倒すと、そのキャラのサブショットを抽選（属性5種 × ショット種12種 × 威力70〜130%）\n・いらない結果は破棄して再構成ptに。ptを貯めると威力だけを引き直せます\n\n巡行の「双星律」タブから遊べます。',
+    link: { label: 'プレイする', target: 'dual_star' },
+    hidden: false
+  },
+  {
     // build2306: トレジャーハンター（1人1回きり）。js/treasure_hunter.js
     id: 'notice_treasure_hunter_2325',   // build2325：作り直したので、改めて未読にする（既読はIDで覚えているため）
     date: '2026.12.06',
@@ -6472,6 +6481,8 @@ window.NOTICE_ITEMS = [
     ticket_exchange_items: function () { window.openItemScreen('other'); },
     // build2306: トレジャーハンター
     treasure_hunter: function () { if (typeof window.openTreasureHunter === 'function') window.openTreasureHunter(); },
+    // build2382: 双星律 -DUAL STAR-
+    dual_star: function () { if (typeof window.openSubShotLab === 'function') window.openSubShotLab(); },
     party_soiree: function () {
       if (typeof window.openPartyEventFromHome === 'function') window.openPartyEventFromHome();
     },
@@ -6523,7 +6534,7 @@ window.NOTICE_ITEMS = [
     const open = NOTICE_LINK_TARGETS[target];
     if (!open) return;
     // 解放前のコンテンツは、お知らせを閉じずに案内だけ出す
-    if (target === 'phase_odyssey' && typeof window.isChapter03ContentUnlocked === 'function' && !window.isChapter03ContentUnlocked()) {
+    if ((target === 'phase_odyssey' || target === 'dual_star') && typeof window.isChapter03ContentUnlocked === 'function' && !window.isChapter03ContentUnlocked()) {
       if (typeof window.showChapter03ContentLockMessage === 'function') window.showChapter03ContentLockMessage();
       return;
     }
@@ -21621,7 +21632,7 @@ function fadeOutOpeningBgm(){
 <!-- 7日周期ログインボーナス -->
 <script src="js/xmas_login.js?v=2328"></script>
 <script src="js/treasure_hunter.js?v=2325"></script>
-<script src="js/login_bonus.js?v=2328-xmas-pager"></script>
+<script src="js/login_bonus.js?v=2382-bonus-layout"></script>
 
 
 

@@ -3701,7 +3701,7 @@
     if (!selectedStage) return false;
     if (isStoryShootingStage() || isScoreAttackStage() || isRpgEncounterStage() || isGachaTrialStage()) return false;
     if (isPhaseOdysseyStage()) return false; // build2087: 位相回遊は連れていけない
-    if (isSubShotLabStage()) return false; // build2382: サブショット厳選は1人で出撃
+    // build2382: 双星律はお助けフレンドを連れていける（出撃キャラは1人のまま）
     if (typeof getSelectedStoryFixedPartyIds === 'function' && getSelectedStoryFixedPartyIds()) return false;
     return true;
   }

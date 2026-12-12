@@ -374,8 +374,9 @@
       for(var i = 1; i <= 7; i++){
         var reward = getReward(i);
         var cls = ['bonus-mixed-day'];
-        var isClaimed = (i <= claimedThrough);
         var isNext = (i === nextDay);
+        // build2382: DAY7を受け取った日は、翌日から新しい週のDAY1がNEXT。DAY1に「受取済み」と「NEXT」が重ならないよう、NEXTだけを出す
+        var isClaimed = (i <= claimedThrough) && !isNext;
         var isTodayClaimed = claimedToday && i === lastDay;
         if(i === 7) cls.push('is-special');
         if(isClaimed) cls.push('is-claimed');
