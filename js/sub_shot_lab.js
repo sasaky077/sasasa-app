@@ -317,15 +317,19 @@
   function setBusy(v){ busy = !!v; if (root) root.classList.toggle('is-busy', busy); }
   function body(){ return ensureRoot().querySelector('.ssl-body'); }
   function show(){ const r = ensureRoot(); r.hidden = false; r.style.display = ''; requestAnimationFrame(() => r.classList.add('show')); }
-  function hideOverlay(){ if (!root) return; root.classList.remove('show'); root.style.display = 'none'; }
+  function hideOverlay(){ syncUserFrame(false); if (!root) return; root.classList.remove('show'); root.style.display = 'none'; }
+  // build2383: トップ画面の間だけ、上部のユーザー情報（共通ヘッダー）を双星律の上に出す
+  function syncUserFrame(on){ try { document.body.classList.toggle('ssl-frame-on', !!on); } catch(_) {} }
   function close(){
     if (run.active) return;
     if (!root) return;
+    syncUserFrame(false);
     root.classList.remove('show');
     setTimeout(() => { if (root && !root.classList.contains('show')) root.style.display = 'none'; }, 220);
   }
   function setBack(visible){
     if (root) root.classList.remove('is-top'); // トップ以外の画面は、上の見出し付きの作り
+    syncUserFrame(false);
     const b = root && root.querySelector('[data-ssl-back]'); if (b) b.hidden = !visible;
   }
   function setCloseVisible(visible){ const b = root && root.querySelector('[data-ssl-close]'); if (b) b.style.visibility = visible ? '' : 'hidden'; }
@@ -361,6 +365,7 @@
   function renderTop(){
     view = 'top'; setBack(false); setCloseVisible(true); renderModeBadge();
     ensureRoot().classList.add('is-top');
+    syncUserFrame(true);
     const unavailable = data.mode === 'unavailable';
     // build2383: トップ画面はモックの絵（images/dual_star_top_v2.webp・887×1774）を1枚で表示し、
     //  ボタンは絵の上に透明な押し場所を重ねる。再構成ptの数字だけ文字で重ねる（絵からは消してある）。

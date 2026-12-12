@@ -315,3 +315,19 @@
   background:rgba(250,244,230,.94);border:1px solid rgba(183,145,75,.6);text-align:center}
 #sub-shot-lab .ssl-h2-soon b{font-size:5.4cqw;color:#5c4627}
 #sub-shot-lab .ssl-h2-soon small{font-size:3.2cqw;color:#8a6d3e}
+
+/* build2383 — トップ画面では上部のユーザー情報（共通ヘッダー）を出す。
+   ヘッダーの高さぶん絵を下げ、星空の上に重なる文字（RANK・名前・EXP）は白にする。
+   ヘッダーは見せるだけ（双星律の上から押すと裏の画面が動くため、押せないようにする）。
+   ※ app_chrome.css（後から読み込まれる）の z-index:300 に負けないよう、#global-user-frame を2回書いて強くしている。 */
+html body.ssl-frame-on #global-user-frame#global-user-frame.global-user-frame{z-index:230001!important;pointer-events:none!important;visibility:visible!important;opacity:1!important}
+html body.ssl-frame-on #sub-shot-lab.is-top .ssl-home2{padding-top:calc(env(safe-area-inset-top,0px) + 91px);box-sizing:border-box}
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-lv-label,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-lv-num,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-name,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .nums,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .nums *,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge,
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge *{color:#fff!important;text-shadow:0 1px 3px rgba(8,10,40,.9),0 0 8px rgba(8,10,40,.6)!important}
+html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .bar{background:rgba(255,255,255,.35)!important}
+html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge{border-bottom-color:rgba(255,255,255,.6)!important}
