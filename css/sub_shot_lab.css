@@ -331,3 +331,9 @@ html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title
 html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge *{color:#fff!important;text-shadow:0 1px 3px rgba(8,10,40,.9),0 0 8px rgba(8,10,40,.6)!important}
 html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .bar{background:rgba(255,255,255,.35)!important}
 html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge{border-bottom-color:rgba(255,255,255,.6)!important}
+
+/* build2383 — 絵の上端は星空になじませるため薄くしているが、そこにある「DUAL STAR 双星律」の文字と×ボタンまで暗くなっていた。
+   同じ絵をもう1枚重ね、文字と×ボタンのまわりだけ（ふちはぼかして）くっきり見せる。 */
+#sub-shot-lab .ssl-h2-art-front{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none;
+  -webkit-mask-image:radial-gradient(ellipse 27% 4.4% at 50% 5.2%,#000 72%,transparent 100%),radial-gradient(ellipse 7.5% 3.8% at 92.7% 3.2%,#000 70%,transparent 100%);
+          mask-image:radial-gradient(ellipse 27% 4.4% at 50% 5.2%,#000 72%,transparent 100%),radial-gradient(ellipse 7.5% 3.8% at 92.7% 3.2%,#000 70%,transparent 100%)}

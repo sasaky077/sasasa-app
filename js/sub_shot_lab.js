@@ -374,6 +374,7 @@
       <div class="ssl-home2">
         <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
           <img class="ssl-h2-art" src="images/dual_star_top_v2.webp" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
+          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp" alt="" aria-hidden="true" decoding="async" draggable="false">
           <button type="button" class="ssl-h2-hit is-close" data-ssl-close aria-label="閉じる"></button>
           <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
           <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
