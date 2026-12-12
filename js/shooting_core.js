@@ -1291,24 +1291,24 @@
     st.id = 'sublab-meteor-style-v2382';
     st.textContent = `
       #shooting-arena .sl-meteor-warn{position:absolute;left:0;top:0;height:2px;transform-origin:0 50%;pointer-events:none;z-index:29;
-        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.55) 12%,rgba(var(--mc),.35) 70%,rgba(var(--mc),0));
-        box-shadow:0 0 6px rgba(var(--mc),.55);animation:slMeteorWarn .45s ease-in-out infinite alternate}
+        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.7) 12%,rgba(var(--mc),.45) 70%,rgba(var(--mc),0));
+        will-change:opacity;animation:slMeteorWarn .45s ease-in-out infinite alternate}
       @keyframes slMeteorWarn{from{opacity:.35}to{opacity:.95}}
-      #shooting-arena .sl-meteor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:31}
+      #shooting-arena .sl-meteor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:31;will-change:transform}
       #shooting-arena .sl-meteor>i{position:absolute;right:-6px;top:-3px;width:var(--len);height:6px;border-radius:6px;
-        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.55) 55%,#fff);filter:drop-shadow(0 0 6px rgba(var(--mc),.95))}
+        background:linear-gradient(90deg,rgba(var(--mc),0),rgba(var(--mc),.65) 55%,#fff);box-shadow:0 0 5px rgba(var(--mc),.8)}
       #shooting-arena .sl-meteor>b{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
         background:radial-gradient(circle,#fff 0 28%,rgba(var(--mc),.95) 46%,rgba(var(--mc),0) 72%)}
       #shooting-arena .sl-meteor>b::before,#shooting-arena .sl-meteor>b::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:2px;
-        margin:-1px 0 0 -15px;background:linear-gradient(90deg,transparent,#fff,transparent);animation:slMeteorTwinkle .22s linear infinite}
+        margin:-1px 0 0 -15px;background:linear-gradient(90deg,transparent,#fff,transparent);opacity:.85}
       #shooting-arena .sl-meteor>b::after{transform:rotate(90deg)}
       @keyframes slMeteorTwinkle{0%,100%{opacity:.5}50%{opacity:1}}
       #shooting-arena .sl-meteor-spark{position:absolute;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;pointer-events:none;z-index:30;
-        background:#fff;box-shadow:0 0 6px 2px rgba(var(--mc),.9);animation:slMeteorSpark .5s ease-out forwards}
+        background:#fff;box-shadow:0 0 4px 1px rgba(var(--mc),.9);will-change:transform,opacity;animation:slMeteorSpark .45s ease-out forwards}
       @keyframes slMeteorSpark{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
       #shooting-arena .sl-shower-veil{position:absolute;inset:0;pointer-events:none;z-index:2;
         background:radial-gradient(ellipse at 25% -5%,rgba(255,200,96,.32),transparent 55%),radial-gradient(ellipse at 78% -5%,rgba(120,180,255,.32),transparent 55%);
-        animation:slShowerIn .8s ease-out both,slShowerPulse 2.4s ease-in-out .8s infinite alternate}
+        will-change:opacity;animation:slShowerIn .8s ease-out both}
       @keyframes slShowerIn{from{opacity:0}to{opacity:1}}
       @keyframes slShowerPulse{from{opacity:.75}to{opacity:1}}
     `;
@@ -1319,7 +1319,17 @@
     if (!sl || !Array.isArray(sl.meteors)) return;
     sl.meteors.forEach(m => { if (m.warnEl) m.warnEl.remove(); if (m.el) m.el.remove(); });
     sl.meteors = [];
+    sl.sparkCount = 0;
     document.querySelectorAll('#shooting-arena .sl-meteor-spark, #shooting-arena .sl-shower-veil').forEach(el => el.remove());
+  }
+  // build2383: アリーナの大きさは0.5秒ごとにだけ測る（毎フレーム測るとレイアウト計算が走って重くなる）
+  function getSubShotLabArenaSize(arena) {
+    const sl = state && state.sublab;
+    const now = performance.now();
+    if (sl && sl.arenaSize && now - sl.arenaSize.at < 500) return sl.arenaSize;
+    const size = { w: (arena && arena.clientWidth) || 390, h: (arena && arena.clientHeight) || 700, at: now };
+    if (sl) sl.arenaSize = size;
+    return size;
   }
   function spawnSubShotLabMeteor(now, mc, isBoss, spreadRad, opts) {
     opts = opts || {};
@@ -1328,7 +1338,7 @@
     const cfg = getSubShotLabPhaseConfig().meteor || {};
     const sl = state.sublab;
     ensureSubShotLabMeteorStyle();
-    const w = arena.clientWidth || 390;
+    const w = getSubShotLabArenaSize(arena).w;
     const aim = getEnemyAimPosition();
     const sx = Number.isFinite(opts.x) ? opts.x : w * (0.08 + Math.random() * 0.84);
     const sy = -30;
@@ -1346,7 +1356,7 @@
       fireAt: now + Math.max(200, Number(opts.warnMs || cfg.warnMs || 450)),
       speed: Math.max(400, Number(opts.speed || (isBoss ? cfg.speedBoss : cfg.speedMid)) || 1200),
       damage: Math.max(1, Number(opts.damage || (isBoss ? cfg.damageBoss : cfg.damageMid)) || 150),
-      tail: opts.rain ? 120 : 150, hit: false, sparkAt: 0, sparkEvery: opts.rain ? 75 : 45,
+      tail: opts.rain ? 120 : 150, hit: false, sparkAt: 0, sparkEvery: opts.rain ? 220 : 120, // build2383: 光の粒を減らす（重さ対策）
     });
   }
   function updateSubShotLabMeteors(now) {
@@ -1394,8 +1404,7 @@
       }
       if (sl.showerStarted && !caps.shot && now >= Number(sl.showerNextAt || 0) &&
           sl.meteors.length < Math.max(4, Number(shower.maxOnScreen || 12))) {
-        const arena1 = document.getElementById('shooting-arena');
-        const aw = arena1 ? arena1.clientWidth : 390;
+        const aw = getSubShotLabArenaSize(document.getElementById('shooting-arena')).w;
         const spreadA = Number(shower.angleSpread || 0.35);
         sl.meteorColor = sl.meteorColor === 'gold' ? 'blue' : 'gold';
         const sMin = Number(shower.speedMin || 1000), sMax = Number(shower.speedMax || 1400);
@@ -1414,7 +1423,7 @@
     if (!sl.meteors.length) return;
     const paused = caps.move || caps.time || caps.action;
     const arena = document.getElementById('shooting-arena');
-    const w = arena ? arena.clientWidth : 390, h = arena ? arena.clientHeight : 700;
+    const { w, h } = getSubShotLabArenaSize(arena);
     const px = Number(state.player.x || 0), py = Number(state.player.y || 0);
     sl.meteors = sl.meteors.filter(m => {
       if (now < m.fireAt) return true;
@@ -1434,8 +1443,9 @@
       }
       m.el.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px) rotate(${m.ang}rad)`;
       // 煌めき（後ろに光の粒を少し撒く）
-      if (arena && !paused && now >= m.sparkAt) {
+      if (arena && !paused && now >= m.sparkAt && Number(sl.sparkCount || 0) < 18) { // build2383: 画面の光の粒は最大18個
         m.sparkAt = now + m.sparkEvery;
+        sl.sparkCount = Number(sl.sparkCount || 0) + 1;
         const sp = document.createElement('i');
         sp.className = 'sl-meteor-spark';
         sp.style.setProperty('--mc', m.color);
@@ -1444,7 +1454,7 @@
         sp.style.left = (m.x - Math.cos(m.ang) * 30).toFixed(1) + 'px';
         sp.style.top = (m.y - Math.sin(m.ang) * 30).toFixed(1) + 'px';
         arena.appendChild(sp);
-        setTimeout(() => sp.remove(), 520);
+        setTimeout(() => { sp.remove(); if (state && state.sublab) state.sublab.sparkCount = Math.max(0, Number(state.sublab.sparkCount || 0) - 1); }, 470);
       }
       // 当たり判定：流星の頭から尾の手前（40px）までの線と、自機の中心の距離
       if (!m.hit && now >= Number(state.player.invulnUntil || 0)) {
@@ -15959,7 +15969,7 @@
     const st = document.createElement('style');
     st.id = 'sub-shot-style-v2382';
     st.textContent = `
-      #shooting-arena .sub-shot-bullet{opacity:.84}
+      #shooting-arena .sub-shot-orbit{width:9px!important;height:9px!important;border-radius:50%}
       #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:30px!important;height:30px!important}
       #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:.8}
       #shooting-arena .sub-shot-zap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:22;overflow:visible}
@@ -16085,7 +16095,8 @@
           const p = createArnoOrbitProjectile(cfg, now, power);
           if (!p) continue;
           p.orbitPhase = i * (Math.PI * 2 / cfg.shotCount) + (state.subShotIndex % 2) * Math.PI;
-          if (p.el && p.el.classList) p.el.classList.add('sub-shot-bullet');
+          // build2383: サブのオービットはアルノ専用の見た目（外輪・光3重）を使わず、ふつうのサブの弾にする（重さ対策）
+          if (p.el && p.el.classList) { p.el.classList.remove('shooting-bullet-arno'); p.el.classList.add('sub-shot-bullet', 'sub-shot-orbit'); }
           push(p);
         }
         return;
