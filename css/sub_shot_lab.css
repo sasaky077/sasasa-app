@@ -280,3 +280,38 @@
 /* フレンドのキャラ詳細の見出し行 */
 .ssl-friend-sub{display:flex;justify-content:center;margin:6px 0 2px}
 .ssl-friend-sub .ssl-sub-line{font-size:12px}
+
+/* =========================================================
+   build2383 — トップ画面をモックの絵1枚に（images/dual_star_top_v2.webp・887×1774＝1:2）
+   ・絵は縦横比のまま画面に収める（下寄せ）。縦長の画面では上の余白、横に広い画面では左右の余白を星空のぼかしで埋める。
+   ・ボタンは絵の上に透明な押し場所を重ねる（位置は絵の中の%）。
+   ========================================================= */
+#sub-shot-lab.is-top{background:#141a44}
+#sub-shot-lab.is-top .ssl-body{max-width:none;height:100%}
+#sub-shot-lab .ssl-home2{position:relative;width:100%;height:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center;
+  background:#141a44 url("../images/dual_star_top_v2_backdrop.webp") center top/cover no-repeat;container-type:size;overflow:hidden}
+#sub-shot-lab .ssl-h2-stage{position:relative;flex:0 0 auto;width:min(100vw,50dvh);aspect-ratio:887/1774;container-type:inline-size;
+  padding-bottom:0;margin-bottom:env(safe-area-inset-bottom,0px)}
+@supports (width:1cqh){ #sub-shot-lab .ssl-h2-stage{width:min(100cqw,calc((100cqh - env(safe-area-inset-bottom,0px)) * 887 / 1774))} }
+#sub-shot-lab .ssl-h2-art{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none;
+  /* 上端だけ、余白の星空になじませる */
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 3%);mask-image:linear-gradient(180deg,transparent 0,#000 3%)}
+#sub-shot-lab .ssl-h2-hit{position:absolute;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:6px}
+#sub-shot-lab .ssl-h2-hit:active{background:rgba(255,255,255,.14)}
+#sub-shot-lab .ssl-h2-hit:focus-visible{outline:2px solid #e8c77b;outline-offset:2px}
+#sub-shot-lab .ssl-h2-hit.is-close {left:86.5%;top:1.0%; width:12%;  height:5.6%;border-radius:50%}
+#sub-shot-lab .ssl-h2-hit.is-detail{left:22.5%;top:33.9%;width:55.1%;height:4.1%}
+#sub-shot-lab .ssl-h2-hit.is-sortie{left:3.4%; top:72.4%;width:93%;  height:10.6%;border-radius:12px}
+#sub-shot-lab .ssl-h2-hit.is-reroll{left:4.5%; top:85.8%;width:44.2%;height:8.5%}
+#sub-shot-lab .ssl-h2-hit.is-rates {left:51.3%;top:85.8%;width:44.2%;height:8.5%}
+/* 再構成pt の数字（絵の「0 PT」の位置） */
+#sub-shot-lab .ssl-h2-pt{position:absolute;left:62.6%;top:67.45%;transform:translateY(-50%);display:flex;align-items:baseline;gap:1.4cqw;pointer-events:none;
+  font-family:"Cinzel","Noto Serif JP",serif;color:#a0670f;text-shadow:0 1px 0 rgba(255,255,255,.55);white-space:nowrap;line-height:1}
+#sub-shot-lab .ssl-h2-pt b{font-size:10.6cqw;font-weight:700;letter-spacing:.01em;color:#a0670f}
+#sub-shot-lab .ssl-h2-pt em{font-style:normal;font-size:4.6cqw;font-weight:700;color:#a0670f}
+#sub-shot-lab .ssl-h2-local{position:absolute;left:8%;right:8%;top:41.5%;margin:0;padding:.6cqw 1cqw;text-align:center;font-size:2.7cqw;color:#7a5d2e;
+  background:rgba(255,250,238,.88);border:1px solid rgba(183,145,75,.5)}
+#sub-shot-lab .ssl-h2-soon{position:absolute;left:4%;right:4%;top:72%;height:22.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;
+  background:rgba(250,244,230,.94);border:1px solid rgba(183,145,75,.6);text-align:center}
+#sub-shot-lab .ssl-h2-soon b{font-size:5.4cqw;color:#5c4627}
+#sub-shot-lab .ssl-h2-soon small{font-size:3.2cqw;color:#8a6d3e}

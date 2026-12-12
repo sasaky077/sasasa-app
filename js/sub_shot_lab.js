@@ -362,31 +362,22 @@
     view = 'top'; setBack(false); setCloseVisible(true); renderModeBadge();
     ensureRoot().classList.add('is-top');
     const unavailable = data.mode === 'unavailable';
-    const actions = unavailable
-      ? '<div class="ssl-soon"><b>準備中です</b><small>双星律は、まもなく遊べるようになります。</small></div>'
-      : `<div class="ssl-ptbox"><small>再構成pt</small><b>${data.points}<em>pt</em></b></div>
-        <button type="button" class="ssl-sortie" data-ssl-go="select"><span class="tx">出撃する</span><span class="ar" aria-hidden="true">›</span></button>
-        <div class="ssl-row2 ssl-home-row">
-          <button type="button" class="ssl-btn ssl-sub2" data-ssl-go="reroll"><b>再構成</b><small>${REROLL_COST}ptで威力を引き直す</small></button>
-          <button type="button" class="ssl-btn ssl-sub2" data-ssl-go="rates"><b>抽選詳細</b></button>
-        </div>`;
+    // build2383: トップ画面はモックの絵（images/dual_star_top_v2.webp・887×1774）を1枚で表示し、
+    //  ボタンは絵の上に透明な押し場所を重ねる。再構成ptの数字だけ文字で重ねる（絵からは消してある）。
+    //  画面の縦横比が違う時は、絵を縦横比のまま画面に収め（下寄せ）、余白は星空のぼかしで埋める。
     body().innerHTML = `
-      <div class="ssl-home">
-        <div class="ssl-hero">
-          <img src="images/dual_star_hero.webp" alt="DUAL STAR 双星律" decoding="async">
-          <button type="button" class="ssl-hero-close" data-ssl-close aria-label="閉じる"><img src="images/button_close.webp" alt=""></button>
-        </div>
-        <div class="ssl-panel">
-          ${data.mode === 'local' ? '<p class="ssl-local">端末モード（管理者）：結果はこの端末にだけ保存</p>' : ''}
-          <p class="ssl-catch">新たな力に目覚めよ</p>
-          <div class="ssl-divider" aria-hidden="true"><i></i></div>
-          <button type="button" class="ssl-detail-btn" data-ssl-act="detail">コンテンツ詳細<span aria-hidden="true">›</span></button>
-          <div class="ssl-facts">
-            <div class="f">${ICON_ELEMENT}<span><small>属性</small><b>5<em>種</em></b></span></div>
-            <div class="f">${ICON_SHOT}<span><small>ショット</small><b>12<em>種</em></b></span></div>
-            <div class="f">${ICON_POWER}<span><small>威力</small><b>70〜130<em>%</em></b></span></div>
-          </div>
-          ${actions}
+      <div class="ssl-home2">
+        <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
+          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
+          <button type="button" class="ssl-h2-hit is-close" data-ssl-close aria-label="閉じる"></button>
+          <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
+          <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
+          ${unavailable
+            ? '<div class="ssl-h2-soon"><b>準備中です</b><small>双星律は、まもなく遊べるようになります。</small></div>'
+            : `<button type="button" class="ssl-h2-hit is-sortie" data-ssl-go="select" aria-label="出撃する"></button>
+          <button type="button" class="ssl-h2-hit is-reroll" data-ssl-go="reroll" aria-label="再構成（${REROLL_COST}ptで威力を引き直す）"></button>
+          <button type="button" class="ssl-h2-hit is-rates" data-ssl-go="rates" aria-label="抽選詳細"></button>`}
+          ${data.mode === 'local' ? '<p class="ssl-h2-local">端末モード（管理者）：結果はこの端末にだけ保存</p>' : ''}
         </div>
       </div>`;
   }
