@@ -2423,6 +2423,10 @@
     // build2240: 水底の記憶：ネリサ
     nerisa_counter: Object.freeze({ name: '水鏡', desc: '強い一撃を受けると雫に散り、すぐさま反撃してくる' }),
     nerisa_prison: Object.freeze({ name: '水牢', desc: '場に出続けると5秒ごとに移動が10%ずつ遅くなる（最大60%）。交代で元に戻る' }),
+    // build2383: 嗤う死神の記憶：アジュラ（レイドと同じ戦い方。説明用。動きは shooting_core.js updateAzuraMechanics）
+    azura_shield: Object.freeze({ name: '髑髏の盾', desc: 'PHASEのはじめは盾を纏い、弾をすべて跳ね返す。300HITで砕ける' }),
+    azura_puppet: Object.freeze({ name: '骸骨パペット', desc: '従者を呼ぶ（PHASEごとに1体ずつ増える）。10秒以内に倒すと制限時間＋20秒' }),
+    azura_ghost: Object.freeze({ name: '霊体化', desc: '束縛（行動停止・時間停止など）はすぐにすり抜け、6秒間は効かない' }),
   });
   const MEMORY_BATTLE_STAGES = Object.freeze([
     Object.freeze({
@@ -2531,8 +2535,26 @@
         ultGainMultiplier: 0.8, // build2241: ULTの溜まりを遅くし、水葬に合わせてULTを温存させる
         nerisaMemory: Object.freeze({ dropScale: 0, hints: false }) }),
     }),
+    // build2383: 07 アジュラ（光）。画面上は「06」。闇しか通らない＋レイドと同じ戦い方（髑髏の盾・超速移動・横レーザー・
+    //  遮蔽壁・即死弾・ブラックホール・骸骨パペット・霊体化）。動きはレイドのまま、HPだけ記憶決戦用（3分＋パペットの延長で倒し切れる量）。
+    //  Sランク：火属性のキャラを1体以上編成してクリア（判定はサーバー。火は光の結界を通らないので、実質1枠少ない編成で戦う）。
+    Object.freeze({
+      no: 7, bossKey: 'azura', bossName: 'アジュラ', title: '嗤う死神の記憶',
+      panelImage: 'images/memory_azura.webp',
+      enemyId: SHOOTING_ENEMY_ID.RAID_AZURA, element: 'light',
+      background: 'images/battle_bg_01.webp',
+      bossGaugeHps: Object.freeze([8000, 9000, 10000]),
+      timeLimitSeconds: 180,
+      rules: Object.freeze([
+        Object.freeze({ type: 'element_barrier' }),
+        Object.freeze({ type: 'azura_shield' }),
+        Object.freeze({ type: 'azura_puppet' }),
+        Object.freeze({ type: 'azura_ghost' }),
+      ]),
+      extra: Object.freeze({ bossElement: 'light', enemyElement: 'light' }),
+    }),
   ]);
-  const MEMORY_BATTLE_SLOT_COUNT = 5; // build2240: リヴィア / テスト / ヘイズ / オーバーシア / ネリサ（内部番号 01 / 03 / 04 / 05 / 06、表示は 01〜05）
+  const MEMORY_BATTLE_SLOT_COUNT = 6; // build2383: ＋アジュラ（内部番号 07、表示は 06）
   const memoryBattleStageCache = new Map();
   function getMemoryBattleStageDef(no) {
     const n = Math.floor(Number(no) || 0);

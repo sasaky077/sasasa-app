@@ -262,6 +262,8 @@
         if (Number(rule.spiderCount || 0) > 0) rows.push({ icon: 'drop', name: '吸血', text: '子蜘蛛に張り付かれると、ボスが回復する' });
       } else if (rule.type === 'maga_eye' || rule.type === 'overseer_watch' || rule.type === 'overseer_gaze') { // build1982
         if (info[rule.type]) rows.push({ icon: rule.type === 'maga_eye' ? 'sniper' : 'eye', name: info[rule.type].name, text: info[rule.type].desc });
+      } else if ((rule.type === 'azura_shield' || rule.type === 'azura_puppet' || rule.type === 'azura_ghost') && info[rule.type]) { // build2383
+        rows.push({ icon: rule.type === 'azura_shield' ? 'shield' : (rule.type === 'azura_puppet' ? 'hit' : 'eye'), name: info[rule.type].name, text: info[rule.type].desc });
       } else if ((rule.type === 'nerisa_counter' || rule.type === 'nerisa_prison') && info[rule.type]) { // build2240 / build2244
         rows.push({ icon: 'drop', name: info[rule.type].name, text: info[rule.type].desc });
       } else if (info[rule.type]) {
@@ -286,7 +288,7 @@
   }
   // カードの立ち絵：ステージ定義の panelImage（images/rivia_panel.webp 等）。無ければ戦闘画像。
   function panelImage(def){
-    const portraits = {1:'images/memory_rivia.webp',3:'images/memory_test.webp',4:'images/memory_haze.webp',5:'images/memory_oversheer.webp',6:'images/memory_nerisa.webp'}; // build2240
+    const portraits = {1:'images/memory_rivia.webp',3:'images/memory_test.webp',4:'images/memory_haze.webp',5:'images/memory_oversheer.webp',6:'images/memory_nerisa.webp',7:'images/memory_azura.webp'}; // build2240 / build2383
     return portraits[Number(def.no)] || String(def.panelImage || '') || bossImage(def);
   }
 
@@ -435,7 +437,8 @@
       3: { name:'テスト', condition:'1体のみで編成してクリア' },
       4: { name:'ヘイズ', condition:'レアリティ「SR」のキャラを編成せずにクリア' },
       5: { name:'オーバーシア', condition:'ショット「HOMING」を持つキャラを編成せずにクリア' }, // build1982（判定はサーバー）
-      6: { name:'ネリサ', condition:'レアリティ「R」のキャラだけで編成してクリア' } // build2240（判定はサーバー）
+      6: { name:'ネリサ', condition:'レアリティ「R」のキャラだけで編成してクリア' }, // build2240（判定はサーバー）
+      7: { name:'アジュラ', condition:'火属性のキャラを1体以上編成してクリア' } // build2383（判定はサーバー）
     };
     const def = definitions[stageNo];
     if (!def) return;
@@ -477,7 +480,7 @@
     if (!root) return;
     const S = stages();
     const visibleDefs = S && Array.isArray(S.MEMORY_BATTLE_STAGES)
-      ? S.MEMORY_BATTLE_STAGES.filter(def => def && (def.no === 1 || def.no === 3 || def.no === 4 || def.no === 5 || def.no === 6)) // build2240: 06 ネリサ
+      ? S.MEMORY_BATTLE_STAGES.filter(def => def && (def.no === 1 || def.no === 3 || def.no === 4 || def.no === 5 || def.no === 6 || def.no === 7)) // build2240: 06 ネリサ / build2383: 07 アジュラ
       : [];
     const total = visibleDefs.length || 3;
     const cleared = clearedSet();
@@ -503,7 +506,7 @@
       const displayNo = index + 1; // 画面上は01 リヴィア / 02 テスト / 03 ヘイズ
       const rank = rankState[String(no)] || '';
       const done = Boolean(rank);
-      const condition = ({1:'CHARGEキャラなしでクリア',3:'1体編成でクリア',4:'SRキャラなしでクリア',5:'HOMINGキャラなしでクリア',6:'Rキャラだけでクリア'})[no] || '';
+      const condition = ({1:'CHARGEキャラなしでクリア',3:'1体編成でクリア',4:'SRキャラなしでクリア',5:'HOMINGキャラなしでクリア',6:'Rキャラだけでクリア',7:'火キャラを入れてクリア'})[no] || '';
       const img = panelImage(def);
       const fallback = bossImage(def);
       const rules = ruleRows(def).map(r => `<li class="mb-rule">${ruleIconHtml(r.icon)}<span class="mb-rule-name">${esc(r.name)}</span><span class="mb-rule-text">${esc(r.text)}</span></li>`).join('');
@@ -512,7 +515,7 @@
           <span class="mb-ribbon"><b>${pad2(displayNo)}</b></span>
           <div class="mb-names">
             <strong class="mb-boss">${esc(def.bossName)}</strong>
-            <span class="mb-sub"><i></i>${esc(({1:'雨宿りの守護者の記憶',3:'未知との遭遇の記憶',4:'揺らめく陽炎の記憶',5:'監視者の記憶',6:'水底の記憶'})[no] || def.title || '')}<i></i></span>
+            <span class="mb-sub"><i></i>${esc(({1:'雨宿りの守護者の記憶',3:'未知との遭遇の記憶',4:'揺らめく陽炎の記憶',5:'監視者の記憶',6:'水底の記憶',7:'嗤う死神の記憶'})[no] || def.title || '')}<i></i></span>
           </div>
           ${rank ? `<span class="mb-rank-indicator mb-rank-${rank.toLowerCase()}"><small>BEST</small><b>${rank}</b></span>` : `<span class="mb-rank-indicator mb-rank-none"><small>BEST</small><b>—</b></span>`}
           <button type="button" class="mb-rewards-open" data-mb-rewards="${no}" aria-label="${esc(def.bossName)}のクリア報酬を見る">クリア報酬 <span aria-hidden="true">›</span></button>
