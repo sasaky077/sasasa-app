@@ -6002,6 +6002,7 @@
   }
   function grantUltGaugeForHits(c, hitCount = 1, ownerId = null, gainMultiplier = 1) {
     if (!state || !c || hitCount <= 0) return;
+    if (state.subShotFiring) return; // build2382: サブショットではULTゲージが貯まらない
     // build1255: CH04でも通常どおりULTゲージを加算する。
     if (state?.chapter43AttackSealed) return;
 
@@ -12135,6 +12136,7 @@
       if (!fragment) continue;
       fragment.kind = 'bomb_fragment';
       fragment.attackElement = element;
+      if (source.noUltGain) { fragment.noUltGain = true; fragment.isSubShot = true; } // build2382: サブショットの子弾もULTゲージなし
       fragment.element = element;
       fragment.bombFragment = true;
       fragment.bombIgnoreTarget = null;
@@ -15973,6 +15975,13 @@
 
   function fireCharacterSubShot(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier) {
     if (!state || !c || !c.subShot || !state.player) return;
+    // build2382: サブショットではULTゲージが貯まらない。撃った瞬間に当たるもの（レーザー・稲妻・レイ）は、撃っている間だけゲージを止める
+    state.subShotFiring = true;
+    try { return fireCharacterSubShotInner(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier); }
+    finally { state.subShotFiring = false; }
+  }
+  function fireCharacterSubShotInner(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier) {
+    if (!state || !c || !c.subShot || !state.player) return;
     const sub = c.subShot;
     const subType = String(sub.type || '').toLowerCase();
     if (!subType) return;
@@ -16026,6 +16035,7 @@
       p.attackElement = subElement;
       p.element = subElement;
       p.isSubShot = true;
+      p.noUltGain = true; // build2382: サブショットではULTゲージが貯まらない（貯まるのが速すぎたため）
       state.bullets.push(p);
       return p;
     };
@@ -16117,7 +16127,7 @@
       }
       case 'boomerang': {
         const p = fireBoomerangProjectile(cfg, power, y, bulletClass, x0);
-        if (p) { p.attackElement = subElement; p.isSubShot = true; }
+        if (p) { p.attackElement = subElement; p.isSubShot = true; p.noUltGain = true; } // build2382: ULTゲージなし
         return;
       }
       case 'laser':
@@ -40259,7 +40269,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
           partyDetails: Array.isArray(state.party) ? state.party.map(m => {
             const id=Number(m.id);
             const owned=typeof getOwnedShootingInstance==='function' ? getOwnedShootingInstance(id) : null;
-            return {id, level:Math.max(1,Math.floor(Number(owned&&(owned.characterLevel??owned.character_level) || 1))),limitBreak:Math.max(0,Math.floor(Number(owned&&(owned.limitBreak??owned.limit_break) || 0)))};
+            const sub=window.SubShotLab&&typeof window.SubShotLab.getSubSnapshot==='function' ? window.SubShotLab.getSubSnapshot(id) : null; // build2382: 記録時のサブショット
+            return {id, level:Math.max(1,Math.floor(Number(owned&&(owned.characterLevel??owned.character_level) || 1))),limitBreak:Math.max(0,Math.floor(Number(owned&&(owned.limitBreak??owned.limit_break) || 0))), ...(sub ? {sub} : {})};
           }) : [] });
         Promise.resolve(finishPromise)
           .then(() => clearShootingResumeState())

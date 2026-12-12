@@ -871,8 +871,89 @@
   })(0);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !run.active) void refresh(); });
 
+  // ---------- build2382: 他の人のサブショット（フレンドの詳細・レイド/ランキングの編成） ----------
+  // サーバー：get_players_sub_shots(p_user_ids text[]) → { "<user_id>": { "<chara_id>": {element, shot_type, power_pct, grade} } }
+  const otherCache = new Map(); // user_id → { at, subs:{chara_id:sub} }
+  const OTHER_TTL = 5 * 60 * 1000;
+  let otherMissing = false;
+  async function fetchPlayersSubs(ids){
+    const want = Array.from(new Set((ids || []).map(v => String(v || '').trim().toLowerCase()).filter(Boolean)));
+    const now = Date.now();
+    const me = userId();
+    const out = {};
+    const need = [];
+    want.forEach(id => {
+      if (id === me && data.mode !== 'unavailable') { // 自分の分は手元のデータ
+        const o = {}; data.subs.forEach((v, k) => { o[k] = { element: v.element, shot_type: v.shot_type, power_pct: v.power_pct }; });
+        out[id] = o; return;
+      }
+      const c = otherCache.get(id);
+      if (c && now - c.at < OTHER_TTL) out[id] = c.subs; else need.push(id);
+    });
+    const client = sb();
+    if (need.length && !otherMissing && client && typeof client.rpc === 'function') {
+      try {
+        const res = await client.rpc('get_players_sub_shots', { p_user_ids: need.slice(0, 100) });
+        if (res && res.error) throw res.error;
+        const d = parse(res && res.data) || {};
+        need.forEach(id => {
+          const raw = d[id] || {};
+          const subs = {};
+          Object.keys(raw).forEach(k => { const n = normSub(Object.assign({ chara_id: Number(k) }, raw[k])); if (n) subs[Number(k)] = n; });
+          otherCache.set(id, { at: now, subs });
+          out[id] = subs;
+        });
+      } catch (err) {
+        if (isMissingRpc(err)) otherMissing = true;
+        console.warn('[sub shot lab] players subs failed', err);
+      }
+    }
+    return out;
+  }
+  async function getPlayerSub(playerId, charaId){
+    const id = String(playerId || '').trim().toLowerCase();
+    if (!id) return null;
+    const all = await fetchPlayersSubs([id]);
+    return (all[id] && all[id][Number(charaId)]) || null;
+  }
+  // 表示用の1行（例：SUB 🔥火 HOMING 112%（A））
+  function subLineInner(sub){
+    if (!sub) return '<span class="ssl-sl-k">SUB</span><span class="ssl-sl-none">初期のまま</span>';
+    const pct = Number(sub.power_pct);
+    return `<span class="ssl-sl-k">SUB</span>${elementIcon(sub.element)}<span>${esc(ELEMENT_LABEL[sub.element] || '')}</span>`
+      + `<span class="ssl-sl-t">${esc(typeLabel(sub.shot_type))}</span><b>${pct}%</b><em class="g-${esc(gradeOf(pct))}">${esc(gradeOf(pct))}</em>`;
+  }
+  // あとで中身を入れる置き場所。snapshot（記録時のサブ）があればそれを出す
+  function subLineHTML(playerId, charaId, snapshot){
+    const snap = snapshot ? normSub(Object.assign({ chara_id: Number(charaId) }, snapshot)) : null;
+    if (snap) return `<span class="ssl-sub-line is-filled">${subLineInner(snap)}</span>`;
+    return `<span class="ssl-sub-line" data-ssl-sub-user="${esc(String(playerId || '').toLowerCase())}" data-ssl-sub-chara="${Number(charaId) || 0}"></span>`;
+  }
+  async function fillSubLines(root){
+    const box = root || document;
+    const els = Array.from(box.querySelectorAll('.ssl-sub-line[data-ssl-sub-user]:not(.is-filled)'));
+    if (!els.length) return;
+    const all = await fetchPlayersSubs(els.map(el => el.getAttribute('data-ssl-sub-user')));
+    els.forEach(el => {
+      const u = el.getAttribute('data-ssl-sub-user'), c = Number(el.getAttribute('data-ssl-sub-chara'));
+      if (!(u in all)) return; // 取れなかった時は何も出さない
+      el.innerHTML = subLineInner(all[u][c] || null);
+      el.classList.add('is-filled');
+    });
+  }
+  // 記録用（レイドの編成記録などに一緒に保存する）
+  function getSubSnapshot(id){
+    const s = getLearnedSub(id);
+    return s ? { element: s.element, shot_type: s.shot_type, power_pct: s.power_pct } : null;
+  }
+
   window.SubShotLab = Object.freeze({
     open,
+    fetchPlayersSubs,
+    getPlayerSub,
+    subLineHTML,
+    fillSubLines,
+    getSubSnapshot,
     refresh,
     getLearnedSub,
     getRunMembers,

@@ -1789,12 +1789,15 @@
       card.append(el('span', 'po-ranking-party-unit-stats', valid
         ? 'Lv.' + Math.max(1, Number(d.level)) + ' / 凸' + Math.max(0, Number(d.limitBreak))
         : '育成記録なし'));
+      // build2382: サブショット（今のサブ）
+      if (window.SubShotLab && typeof window.SubShotLab.subLineHTML === 'function' && row.user_id) card.insertAdjacentHTML('beforeend', window.SubShotLab.subLineHTML(row.user_id, id, null));
       units.append(card);
     });
     if (!ids.length) units.append(el('p', 'po-ranking-party-missing', '編成記録がありません'));
     sheet.append(units);
     sheet.append(el('p', 'po-ranking-party-disclaimer', 'レベル・凸数は現在の育成状況です。到達当時の記録ではありません。'));
     overlay.append(shade, sheet); document.body.append(overlay);
+    try { if (window.SubShotLab && typeof window.SubShotLab.fillSubLines === 'function') void window.SubShotLab.fillSubLines(overlay); } catch (_) {}
     close.focus({ preventScroll: true });
     overlay.addEventListener('keydown', e => { if (e.key === 'Escape') dismiss(); });
   }

@@ -256,3 +256,27 @@
 #shooting-event-root .sub-ray-wood{filter:hue-rotate(80deg) saturate(1.3)}
 #shooting-event-root .sub-ray-dark{filter:hue-rotate(228deg) saturate(1.4)}
 #shooting-event-root .sub-ray-light{filter:none}
+
+/* build2382 — 他の人のサブショット（フレンドの詳細・レイド/ランキングの編成）の1行表示 */
+.ssl-sub-line{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;max-width:100%;
+  font:600 10.5px/1.3 'Noto Serif JP',serif;color:#6b5428;letter-spacing:.02em;white-space:nowrap}
+.ssl-sub-line:empty{display:none}
+.ssl-sub-line .ssl-sl-k{font:700 9px/1 'Cinzel',serif;letter-spacing:.12em;color:#a0844e;padding:2px 4px;border:1px solid rgba(176,140,74,.55);border-radius:3px}
+.ssl-sub-line img.ssl-el{width:13px;height:13px;object-fit:contain}
+.ssl-sub-line .ssl-sl-t{font-family:'Cinzel',serif;letter-spacing:.04em}
+.ssl-sub-line b{font-weight:700;color:#4b3a18}
+.ssl-sub-line em{font-style:normal;font:700 10px/1 'Cinzel',serif;padding:2px 4px;border-radius:3px;color:#fff;background:#a29a8c}
+.ssl-sub-line em.g-SS{background:linear-gradient(135deg,#e3b44f,#b0782a)}
+.ssl-sub-line em.g-S{background:#c08a2e}
+.ssl-sub-line em.g-A{background:#8a6fb8}
+.ssl-sub-line em.g-B{background:#5d8bb0}
+.ssl-sub-line em.g-C{background:#8e8a82}
+.ssl-sub-line .ssl-sl-none{color:#9b8a68;font-weight:500}
+/* 編成のカード（3人並び）の中では小さく、2行に折り返してよい */
+.dr-party-unit .ssl-sub-line,.po-ranking-party-unit .ssl-sub-line{display:flex;font-size:9.5px;gap:2px;margin-top:4px;white-space:normal;row-gap:2px}
+.dr-party-unit .ssl-sub-line .ssl-sl-k,.po-ranking-party-unit .ssl-sub-line .ssl-sl-k{font-size:8px;padding:1px 3px}
+.dr-party-unit .ssl-sub-line img.ssl-el,.po-ranking-party-unit .ssl-sub-line img.ssl-el{width:11px;height:11px}
+.score-attack-character-sheet .ssl-sub-line{display:flex;margin:8px auto 0;font-size:12px}
+/* フレンドのキャラ詳細の見出し行 */
+.ssl-friend-sub{display:flex;justify-content:center;margin:6px 0 2px}
+.ssl-friend-sub .ssl-sub-line{font-size:12px}

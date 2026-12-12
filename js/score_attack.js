@@ -233,6 +233,8 @@ function openRankingCharacter(row,idx){
  '<div class="score-attack-character-picture"><img src="'+esc(panelSrc(id))+'" alt=""></div>'+
  '<div class="score-attack-character-name">'+esc(name)+'</div>'+
  '<div class="score-attack-character-values"><span>'+esc(level)+'</span><i></i><span>'+esc(lb)+'</span></div>'+
+ // build2382: サブショット（今のサブ）
+ (window.SubShotLab&&typeof window.SubShotLab.subLineHTML==='function'?window.SubShotLab.subLineHTML(row.user_id,id,null):'')+
  '<div class="score-attack-character-score">BEST SCORE <b>'+Number(row.best_score||0).toLocaleString('ja-JP')+'</b></div>'+
  '<div class="score-attack-character-note">スコア記録時の育成情報</div></section>';
  const close=()=>overlay.remove();
@@ -240,6 +242,7 @@ function openRankingCharacter(row,idx){
  overlay.querySelector('.score-attack-character-close').addEventListener('click',close);
  document.body.appendChild(overlay);
  overlay.querySelector('.score-attack-character-close').focus();
+ try{if(window.SubShotLab&&typeof window.SubShotLab.fillSubLines==='function')void window.SubShotLab.fillSubLines(overlay);}catch(_){}
 }
 function renderRows(rows,scope){
  const r=ensureRoot(),myId=uid(),list=r.querySelector('#score-attack-list');
