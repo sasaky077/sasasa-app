@@ -584,3 +584,10 @@ html.hv2-home body:not(.ui-immersive) #global-user-frame.global-user-frame .hv2-
   background:radial-gradient(circle at 50% 1.75px,#fffbe8 0,#ffe6a0 1.6px,rgba(255,220,140,.55) 3px,rgba(255,220,140,0) 6px)!important;
   filter:drop-shadow(0 0 2px rgba(255,230,160,.9))!important;
 }
+
+/* build2382 — 上部の通貨フレーム（結晶・コイン）が画面の上端ぎりぎりだったので、上に6pxの余白を足す（+6px → +12px）。
+   2つのフレームの下端は上部フレームの高さ（91px / 背の高い画面は101px）の中に収まる。 */
+html body:not(.ui-immersive) #global-user-frame.global-user-frame .hud-right,
+html.hv2-home body:not(.ui-immersive) #global-user-frame.global-user-frame .hud-right {
+  top:calc(env(safe-area-inset-top, 0px) + 12px)!important;
+}
