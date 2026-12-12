@@ -4,7 +4,7 @@
 // ・キャラを1人選んで出撃する。1回の戦闘で PHASE 1（雑魚戦）→ PHASE 2（中ボス戦）→ PHASE 3（ボス戦）。
 // ・ボスを倒すと、そのキャラのサブショットが1つ抽選される（属性5種 × ショット種11種 × 威力70〜130%）。
 // ・結果は「習得」か「破棄」を選ぶ。破棄すると再構成pt（SS 8 / S 5 / A 3 / B 2 / C 1）。
-// ・再構成：20ptで、習得済みサブの威力だけを引き直す。結果を見て「新しい値／元の値」を選ぶ（ptは戻らない）。
+// ・再構成：10ptで（build2383：20→10）、習得済みサブの威力だけを引き直す。結果を見て「新しい値／元の値」を選ぶ（ptは戻らない）。
 // ・サブはキャラ単位で1つ。ノアは習得したら元の火属性HOMINGと入れ替わる。
 // ・抽選・pt・習得はすべてサーバーで決める（仕様は sub_shot_gpt_prompt.txt）。
 //     get_sub_shot_state() / begin_sub_shot_run(p_chara_id)
@@ -20,7 +20,7 @@
   'use strict';
 
   const STAGE_ID = 'shooting_sublab';
-  const REROLL_COST = 20;
+  const REROLL_COST = 10; // build2383: 20→10（サーバーの reroll_sub_shot_power も10）
   const DISCARD_POINTS = { SS: 8, S: 5, A: 3, B: 2, C: 1 };
   const GRADE_ORDER = ['SS', 'S', 'A', 'B', 'C'];
   const GRADE_RANGE = { SS: '128〜130%', S: '118〜127%', A: '105〜117%', B: '90〜104%', C: '70〜89%' };
@@ -373,8 +373,8 @@
     body().innerHTML = `
       <div class="ssl-home2">
         <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
-          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2383-11" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
-          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2383-11" alt="" aria-hidden="true" decoding="async" draggable="false">
+          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2383-10pt" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
+          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2383-10pt" alt="" aria-hidden="true" decoding="async" draggable="false">
           <button type="button" class="ssl-h2-hit is-close" data-ssl-close aria-label="閉じる"></button>
           <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
           <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
