@@ -289,13 +289,13 @@
 #sub-shot-lab.is-top{background:#141a44}
 #sub-shot-lab.is-top .ssl-body{max-width:none;height:100%}
 #sub-shot-lab .ssl-home2{position:relative;width:100%;height:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center;
-  background:#141a44 url("../images/dual_star_top_v2_backdrop.webp") center top/cover no-repeat;container-type:size;overflow:hidden}
+  background:#081438 url("../images/dual_star_top_v2_backdrop.webp?v=2383b") center top/cover no-repeat;container-type:size;overflow:hidden}
 #sub-shot-lab .ssl-h2-stage{position:relative;flex:0 0 auto;width:min(100vw,50dvh);aspect-ratio:887/1774;container-type:inline-size;
   padding-bottom:0;margin-bottom:env(safe-area-inset-bottom,0px)}
 @supports (width:1cqh){ #sub-shot-lab .ssl-h2-stage{width:min(100cqw,calc((100cqh - env(safe-area-inset-bottom,0px)) * 887 / 1774))} }
 #sub-shot-lab .ssl-h2-art{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none;
   /* 上端だけ、余白の星空になじませる */
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 3%);mask-image:linear-gradient(180deg,transparent 0,#000 3%)}
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 6%);mask-image:linear-gradient(180deg,transparent 0,#000 6%)}
 #sub-shot-lab .ssl-h2-hit{position:absolute;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:6px}
 #sub-shot-lab .ssl-h2-hit:active{background:rgba(255,255,255,.14)}
 #sub-shot-lab .ssl-h2-hit:focus-visible{outline:2px solid #e8c77b;outline-offset:2px}
