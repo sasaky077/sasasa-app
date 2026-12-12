@@ -3701,7 +3701,9 @@
     if (!selectedStage) return false;
     if (isStoryShootingStage() || isScoreAttackStage() || isRpgEncounterStage() || isGachaTrialStage()) return false;
     if (isPhaseOdysseyStage()) return false; // build2087: 位相回遊は連れていけない
-    // build2382: 双星律はお助けフレンドを連れていける（出撃キャラは1人のまま）
+    // build2382: 双星律はお助けフレンドを連れていける（出撃キャラは1人のまま）。
+    //  双星律も「選んだ1人で固定」の仕組みを使うため、下の固定パーティの判定より先に許可する（以前はここで弾かれて、フレンドが出なかった）
+    if (isSubShotLabStage()) return true;
     if (typeof getSelectedStoryFixedPartyIds === 'function' && getSelectedStoryFixedPartyIds()) return false;
     return true;
   }
