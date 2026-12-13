@@ -246,7 +246,22 @@
         { type:'profileSet', field:'trapMaxPlaced', value:4 }
       ])
     }),
-    40: genericSet('オリビア'),
+    // build2398: オリビア — 汎用効果（Lv.1〜4）はそのままに、Lv.3 で砲台の最大数を2→3基に。
+    40: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', 'オリビアの基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('射撃増幅', '通常射撃ダメージ +10%', '通常射撃の1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      3: bonus('射撃加速', '連射速度 ×1.09\n砲台 最大2基 → 3基', '通常射撃の連射速度を約1.09倍にし、同時に置ける砲台を3基に増やす。', [
+        { type:'profileMultiply', field:'fireRate', multiplier:0.92 },
+        { type:'profileSet', field:'conjureMaxTurrets', value:3 }
+      ]),
+      4: bonus('深層同調', 'ULTゲージ獲得量 +20%', '命中時のULTゲージ獲得量を20%増加する。', [
+        { type:'profileMultiply', field:'ultGainPerHit', multiplier:1.20 }
+      ])
+    }),
     // build2344: シエン（ID55）— これまでの汎用効果（Lv.1〜4）はそのままに、Lv.3・Lv.4 に ULT の出血延長を追加。
     //  出血：無凸〜2凸 4秒 → 3凸 6秒 → 完凸 8秒（2秒ごとに最大HPの2%）。
     55: Object.freeze({
@@ -288,8 +303,9 @@
       2: bonus('結界延長', '結界 5秒 → 6秒', '無敵フィールドが6秒間持続する。', [
         { type:'profileSet', field:'ultFieldDurationMs', value:6000 }
       ]),
-      3: bonus('砲撃増幅', 'レーザー威力 +10%', '設置した大砲のレーザーが強化される。', [
-        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      3: bonus('砲撃増幅', 'レーザー威力 +10%\n大砲 最大2基 → 3基', '設置した大砲のレーザーが強化され、同時に置ける大砲が3基に増える。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 },
+        { type:'profileSet', field:'conjureMaxTurrets', value:3 } // build2398
       ]),
       4: bonus('結界完成', '結界 6秒 → 7秒', '無敵フィールドが7秒間持続する。', [
         { type:'profileSet', field:'ultFieldDurationMs', value:7000 }

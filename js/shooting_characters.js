@@ -3252,7 +3252,7 @@
     id: CHARACTER_ID.CONJURER,
     effectKey: 'conjure',
     label: 'SUMMON / TURRET', // build1744: 表示名 CONJURE→SUMMON
-    description: '無機構造物を生成して戦う設置型SR。タップ中に自機前方へ設置予告を表示し、離すと半透明砲台を生成する。最大2基。各砲台は近くの敵へ旋回しながら、3秒間、1秒ごとに5発の扇状弾を射出する。',
+    description: '無機構造物を生成して戦う設置型SR。タップ中に自機前方へ設置予告を表示し、離すと半透明砲台を生成する。最大2基（3凸以上で3基）。各砲台は近くの敵へ旋回しながら、3秒間、1秒ごとに5発の扇状弾を射出する。',
     ultName: 'オーバーライド・コンストラクト',
     ultDescription: '自身の左右へ追従砲台を5秒間召喚。左右それぞれ毎秒5発、計25発ずつのHOMING弾を自動射出する。HOMING弾は敵に命中すると消滅する。ULT中も通常砲台の射撃・新規設置は継続できる。',
     shotType: 'conjure',
@@ -3292,7 +3292,7 @@
     ...oliviaProfile,
     id: CHARACTER_ID.WISTERIA,
     label: 'CONJURE / LASER',
-    description: '指を離すと前方に大砲を設置する。最大2基。大砲は敵を追わず、設置した場所からまっすぐ前方へ、細い3本の闇属性レーザーを3秒間照射し続ける。',
+    description: '指を離すと前方に大砲を設置する。最大2基（3凸以上で3基）。大砲は敵を追わず、設置した場所からまっすぐ前方へ、細い3本の闇属性レーザーを3秒間照射し続ける。',
     conjureObjectImage: 'images/chara_59_cannon.webp',
     shotPowerRate: 0.9,
     // build2385: 大砲はレクシアの結晶砲と同じ大きさ（40×65）。敵を追わない（向きは真上で固定）。
