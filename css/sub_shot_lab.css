@@ -5,18 +5,24 @@
 #sub-shot-lab{position:fixed;inset:0;z-index:230000;display:flex;flex-direction:column;align-items:center;color:#5c4627;font-family:"Noto Serif JP",serif;
   background:radial-gradient(circle at 50% -8%,rgba(230,199,132,.35),transparent 52%),radial-gradient(circle at 50% 110%,rgba(214,180,110,.18),transparent 55%),
   linear-gradient(180deg,#fbf8f1 0%,#f4ecdc 60%,#efe4cf 100%);
-  padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);opacity:0;transition:opacity .22s;overflow:hidden;-webkit-user-select:none;user-select:none}
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);opacity:0;overflow:hidden;-webkit-user-select:none;user-select:none}
 #sub-shot-lab::before{content:"";position:absolute;inset:8px;border:1px solid rgba(183,145,75,.28);pointer-events:none}
 #sub-shot-lab.show{opacity:1}
 #sub-shot-lab.is-busy .ssl-btn{opacity:.55;pointer-events:none}
-#sub-shot-lab .ssl-top{width:min(100%,440px);display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:6px;position:relative;z-index:2}
+#sub-shot-lab .ssl-top{width:min(100%,440px);display:grid;grid-template-columns:82px 1fr 82px;align-items:center;gap:6px;position:relative;z-index:2;min-height:35px}
 #sub-shot-lab .ssl-title{text-align:center;grid-column:2}
 #sub-shot-lab .ssl-title small{display:block;font-family:"Cinzel",serif;font-size:9px;letter-spacing:.3em;color:#b58b3d}
 #sub-shot-lab .ssl-title b{display:block;font-size:17px;letter-spacing:.06em;font-weight:600;color:#705630;white-space:nowrap}
-#sub-shot-lab .ssl-back{grid-column:1;grid-row:1;width:38px;height:38px;border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.7);color:#8a6214;font-size:24px;line-height:1;cursor:pointer}
+/* build2401: 戻るボタンは他のコンテンツと同じ位置・同じ絵（css/common_back_button.css の --zb-back-x / --zb-back-y） */
+#sub-shot-lab .ssl-back{position:fixed;left:var(--zb-back-x,12px);top:var(--zb-back-y,calc(var(--header-h,72px) + 8px));z-index:5;
+  width:82px;height:35px;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;appearance:none;-webkit-appearance:none;
+  background:transparent url('../images/button_back.webp?v=1444-unified') center/100% 100% no-repeat;
+  font-size:0;color:transparent;text-indent:-9999px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#sub-shot-lab .ssl-back:active{transform:translateY(1px);filter:brightness(.96)}
 #sub-shot-lab .ssl-back[hidden]{display:none}
-#sub-shot-lab .ssl-close{grid-column:3;grid-row:1;appearance:none;-webkit-appearance:none;width:38px;height:38px;padding:0;margin:0;border:0;background:transparent;cursor:pointer}
-#sub-shot-lab .ssl-close img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-width:365px){ #sub-shot-lab .ssl-back{width:75px;height:32px} #sub-shot-lab .ssl-top{grid-template-columns:75px 1fr 75px} }
+/* トップ以外の画面：上部のユーザー情報の下、戻るボタンと同じ高さに見出しを並べる（他のコンテンツと同じ構成） */
+#sub-shot-lab:not(.is-top){padding-top:var(--zb-back-y,calc(var(--header-h,72px) + 8px))}
 #sub-shot-lab .ssl-mode{width:min(100%,440px);margin-top:8px;font-size:10.5px;line-height:1.5;padding:5px 8px;border:1px solid rgba(183,145,75,.45);color:#8a6214;background:#fff6dc}
 #sub-shot-lab .ssl-mode[hidden]{display:none}
 #sub-shot-lab .ssl-body{width:min(100%,440px);flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:12px;display:flex;flex-direction:column;gap:12px;padding-bottom:6px;position:relative;z-index:1}
@@ -322,15 +328,15 @@
    ※ app_chrome.css（後から読み込まれる）の z-index:300 に負けないよう、#global-user-frame を2回書いて強くしている。 */
 html body.ssl-frame-on #global-user-frame#global-user-frame.global-user-frame{z-index:230001!important;pointer-events:none!important;visibility:visible!important;opacity:1!important}
 html body.ssl-frame-on #sub-shot-lab.is-top .ssl-home2{padding-top:calc(env(safe-area-inset-top,0px) + 91px);box-sizing:border-box}
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-lv-label,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-lv-num,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-name,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .nums,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .nums *,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge,
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge *{color:#fff!important;text-shadow:0 1px 3px rgba(8,10,40,.9),0 0 8px rgba(8,10,40,.6)!important}
-html body.ssl-frame-on #global-user-frame#global-user-frame .hv2-exp .bar{background:rgba(255,255,255,.35)!important}
-html body.ssl-frame-on #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge{border-bottom-color:rgba(255,255,255,.6)!important}
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-lv-label,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-lv-num,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-name,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hv2-exp .nums,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hv2-exp .nums *,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge,
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge *{color:#fff!important;text-shadow:0 1px 3px rgba(8,10,40,.9),0 0 8px rgba(8,10,40,.6)!important}
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hv2-exp .bar{background:rgba(255,255,255,.35)!important}
+html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-info #hud-title .zt-title-badge{border-bottom-color:rgba(255,255,255,.6)!important}
 
 /* build2383 — 絵の上端は星空になじませるため薄くしているが、そこにある「DUAL STAR 双星律」の文字と×ボタンまで暗くなっていた。
    同じ絵をもう1枚重ね、文字と×ボタンのまわりだけ（ふちはぼかして）くっきり見せる。 */
