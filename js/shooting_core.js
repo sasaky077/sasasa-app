@@ -13538,17 +13538,22 @@
   // build2389: 紫紺の結界の反射。結界に入った敵弾を、来た方向へ跳ね返す（ATK×0.5・闇属性）。
   //  跳ね返した弾ではULTゲージは溜まらない（noUltGain）。画面に出ている反射弾は最大40発。
   const WISTERIA_REFLECT_ATK_RATE = 0.5;
-  const WISTERIA_REFLECT_MAX = 40;
+  const WISTERIA_REFLECT_MAX = 24; // build2405: 軽量化のため40→24
   function tryWisteriaFieldReflect(p, now) {
     const field = state && state.wisteriaField;
     if (!field || now >= field.until || !p) return false;
     const px = Number(p.x || 0), py = Number(p.y || 0);
     if (Math.hypot(px - field.x, py - field.y) > field.radius) return false;
     try { p.el && p.el.remove(); } catch (_) {}
-    const c = getBattleCharacter(field.ownerId) || getCurrentCharacter();
+    // build2405: キャラと反射弾の数はフレームごとに1回だけ求める（以前は弾1発ごとに全弾を数えていた）
+    if (field._cntAt !== now) {
+      field._cntAt = now;
+      field._cnt = (state.bullets || []).reduce((n, b) => n + (b && b.kind === 'wisteria_reflect' ? 1 : 0), 0);
+      field._c = getBattleCharacter(field.ownerId) || getCurrentCharacter();
+    }
+    const c = field._c;
     if (!c) return true;
-    const alive = (state.bullets || []).reduce((n, b) => n + (b && b.kind === 'wisteria_reflect' ? 1 : 0), 0);
-    if (alive >= WISTERIA_REFLECT_MAX) return true;
+    if (field._cnt >= WISTERIA_REFLECT_MAX) return true;
     let vx = -Number(p.vx || 0), vy = -Number(p.vy || 0);
     let sp = Math.hypot(vx, vy);
     if (sp < 1) { vx = 0; vy = -1; sp = 1; } // 止まっている弾は真上へ
@@ -13557,6 +13562,7 @@
       px, py, vx / sp * speed, vy / sp * speed, Math.max(1, Number(c.atk || 0) * WISTERIA_REFLECT_ATK_RATE), c.id);
     if (!q) return true;
     q.kind = 'wisteria_reflect';
+    field._cnt += 1;
     q.attackElement = 'dark'; q.element = 'dark';
     q.pierce = false; q.noUltGain = true;
     q._hw = 5; q._hh = 5;
@@ -13569,8 +13575,8 @@
     const f = state && state.wisteriaField;
     if (!f || !f.el) return;
     const left = Math.max(0, Number(f.until) - now);
-    const p = Math.round(left / Math.max(1, Number(f.duration || 1)) * 200) / 2; // 0.5%刻み
-    if (p !== f.lastP && f.ringEl) { f.lastP = p; f.ringEl.style.setProperty('--wf-p', p + '%'); }
+    const p = Math.round(left / Math.max(1, Number(f.duration || 1)) * 100); // build2405: 1%刻み
+    if (p !== f.lastP && f.ringEl) { f.lastP = p; f.ringEl.setAttribute('stroke-dashoffset', (f.circ * (1 - p / 100)).toFixed(1)); }
     const t = (Math.ceil(left / 100) / 10).toFixed(1);
     if (t !== f.lastT && f.timeEl) { f.lastT = t; f.timeEl.textContent = t + 's'; }
     const ending = left <= 1500;
@@ -13595,23 +13601,26 @@
     clearWisteriaField();
     const el = document.createElement('div');
     el.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${x-radius}px;top:${y-radius}px;width:${2*radius}px;height:${2*radius}px;border-radius:50%;border:2px solid #ddaeff;background:radial-gradient(circle,rgba(118,66,170,.12) 50%,rgba(154,97,214,.42));box-shadow:0 0 18px rgba(205,150,255,.55),inset 0 0 22px rgba(205,150,255,.35);z-index:2`;
-    if (!document.getElementById('wisteria-reflect-style-v2389')) {
+    if (!document.getElementById('wisteria-reflect-style-v2405')) {
       const st = document.createElement('style');
-      st.id = 'wisteria-reflect-style-v2389';
-      st.textContent = '#shooting-event-root .wisteria-reflect-bullet{width:10px!important;height:10px!important;border-radius:50%!important;background:radial-gradient(circle,#fff 0 30%,#e2b8ff 55%,#8d4fd0 100%)!important;box-shadow:0 0 8px #c98cff!important}'
+      st.id = 'wisteria-reflect-style-v2405';
+      st.textContent = '#shooting-event-root .wisteria-reflect-bullet{width:10px!important;height:10px!important;border-radius:50%!important;background:radial-gradient(circle,#fff 0 30%,#e2b8ff 55%,#8d4fd0 85%,rgba(141,79,208,0) 100%)!important;box-shadow:none!important}'
         // build2393: 残り時間。縁の光の輪が時計回りに減っていき、上に残り秒数。残り1.5秒で点滅
-        + '.wisteria-field-ring{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(from 0deg,#a64dff 0 var(--wf-p,100%),rgba(166,77,255,0) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #b46bff)}'
+        // build2405: 輪は SVG の線（conic＋mask＋ぼかしフィルタは毎回の描き直しが重かった）。別レイヤーにして結界本体を描き直さない
+        + '.wisteria-field-ring{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);overflow:visible;transform:rotate(-90deg);will-change:transform}'
+        + '.wisteria-field-ring circle{fill:none}.wisteria-field-ring .wf-glow{stroke:rgba(196,140,255,.16);stroke-width:7}.wisteria-field-ring .wf-arc{stroke:#e7c6ff;stroke-width:4;stroke-linecap:round}'
         + '.wisteria-field-time{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);padding:1px 8px;border-radius:99px;font:800 13px/1.3 "Noto Serif JP",serif;color:#fff;background:rgba(84,40,130,.82);border:1px solid #e2b8ff;box-shadow:0 0 8px rgba(201,140,255,.8);white-space:nowrap}'
-        + '.wisteria-field-el.is-ending{animation:wfBlink .3s steps(2) infinite}'
+        + '.wisteria-field-el{will-change:opacity}.wisteria-field-el.is-ending{animation:wfBlink .3s steps(2) infinite}'
         + '@keyframes wfBlink{50%{opacity:.45}}';
       document.head.appendChild(st);
     }
     el.className = 'wisteria-field-el';
-    el.innerHTML = '<i class="wisteria-field-ring"></i><b class="wisteria-field-time"></b>';
+    const rr = radius + 3, circ = 2 * Math.PI * rr;
+    el.innerHTML = `<svg class="wisteria-field-ring" viewBox="${-rr-3} ${-rr-3} ${2*rr+6} ${2*rr+6}" aria-hidden="true"><circle class="wf-glow" r="${rr}"/><circle class="wf-arc" r="${rr}" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="0"/></svg><b class="wisteria-field-time"></b>`;
     arena.appendChild(el);
     const now = performance.now();
     state.wisteriaField = {el, x, y, radius, until:now+duration, startedAt:now, duration, ownerId:c.id,
-      ringEl: el.querySelector('.wisteria-field-ring'), timeEl: el.querySelector('.wisteria-field-time'), lastP: -1, lastT: ''};
+      ringEl: el.querySelector('.wf-arc'), circ, timeEl: el.querySelector('.wisteria-field-time'), lastP: -1, lastT: ''};
     updateWisteriaFieldTimer(now);
     if (friend) { const cur = getCurrentCharacter(); if (cur) state.wisteriaField.ownerId = cur.id; return; }
     state.ultLockUntil = now+320;
@@ -15217,12 +15226,12 @@
       #shooting-arena .shooting-conjure-turret.is-wisteria .shooting-conjure-object-img{object-fit:contain;rotate:0deg!important}
       #shooting-arena .wisteria-beam{position:absolute;bottom:calc(100% - 6px);width:2px;margin-left:-1px;pointer-events:none;z-index:-1;
         background:linear-gradient(0deg,#fff 0%,#f1dcff 30%,rgba(196,140,255,.85) 100%);
-        box-shadow:0 0 4px 1px rgba(167,101,252,.9);border-radius:2px;transform-origin:50% 100%;
-        will-change:opacity,transform;animation:wisteriaBeamFlicker .09s steps(2,end) infinite alternate}
+        border-radius:2px;outline:1px solid rgba(167,101,252,.55);
+        will-change:opacity;animation:wisteriaBeamFlicker .09s steps(2,end) infinite alternate}
       #shooting-arena .wisteria-beam::after{content:"";position:absolute;left:50%;bottom:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;
         background:radial-gradient(circle,#fff 0 30%,rgba(196,140,255,.9) 55%,transparent 75%)}
       #shooting-arena .shooting-conjure-turret.is-wisteria.is-expiring .wisteria-beam{animation-duration:.05s}
-      @keyframes wisteriaBeamFlicker{0%{opacity:1;transform:scaleX(1)}100%{opacity:.55;transform:scaleX(.6)}}
+      @keyframes wisteriaBeamFlicker{0%{opacity:1}100%{opacity:.5}}
     `;
     document.head.appendChild(style);
   }
@@ -15282,7 +15291,8 @@
           grantUltGaugeForHits(c, hits, c.id, 3 / (ticksTotal * offsets.length));
         }
       }
-      state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
+      // build2405: 倒した敵がいた時だけ並べ直す（毎回の配列作り直しをやめる）
+      if (anyHit > 0 && (state.normalEnemies || []).some(enemy => !enemy || !(enemy.hp > 0))) state.normalEnemies = state.normalEnemies.filter(enemy => enemy && enemy.hp > 0);
       if (anyHit > 0) { state.shotsHit += 1; registerComboHit(c.id, now); }
     }
   }
