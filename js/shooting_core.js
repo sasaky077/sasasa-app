@@ -35582,7 +35582,8 @@
     frontPx: 96,
     hitDamage: 100, // build2422: 白い図形は固定100（'raw'＝そのままの値。'boss' だと固定240になっていた）
     touchDamage: 100, // build2422: 設置済みの図形（積もった白・風車・斜めの棒）に触れると100
-    pinStopSpeed: 0.9, pinStopMs: 160, pinMaxMs: 3000, // build2422: 押し込み：図形がこの速さ未満で止まったら抜け出せる
+    pinStopSpeed: 0.9, pinStopMs: 160, pinMaxMs: 3000,
+    sweepStepPx: 4, // build2423: すり抜け対策。自機の移動を何pxずつ刻んで当たりを見るか // build2422: 押し込み：図形がこの速さ未満で止まったら抜け出せる
     fanEveryMs: [2600, 2200, 1900], fanCount: [3, 5, 5], fanSpread: 0.2, fanSpeed: 210, fanDamage: 160,
     ringFromPhase: 2, ringEveryMs: [0, 5600, 4400], ringCount: [0, 14, 18], ringSpeed: 120, ringDamage: 150,
     landedSpeed: 1.2,
@@ -35812,37 +35813,63 @@
       else {
         P.x = clamp(b.position.x + pn.dx, minX, Math.max(minX, maxX));
         P.y = clamp(b.position.y + pn.dy, minY, maxY);
+        e.lastPX = P.x; e.lastPY = P.y;
         return;
       }
     }
+    // build2423: すり抜け対策。指で大きく動かすと、1コマで図形や羽を飛び越えてしまっていた。
+    //  前のコマの位置から今回の位置まで、細かく（sweepStepPx ずつ）進みながら毎回押し出す。壁に当たればそこで止まり、面に沿って滑る
+    const tx = P.x, ty = P.y;
     let touched = false;
-    for (let it = 0; it < 4; it++) {
-      let moved = false;
-      // build2420: 斜めの棒（3ゲージ目）。描き終えた時にいた側から出られない
-      if (e.diag && e.diag.active) {
-        const o = cosmosDiagPush(e.diag, P.x, P.y, COSMOS.playerR);
-        if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; touched = true; }
-      }
-      // build2418: 星の風車も図形の一部なので壁。羽の中には入れず、回る羽に押される
-      const wm = e.windmill;
-      if (wm && wm.active && !wm.removing) {
-        const o = cosmosWindmillPush(wm, P.x, P.y, COSMOS.playerR);
-        if (o) {
-          P.x += o.x; P.y += o.y;
+    const resolveHere = () => {
+      for (let it = 0; it < 4; it++) {
+        let moved = false;
+        // build2420: 斜めの棒（3ゲージ目）。描き終えた時にいた側から出られない
+        if (e.diag && e.diag.active) {
+          const o = cosmosDiagPush(e.diag, P.x, P.y, COSMOS.playerR);
+          if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; touched = true; }
+        }
+        // build2418: 星の風車も図形の一部なので壁。羽の中には入れず、回る羽に押される
+        const wm = e.windmill;
+        if (wm && wm.active && !wm.removing) {
+          const o = cosmosWindmillPush(wm, P.x, P.y, COSMOS.playerR);
+          if (o) {
+            P.x += o.x; P.y += o.y;
+            P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
+            moved = true; touched = true;
+          }
+        }
+        for (const sh of e.shapes) {
+          if (!sh.inWorld || !sh.landed || sh.red || sh.clearing) continue;
+          const o = cosmosOverlap(e, sh, P.x, P.y);
+          if (!o) continue;
+          P.x += o.nx * (o.depth + 0.5); P.y += o.ny * (o.depth + 0.5);
           P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
           moved = true; touched = true;
         }
+        if (!moved) break;
       }
-      for (const sh of e.shapes) {
-        if (!sh.inWorld || !sh.landed || sh.red || sh.clearing) continue;
-        const o = cosmosOverlap(e, sh, P.x, P.y);
-        if (!o) continue;
-        P.x += o.nx * (o.depth + 0.5); P.y += o.ny * (o.depth + 0.5);
+    };
+    const hasLast = Number.isFinite(e.lastPX) && Number.isFinite(e.lastPY);
+    if (hasLast) {
+      P.x = e.lastPX; P.y = e.lastPY;
+      resolveHere(); // 前のコマの位置でも押し出す（回る羽・落ちてきた図形に押される）
+      const STEP = COSMOS.sweepStepPx;
+      for (let k = 0; k < 80; k++) {
+        const dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy);
+        if (d < 0.5) break;
+        const s1 = Math.min(STEP, d);
+        const bx = P.x, by = P.y;
+        P.x += dx / d * s1; P.y += dy / d * s1;
         P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
-        moved = true; touched = true;
+        resolveHere();
+        // 押し戻されて前に進めなくなったら、そこで止まる
+        if (Math.hypot(P.x - bx, P.y - by) < 0.25) break;
       }
-      if (!moved) break;
+    } else {
+      resolveHere();
     }
+    e.lastPX = P.x; e.lastPY = P.y;
     // build2422: 設置済みの図形（積もった白・風車・斜めの棒）に触れると100ダメージ（被弾後の無敵時間の間は受けない）
     if (touched && now >= Number(P.invulnUntil || 0) && !(state.ended || state.finishing || state.koTransition)) {
       damagePlayer(now, COSMOS.touchDamage, 'raw', 'neutral', 'enemy-bullet');
@@ -35882,7 +35909,7 @@
     const e = state && state.cosmos;
     if (!e) return;
     e.shapes.forEach(sh => cosmosRemoveShape(e, sh));
-    e.shapes = []; e.pin = null;
+    e.shapes = []; e.pin = null; e.lastPX = e.lastPY = NaN;
     try { removeCosmosWindmill(0, true); } catch (_) {}
     try { removeCosmosPhase3(); } catch (_) {}
     try { e.countEl && e.countEl.remove(); } catch (_) {}
@@ -36305,9 +36332,9 @@
     const perp = (x - d.cx) * nx + (y - d.cy) * ny;
     const along = (x - d.cx) * ux + (y - d.cy) * uy; // -len/2（右上）〜 +len/2（左下）
     if (along > d.len / 2 - d.cut * d.len + r) return null; // 消えた部分（下から）には当たらない
-    const depth = d.t / 2 + r - Math.abs(perp);
-    if (depth <= 0) return null;
     const side = d.side || (perp >= 0 ? 1 : -1);
+    const depth = d.t / 2 + r - Math.abs(perp);
+    if (depth <= 0 && !(d.side && perp * side < 0)) return null; // build2423: 反対側に出てしまっていても戻す
     const want = side * (d.t / 2 + r + .5);
     return { x: nx * (want - perp), y: ny * (want - perp) };
   }
