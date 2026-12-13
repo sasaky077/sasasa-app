@@ -915,7 +915,7 @@
       id: SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET, kind: 'normal', implemented: true,
       name: '骸骨パペット', displayName: 'RAID　骸骨パペット',
       element: 'neutral', attackType: 'none', image: 'images/raid_azura_puppet_battle.webp', // build2368: 属性バリアを張らない（無属性）
-      hp: 6000, contactDamage: 0, moveSpeed: 0, scoreValue: 0,
+      hp: 3900, contactDamage: 0, moveSpeed: 0, scoreValue: 0, // build2428: 6000→3900（65%）。実際のHPは shooting_core.js AZURA.puppetHp
       behavior: 'azura_puppet_v1', uiScale: 1.7, // build2367: アジュラの約0.8倍の大きさ
     }),
     // build2125: ネリサの分裂体。一撃300超えの液状化から再生する時に生まれる（build2135: HP1000）。

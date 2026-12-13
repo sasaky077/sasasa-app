@@ -14006,7 +14006,7 @@
         // build2407: 盾に当たった光線は、当たった所から撃った位置へまっすぐ返る
         if (azuraTargetsHaveBoss(vT) && state.boss && !(Number.isFinite(block) && (startY - Number(state.boss.y)) / Math.max(.2, Math.cos(a)) >= block)) {
           const by = Number(state.boss.y) + 30, hx = startX + (startY - by) * Math.tan(a);
-          reflectAzuraLaser('v' + i, hx, by, Math.atan2(Math.cos(a), -Math.sin(a)), Math.min(22, hitWidth * .6), now);
+          reflectAzuraLaser('v' + i, hx, by, Math.atan2(Math.cos(a), -Math.sin(a)), hitWidth, now);
         }
         vT.forEach(t => {
           if (seen.has(t.target)) return;
@@ -14030,7 +14030,7 @@
       state.ignisLaserHideAt = now + Number(c.laserVisualHoldMs || 130);
     } else {
       targets = getIgnisLaserTargets(startX, startY, hitWidth);
-      if (azuraTargetsHaveBoss(targets)) reflectAzuraVerticalLaser('ignis', startX, Math.min(26, hitWidth * .6), now); // build2407
+      if (azuraTargetsHaveBoss(targets)) reflectAzuraVerticalLaser('ignis', startX, hitWidth, now); // build2407 / build2427: 当たり幅で横の数が決まる（M:3列・L:4列）
     }
 
     // v542: Laserは全サイズ共通で貫通。見た目も最初の敵で止めず画面上端まで伸ばす。
@@ -15295,9 +15295,10 @@
         }
         if (!targets.length) continue;
         // build2407: 髑髏の盾に当たった光線は真下へ跳ね返る
+        //  build2425: 3本の光線でも、反射は大砲1基につき1つ（大砲の中心から）
         if (azuraTargetsHaveBoss(targets)) {
           if (!turret._rkey) turret._rkey = 'wt' + Math.random().toString(36).slice(2, 8);
-          reflectAzuraVerticalLaser(turret._rkey + k, bx, 6, now);
+          reflectAzuraVerticalLaser(turret._rkey, Number(turret.x || bx), (offsets.length - 1) * Number(c.wisteriaBeamSpacing || 10) + 16, now); // 光線3本の幅ぶん（3列）
         }
         const hits = applyLaserDamageToEntries(c, targets, perBeam, c.element, now, true);
         if (hits > 0) {
@@ -25578,6 +25579,7 @@
     if (el.classList.contains('shooting-raid-green-laser')) return 'raid-laser';
     if (el.classList.contains('shooting-mini-enemy-bullet')) return 'normal';
     if (el.classList.contains('shooting-violence-boss-heavy')) return 'boss-heavy';
+    if (el.classList.contains('azura-reflect-bullet')) return 'raw'; // build2425: アジュラの盾の反射弾は値どおり（100）。'boss' だと固定240になっていた
     if (el.classList.contains('shooting-enemy-bullet')) return 'boss';
     return 'raw';
   }
@@ -34699,7 +34701,7 @@
     orbHits: 300,
     shieldImage: 'images/raid_azura_shield.webp?v=2362', shieldScale: 1.35,
     bossScale: 0.85, // build2367: 自キャラより一回り大きい程度
-    reflectDamage: 100, reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
+    reflectDamage: 100, laserReflectEveryMs: 130, laserReflectSpeed: 420, laserReflectLanePx: 13, // build2427: レーザーの反射は「ポンポンポン」と一定のリズム（0.13秒ごと）。横に並ぶ数＝当たり幅÷13（1〜4） reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
     teleportMs: [3000, 2600, 2200], teleportWarnMs: 850, teleportMinDistRate: .38, teleportPlayerClearPx: 170, // build2390: 予告0.38→0.85秒。移動先は自機から170px以上離す
     laserEveryMs: [4200, 3600, 3000], laserFirstMs: 2200, laserWarnMs: 900, laserGapMs: 350, laserFireMs: 260, laserBand: 30, laserDamage: 180,
     wallFromPhase: 2, wallEveryMs: 9000, wallFirstMs: 3000, wallMs: 5000, wallWidthRate: 0.46, wallThick: 14,
@@ -34711,7 +34713,7 @@
     // build2368: パペットは10秒で姿を消す。10秒以内に倒すと制限時間＋20秒。消えても倒しても、30秒後に1体蘇生
     // build2408: 記憶決戦のみ、パペットを取り逃す（10秒で消える）と、消えた場所から大きな即死弾を3発（自機狙いの扇）。レイドはペナルティなし
     puppetMissDangerCount: 3, puppetMissDangerSpread: 0.38, puppetMissDangerSpeed: 150, puppetMissDangerRadius: 30,
-    puppetHp: 6000, puppetLifeMs: 10000, puppetRespawnMs: 30000, puppetFirstMs: 900, puppetExtendSec: 20, puppetExtendMaxSec: 120,
+    puppetHp: 3900 /* build2428: 6000の65% */, puppetLifeMs: 10000, puppetRespawnMs: 30000, puppetFirstMs: 900, puppetExtendSec: 20, puppetExtendMaxSec: 120,
     puppetSlots: [[.2, .22], [.8, .22], [.5, .36]],
     puppetCurseEveryMs: 8000, puppetCurseFirstMs: 3000, puppetCurseMs: 4000, puppetCurseMul: 0.5, puppetCurseDamage: 150,
     puppetLaserEveryMs: 6000, puppetLaserFirstMs: 5000, puppetLaserWarnMs: 600, puppetLaserFireMs: 220, puppetLaserDamage: 220, puppetLaserHalf: 9,
@@ -35019,6 +35021,11 @@
       e.lastPhase = Math.max(1, Number(state.boss.phase || 1));
       if (bossEl) bossEl.classList.add('azura-orb');
       showFacelessBattleCut('髑髏の盾', '弾はすべて跳ね返る');
+      // build2425: ステージのギミック（横の3連レーザー・遮蔽壁）と骸骨パペットは、最初の盾の間から動く
+      e.nextLaserAt = now + AZURA.laserFirstMs;
+      e.nextWallAt = now + AZURA.wallFirstMs;
+      const ph0 = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
+      while (e.slots.length < ph0) e.slots.push({ en: null, nextAt: now + AZURA.puppetFirstMs + e.slots.length * 400, curseAt: 0, laserAt: 0 });
     }
     // 霊体化：束縛されたら一瞬で抜け出す。抜けたあとしばらくは束縛を無視する
     const immune = now < Number(e.bindImmuneUntil || 0);
@@ -35044,36 +35051,38 @@
     }
     updateAzuraReflectBeams(now); // build2407
     const t = (now - e.startedAt) / 1000;
-    if (e.orb && !e.firstBreakDone) {
-      // 最初の盾の間は、ゆっくり漂うだけ（攻撃しない）
+    const dtA = Math.min(0.05, Math.max(0, (now - Number(e.tickAt || now)) / 1000)); e.tickAt = now;
+    // build2425: 盾がある間（どのPHASEの盾でも）、アジュラ本人は攻撃も瞬間移動もしない。ゆっくり漂うだけ（攻撃はパペットだけ）
+    if (e.orb) {
+      if (e.warp) cancelAzuraWarp(bossEl);
       if (!halted && !stopped) {
-        state.boss.x = w * .5 + Math.sin(t * .55) * w * .22;
-        state.boss.y = h * .24 + Math.sin(t * .9) * 18;
+        const k = Math.min(1, dtA * 1.6); // 漂う位置へなめらかに寄せる（盾を張り直した時に飛ばない）
+        state.boss.x += (w * .5 + Math.sin(t * .55) * w * .22 - state.boss.x) * k;
+        state.boss.y += (h * .24 + Math.sin(t * .9) * 18 - state.boss.y) * k;
       }
       if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
       syncAzuraShield(bossEl);
       syncAzuraOrbHud(now);
       if (getAzuraOrbHits() >= AZURA.orbHits && state.boss.hp > 0) breakAzuraOrb(now, w, h);
-      return;
-    }
-    // 超速移動：予告のあと一瞬で移る
-    if (!halted && !stopped && !e.warp && now >= e.nextTeleportAt) startAzuraWarp(now, w, h, bossEl);
-    if (e.warp && now >= e.warp.at) {
-      finishAzuraWarp(now, bossEl);
-      e.nextTeleportAt = now + AZURA.teleportMs[phase - 1];
-    }
-    if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
-    if (e.orb) {
-      syncAzuraShield(bossEl);
-      syncAzuraOrbHud(now);
-      if (getAzuraOrbHits() >= AZURA.orbHits && state.boss.hp > 0) breakAzuraOrb(now, w, h);
+    } else {
+      // 超速移動：予告のあと一瞬で移る
+      if (!halted && !stopped && !e.warp && now >= e.nextTeleportAt) startAzuraWarp(now, w, h, bossEl);
+      if (e.warp && now >= e.warp.at) {
+        finishAzuraWarp(now, bossEl);
+        e.nextTeleportAt = now + AZURA.teleportMs[phase - 1];
+      }
+      if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
     }
     if (!halted && !stopped) {
+      // ステージのギミック：盾に関係なく出る
       if (now >= e.nextLaserAt) { e.nextLaserAt = now + AZURA.laserEveryMs[phase - 1]; fireAzuraHLasers(now, w, h); }
       if (phase >= AZURA.wallFromPhase && now >= e.nextWallAt) { e.nextWallAt = now + AZURA.wallEveryMs; spawnAzuraWall(now, w, h); }
-      if (phase >= AZURA.dangerFromPhase && now >= e.nextDangerAt) { e.nextDangerAt = now + AZURA.dangerEveryMs[phase - 1]; fireAzuraDanger(now); }
-      if (phase >= AZURA.dangerFromPhase && now >= e.nextBouncerAt) { e.nextBouncerAt = now + AZURA.bouncerEveryMs[phase - 1]; fireAzuraBouncer(now, w); }
-      if (phase >= AZURA.holeFromPhase && !e.hole && now >= e.nextHoleAt) { e.nextHoleAt = now + AZURA.holeEveryMs; spawnAzuraHole(now, w, h); }
+      // アジュラ本人の攻撃：盾が割れてから
+      if (!e.orb) {
+        if (phase >= AZURA.dangerFromPhase && now >= e.nextDangerAt) { e.nextDangerAt = now + AZURA.dangerEveryMs[phase - 1]; fireAzuraDanger(now); }
+        if (phase >= AZURA.dangerFromPhase && now >= e.nextBouncerAt) { e.nextBouncerAt = now + AZURA.bouncerEveryMs[phase - 1]; fireAzuraBouncer(now, w); }
+        if (phase >= AZURA.holeFromPhase && !e.hole && now >= e.nextHoleAt) { e.nextHoleAt = now + AZURA.holeEveryMs; spawnAzuraHole(now, w, h); }
+      }
     }
     updateAzuraBouncers(w);
     updateAzuraHLasers(now, w);
@@ -35090,9 +35099,7 @@
     document.getElementById('azura-shield')?.remove();
     if (bossEl) bossEl.classList.add('azura-orb');
     while (e.slots.length < phase) e.slots.push({ en: null, nextAt: now + 600 + e.slots.length * 400, curseAt: 0, laserAt: 0 });
-    // 即死弾は張り直しの少しあとから
-    if (phase >= AZURA.dangerFromPhase) { e.nextDangerAt = Math.max(e.nextDangerAt, now + 1800); e.nextBouncerAt = Math.max(e.nextBouncerAt, now + 3200); }
-    if (phase >= AZURA.holeFromPhase) e.nextHoleAt = Math.max(e.nextHoleAt, now + AZURA.holeFirstMs);
+    // build2425: アジュラ本人の攻撃は盾が割れてから（breakAzuraOrb）。遮蔽壁はステージのギミックなので盾の間も出る
     if (phase >= AZURA.wallFromPhase) e.nextWallAt = Math.max(e.nextWallAt, now + AZURA.wallFirstMs);
     showFacelessBattleCut('髑髏の盾', `PHASE ${phase} ── 盾を張り直した`);
   }
@@ -35143,16 +35150,14 @@
       bossEl.classList.remove('azura-flash'); void bossEl.offsetWidth; bossEl.classList.add('azura-flash');
       setTimeout(() => bossEl.classList.remove('azura-flash'), 800);
     }
+    // build2425: 盾が割れるたびに、アジュラ本人の攻撃をここから始める（盾の間は攻撃しない）
+    e.nextTeleportAt = now + 1600;
+    e.nextDangerAt = now + 1800;
+    e.nextBouncerAt = now + 3200;
+    e.nextHoleAt = now + AZURA.holeFirstMs;
     if (!e.firstBreakDone) {
       e.firstBreakDone = true;
       clearEnemyBulletsOnly();
-      state.boss.x = w * .5; state.boss.y = h * .2;
-      e.nextTeleportAt = now + 1600;
-      e.nextLaserAt = now + AZURA.laserFirstMs;
-      e.nextWallAt = now + AZURA.wallFirstMs;
-      e.nextHoleAt = now + AZURA.holeFirstMs;
-      const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
-      while (e.slots.length < phase) e.slots.push({ en: null, nextAt: now + AZURA.puppetFirstMs + e.slots.length * 400, curseAt: 0, laserAt: 0 });
       showFacelessBattleCut('アジュラ', '終わりの音が、近づいてくる。');
     } else {
       showFacelessBattleCut('髑髏の盾', '砕けた');
@@ -35166,45 +35171,41 @@
   //  当たっている間だけ、当たった位置から来た方向へまっすぐ反射レーザーが伸びる（金色）。
   //  反射レーザーに触れると AZURA.reflectDamage（0.45秒ごと）。光線1本ごとに1つ。当たらなくなって0.23秒で消える
   // ============================================================
+  // build2425 / build2426: レーザーの反射は「弾の連なり」で返す。当たっている間、来た方向へ細かい弾が途切れ途切れに流れ続ける
+  //  （見た目はレーザーが弾の列になったもの）。弾は普通の反射弾と同じ扱い：避けられる・ウィステリアの結界で跳ね返せる・結界や無敵中は当たらない。
+  //  当たり判定の間隔が長いレーザー（ウィステリアの大砲は0.15秒ごと）でも列が途切れないよう、出し損ねた分は進んだ位置に足して埋める
   function reflectAzuraLaser(key, x, y, ang, width, now) {
     if (!isAzuraOrbActive() || !state.azura) return;
     const e = state.azura;
-    if (!e.refBeams) e.refBeams = new Map();
-    let B = e.refBeams.get(key);
-    if (!B) {
-      const layer = getAzuraLayer();
-      if (!layer) return;
-      if (!document.getElementById('azura-rbeam-style-v2407')) {
-        const st = document.createElement('style'); st.id = 'azura-rbeam-style-v2407';
-        st.textContent = '#azura-layer .azura-rbeam{position:absolute;left:0;top:0;width:1800px;transform-origin:0 50%;pointer-events:none;z-index:30;border-radius:3px;'
-          + 'background:linear-gradient(90deg,#fff 0,rgba(255,236,170,.95) 6%,rgba(255,206,96,.7) 55%,rgba(255,206,96,0));will-change:transform,opacity;animation:azRb .08s steps(2) infinite alternate}'
-          + '@keyframes azRb{to{opacity:.7}}';
-        document.head.appendChild(st);
+    if (!e.refStream) e.refStream = new Map();
+    const every = AZURA.laserReflectEveryMs, sp = AZURA.laserReflectSpeed;
+    let st = e.refStream.get(key);
+    // 前回から間が空いた（当たっていなかった）なら、新しい列として今から出す
+    if (!st || now - st.lastCall > 260) { st = { last: now - every }; e.refStream.set(key, st); }
+    st.lastCall = now;
+    const n = Math.min(4, Math.floor((now - st.last) / every));
+    if (n <= 0) return;
+    const cx = Math.cos(ang), cy = Math.sin(ang), nx = -cy, ny = cx;
+    // build2427: 弾の大きさは普通の反射弾と同じ。レーザーの太さ（当たり幅）に合わせて横に並べる数を変える（細い1列〜太い4列）
+    const lanes = Math.max(1, Math.min(4, Math.round(Number(width || 12) / AZURA.laserReflectLanePx)));
+    const gap = Math.max(12, Number(width || 12) / lanes);
+    for (let k = n - 1; k >= 0; k--) {
+      const age = k * every / 1000; // 先に出ているはずだった弾ほど先へ（リズムを一定に保つ）
+      for (let l = 0; l < lanes; l++) {
+        if ((state.enemyBullets || []).length >= AZURA.reflectMaxBullets) break;
+        const off = (l - (lanes - 1) / 2) * gap;
+        const q = makeProjectile('shooting-enemy-bullet azura-reflect-bullet', x + nx * off + cx * sp * age, y + ny * off + cy * sp * age, cx * sp, cy * sp, AZURA.reflectDamage, 'boss');
+        if (!q) continue;
+        q.attackElement = 'light'; q.element = 'light';
+        q.canvasRadius = 6; q.canvasHalfWidth = 6; q.canvasHalfHeight = 6;
+        appendEnemyProjectile(q);
       }
-      const el = document.createElement('div'); el.className = 'azura-rbeam';
-      layer.appendChild(el);
-      B = { el, nextHitAt: 0 };
-      e.refBeams.set(key, B);
     }
-    const w = Math.max(4, Number(width || 8));
-    B.x = x; B.y = y; B.ang = ang; B.w = w; B.holdUntil = now + 230;
-    B.el.style.height = w + 'px';
-    B.el.style.transform = `translate(${x.toFixed(1)}px,${(y - w / 2).toFixed(1)}px) rotate(${ang}rad)`;
+    st.last += n * every;
   }
   function updateAzuraReflectBeams(now) {
     const e = state.azura;
-    if (!e || !e.refBeams || !e.refBeams.size) return;
-    e.refBeams.forEach((B, key) => {
-      if (now >= B.holdUntil || !isAzuraOrbActive()) { B.el.remove(); e.refBeams.delete(key); return; }
-      if (!state.player || now < B.nextHitAt || now < Number(state.player.invulnUntil || 0)) return;
-      const dx = Number(state.player.x) - B.x, dy = Number(state.player.y) - B.y;
-      const along = dx * Math.cos(B.ang) + dy * Math.sin(B.ang);
-      const perp = Math.abs(-dx * Math.sin(B.ang) + dy * Math.cos(B.ang));
-      if (along > 0 && perp <= B.w / 2 + 6) {
-        B.nextHitAt = now + 450;
-        damagePlayer(now, AZURA.reflectDamage, 'boss', 'light', 'enemy-bullet');
-      }
-    });
+    if (e && e.refStream && !isAzuraOrbActive()) e.refStream.clear();
   }
   // 縦向き（上へ）のレーザーが盾に当たった：当たった所から真下へ
   function reflectAzuraVerticalLaser(key, x, width, now) {
@@ -35392,7 +35393,7 @@
     parts.forEach(el => { el.style.transition = 'opacity .45s, filter .45s'; el.style.opacity = '0'; el.style.filter = 'blur(3px) brightness(1.6)'; });
     setTimeout(() => parts.forEach(el => el.remove()), 480);
     state.normalEnemies = (state.normalEnemies || []).filter(x => x !== en);
-    popAzuraTextAt('消滅', en.x, en.y);
+    popAzuraTextAt('逃走', en.x, en.y); // build2428: 「消滅」→「逃走」
   }
   function updateAzuraPuppets(now, w, h, halted, phase) {
     const e = state.azura;
@@ -35457,8 +35458,7 @@
       p.canvasRadius = r; p.canvasHalfWidth = r * .85; p.canvasHalfHeight = r * .85; p._hw = r * .85; p._hh = r * .85;
       appendEnemyProjectile(p);
     }
-    popAzuraTextAt('取り逃し', x, y + 26);
-    showFacelessBattleCut('骸骨パペット 取り逃し', '即死弾が放たれた');
+    showFacelessBattleCut('骸骨パペット 逃走', '即死弾が放たれた'); // build2428
   }
   function syncAzuraPuppetTimer(p, leftMs) {
     let tag = p.azuraTimerEl;
@@ -35583,6 +35583,8 @@
     hitDamage: 100, // build2422: 白い図形は固定100（'raw'＝そのままの値。'boss' だと固定240になっていた）
     touchDamage: 100, // build2422: 設置済みの図形（積もった白・風車・斜めの棒）に触れると100
     pinStopSpeed: 0.9, pinStopMs: 160, pinMaxMs: 3000,
+    hitR: 4.5, // build2424: 図形に「当たった」判定は自機の本当の当たり判定（直径9px）で見る。壁として押し出す大きさは playerR のまま
+    maxSpeed: 13.5, maxSpin: 0.25, // build2424: 跳ね返りが速すぎて見えないまま当たる、を防ぐ（px/ステップ・rad/ステップの上限）
     sweepStepPx: 4, // build2423: すり抜け対策。自機の移動を何pxずつ刻んで当たりを見るか // build2422: 押し込み：図形がこの速さ未満で止まったら抜け出せる
     fanEveryMs: [2600, 2200, 1900], fanCount: [3, 5, 5], fanSpread: 0.2, fanSpeed: 210, fanDamage: 160,
     ringFromPhase: 2, ringEveryMs: [0, 5600, 4400], ringCount: [0, 14, 18], ringSpeed: 120, ringDamage: 150,
@@ -35643,6 +35645,8 @@
       #shooting-arena .cosmos-shape.is-clearing{animation:csClear ${COSMOS.clearMs}ms ease-in forwards}
       @keyframes csClear{0%{filter:brightness(1)}35%{filter:brightness(2.4)}100%{filter:brightness(3);opacity:0}}
       #shooting-arena .cosmos-windmill{z-index:26}
+      #shooting-arena .cosmos-shape.is-hitter svg{animation:csHitter .65s ease-out}
+      @keyframes csHitter{0%{filter:brightness(3) drop-shadow(0 0 10px #fff)}100%{filter:none}}
       #shooting-arena .cosmos-diag{z-index:26}
       #shooting-arena .cosmos-diag.is-vanishing svg{animation:csBuzz .05s steps(2) infinite alternate;filter:brightness(1.8)}
       @keyframes csBuzz{from{translate:0 -1.5px}to{translate:0 1.5px}}
@@ -35786,10 +35790,11 @@
     sh.el.classList.remove('is-drawing', 'is-ready');
   }
   // 自機（円）と図形の重なり。重なっていれば押し出す向きと深さを返す
-  function cosmosOverlap(e, sh, px, py) {
+  function cosmosOverlap(e, sh, px, py, small) {
     const M = e.Matter;
-    M.Body.setPosition(e.probe, { x: px, y: py });
-    const c = M.Collision.collides(e.probe, sh.body);
+    const probe = small ? (e.probeHit || (e.probeHit = M.Bodies.circle(0, 0, COSMOS.hitR))) : e.probe;
+    M.Body.setPosition(probe, { x: px, y: py });
+    const c = M.Collision.collides(probe, sh.body);
     if (!c || !c.collided) return null;
     let nx = c.normal.x, ny = c.normal.y;
     // 図形の中心から自機へ向かう向きにそろえる
@@ -35874,6 +35879,11 @@
     if (touched && now >= Number(P.invulnUntil || 0) && !(state.ended || state.finishing || state.koTransition)) {
       damagePlayer(now, COSMOS.touchDamage, 'raw', 'neutral', 'enemy-bullet');
     }
+  }
+  function cosmosFlashHitter(sh) {
+    if (!sh || !sh.el) return;
+    sh.el.classList.remove('is-hitter'); void sh.el.offsetWidth; sh.el.classList.add('is-hitter');
+    setTimeout(() => { try { sh.el.classList.remove('is-hitter'); } catch (_) {} }, 650);
   }
   function isCosmosPinned() {
     return !!(state && state.cosmos && state.cosmos.pin && isCosmosBattle());
@@ -36489,7 +36499,16 @@
     let left = dtMs;
     updateCosmosWindmill(now, dtMs, phase); // build2416: 星の風車（2ゲージ目）
     updateCosmosPhase3(now, dtMs, phase); // build2420: 装甲・流星レーザー・斜めの棒（3ゲージ目）
-    for (let k = 0; k < 3 && left > 0.5; k++) { const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step; }
+    for (let k = 0; k < 3 && left > 0.5; k++) {
+      const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step;
+      // build2424: 速すぎる跳ね返りを抑える（羽の押し戻しなどで一瞬だけ大きな速度が付くことがある）
+      e.shapes.forEach(sh => {
+        if (!sh.inWorld) return;
+        const b = sh.body, v = b.speed;
+        if (v > COSMOS.maxSpeed) e.Matter.Body.setVelocity(b, { x: b.velocity.x / v * COSMOS.maxSpeed, y: b.velocity.y / v * COSMOS.maxSpeed });
+        if (Math.abs(b.angularVelocity) > COSMOS.maxSpin) e.Matter.Body.setAngularVelocity(b, Math.sign(b.angularVelocity) * COSMOS.maxSpin);
+      });
+    }
     const P = state.player, M = e.Matter;
     const canHit = P && now >= Number(P.invulnUntil || 0);
     e.shapes = e.shapes.filter(sh => {
@@ -36520,8 +36539,9 @@
       cosmosPlaceEl(sh);
       // 当たり：赤はいつでも即死。白は飛んでいる間だけダメージ（1個につき1回）
       if (P && canHit && (sh.red || (!sh.landed && !sh.hitDone))) {
-        const o = cosmosOverlap(e, sh, Number(P.x), Number(P.y));
+        const o = cosmosOverlap(e, sh, Number(P.x), Number(P.y), true);
         if (o) {
+          cosmosFlashHitter(sh); // build2424: どの図形に当たったか分かるように光らせる
           if (sh.red) { damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet'); }
           else {
             sh.hitDone = true;
