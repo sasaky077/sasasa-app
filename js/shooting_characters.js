@@ -52,7 +52,7 @@
     LEONA_CROSS: 39,
     KUREHA: 41,
     KYOU: 42, SUZU: 43, MELORIA: 44, KIRIMARU: 45, AIRENA: 46,
-    LINLIN: 47, MUUMUU: 48, MEGMEG: 49, CHACHA: 51, RUIRUI: 53, HAO: 54, SMILE: 56, NIGHTSHADE: 57, LEXIA: 58, TOWA: 101, INORI: 111, TOWA_LIGHT: 112, DEINOVA: 113, // ID52 is reserved for Noah (existing saves/RPC)
+    LINLIN: 47, MUUMUU: 48, MEGMEG: 49, CHACHA: 51, RUIRUI: 53, HAO: 54, SMILE: 56, NIGHTSHADE: 57, LEXIA: 58, WISTERIA: 59, TOWA: 101, INORI: 111, TOWA_LIGHT: 112, DEINOVA: 113, // ID52 is reserved for Noah (existing saves/RPC)
   });
 
   // ============================================================
@@ -112,7 +112,7 @@
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
-    47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
+    47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 59: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
   });
 
   // 現行互換：R はSRに対して基本性能(HP/ATK)を20%落とす。育成/凸の新倍率は別フェーズで統合予定。
@@ -1044,6 +1044,28 @@
     "portraitImage": "images/chara_40.webp",
     "homeImage": "images/chara_40_cut.webp",
     "upImage": "images/chara_40_up.webp",
+    "homeScale": 0.86,
+    "homeOffsetX": 0,
+    "homeOffsetY": -18,
+    "hidden": false
+  },
+  "59": {
+    "id": 59,
+    "name": "ウィステリア",
+    "element": "dark",
+    "hp": 590,
+    "atk": 275,
+    "image": "images/chara_59_battle_back.webp",
+    "panelImage": "images/chara_59_panel.webp",
+    "cutinImage": "images/chara_59_cutin.webp",
+    "uiScale": {
+      "panel": 1,
+      "battleBack": 1.2,
+      "battleUp": 1
+    },
+    "portraitImage": "images/chara_59.webp",
+    "homeImage": "images/chara_59_cut.webp",
+    "upImage": "images/chara_59_up.webp",
     "homeScale": 0.86,
     "homeOffsetX": 0,
     "homeOffsetY": -18,
@@ -3225,7 +3247,7 @@
     ninaOutputMaxRangeMultiplier: 2.0,
   });
 
-  SHOOTING_CHARACTERS[CHARACTER_ID.CONJURER] = buildShootingCharacter({
+  const oliviaProfile = {
     ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
     id: CHARACTER_ID.CONJURER,
     effectKey: 'conjure',
@@ -3264,6 +3286,21 @@
     conjureUltHomingTurnRate: 8.5,
     conjureUltTurretOffsetX: 54,
     conjureUltTurretOffsetY: -8,
+  };
+  SHOOTING_CHARACTERS[CHARACTER_ID.CONJURER] = buildShootingCharacter(oliviaProfile);
+  SHOOTING_CHARACTERS[CHARACTER_ID.WISTERIA] = buildShootingCharacter({
+    ...oliviaProfile,
+    id: CHARACTER_ID.WISTERIA,
+    label: 'CONJURE / LASER',
+    description: '指を離すと前方に大砲を設置する。最大2基。大砲は近くの敵を狙い、3秒間に計3回、闇属性のレーザーを放つ。',
+    conjureObjectImage: 'images/chara_59_cannon.webp',
+    shotPowerRate: 0.9,
+    ultType: 'wisteria_field',
+    ultBaseType: 'support',
+    ultAddons: ['invincible'],
+    ultName: '紫紺の結界',
+    ultDescription: '発動位置に円形の結界を設置する。範囲内の操作キャラは無敵。無凸・1凸で5秒、2凸・3凸で6秒、4凸で7秒。',
+    ultFieldRadius: 76, ultFieldDurationMs: 5000,
   });
 
 

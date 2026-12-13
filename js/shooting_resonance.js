@@ -281,6 +281,21 @@
       ])
     }),
 
+    59: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', '基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('結界延長', '結界 5秒 → 6秒', '無敵フィールドが6秒間持続する。', [
+        { type:'profileSet', field:'ultFieldDurationMs', value:6000 }
+      ]),
+      3: bonus('砲撃増幅', 'レーザー威力 +10%', '設置した大砲のレーザーが強化される。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      4: bonus('結界完成', '結界 6秒 → 7秒', '無敵フィールドが7秒間持続する。', [
+        { type:'profileSet', field:'ultFieldDurationMs', value:7000 }
+      ])
+    }),
+
     28: genericSet('ミモザ'),
     16: genericSet('パトラ'),
     15: genericSet('アリス'),

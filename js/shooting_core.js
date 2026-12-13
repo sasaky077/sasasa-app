@@ -7981,6 +7981,7 @@
       state.remnaTrapPlacementPreview = null;
       state.conjureUlt = null;
       state.camillaWebUlt?.overlay?.remove();state.camillaWebUlt=null;
+      clearWisteriaField();
       state.wolfAtkField = null;
       state.suiTimeDomainEl = null;
       state.bossDangerWarningEl = null;
@@ -13507,6 +13508,34 @@
     };
   }
 
+  function insideWisteriaField(now) {
+    const field = state?.wisteriaField;
+    return !!field && now < field.until &&
+      Math.hypot(state.player.x - field.x, state.player.y - field.y) <= field.radius;
+  }
+
+  function clearWisteriaField() {
+    state.wisteriaField?.el.remove();
+    state.wisteriaField = null;
+  }
+
+  function useWisteriaField(c) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const {x,y} = state.player;
+    const radius = c.ultFieldRadius;
+    const duration = c.ultFieldDurationMs;
+    clearWisteriaField();
+    const el = document.createElement('div');
+    el.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${x-radius}px;top:${y-radius}px;width:${2*radius}px;height:${2*radius}px;border-radius:50%;border:2px solid #ddaeff;background:radial-gradient(circle,rgba(118,66,170,.12) 50%,rgba(154,97,214,.42));z-index:2`;
+    arena.appendChild(el);
+    const now = performance.now();
+    state.wisteriaField = {el, x, y, radius, until:now+duration};
+    state.ultLockUntil = now+320;
+    showUltCut(c.ultName, c.effectKey);
+    renderHud();
+  }
+
   function updateWolfAtkField(now) {
     updateWolfBerserk(now);
     if (!state || !state.wolfAtkField) return;
@@ -15088,9 +15117,32 @@
     }
   }
 
+  function fireWisteriaLaser(turret, c, now) {
+    const arena = turret.el.parentElement;
+    if (!arena) return;
+    const {x, y, aimAngle} = turret;
+    const angle = aimAngle + Math.PI / 2;
+    const block = state.nerisa ? getNerisaLaserBlockDist(x, y, angle, 5, now) : Infinity;
+    const length = Math.min(block, Math.hypot(arena.clientWidth, arena.clientHeight));
+    const beam = document.createElement('div');
+    beam.style.cssText = `position:absolute;pointer-events:none;z-index:5;left:${x}px;top:${y-2}px;width:${length}px;height:4px;transform-origin:left center;transform:rotate(${aimAngle}rad);background:#f4dcff;box-shadow:0 0 6px 2px #a765fc;border-radius:3px`;
+    arena.appendChild(beam);
+    setTimeout(() => beam.remove(), 160);
+    const targets = getVLaserTargets(x, y, angle, 7).filter(entry =>
+      (entry.x-x)*Math.cos(aimAngle) + (entry.y-y)*Math.sin(aimAngle) < length);
+    const hits = applyLaserDamageToEntries(c, targets, c.atk*c.shotPowerRate, c.element, now, true);
+    state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
+    if (hits) {
+      state.shotsHit += hits;
+      for (let i = 0; i < hits; i++) registerComboHit(c.id, now);
+      grantUltGaugeForHits(c, hits, c.id);
+    }
+  }
+
   function fireConjureTurretVolley(turret, c, now) {
     if (!state || !turret || !c) return;
     ensureConjureVisualStyles();
+    if (c.id === CHARACTER_ID.WISTERIA) return fireWisteriaLaser(turret, c, now);
     if (Number(c.id) === 102) {
       const candidates = (state.normalEnemies || []).filter(e => e && e.hp > 0 && e.el);
       if (!isNormalBattle() && state.boss && state.boss.hp > 0) candidates.push(state.boss);
@@ -19321,7 +19373,7 @@
   function applyInoriSlow(now) {
     if (!state || !state.inori) return;
     const member = getActiveMember();
-    if (!member || now < Number(member.invincibleUntil || 0)) return;
+    if (!member || (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return;
     state.inori.slowMemberId = Number(state.activeCharacterId);
     // TICKET限定：8秒間の呪詛。通常版の旧仕様には影響させない。
     if (isInoriSpecialStage()) state.inori.slowUntil = now + 8000;
@@ -19628,7 +19680,7 @@
     const inside=(f.side==='left' ? state.player.x < pw*.5 : state.player.x >= pw*.5);
     const delta=Math.max(0,Math.min(250, now-Number(f.lastDamageAt||now)));
     f.lastDamageAt=now;
-    if (!inside || now < Number(member.invincibleUntil||0) || now < Number(state.player.invulnUntil||0)) return;
+    if (!inside || (now < Number(member.invincibleUntil||0) || insideWisteriaField(now)) || now < Number(state.player.invulnUntil||0)) return;
     const maxHp=Math.max(1,Number(member.hpMax||member.maxHp||member.hp));
     const dmg=Math.min(member.hp,maxHp*.10*delta/1000);
     if(dmg<=0)return;
@@ -27636,7 +27688,7 @@
     // ミモザの無敵アイテム効果中は被弾自体をなかったことにする
     // (コンボも被弾回数もダメージも一切発生させない)。
     // 効果は取得したmemberにのみ紐づくため、交代先には影響しない。
-    if (now < (member.invincibleUntil || 0)) return;
+    if ((now < (member.invincibleUntil || 0) || insideWisteriaField(now))) return;
     // build2068: お助けフレンドの「1回被弾無効」
     if (consumeFriendSupportShield(now)) return;
     // build2202: 即死攻撃は称号「華麗なる一族」で確率無効（奇襲ステージのWARNINGは即死ではないので対象外）
@@ -31138,7 +31190,7 @@
 
   function isDeinovaDischargeProtected(now) {
     const member = getActiveMember();
-    return !!(member && now < Number(member.invincibleUntil || 0));
+    return !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now)));
   }
 
   function updateDeinovaDischarge(dt, now) {
@@ -31288,7 +31340,7 @@
   function hitPlayerByDeinovaRail(now, target, cfg) {
     const dn = state.deinova;
     const member = getActiveMember();
-    const invincible = !!(member && now < Number(member.invincibleUntil || 0));
+    const invincible = !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now)));
     dn.knock = { x: target.x, y: target.y, until: now + 220 };
     createHit(state.player.x, state.player.y, true);
     if (!invincible) {
@@ -31490,7 +31542,7 @@
       core.deinovaAura.classList.remove('is-zap'); void core.deinovaAura.offsetWidth; core.deinovaAura.classList.add('is-zap');
     }
     createHit(px, py, true);
-    if (now < Number(member.invincibleUntil || 0)) return; // 無敵なら弾かれるだけ
+    if ((now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return; // 無敵なら弾かれるだけ
     triggerPlayerHitScreenShake();
     damagePlayer(now, Math.max(1, Number(cfg.coreShockDamage || 300)), 'raw', 'neutral', 'deinova-core-shock');
     state.player.invulnUntil = Math.max(Number(state.player.invulnUntil || 0), now + 800);
@@ -31518,7 +31570,7 @@
     if (getEnemyStopCapabilities(now).time) return true; // 時間停止だけが予約済み神罰の時計を止める
     if (now < Number(state.fullEnemyStopUntil || 0)) return true; // 既存の非TICKET記憶決戦互換
     const member = getActiveMember();
-    return !!(member && now < Number(member.invincibleUntil || 0)); // 無敵
+    return !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))); // 無敵
   }
   function ensureMemoryJudgmentStyle() {
     if (document.getElementById('memory-judgment-style-v1876')) return;
@@ -31701,7 +31753,7 @@
     // キャラ交代で付く state.player.invulnUntil (260ms) は対象外。
     // また、交代前の無敵判定を mj.sealed にラッチしない（切替による回避を防止）。
     const protectedFromJudgment = (onToriiBreak || rule.invincibleOnly) // build2240: invincibleOnly＝出撃中キャラの無敵だけで防ぐ
-      ? (() => { const active = getActiveMember(); return !!(active && now < Number(active.invincibleUntil || 0)); })()
+      ? (() => { const active = getActiveMember(); return !!(active && (now < Number(active.invincibleUntil || 0) || insideWisteriaField(now))); })()
       : isMemoryJudgmentProtected(now);
     if (onToriiBreak || rule.invincibleOnly) {
       mj.sealed = protectedFromJudgment;
@@ -31872,7 +31924,7 @@
     if (Math.hypot(px - ms.x, py - ms.y) > radius) return; // 照準の外：外れ
     // build1796: 狙撃は時間停止（アルノ等）・全体停止では防げない（ignoreTimeStop）。無敵だけが退ける。
     const sniperProtected = rule.ignoreTimeStop
-      ? (() => { const m = getActiveMember(); return !!(m && now < Number(m.invincibleUntil || 0)); })()
+      ? (() => { const m = getActiveMember(); return !!(m && (now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))); })()
       : isMemoryJudgmentProtected(now);
     if (sniperProtected) { showMemoryGuardNotice('狙撃を退けた', true, 'SNIPE'); return; }
     const member = getActiveMember();
@@ -31949,7 +32001,7 @@
     const m = getActiveMember();
     if (!m || m.hp <= 0) return false;
     if (now < Number(state.player.invulnUntil || 0)) return false;
-    if (now < Number(m.invincibleUntil || 0)) return false; // 無敵アイテム中は燃焼も付かない
+    if ((now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))) return false; // 無敵アイテム中は燃焼も付かない
     damagePlayer(now, Math.max(1, Math.round(Number(m.hpMax || 0) * rate)), 'raw', 'dark', 'haze');
     hazeShake(rate >= 0.3 ? 'big' : '');
     if (burn && m.hp > 0) applyHazeBurn(m, now);
@@ -31962,7 +32014,7 @@
     const m = getActiveMember();
     if (!m || m.hp <= 0) return false;
     if (now < Number(state.player.invulnUntil || 0)) return false;
-    if (now < Number(m.invincibleUntil || 0)) return false;
+    if ((now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))) return false;
     damagePlayer(now, 999999, 'raw', 'dark', 'haze');
     hazeShake('big');
     return true;
@@ -33671,7 +33723,7 @@
         arena.appendChild(hit);
         setTimeout(() => hit.remove(), 620);
       }
-      const protectedNow = t < Number(member.invincibleUntil || 0);
+      const protectedNow = (t < Number(member.invincibleUntil || 0) || insideWisteriaField(t));
       if (protectedNow) { showMemoryGuardNotice('反撃を防いだ', true, 'COUNTER'); return; }
       const dmg = Math.max(1, Math.round(Number(member.hpMax || member.hp || 0) * Math.max(0, Number(rule.damageRate || 0.45))));
       triggerPlayerHitScreenShake();
@@ -35143,7 +35195,7 @@
   function applyAzuraCurse(now) {
     if (!isAzuraBattle() || !state.azura) return;
     const member = getActiveMember();
-    if (member && now < Number(member.invincibleUntil || 0)) return;
+    if (member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return;
     state.azura.curseUntil = now + AZURA.puppetCurseMs;
   }
   function syncAzuraCurseTag(now) {
@@ -36620,6 +36672,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     updateIgnisFireWheel(ts);
     updateIgnisBurns(ts);
     updateRoseFortress(ts);
+    if (state.wisteriaField && ts >= state.wisteriaField.until) clearWisteriaField();
     updateWolfAtkField(ts);
     updateToyfelBlackHoleField(ts);
     if ((state.ignisLaserEl || (state.vLaserEls && state.vLaserEls.length)) && (
@@ -49661,6 +49714,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
+    else if (c.ultType === 'wisteria_field') useWisteriaField(c);
     else if (c.ultType === 'lexia_full_burst') useLexiaFullBurstUlt(c); // build2283
     else if (c.ultType === 'veronica_brass_punch') useVeronicaBrassPunchUlt(c);
     else if (c.ultType === 'shiina_light_ring') useShiinaLightRingUlt(c);
