@@ -370,23 +370,39 @@
     ensureRoot().classList.add('is-top');
     syncUserFrame(true, true);
     const unavailable = data.mode === 'unavailable';
-    // build2383: トップ画面はモックの絵（images/dual_star_top_v2.webp・887×1774）を1枚で表示し、
-    //  ボタンは絵の上に透明な押し場所を重ねる。再構成ptの数字だけ文字で重ねる（絵からは消してある）。
-    //  画面の縦横比が違う時は、絵を縦横比のまま画面に収め（下寄せ）、余白は星空のぼかしで埋める。
+    // build2402: トップ画面を「絵1枚＋透明な押し場所」から、本物の文字とボタンで組み直した（他の画面と同じ作り）。
+    //  モックのデザインを部品に分けて使う：星空の背景（文字なし）・羊皮紙の枠（伸び縮みする9分割）・アイコン・出撃ボタンの地・小ボタンの枠。
+    //  文字（タイトル・説明・数字・ボタン名）はすべてHTML。端末の大きさに合わせて組み替わる（css/sub_shot_lab.css の .ssl-home3）。
+    const I = 'images/';
+    const V = '?v=2402';
+    const pts = unavailable ? '—' : String(data.points);
     body().innerHTML = `
-      <div class="ssl-home2">
-        <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
-          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2401-noclose" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
-          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2401-noclose" alt="" aria-hidden="true" decoding="async" draggable="false">
-          <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
-          <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
+      <div class="ssl-home3${unavailable ? ' is-unavailable' : ''}">
+        <section class="ssl-h3-hero">
+          <div class="ssl-h3-title"><small>DUAL STAR</small><h2>双星律</h2></div>
+          <div class="ssl-h3-tag"><p>新たな力に目覚めよ</p><i aria-hidden="true"></i></div>
+          <button type="button" class="ssl-h3-detail" data-ssl-act="detail">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .8 3-2 6-2 9-.8V19c-3-1.2-6-1.2-9 .8-3-2-6-2-9-.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.3v13.5" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>コンテンツ詳細</span><i aria-hidden="true">›</i>
+          </button>
+        </section>
+        <section class="ssl-h3-panel">
+          <div class="ssl-h3-stats">
+            <div class="ssl-h3-stat"><img src="${I}ssl_icon_element.webp${V}" alt="" decoding="async" draggable="false"><b>属性</b><strong>5<small>種</small></strong></div>
+            <div class="ssl-h3-stat"><img src="${I}ssl_icon_shot.webp${V}" alt="" decoding="async" draggable="false"><b>ショット</b><strong>11<small>種</small></strong></div>
+            <div class="ssl-h3-stat"><img src="${I}ssl_icon_power.webp${V}" alt="" decoding="async" draggable="false"><b>威力</b><strong class="is-range">70〜130<small>%</small></strong></div>
+          </div>
+          <div class="ssl-h3-rule" aria-hidden="true"><i></i></div>
+          <div class="ssl-h3-pt"><img src="${I}ssl_icon_pt.webp${V}" alt="" decoding="async" draggable="false"><span>再構成pt</span><strong>${esc(pts)}<small>pt</small></strong></div>
           ${unavailable
-            ? '<div class="ssl-h2-soon"><b>準備中です</b><small>双星律は、まもなく遊べるようになります。</small></div>'
-            : `<button type="button" class="ssl-h2-hit is-sortie" data-ssl-go="select" aria-label="出撃する"></button>
-          <button type="button" class="ssl-h2-hit is-reroll" data-ssl-go="reroll" aria-label="再構成（${REROLL_COST}ptで威力を引き直す）"></button>
-          <button type="button" class="ssl-h2-hit is-rates" data-ssl-go="rates" aria-label="抽選詳細"></button>`}
-          ${data.mode === 'local' ? '<p class="ssl-h2-local">端末モード（管理者）：結果はこの端末にだけ保存</p>' : ''}
-        </div>
+            ? '<div class="ssl-h3-soon"><b>準備中です</b><small>双星律は、まもなく遊べるようになります。</small></div>'
+            : `<button type="button" class="ssl-h3-sortie" data-ssl-go="select"><span>出撃する</span><i aria-hidden="true">›</i></button>
+          <div class="ssl-h3-subs">
+            <button type="button" class="ssl-h3-sub" data-ssl-go="reroll"><img src="${I}ssl_icon_reroll.webp${V}" alt="" decoding="async" draggable="false"><span><b>再構成</b><small>${REROLL_COST}ptで威力を引き直す</small></span></button>
+            <button type="button" class="ssl-h3-sub" data-ssl-go="rates"><img src="${I}ssl_icon_rates.webp${V}" alt="" decoding="async" draggable="false"><span><b>抽選詳細</b></span></button>
+          </div>`}
+          ${data.mode === 'local' ? '<p class="ssl-h3-local">端末モード（管理者）：結果はこの端末にだけ保存</p>' : ''}
+        </section>
       </div>`;
   }
 
@@ -877,8 +893,8 @@
     if (view !== 'top') return; // 読み直している間に他の画面へ進んでいたらそのまま
     if (data.mode !== shownMode) { renderTop(); return; }
     if (data.points !== shownPoints) {
-      const pt = root && root.querySelector('.ssl-h2-pt');
-      if (pt) { const b = pt.querySelector('b'); if (b) b.textContent = data.mode === 'unavailable' ? '—' : String(data.points); pt.setAttribute('aria-label', `再構成pt ${data.mode === 'unavailable' ? 0 : data.points}pt`); }
+      const pt = root && root.querySelector('.ssl-h3-pt strong');
+      if (pt) pt.innerHTML = `${esc(data.mode === 'unavailable' ? '—' : String(data.points))}<small>pt</small>`;
     }
   }
 
@@ -892,7 +908,7 @@
   loadCache();
   // build2401: トップの絵を先に読み込んでおく（開いた瞬間に紺色の背景だけが見えるのを防ぐ）
   (function preloadTopArt(){
-    const go = () => ['images/dual_star_top_v2.webp?v=2401-noclose', 'images/dual_star_top_v2_backdrop.webp?v=2383b'].forEach(src => {
+    const go = () => ['dual_star_hero_bg.webp', 'ssl_panel_frame.webp', 'ssl_sortie_btn.webp', 'ssl_sub_btn.webp', 'ssl_icon_element.webp', 'ssl_icon_shot.webp', 'ssl_icon_power.webp', 'ssl_icon_pt.webp'].map(n => 'images/' + n + '?v=2402').forEach(src => {
       try { const im = new Image(); im.decoding = 'async'; im.src = src; if (im.decode) im.decode().catch(() => {}); } catch(_) {}
     });
     try { if (document.readyState === 'complete') setTimeout(go, 1500); else window.addEventListener('load', () => setTimeout(go, 1500), { once: true }); } catch(_) {}
