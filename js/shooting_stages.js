@@ -2215,6 +2215,8 @@
         phase1Name: '観測眼の群れ',
         midbossEnemyId: SHOOTING_ENEMY_ID.SUBLAB_MIDBOSS, midbossHp: 7000,
         phase2Name: '厳選の番人',
+        // build2395: ボス戦（PHASE 3）の通常弾は75%に（発射間隔を約1.33倍）。流星レーザーは変えない
+        phase3BulletQuantity: 0.75,
         // 流星レーザー：中ボスは約3.4秒ごとに1本、ボスは約1.9秒ごと（35%で2本同時）。予告0.45秒のあと高速で走る
         meteor: Object.freeze({ warnMs: 450, midIntervalMs: 3400, bossIntervalMs: 1900, bossDoubleChance: 0.35,
           speedMid: 1150, speedBoss: 1400, damageMid: 130, damageBoss: 180,

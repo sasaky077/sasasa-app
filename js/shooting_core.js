@@ -2288,6 +2288,13 @@
       !stageId.startsWith('shooting_beginner_');
 
     if (isChapter42Hard) quantity *= 0.90;
+    // build2395: 双星律のボス戦（PHASE 3）は通常弾の量を減らす（stage.subShotLab.phase3BulletQuantity。発射間隔を伸ばす）。
+    //  流星レーザー・流星群は別の仕組みなので変わらない。
+    const sublabCfg = selectedStage && selectedStage.subShotLab;
+    if (sublabCfg && state && state.sublab && Number(state.sublab.phase) === 3) {
+      const q3 = Number(sublabCfg.phase3BulletQuantity);
+      if (Number.isFinite(q3) && q3 > 0) quantity *= q3;
+    }
     return Math.max(0.05, Math.min(1, quantity));
   }
 
