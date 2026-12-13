@@ -3407,6 +3407,7 @@ html body[data-ui-immersive-reason="raid"] #bottom-nav-shared.bottom-nav .bottom
   <link rel="stylesheet" href="css/inori_piece.css?v=2227-noah-se-note">
   <!-- build1392: supplied gold gacha navigation icons, once-per-second pulse -->
   <link rel="stylesheet" href="css/gacha_swipe_nav.css?v=1392">
+  <link rel="stylesheet" href="css/summon_tabs.css?v=2391">
   <!-- build1393: settings artwork + item-card design, placed last to override legacy styling -->
   <link rel="stylesheet" href="css/setting_redesign.css?v=1844-title-return">
   <link rel="stylesheet" href="css/bonus_redesign.css?v=1400-bonus-visual-correct">
@@ -4457,6 +4458,21 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 <div id="screen-summon" class="screen">
   <!-- build1446: 他画面と同じ位置・同じアートの戻るボタン（ホームへ） -->
   <button type="button" class="app-page-back summon-page-back" onclick="showMainTab('main')" aria-label="戻る" title="戻る">戻る</button>
+  <!-- build2391: 左メニュー（巡行と同じ構成）。限定邂逅の中は左右の矢印・スワイプでPUを送る。css/summon_tabs.css -->
+  <nav class="summon-cat-tabs" id="summon-cat-tabs" aria-label="邂逅の種類">
+    <button type="button" class="summon-cat-tab is-premium" data-summon-cat="premium" onclick="switchSummonCat('premium')" hidden>
+      <span class="summon-cat-jp">超特別邂逅</span><span class="summon-cat-en">SR TICKET</span>
+    </button>
+    <button type="button" class="summon-cat-tab" data-summon-cat="permanent" onclick="switchSummonCat('permanent')">
+      <span class="summon-cat-jp">通常邂逅</span><span class="summon-cat-en">STANDARD</span>
+    </button>
+    <button type="button" class="summon-cat-tab" data-summon-cat="limited" onclick="switchSummonCat('limited')">
+      <span class="summon-cat-jp">特別邂逅</span><span class="summon-cat-en">SPECIAL</span>
+    </button>
+    <button type="button" class="summon-cat-tab" data-summon-cat="pickup" onclick="switchSummonCat('pickup')">
+      <span class="summon-cat-jp">限定邂逅</span><span class="summon-cat-en">PICKUP</span>
+    </button>
+  </nav>
   <!-- v415: 邂逅は画面内のガチャ見出し自体が主タイトルになるため、
        共通ページヘッダー「邂逅」は置かない。 -->
 
@@ -8276,6 +8292,45 @@ document.addEventListener('touchend', function (e) {
     });
   }
 
+  // build2391: 邂逅の左メニュー。バナーを種類（poolType）で分け、矢印・スワイプ・ページの点は選んだ種類の中だけを送る。
+  //  premium＝超特別（SR確定チケット）／permanent＝通常／limited＝特別／pickup＝限定（PU）
+  var currentSummonCat = '';
+  var lastGachaIdBySummonCat = {};
+  function getSummonCatOfGacha(gacha){
+    var t = gacha && gacha.poolType;
+    if(t === 'premium' || t === 'permanent' || t === 'limited' || t === 'pickup') return t;
+    return 'permanent';
+  }
+  function syncSummonCatBanners(cat){
+    var all = getVisibleGachaBanners();
+    currentSummonCat = cat;
+    visibleGachaBanners = all.filter(function(g){ return getSummonCatOfGacha(g) === cat; });
+    renderSummonCatTabs(all);
+  }
+  function renderSummonCatTabs(all){
+    var nav = document.getElementById('summon-cat-tabs');
+    if(!nav) return;
+    all = all || getVisibleGachaBanners();
+    nav.querySelectorAll('[data-summon-cat]').forEach(function(btn){
+      var cat = btn.getAttribute('data-summon-cat');
+      var has = all.some(function(g){ return getSummonCatOfGacha(g) === cat; });
+      btn.hidden = !has;
+      var on = cat === currentSummonCat;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+  }
+  function switchSummonCat(cat){
+    var all = getVisibleGachaBanners();
+    var list = all.filter(function(g){ return getSummonCatOfGacha(g) === cat; });
+    if(!list.length) return;
+    var remembered = lastGachaIdBySummonCat[cat];
+    var next = list.find(function(g){ return g.id === remembered; }) || list[0];
+    syncSummonCatBanners(cat);
+    openGachaDetail(next);
+  }
+  window.switchSummonCat = switchSummonCat;
+
   function moveSummonBanner(step){
     if(!visibleGachaBanners.length) return;
     var currentIndex = visibleGachaBanners.findIndex(function(gacha){
@@ -8820,24 +8875,34 @@ document.addEventListener('touchend', function (e) {
   }
 
   function renderSummonBanners(){
-    visibleGachaBanners = getVisibleGachaBanners();
+    var allBanners = getVisibleGachaBanners();
 
-    if(!visibleGachaBanners.length){
+    if(!allBanners.length){
+      visibleGachaBanners = [];
       currentGachaId = null;
+      renderSummonCatTabs(allBanners);
       var detail = document.getElementById('summon-detail');
       if(detail) detail.innerHTML = '<div class="summon-empty">現在開催中の邂逅はありません</div>';
       return;
     }
 
-    var selected = visibleGachaBanners.find(function(gacha){
+    var selected = allBanners.find(function(gacha){
       return gacha.id === currentGachaId;
-    }) || visibleGachaBanners[0];
+    }) || allBanners[0];
 
+    // build2391: 選んだバナーの種類だけを矢印・スワイプで送る
+    syncSummonCatBanners(getSummonCatOfGacha(selected));
     openGachaDetail(selected);
   }
 
   function openGachaDetail(gacha){
     currentGachaId = gacha.id;
+    // build2391: 別の種類のバナーが直接開かれた時も、左メニューと送りの範囲を合わせる
+    var gachaSummonCat = getSummonCatOfGacha(gacha);
+    if(gachaSummonCat !== currentSummonCat || !visibleGachaBanners.some(function(g){ return g.id === gacha.id; })){
+      syncSummonCatBanners(gachaSummonCat);
+    }
+    lastGachaIdBySummonCat[gachaSummonCat] = gacha.id;
 
     // 右エリアを更新
     var img = document.getElementById('summon-detail-img');

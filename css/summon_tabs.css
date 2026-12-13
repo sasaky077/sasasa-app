@@ -1,0 +1,103 @@
+/* build2391: 邂逅の左メニュー（巡行と同じ見た目のタブ）。
+   バナーの絵は全画面のまま、左端に重ねる。
+   [超特別邂逅]（SR確定チケットを持っている時だけ） / [通常邂逅] / [特別邂逅] / [限定邂逅]
+   限定邂逅の中は、今まで通り左右の矢印・スワイプでPUを送る。 */
+html body #screen-summon .summon-cat-tabs{
+  position:fixed;
+  left:8px;
+  top:calc(var(--zb-back-y, 80px) + 46px);
+  z-index:21;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  width:74px;
+  margin:0;
+  padding:0;
+  pointer-events:auto;
+}
+html body #screen-summon:not(.active) .summon-cat-tabs{display:none}
+html body #screen-summon .summon-cat-tab{
+  appearance:none;
+  -webkit-appearance:none;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  width:100%;
+  height:54px;
+  margin:0;
+  padding:4px 2px;
+  box-sizing:border-box;
+  border:1px solid rgba(187,144,78,.78);
+  outline:2px solid rgba(255,254,250,.7);
+  outline-offset:-5px;
+  border-radius:11px;
+  background:linear-gradient(140deg,rgba(255,251,241,.80),rgba(245,233,213,.72));
+  -webkit-backdrop-filter:blur(4px);
+  backdrop-filter:blur(4px);
+  color:#55361c;
+  box-shadow:0 4px 10px rgba(60,40,15,.16),inset 0 0 0 2px rgba(210,175,114,.28);
+  text-align:center;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+html body #screen-summon .summon-cat-tab[hidden]{display:none}
+html body #screen-summon .summon-cat-tab::before{
+  content:'✧';
+  position:absolute;
+  left:4px;
+  top:2px;
+  font:11px/1 serif;
+  color:rgba(194,152,78,.9);
+  pointer-events:none;
+}
+html body #screen-summon .summon-cat-tab .summon-cat-jp{
+  display:block;
+  color:#452810;
+  font:700 13px/1.25 'Noto Serif JP',serif;
+  letter-spacing:.02em;
+  white-space:nowrap;
+}
+html body #screen-summon .summon-cat-tab .summon-cat-en{
+  display:block;
+  color:#9b6830;
+  font:500 7.5px/1.2 'Cinzel',serif;
+  letter-spacing:.1em;
+  white-space:nowrap;
+}
+html body #screen-summon .summon-cat-tab.is-premium .summon-cat-jp{font-size:11.5px}
+html body #screen-summon .summon-cat-tab.active{
+  background:linear-gradient(135deg,rgba(255,254,245,.97),rgba(255,238,202,.96));
+  box-shadow:0 0 0 1px rgba(177,121,41,.5),0 3px 16px rgba(238,187,77,.34),inset 0 0 20px rgba(246,198,104,.24);
+  outline-color:rgba(255,255,246,.95);
+}
+html body #screen-summon .summon-cat-tab.active::after{
+  content:'◆';
+  position:absolute;
+  top:50%;
+  right:-7px;
+  transform:translateY(-50%);
+  font:11px/1 serif;
+  color:#daa22d;
+  text-shadow:0 0 5px #fff;
+  pointer-events:none;
+}
+html body #screen-summon .summon-cat-tab:active{transform:scale(.97)}
+html body #screen-summon .summon-cat-tab:focus-visible{outline:2px solid #a7742a;outline-offset:2px}
+/* 超特別（SR確定チケット）は金を強めて特別感を出す */
+html body #screen-summon .summon-cat-tab.is-premium{
+  border-color:rgba(214,160,50,.95);
+  background:linear-gradient(140deg,rgba(255,246,214,.88),rgba(247,214,140,.78));
+}
+html body #screen-summon .summon-cat-tab.is-premium.active{
+  background:linear-gradient(135deg,rgba(255,250,228,.98),rgba(250,214,128,.96));
+}
+@media (max-height:700px){
+  html body #screen-summon .summon-cat-tabs{gap:5px;top:calc(var(--zb-back-y, 72px) + 42px)}
+  html body #screen-summon .summon-cat-tab{height:46px}
+  html body #screen-summon .summon-cat-tab .summon-cat-jp{font-size:12px}
+  html body #screen-summon .summon-cat-tab.is-premium .summon-cat-jp{font-size:10.5px}
+}
