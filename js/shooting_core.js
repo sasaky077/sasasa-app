@@ -3980,7 +3980,7 @@
     const c = getCurrentCharacter();
     fs.used = true;
     if (s.kind === 'ult') {
-      if (member && c) {
+      if (member && c && !isOriginStage()) { // build2396: オリジンはULTゲージを貯めない
         const need = Math.max(0, Number(c.burstNeed || 0));
         const wasReady = member.burst >= need;
         member.burst = Math.min(need, Number(member.burst || 0) + need * Math.max(0, Number(s.rate || 0.5)));
@@ -6029,6 +6029,7 @@
   function grantUltGaugeForHits(c, hitCount = 1, ownerId = null, gainMultiplier = 1) {
     if (!state || !c || hitCount <= 0) return;
     if (state.subShotFiring) return; // build2382: サブショットではULTゲージが貯まらない
+    if (isOriginStage()) return; // build2396: オリジンはULT禁止なので、ゲージも貯めない（満タン表示なのに使えない、をなくす）
     // build1255: CH04でも通常どおりULTゲージを加算する。
     if (state?.chapter43AttackSealed) return;
 
@@ -35461,7 +35462,10 @@
     // build2382: 図形投げ（HP残り25%＝削った%が75%から）。オリジンが目の前に図形を描き、描き終えたら自機へ投げつける。
     //  狙いは「描き始めた瞬間の自機の位置」。描き始めに気づいてすぐ動けば避けられる。当たると即死（深紅＝即死のルール）。
     shapes: { fromPercent: 75, fastFromPercent: 90, intervalMs: 3400, fastIntervalMs: 2600, firstMs: 1800,
-      drawMs: 620, fastDrawMs: 500, holdMs: 140, speed: 760, spin: 5.5, frontPx: 86, playerR: 5 },
+      drawMs: 620, fastDrawMs: 500, holdMs: 140, speed: 760, spin: 5.5, frontPx: 86, playerR: 5,
+      // build2397: 後半は巨大な図形も混ぜる（削った%が85%から35%、92%から50%の確率）。
+      //  大きい分、描く時間は1.25倍・飛ぶ速さは0.85倍・回転はゆっくり（回るとなぎ払いになり避けられないため）
+      big: { steps: [[85, 0.35], [92, 0.5]], kinds: ['bigrect', 'bigbar', 'bigrect'], drawMul: 1.25, speedMul: 0.85, spinMul: 0.25 } },
     cuts: [
       ['オリジン', '― 全てを捨てて、挑め。'],
       ['白い雨', '止まれば、終わる。'],
@@ -35602,6 +35606,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 .origin-shape .osh-fill{fill:rgba(214,40,58,.0);transition:fill .12s}
 .origin-shape.is-ready .osh-fill{fill:rgba(214,40,58,.28)}
 .origin-shape.is-ready .osh-line{stroke:#ff3b4f;stroke-width:3.6}
+.origin-shape.is-big .osh-line{stroke-width:4.5}
+.origin-shape.is-big.is-ready .osh-line{stroke-width:5.2}
 .origin-shape.is-flying .osh-fill{fill:rgba(214,40,58,.34)}
 .origin-shape .osh-pen{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(255,255,255,.9),0 0 14px 4px rgba(214,40,58,.8)}
 .origin-shape-break{position:absolute;z-index:59;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;pointer-events:none;border:2px solid rgba(255,59,79,.9);animation:oshBreak .32s ease-out forwards}
@@ -35754,6 +35760,9 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   const ORIGIN_SHAPE_DEFS = Object.freeze({
     rect:  { hw: 46, hh: 27, lines: [[[-46,-27],[46,-27],[46,27],[-46,27]]] },
     bar:   { hw: 66, hh: 13, lines: [[[-66,-13],[66,-13],[66,13],[-66,13]]] },
+    // build2397: 巨大な図形（後半）
+    bigrect: { hw: 104, hh: 52, big: true, lines: [[[-104,-52],[104,-52],[104,52],[-104,52]]] },
+    bigbar:  { hw: 150, hh: 17, big: true, lines: [[[-150,-17],[150,-17],[150,17],[-150,17]]] },
     tri:   { hw: 30, hh: 26, lines: [[[0,-40],[40,30],[-40,30]]] },
     // 立方体（斜めから見た箱）：前の面＋奥の面＋つなぐ辺
     cube:  { hw: 38, hh: 38, lines: [[[-40,-22],[18,-22],[18,36],[-40,36]], [[-18,-40],[40,-40],[40,18],[-18,18]],
@@ -35814,19 +35823,27 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (!arena || !P) return;
     const C = ORIGIN.shapes;
     e.shapeKindIdx = ((e.shapeKindIdx || 0) + 1 + Math.floor(Math.random() * 2)) % ORIGIN_SHAPE_KINDS.length;
-    const kind = ORIGIN_SHAPE_KINDS[e.shapeKindIdx];
+    let kind = ORIGIN_SHAPE_KINDS[e.shapeKindIdx];
+    // build2397: 後半は巨大な図形を混ぜる（2回続けては出さない）
+    const pct = getOriginPercent();
+    let bigChance = 0;
+    (C.big.steps || []).forEach(([from, chance]) => { if (pct >= from) bigChance = chance; });
+    const isBig = bigChance > 0 && !e.lastShapeBig && Math.random() < bigChance;
+    if (isBig) kind = C.big.kinds[Math.floor(Math.random() * C.big.kinds.length)];
+    e.lastShapeBig = isBig;
     // 狙い：描き始めた瞬間の自機の位置（ここで固定）
     const tx = Number(P.x || 0), ty = Number(P.y || 0);
     const ang0 = Math.atan2(ty - geom.cy, tx - geom.cx);
     const x = geom.cx + Math.cos(ang0) * C.frontPx, y = geom.cy + Math.sin(ang0) * C.frontPx;
-    const drawMs = fast ? C.fastDrawMs : C.drawMs;
-    const el = document.createElement('div'); el.className = 'origin-shape';
+    const drawMs = Math.round((fast ? C.fastDrawMs : C.drawMs) * (isBig ? C.big.drawMul : 1));
+    const el = document.createElement('div'); el.className = 'origin-shape' + (isBig ? ' is-big' : '');
     el.innerHTML = buildOriginShapeSvg(kind, drawMs);
     const rot = (Math.random() - 0.5) * 0.6; // 少しだけ傾けて描く
     el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${rot}rad)`;
     arena.appendChild(el);
     e.shapes.push({ kind, el, pen: el.querySelector('.osh-pen'), x, y, rot, tx, ty, t0: now, drawMs, ang: Math.atan2(ty - y, tx - x), state: 'draw', hit: false,
-      spinDir: Math.random() < 0.5 ? -1 : 1 });
+      spinDir: Math.random() < 0.5 ? -1 : 1, big: isBig,
+      speed: C.speed * (isBig ? C.big.speedMul : 1), spin: C.spin * (isBig ? C.big.spinMul : 1) });
   }
   function originShapeHitsPlayer(sh, px, py) {
     const d = ORIGIN_SHAPE_DEFS[sh.kind], r = ORIGIN.shapes.playerR;
@@ -35865,10 +35882,10 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         return true;
       }
       // 投げる：まっすぐ、回りながら飛ぶ。速いので2回に分けて当たりを見る（通り抜け防止）
-      const step = C.speed * dtMs / 1000;
+      const step = Number(sh.speed || C.speed) * dtMs / 1000;
       for (let k = 0; k < 2; k++) {
         sh.x += Math.cos(sh.ang) * step / 2; sh.y += Math.sin(sh.ang) * step / 2;
-        sh.rot += sh.spinDir * C.spin * dtMs / 2000;
+        sh.rot += sh.spinDir * Number(sh.spin != null ? sh.spin : C.spin) * dtMs / 2000;
         if (!sh.hit && P && now >= Number(P.invulnUntil || 0) && originShapeHitsPlayer(sh, px, py)) {
           sh.hit = true;
           damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet');
@@ -35878,7 +35895,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         }
       }
       sh.el.style.transform = `translate3d(${sh.x.toFixed(1)}px,${sh.y.toFixed(1)}px,0) rotate(${sh.rot.toFixed(3)}rad)`;
-      if (sh.x < -160 || sh.x > w + 160 || sh.y < -160 || sh.y > h + 160) { try { sh.el.remove(); } catch (_) {} return false; }
+      const off = sh.big ? 240 : 160;
+      if (sh.x < -off || sh.x > w + off || sh.y < -off || sh.y > h + off) { try { sh.el.remove(); } catch (_) {} return false; }
       return true;
     });
   }
