@@ -4026,6 +4026,10 @@
       state.friendStealthTotalMs = ms;
       document.getElementById(PLAYER_ID)?.classList.add('aina-stealth-active');
       if (!isAinaStealthActive(now)) spawnAinaStealthVisuals(aim.x, aim.y);
+    } else if (s.kind === 'field') {
+      // build2405: ウィステリアのフレンドスキル。発動位置に紫紺の結界（中は無敵・敵弾を跳ね返す）を s.ms 間設置
+      const w = SHOOTING_CHARACTERS[59] || {};
+      useWisteriaField(w, { friend: true, ms: Math.min(5000, Math.max(500, Number(s.ms || 5000))) });
     } else if (s.kind === 'cleanse') {
       // build2245: 操作中キャラのすべての状態異常を解除（アンジェ・オリオンのフレンドスキル）
       cleanseActiveMemberAilments(now);
@@ -13578,12 +13582,16 @@
     state.wisteriaField = null;
   }
 
-  function useWisteriaField(c) {
+  // build2405: opts.friend … ウィステリアのフレンドスキル。ULTと同じ結界を opts.ms だけ張る。
+  //  反射の威力は操作中キャラのATK×0.5。ULT演出・ULTロックは出さない。すでに長く残る結界があれば張り直さない
+  function useWisteriaField(c, opts) {
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
+    const friend = !!(opts && opts.friend);
     const {x,y} = state.player;
-    const radius = c.ultFieldRadius;
-    const duration = c.ultFieldDurationMs;
+    const radius = Number(c.ultFieldRadius || 128);
+    const duration = friend ? Math.max(500, Number(opts.ms || 5000)) : c.ultFieldDurationMs;
+    if (friend && state.wisteriaField && Number(state.wisteriaField.until || 0) - performance.now() >= duration) return;
     clearWisteriaField();
     const el = document.createElement('div');
     el.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${x-radius}px;top:${y-radius}px;width:${2*radius}px;height:${2*radius}px;border-radius:50%;border:2px solid #ddaeff;background:radial-gradient(circle,rgba(118,66,170,.12) 50%,rgba(154,97,214,.42));box-shadow:0 0 18px rgba(205,150,255,.55),inset 0 0 22px rgba(205,150,255,.35);z-index:2`;
@@ -13605,6 +13613,7 @@
     state.wisteriaField = {el, x, y, radius, until:now+duration, startedAt:now, duration, ownerId:c.id,
       ringEl: el.querySelector('.wisteria-field-ring'), timeEl: el.querySelector('.wisteria-field-time'), lastP: -1, lastT: ''};
     updateWisteriaFieldTimer(now);
+    if (friend) { const cur = getCurrentCharacter(); if (cur) state.wisteriaField.ownerId = cur.id; return; }
     state.ultLockUntil = now+320;
     showUltCut(c.ultName, c.effectKey);
     renderHud();
