@@ -47,6 +47,14 @@
   function handleBattle() {
     const root = document.getElementById('shooting-event-root');
     if (!root || !root.classList.contains('open')) return false;
+    // build2405: 出撃前のパーティ編成画面は戦闘中ではない。ポーズメニューは開かず、
+    //  いちばん手前の「閉じる／戻る」（絞り込み・キャラ詳細などが開いていればそれ、なければ編成画面の「戻る」）を押す
+    const party = document.getElementById('shooting-character-select');
+    if (root.classList.contains('zpf-party-open') || (party && party.classList.contains('show'))) {
+      const btn = findTopBackButton(document) || root.querySelector('.zpf-header-back');
+      if (btn) btn.click();
+      return true;
+    }
     const menu = document.getElementById('shooting-pause-menu');
     if (menu && menu.classList.contains('show')) {
       // ポーズメニューの上にさらに確認ダイアログなどが出ていれば、そちらを先に閉じる

@@ -311,6 +311,17 @@
       <div class="ssl-modal" hidden></div>`;
     document.body.appendChild(root);
     root.addEventListener('click', onClick);
+    // build2404: ボタンの沈み込み。:active だけだと、押した直後に画面を描き直すため沈む前に消える／
+    //  iPhoneでは出ないことがあったので、指が触れた瞬間にクラスを付けて確実に沈ませる（離した・外れた時に外す）
+    const PRESS_SEL = 'button, [data-ssl-go], [data-ssl-act], [data-ssl-back]';
+    let pressed = null;
+    const release = () => { if (pressed) { pressed.classList.remove('is-pressing'); pressed = null; } };
+    root.addEventListener('pointerdown', ev => {
+      const b = ev.target && ev.target.closest ? ev.target.closest(PRESS_SEL) : null;
+      if (!b || !root.contains(b) || b.disabled) return;
+      release(); pressed = b; b.classList.add('is-pressing');
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => root.addEventListener(t, () => setTimeout(release, 90), { passive: true }));
     return root;
   }
   function setBusy(v){ busy = !!v; if (root) root.classList.toggle('is-busy', busy); }

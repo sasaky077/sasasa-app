@@ -439,3 +439,10 @@ html body.ssl-frame-on.ssl-frame-dark #global-user-frame#global-user-frame .hud-
 #sub-shot-lab .ssl-h3-local{margin:0;font-size:10px;color:#8a6214}
 /* 上部ヘッダーぶんの余白は星空側（.ssl-h3-hero の padding-top）で取るので、旧トップ用の余白は使わない */
 html body.ssl-frame-on #sub-shot-lab.is-top .ssl-home3{padding-top:0}
+
+/* build2404: ボタンの沈み込み（js/sub_shot_lab.js が指の触れた瞬間に .is-pressing を付ける）。
+   他の画面のボタンと同じく、少し縮んで暗くなる。 */
+#sub-shot-lab button,#sub-shot-lab [data-ssl-go],#sub-shot-lab [data-ssl-act]{transition:transform .08s ease,filter .08s ease}
+#sub-shot-lab .is-pressing{transform:translateY(1px) scale(.96)!important;filter:brightness(.9)!important}
+#sub-shot-lab .ssl-h3-sortie.is-pressing,#sub-shot-lab .ssl-h3-detail.is-pressing{filter:brightness(1.18)!important}
+#sub-shot-lab .ssl-h3-detail.is-pressing{transform:scale(.96)!important}
