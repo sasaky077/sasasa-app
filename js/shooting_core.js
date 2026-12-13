@@ -1277,6 +1277,8 @@
     if (!def || !def.implemented) return null;
     const enemy = createNormalEnemy(Object.assign({}, def, { element: 'neutral' }), now);
     if (!enemy) return null;
+    // build2394: 中ボスはボスと同じくらいの大きさなので、鎌・爆発などの「半径で当てる」攻撃の当たり半径もボス並みに
+    if (def.strongEnemy) enemy.hitRadius = 58;
     enemy.hp = Math.max(1, Number(hp || enemy.hp || 1));
     enemy.hpMax = enemy.hp;
     state.normalEnemies.push(enemy);
@@ -12609,7 +12611,7 @@
     );
     if (faceless) return { kind:'faceless', ref:faceless };
 
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0 && bossRect && rectsHit(r, bossRect, 0, padding + 10)) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0 && bossRect && rectsHit(r, bossRect, 0, padding + 10)) {
       return { kind:'boss', ref:state.boss };
     }
     return null;
@@ -12697,14 +12699,14 @@
       if (Math.hypot(Number(obj.x || 0) - x, Number(obj.y || 0) - y) > radius) return;
       if (applyRemnaTrapDamageToTarget({kind:'faceless',ref:obj}, damage, attackElement, now) > 0) hits++;
     });
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       if (Math.hypot(Number(state.boss.x || 0) - x, Number(state.boss.y || 0) - y) <= radius) {
         if (applyRemnaTrapDamageToTarget({kind:'boss',ref:state.boss}, damage, attackElement, now) > 0) hits++;
       }
     }
     state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
     creditRemnaTrapExplosion(p, hits, now);
-    if (isNormalBattle()) evaluateNormalMission(now);
+    if (isNormalTargetMode()) evaluateNormalMission(now);
     renderHud();
     return hits;
   }
@@ -13282,7 +13284,7 @@
       return barrierCandidates[0];
     }
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         candidates.push({ ref: enemy, x: Number(enemy.x || 0), y: Number(enemy.y || 0) });
@@ -13550,6 +13552,19 @@
     return true;
   }
 
+  // build2393: 結界の残り時間表示（毎フレーム。値が変わった時だけ書き込む）
+  function updateWisteriaFieldTimer(now) {
+    const f = state && state.wisteriaField;
+    if (!f || !f.el) return;
+    const left = Math.max(0, Number(f.until) - now);
+    const p = Math.round(left / Math.max(1, Number(f.duration || 1)) * 200) / 2; // 0.5%刻み
+    if (p !== f.lastP && f.ringEl) { f.lastP = p; f.ringEl.style.setProperty('--wf-p', p + '%'); }
+    const t = (Math.ceil(left / 100) / 10).toFixed(1);
+    if (t !== f.lastT && f.timeEl) { f.lastT = t; f.timeEl.textContent = t + 's'; }
+    const ending = left <= 1500;
+    if (ending !== !!f.ending) { f.ending = ending; f.el.classList.toggle('is-ending', ending); }
+  }
+
   function clearWisteriaField() {
     state.wisteriaField?.el.remove();
     state.wisteriaField = null;
@@ -13567,12 +13582,21 @@
     if (!document.getElementById('wisteria-reflect-style-v2389')) {
       const st = document.createElement('style');
       st.id = 'wisteria-reflect-style-v2389';
-      st.textContent = '#shooting-event-root .wisteria-reflect-bullet{width:10px!important;height:10px!important;border-radius:50%!important;background:radial-gradient(circle,#fff 0 30%,#e2b8ff 55%,#8d4fd0 100%)!important;box-shadow:0 0 8px #c98cff!important}';
+      st.textContent = '#shooting-event-root .wisteria-reflect-bullet{width:10px!important;height:10px!important;border-radius:50%!important;background:radial-gradient(circle,#fff 0 30%,#e2b8ff 55%,#8d4fd0 100%)!important;box-shadow:0 0 8px #c98cff!important}'
+        // build2393: 残り時間。縁の光の輪が時計回りに減っていき、上に残り秒数。残り1.5秒で点滅
+        + '.wisteria-field-ring{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(from 0deg,#a64dff 0 var(--wf-p,100%),rgba(166,77,255,0) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #b46bff)}'
+        + '.wisteria-field-time{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);padding:1px 8px;border-radius:99px;font:800 13px/1.3 "Noto Serif JP",serif;color:#fff;background:rgba(84,40,130,.82);border:1px solid #e2b8ff;box-shadow:0 0 8px rgba(201,140,255,.8);white-space:nowrap}'
+        + '.wisteria-field-el.is-ending{animation:wfBlink .3s steps(2) infinite}'
+        + '@keyframes wfBlink{50%{opacity:.45}}';
       document.head.appendChild(st);
     }
+    el.className = 'wisteria-field-el';
+    el.innerHTML = '<i class="wisteria-field-ring"></i><b class="wisteria-field-time"></b>';
     arena.appendChild(el);
     const now = performance.now();
-    state.wisteriaField = {el, x, y, radius, until:now+duration, ownerId:c.id};
+    state.wisteriaField = {el, x, y, radius, until:now+duration, startedAt:now, duration, ownerId:c.id,
+      ringEl: el.querySelector('.wisteria-field-ring'), timeEl: el.querySelector('.wisteria-field-time'), lastP: -1, lastT: ''};
+    updateWisteriaFieldTimer(now);
     state.ultLockUntil = now+320;
     showUltCut(c.ultName, c.effectKey);
     renderHud();
@@ -13682,7 +13706,7 @@
       return Math.abs(rx * dy - ry * dx) <= hitWidth;
     };
     const targets = [];
-    if (isNormalBattle() || hasBossAdds()) {
+    if (isNormalTargetMode() || hasBossAdds()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         if (onBeam(enemy.x, enemy.y)) targets.push({ kind: 'normal', target: enemy, x: enemy.x, y: enemy.y });
@@ -13694,7 +13718,7 @@
         if (onBeam(obj.x, obj.y)) targets.push({ kind: 'object', target: obj, x: obj.x, y: obj.y });
       });
     }
-    if (!isNormalBattle() && !isBossPassThrough() && state.boss && state.boss.hp > 0 && onBeam(state.boss.x, state.boss.y)) {
+    if (!isNormalTargetMode() && !isBossPassThrough() && state.boss && state.boss.hp > 0 && onBeam(state.boss.x, state.boss.y)) {
       targets.push({ kind: 'boss', target: state.boss, x: state.boss.x, y: state.boss.y });
     }
     return targets;
@@ -13735,7 +13759,7 @@
     const targets = [];
 
     // 通常敵・BOSS随伴敵。レーザーは手前の敵で止まらず、射線上の全対象を貫通する。
-    if (isNormalBattle() || hasBossAdds()) {
+    if (isNormalTargetMode() || hasBossAdds()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         if (Math.abs(Number(enemy.x || 0) - x) > hitWidth) return;
@@ -13754,7 +13778,7 @@
     }
 
     if (
-      !isNormalBattle() &&
+      !isNormalTargetMode() &&
       !isBossPassThrough() &&
       state.boss && state.boss.hp > 0 &&
       Math.abs(Number(state.boss.x || 0) - x) <= hitWidth &&
@@ -13875,7 +13899,7 @@
   function getLaserCrossTargets(lineY, half) {
     const targets = [];
     if (!state) return targets;
-    if (isNormalBattle() || hasBossAdds()) {
+    if (isNormalTargetMode() || hasBossAdds()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         if (Math.abs(Number(enemy.y || 0) - lineY) > half + Math.min(30, Number(enemy._hh || 20))) return;
@@ -13889,7 +13913,7 @@
         targets.push({ kind: 'object', target: obj, x: obj.x, y: obj.y });
       });
     }
-    if (!isNormalBattle() && !isBossPassThrough() && state.boss && state.boss.hp > 0 &&
+    if (!isNormalTargetMode() && !isBossPassThrough() && state.boss && state.boss.hp > 0 &&
         Math.abs(Number(state.boss.y || 0) - lineY) <= half + 40) {
       targets.push({ kind: 'boss', target: state.boss, x: state.boss.x, y: state.boss.y });
     }
@@ -14573,7 +14597,7 @@
     const summonRect = companion.getBoundingClientRect();
     const c = getMitoSummonCharacter();
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       const hitEnemy = (state.normalEnemies || []).find(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return false;
         if (
@@ -14781,7 +14805,7 @@
       return !!targetRect && rectsHit(slashRect, targetRect, 0, 4);
     };
 
-    if (isNormalBattle() || hasBossAdds()) {
+    if (isNormalTargetMode() || hasBossAdds()) {
       (state.normalEnemies || []).slice().forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0 || !inSlash(enemy)) return;
         connected = true;
@@ -14794,7 +14818,7 @@
       evaluateNormalMission(now);
     }
 
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0 && inSlash(state.boss)) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0 && inSlash(state.boss)) {
       connected = true;
       const targetElement = getCombatTargetElement(state.boss);
       const finalDamage = applyElementDamage(damage, attackElement, targetElement);
@@ -15252,7 +15276,7 @@
     if (c.id === CHARACTER_ID.WISTERIA) return; // build2385: ウィステリアは連続照射（updateWisteriaTurret）。弾は撃たない
     if (Number(c.id) === 102) {
       const candidates = (state.normalEnemies || []).filter(e => e && e.hp > 0 && e.el);
-      if (!isNormalBattle() && state.boss && state.boss.hp > 0) candidates.push(state.boss);
+      if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) candidates.push(state.boss);
       candidates.sort((a,b) => Math.hypot(a.x-turret.x,a.y-turret.y)-Math.hypot(b.x-turret.x,b.y-turret.y));
       const target=candidates[0];
       if (!target) return;
@@ -15316,7 +15340,7 @@
       const d = (e.x - turret.x) * (e.x - turret.x) + (e.y - turret.y) * (e.y - turret.y);
       if (d < bestD) { bestD = d; best = e; }
     }
-    if (state && !isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (state && !isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       const b = state.boss;
       const d = (b.x - turret.x) * (b.x - turret.x) + (b.y - turret.y) * (b.y - turret.y);
       if (d < bestD) { bestD = d; best = b; }
@@ -15660,7 +15684,7 @@
 
   function getCamillaSpiderTargets() {
     const list = (state?.normalEnemies || []).filter(e => e && e.hp > 0 && e.el);
-    if (!isNormalBattle() && state?.boss && Number(state.boss.hp) > 0) list.push(state.boss);
+    if (!isNormalTargetMode() && state?.boss && Number(state.boss.hp) > 0) list.push(state.boss);
     return list;
   }
   function getCamillaSpiderReach(target) {
@@ -18783,6 +18807,13 @@
 
   function isNormalBattle() {
     return !!(state && state.battleType === 'normal');
+  }
+
+  // build2394: 攻撃・ULTの「狙う相手」を決める時だけ使う。
+  //  双星律の PHASE 1・2 はボスが姿を消している（攻撃もすり抜ける）ので、通常戦と同じく画面の敵（雑魚・中ボス）を狙う。
+  //  以前は BOSS戦の扱いのまま見えないボスを狙い、アヤネの黒手が右上の何もない所へ伸びる・マグダレーナの大鎌が中ボスに当たらない、などがあった。
+  function isNormalTargetMode() {
+    return isNormalBattle() || isSubShotLabBossHidden();
   }
 
   function getNormalBattleConfig() {
@@ -28763,7 +28794,7 @@
           damageNormalEnemy(enemy, applyHitComboDamage(tickDamage), now, false);
         });
         state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
-        if (isNormalBattle()) evaluateNormalMission(now);
+        if (isNormalTargetMode()) evaluateNormalMission(now);
 
         (state.facelessObjects || []).forEach(obj => {
           if (!obj || !obj.el || obj.hp <= 0) return;
@@ -28774,7 +28805,7 @@
           damageFacelessObject(obj, applyHitComboDamage(tickDamage), now);
         });
 
-        if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+        if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
           let bossTickDamage = damage;
           if (bh.damageElemental && bh.attackElement) {
             bossTickDamage = applyElementDamage(damage, bh.attackElement, getCombatTargetElement(state.boss));
@@ -28829,7 +28860,7 @@
     });
 
     // ボス吸引はキャラ定義で制御。クレハは弾幕ギミックを壊さないため位置を動かさない。
-    if (bh.pullBoss && !isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (bh.pullBoss && !isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       if (bh.pauseEnemyAttacks) deferBossAttackResume(Number(bh.activeUntil || now));
       pullPointTowardBlackHole(state.boss, bh, dt, bh.bossStopRadius, {
         minX: 54, maxX: w - 54, minY: 52, maxY: h * .74
@@ -28946,7 +28977,7 @@
       if (obj.hpEl) positionUnit(obj.hpEl, obj.x, obj.y + 56);
     });
 
-    if (field.capturedBoss && !isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (field.capturedBoss && !isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       state.gojoPurpleBossFreezeUntil = Math.max(
         Number(state.gojoPurpleBossFreezeUntil || 0),
         Number(field.activeUntil || 0)
@@ -29096,7 +29127,7 @@
     field.nextTickAt += field.tickMs;
     pulseGreshaBurnField(field);
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       (state.normalEnemies || []).slice().forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         if (!isPointInsideGreshaField(field, enemy.x, enemy.y)) return;
@@ -29359,7 +29390,7 @@
 
     // BOSS戦ではBOSS自身も停止。敵弾生成ガードはbossStunUntilを参照するため、
     // setTimeout由来の射撃も3秒間生成されない。既存弾には触れない。
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       state.bossStunUntil = Math.max(Number(state.bossStunUntil || 0), until);
     }
 
@@ -29384,7 +29415,7 @@
         });
       }
 
-      if (!isNormalBattle() && state.bossStunUntil === expectedBossUntil && resumedAt + 8 >= expectedBossUntil) {
+      if (!isNormalTargetMode() && state.bossStunUntil === expectedBossUntil && resumedAt + 8 >= expectedBossUntil) {
         state.bossStunUntil = 0;
         deferBossAttackResume(resumedAt);
       }
@@ -30965,7 +30996,7 @@
 
   function isDeinovaUltTargetAlive(t) {
     if (!t || !state) return false;
-    if (t.kind === 'boss') return !!(state.boss && state.boss.hp > 0 && !isNormalBattle());
+    if (t.kind === 'boss') return !!(state.boss && state.boss.hp > 0 && !isNormalTargetMode());
     return !!(t.ref && t.ref.el && t.ref.hp > 0);
   }
   function getDeinovaUltTargetPos(t) {
@@ -30976,7 +31007,7 @@
   function pickDeinovaUltTarget() {
     const hits = (state.arnoSlashHitTargets || []).filter(t => isDeinovaUltTargetAlive(t) && !isDeinovaUltCore(t.ref));
     if (hits.length) return hits.slice().sort((a, b) => Number(b.hits || 1) - Number(a.hits || 1))[0];
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) return { kind: 'boss', ref: state.boss, key: 'boss' };
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) return { kind: 'boss', ref: state.boss, key: 'boss' };
     const px = Number(state.player?.x || 0), py = Number(state.player?.y || 0);
     const enemies = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0 && !isDeinovaUltCore(e) &&
       !(e.def && (e.def.behavior === 'deinova_core_v1' || e.def.behavior === 'verdant_seed_v1')));
@@ -36857,6 +36888,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     updateIgnisBurns(ts);
     updateRoseFortress(ts);
     if (state.wisteriaField && ts >= state.wisteriaField.until) clearWisteriaField();
+    else if (state.wisteriaField) updateWisteriaFieldTimer(ts);
     updateWolfAtkField(ts);
     updateToyfelBlackHoleField(ts);
     if ((state.ignisLaserEl || (state.vLaserEls && state.vLaserEls.length)) && (
@@ -43670,7 +43702,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (!state || state.ended || state.finishing) return;
     const c = character || getCurrentCharacter();
     const attackElement = getUltAttackElement(c);
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       const targets = state.normalEnemies.filter(enemy => enemy && enemy.el && enemy.hp > 0);
       // maxImpactFx=0なら従来どおり。スゥULTだけ演出数を抑え、ダメージは省略しない。
       targets.forEach((enemy, index) => {
@@ -43710,7 +43742,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 
   function getEriUltTargetPoints() {
     if (!state) return [];
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       return state.normalEnemies
         .filter(enemy => enemy && enemy.el && enemy.hp > 0)
         .map(enemy => ({ x: Number(enemy.x || 0), y: Number(enemy.y || 0) }));
@@ -43787,7 +43819,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         }
       });
     }
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       points.push({ x:Number(state.boss.x || 0), y:Number(state.boss.y || 0) });
     }
     if (!points.length) return fallback;
@@ -43987,7 +44019,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const px = Number(state.player?.x || arena.clientWidth/2);
     const py = Number(state.player?.y || arena.clientHeight*.8);
     const candidates = [];
-    if (state.boss && Number(state.boss.hp)>0 && !isNormalBattle())
+    if (state.boss && Number(state.boss.hp)>0 && !isNormalTargetMode())
       candidates.push({enemy:state.boss,boss:true,index:-1});
     (state.normalEnemies||[]).forEach((enemy,index)=>{
       if (enemy && Number(enemy.hp)>0) candidates.push({enemy,boss:false,index});
@@ -44268,7 +44300,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         });
       });
 
-      if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+      if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
         targets.push({
           kind: 'boss', ref: state.boss,
           x: Number(state.boss.x || 0), y: Number(state.boss.y || 0),
@@ -44301,7 +44333,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         deferFacelessObjectAttackResume(obj, activeUntil);
       });
 
-      if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+      if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
         const bossDist = Math.hypot(Number(state.boss.x || 0) - x, Number(state.boss.y || 0) - y);
         if (bossDist <= PULL_RADIUS) {
           capturedBoss = true;
@@ -44450,7 +44482,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       preloadShootingImage(AYANE_ULT_HAND_OPEN_SRC);
       preloadShootingImage(AYANE_ULT_HAND_CLOSE_SRC);
     }
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       showUltCut(c.ultName, c.effectKey);
       ultScreenFlash('ult-flash-ayane');
       clearEnemyBulletsOnly();
@@ -44864,7 +44896,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 
   function getArnoAuraTargets() {
     if (!state) return [];
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       return (state.normalEnemies || [])
         .filter(enemy => enemy && enemy.el && enemy.hp > 0)
         .map(enemy => ({ ...enemy, isBoss: false }));
@@ -44913,7 +44945,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const damage = Number(c?.auraTickDamage || 1.8);
     state.arnoAuraNextTickAt = now + tickMs;
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       const targets = [...(state.normalEnemies || [])];
       targets.forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
@@ -45022,7 +45054,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
 
     // ボス本体。ULT由来の直ダメージなのでコンボ・ULTゲージ加算には接続しない。
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       const bossEl = document.getElementById(BOSS_ID);
       if (bossEl && bossEl.isConnected) {
         const bossRect = bossEl.getBoundingClientRect();
@@ -45328,7 +45360,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const tickMs = Number(c.burnTickMs || 1000);
     const damage = Number(c.atk || 0) * Number(c.burnDamageAtkRate || 0.30);
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       const targets = [...(state.normalEnemies || [])];
       targets.forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
@@ -45440,7 +45472,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     // やけどが付かないケースがあった。
     const wheelRect = wheel.el.getBoundingClientRect();
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
 
@@ -45798,7 +45830,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       });
     });
 
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       candidates.push({
         kind:'boss', key:'boss', ref:state.boss,
         x:Number(state.boss.x || 0), y:Number(state.boss.y || 0)
@@ -45925,7 +45957,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       enemy.dashVx = 0;
       enemy.dashVy = 0;
     });
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       state.lastBossShotAt = now;
       removeBossDangerWarning();
       state.bossDangerExecuteAt = 0;
@@ -45942,7 +45974,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
           const enemy = t.ref; if (!enemy || enemy.hp <= 0) return;
           freezeNormalEnemyAction(enemy, paralyzeUntil, Math.max(0, (state.normalEnemies || []).indexOf(enemy)));
           createParalysisFx(enemy, paralyzeUntil);
-        } else if (t.kind === 'boss' && state.boss && state.boss.hp > 0 && !isNormalBattle()) {
+        } else if (t.kind === 'boss' && state.boss && state.boss.hp > 0 && !isNormalTargetMode()) {
           state.bossStunUntil = Math.max(Number(state.bossStunUntil || 0), paralyzeUntil);
           deferBossAttackResume(paralyzeUntil);
           createParalysisFx(state.boss, paralyzeUntil, true);
@@ -46072,7 +46104,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const py = Number(state.player.y || 0);
     const damage = Number(c.atk || 0) * Number(c.ultBeamTickAtkMultiplier || 0.35);
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       const targets = (state.normalEnemies || []).filter(enemy =>
         enemy && enemy.el && enemy.hp > 0 &&
         Number(enemy.y || 0) < py &&
@@ -46182,7 +46214,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const baseDamage = Number(c.atk || 0) * Math.max(0, Number(c.jigUltDamageAtkRate || 0.12));
     const beamRadius = Math.max(10, Number(c.jigUltBeamWidth || 2) * 1.8);
 
-    if (isNormalBattle() || hasBossAdds()) {
+    if (isNormalTargetMode() || hasBossAdds()) {
       (state.normalEnemies || []).slice().forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         const key = enemy;
@@ -46198,7 +46230,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
     }
 
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       const key = state.boss;
       const last = Number(beam.hitCooldown.get(key) || -Infinity);
       if (now - last >= hitInterval) {
@@ -46872,7 +46904,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (!state) return [];
     const list = [];
 
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       (state.normalEnemies || []).forEach(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return;
         list.push({ kind:'normal', ref:enemy, x:Number(enemy.x || 0), y:Number(enemy.y || 0) });
@@ -47318,7 +47350,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
     const targets = [];
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) targets.push(state.boss);
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) targets.push(state.boss);
     (state.normalEnemies || []).forEach(e => { if (e && e.hp > 0 && e.el && targets.length < 8) targets.push(e); });
     const keep = new Set(targets);
     tags.forEach((el, t) => { if (!keep.has(t)) { el.remove(); tags.delete(t); } });
@@ -47699,7 +47731,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     (state?.facelessObjects || []).forEach(obj => {
       if (obj && obj.el && obj.hp > 0) list.push(obj);
     });
-    if (!isNormalBattle() && state?.boss && state.boss.hp > 0) list.push(state.boss);
+    if (!isNormalTargetMode() && state?.boss && state.boss.hp > 0) list.push(state.boss);
     return list;
   }
 
@@ -47777,7 +47809,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   function finalizePainterSpreadHit(now) {
     state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
     state.facelessObjects = (state.facelessObjects || []).filter(obj => obj && obj.hp > 0);
-    if (isNormalBattle()) {
+    if (isNormalTargetMode()) {
       evaluateNormalMission(now);
     } else if (state.boss && state.boss.hp <= 0) {
       beginBossDefeat();
@@ -47941,7 +47973,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   function useLyuneAbsoluteLetheUlt(c) {
     if (!state || state.ended || state.finishing) return;
     showUltCut(c.ultName || 'アブソリュート・レーテー', c.effectKey);
-    const targets = isNormalBattle()
+    const targets = isNormalTargetMode()
       ? (state.normalEnemies || []).filter(e => e && e.hp > 0)
       : [...getBossAddUltTargets(), ...(state.boss && state.boss.hp > 0 ? [state.boss] : [])]; // build1740
     // バリアを先に消すことで、今回の全体攻撃にもIMMUNEが適用されない。
@@ -48148,7 +48180,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
         getElementDamageReaction(element, targetElement));
     }
     state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       const boss = state.boss;
       const bossSize = document.getElementById(BOSS_ID)?.getBoundingClientRect();
       const bossPadding = Math.min(75, Math.max(28, Number(bossSize?.width || 0) * .3));
@@ -48174,7 +48206,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       damageInoriExecutionCore(damage, now);
     }
     spawnSmileRandomItem(box, now);
-    if (isNormalBattle()) evaluateNormalMission(now);
+    if (isNormalTargetMode()) evaluateNormalMission(now);
     renderHud();
   }
 
@@ -48405,7 +48437,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   }
   // build1818: 神罰。鳥居が建っていた間のコンボ数 × 10 の固定ダメージを、盤面の敵1体へ。
   function pickInoriJudgmentTarget() {
-    if (!isNormalBattle() && !isBossPassThrough() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && !isBossPassThrough() && state.boss && state.boss.hp > 0) {
       return { kind: 'boss', target: state.boss, x: state.boss.x, y: state.boss.y };
     }
     let best = null;
@@ -49079,7 +49111,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
           if (!o || !o.el || o.hp <= 0 || wave.hit.has(o)) return;
           if (Number(o.y) >= y) { wave.hit.add(o); shienUltStrike('faceless', o, now, wave); }
         });
-        if (!isNormalBattle() && state.boss && state.boss.hp > 0 && !wave.hit.has(state.boss) && Number(state.boss.y) >= y) {
+        if (!isNormalTargetMode() && state.boss && state.boss.hp > 0 && !wave.hit.has(state.boss) && Number(state.boss.y) >= y) {
           wave.hit.add(state.boss);
           if (!isBossPassThrough()) shienUltStrike('boss', state.boss, now, wave);
         }
@@ -49219,7 +49251,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     (state.facelessObjects || []).forEach(o => {
       if (o && o.el && o.hp > 0) list.push({ kind: 'faceless', ref: o, x: Number(o.x || 0), y: Number(o.y || 0), r: 26 });
     });
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       const bossEl = document.getElementById(BOSS_ID);
       const half = bossEl ? Math.max(30, Math.min(bossEl.offsetWidth, bossEl.offsetHeight) * .32) : 48;
       list.push({ kind: 'boss', ref: state.boss, x: Number(state.boss.x || 0), y: Number(state.boss.y || 0), r: half });
@@ -49295,7 +49327,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     (state.normalEnemies || []).forEach(enemy => {
       if (enemy && enemy.el && enemy.hp > 0) list.push({ kind:'normal', key:`normal:${enemy.uid || ''}`, ref:enemy, x:Number(enemy.x || 0), y:Number(enemy.y || 0) });
     });
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) {
       list.push({ kind:'boss', key:'boss', ref:state.boss, x:Number(state.boss.x || 0), y:Number(state.boss.y || 0) });
     }
     return list;
@@ -49346,7 +49378,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const list = [];
     (state.normalEnemies || []).forEach(e => { if (e && e.el && e.hp > 0) list.push({ ref:e, x:Number(e.x || 0), y:Number(e.y || 0) }); });
     (state.facelessObjects || []).forEach(o => { if (o && o.el && o.hp > 0) list.push({ ref:o, x:Number(o.x || 0), y:Number(o.y || 0) }); });
-    if (!isNormalBattle() && state.boss && state.boss.hp > 0) list.push({ ref:state.boss, x:Number(state.boss.x || 0), y:Number(state.boss.y || 0), boss:true });
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) list.push({ ref:state.boss, x:Number(state.boss.x || 0), y:Number(state.boss.y || 0), boss:true });
     return list;
   }
 
@@ -49784,7 +49816,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     });
     state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
 
-    if (!isNormalBattle() && !isEclipseBattle() && state.boss && state.boss.hp > 0 && Math.random() < chance) { // build1681: エクリプス本体には割合ダメージも通らない
+    if (!isNormalTargetMode() && !isEclipseBattle() && state.boss && state.boss.hp > 0 && Math.random() < chance) { // build1681: エクリプス本体には割合ダメージも通らない
       const boss = state.boss;
       const damage = Math.min(Number(boss.hp || 0), Math.max(0, Number(boss.hpMax || boss.hp || 1)) * hpRatio);
       boss.hp = Math.max(0, Number(boss.hp || 0) - damage);
