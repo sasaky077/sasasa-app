@@ -6972,6 +6972,7 @@
     if (!member || member.hp <= 0 || id === state.activeCharacterId) return;
     const now = performance.now();
     if (!forced && now < (state.switchReadyAt || 0)) return;
+    if (!forced && typeof isCosmosPinned === 'function' && isCosmosPinned()) return; // build2422: 星降ル夜：図形に押し込まれている間は交代できない
     if (getCurrentCharacter().id === CHARACTER_ID.HAYATE) stopHayateMoonlightForSwitch();
     if (Number(state.activeCharacterId) === Number(CHARACTER_ID.KAINA)) endAinaStealth();
     if (getCurrentCharacter().shotType === 'charge') clearMiaChargeState();
@@ -35579,7 +35580,9 @@
     redChance: [0.2, 0.3, 0.4],
     bigFromPhase: 3, bigChance: 0.3,
     frontPx: 96,
-    hitDamage: 220,
+    hitDamage: 100, // build2422: 白い図形は固定100（'raw'＝そのままの値。'boss' だと固定240になっていた）
+    touchDamage: 100, // build2422: 設置済みの図形（積もった白・風車・斜めの棒）に触れると100
+    pinStopSpeed: 0.9, pinStopMs: 160, pinMaxMs: 3000, // build2422: 押し込み：図形がこの速さ未満で止まったら抜け出せる
     fanEveryMs: [2600, 2200, 1900], fanCount: [3, 5, 5], fanSpread: 0.2, fanSpeed: 210, fanDamage: 160,
     ringFromPhase: 2, ringEveryMs: [0, 5600, 4400], ringCount: [0, 14, 18], ringSpeed: 120, ringDamage: 150,
     landedSpeed: 1.2,
@@ -35796,12 +35799,29 @@
   function resolveCosmosPlayerBlock(minX, maxX, minY, maxY) {
     if (!isCosmosBattle() || !state.cosmos || !state.cosmos.engine || !state.player) return;
     const e = state.cosmos, P = state.player;
+    const now = performance.now();
+    // build2422: 押し込み中は、図形といっしょに動く（指での移動は効かない）。図形が止まる・消える・積もると抜け出せる
+    if (e.pin) {
+      const pn = e.pin, sh = pn.sh, b = sh && sh.body;
+      let release = !sh || !sh.inWorld || sh.clearing || now - pn.t0 > COSMOS.pinMaxMs;
+      if (!release) {
+        if (b.speed < COSMOS.pinStopSpeed) { if (!pn.slowSince) pn.slowSince = now; else if (now - pn.slowSince > COSMOS.pinStopMs) release = true; }
+        else pn.slowSince = 0;
+      }
+      if (release) { e.pin = null; }
+      else {
+        P.x = clamp(b.position.x + pn.dx, minX, Math.max(minX, maxX));
+        P.y = clamp(b.position.y + pn.dy, minY, maxY);
+        return;
+      }
+    }
+    let touched = false;
     for (let it = 0; it < 4; it++) {
       let moved = false;
       // build2420: 斜めの棒（3ゲージ目）。描き終えた時にいた側から出られない
       if (e.diag && e.diag.active) {
         const o = cosmosDiagPush(e.diag, P.x, P.y, COSMOS.playerR);
-        if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; }
+        if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; touched = true; }
       }
       // build2418: 星の風車も図形の一部なので壁。羽の中には入れず、回る羽に押される
       const wm = e.windmill;
@@ -35810,7 +35830,7 @@
         if (o) {
           P.x += o.x; P.y += o.y;
           P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
-          moved = true;
+          moved = true; touched = true;
         }
       }
       for (const sh of e.shapes) {
@@ -35819,10 +35839,17 @@
         if (!o) continue;
         P.x += o.nx * (o.depth + 0.5); P.y += o.ny * (o.depth + 0.5);
         P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
-        moved = true;
+        moved = true; touched = true;
       }
       if (!moved) break;
     }
+    // build2422: 設置済みの図形（積もった白・風車・斜めの棒）に触れると100ダメージ（被弾後の無敵時間の間は受けない）
+    if (touched && now >= Number(P.invulnUntil || 0) && !(state.ended || state.finishing || state.koTransition)) {
+      damagePlayer(now, COSMOS.touchDamage, 'raw', 'neutral', 'enemy-bullet');
+    }
+  }
+  function isCosmosPinned() {
+    return !!(state && state.cosmos && state.cosmos.pin && isCosmosBattle());
   }
   // build2411: 積もった数は画面に出さない（気づいた人だけが意識する）。12個で消える仕組みはそのまま
   const COSMOS_SHOW_COUNT = false;
@@ -35855,7 +35882,7 @@
     const e = state && state.cosmos;
     if (!e) return;
     e.shapes.forEach(sh => cosmosRemoveShape(e, sh));
-    e.shapes = [];
+    e.shapes = []; e.pin = null;
     try { removeCosmosWindmill(0, true); } catch (_) {}
     try { removeCosmosPhase3(); } catch (_) {}
     try { e.countEl && e.countEl.remove(); } catch (_) {}
@@ -36232,7 +36259,7 @@
         const t = Math.max(0, Math.min(1, ((P.x - px0) * vx + (P.y - py0) * vy) / l2));
         if (Math.hypot(P.x - (px0 + vx * t), P.y - (py0 + vy * t)) <= 10) {
           m.hit = true;
-          damagePlayer(now, COSMOS_P3.meteorDamage, 'boss', 'neutral', 'enemy-bullet');
+          damagePlayer(now, COSMOS_P3.meteorDamage, 'raw', 'neutral', 'enemy-bullet');
         }
       }
       if (m.x < -260 || m.x > e.w + 260 || m.y > e.h + 260) { try { m.el.remove(); } catch (_) {} return false; }
@@ -36469,7 +36496,12 @@
         const o = cosmosOverlap(e, sh, Number(P.x), Number(P.y));
         if (o) {
           if (sh.red) { damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet'); }
-          else { sh.hitDone = true; damagePlayer(now, COSMOS.hitDamage, 'boss', 'neutral', 'enemy-bullet'); }
+          else {
+            sh.hitDone = true;
+            damagePlayer(now, COSMOS.hitDamage, 'raw', 'neutral', 'enemy-bullet');
+            // build2422: 当たった図形の進む向きへ押し込まれる（図形が止まるまで抜け出せない・交代もできない）
+            if (!e.pin && b.speed > COSMOS.pinStopSpeed) e.pin = { sh, dx: Number(P.x) - b.position.x, dy: Number(P.y) - b.position.y, t0: now, slowSince: 0 };
+          }
         }
       }
       return true;
