@@ -15558,7 +15558,7 @@
     ring.classList.toggle('is-full', full);
     ring.classList.toggle('is-queued', !!state.summonQueued);
     // transform はポップ演出に使うので、位置は left/top で置く（positionUnit は transform を上書きするため使わない）
-    // build1745: 自機の中心に置くと自機画像（z12）の裏に隠れて見えなかった。自機の右下（右端に近い時は左下）へ出し、前面に表示する。
+    // build1745: 自機の中心に置くと自機画像（z12）の裏に隠れて見えなかった。自機の横下へ出し、前面に表示する（build2399: 左下が基本）。
     const px = Number(state.player.x || 0), py = Number(state.player.y || 0);
     // build1791: 自機の幅は毎フレーム測らない（offsetWidth＝強制レイアウト）。キャラが替わった時だけ測る。
     if (state.summonGaugeHalfWFor !== c.id || !(state.summonGaugeHalfW > 0)) {
@@ -15573,7 +15573,8 @@
       state.summonGaugeArenaWAt = now;
     }
     const arenaW = state.summonGaugeArenaW;
-    const side = (px + halfW + 26 > arenaW - 6) ? -1 : 1;
+    // build2399: 基本は自機の左下に出す（左端に近い時だけ右下）
+    const side = (px - halfW - 26 < 6) ? 1 : -1;
     const gx = px + side * (halfW + 8), gy = py + 22;
     const gxs = Math.round(gx) + 'px', gys = Math.round(gy) + 'px';
     if (ring.style.left !== gxs) { ring.style.left = gxs; label.style.left = gxs; }
