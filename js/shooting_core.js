@@ -34701,7 +34701,10 @@
     orbHits: 300,
     shieldImage: 'images/raid_azura_shield.webp?v=2362', shieldScale: 1.35,
     bossScale: 0.85, // build2367: 自キャラより一回り大きい程度
-    reflectDamage: 100, laserReflectEveryMs: 130, laserReflectSpeed: 420, laserReflectLanePx: 13, // build2427: レーザーの反射は「ポンポンポン」と一定のリズム（0.13秒ごと）。横に並ぶ数＝当たり幅÷13（1〜4） reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
+    // build2427: レーザーの反射は「ポンポンポン」と一定のリズム（0.13秒ごと）。横に並ぶ数＝当たり幅÷13（1〜4）
+    //  build2429: 以前はこのコメントを行の途中に書いてしまい、後ろの reflectSpeedMin / reflectSpeedMax / reflectMaxBullets が消えて、反射弾が一切出なくなっていた
+    reflectDamage: 100, laserReflectEveryMs: 130, laserReflectSpeed: 420, laserReflectLanePx: 13,
+    reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
     teleportMs: [3000, 2600, 2200], teleportWarnMs: 850, teleportMinDistRate: .38, teleportPlayerClearPx: 170, // build2390: 予告0.38→0.85秒。移動先は自機から170px以上離す
     laserEveryMs: [4200, 3600, 3000], laserFirstMs: 2200, laserWarnMs: 900, laserGapMs: 350, laserFireMs: 260, laserBand: 30, laserDamage: 180,
     wallFromPhase: 2, wallEveryMs: 9000, wallFirstMs: 3000, wallMs: 5000, wallWidthRate: 0.46, wallThick: 14,
