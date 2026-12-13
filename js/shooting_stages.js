@@ -2427,7 +2427,7 @@
     nerisa_prison: Object.freeze({ name: '水牢', desc: '場に出続けると5秒ごとに移動が10%ずつ遅くなる（最大60%）。交代で元に戻る' }),
     // build2383: 嗤う死神の記憶：アジュラ（レイドと同じ戦い方。説明用。動きは shooting_core.js updateAzuraMechanics）
     azura_shield: Object.freeze({ name: '髑髏の盾', desc: 'PHASEのはじめは盾を纏い、弾をすべて跳ね返す。300HITで砕ける' }),
-    azura_puppet: Object.freeze({ name: '骸骨パペット', desc: '従者を呼ぶ（PHASEごとに1体ずつ増える）。10秒以内に倒すと制限時間＋20秒' }),
+    azura_puppet: Object.freeze({ name: '骸骨パペット', desc: '従者を呼ぶ（PHASEごとに1体ずつ増える）。10秒以内に倒すと制限時間＋20秒、取り逃すと−10秒' }),
     azura_ghost: Object.freeze({ name: '霊体化', desc: '束縛（行動停止・時間停止など）はすぐにすり抜け、6秒間は効かない' }),
   });
   const MEMORY_BATTLE_STAGES = Object.freeze([

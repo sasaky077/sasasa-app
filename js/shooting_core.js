@@ -13999,7 +13999,13 @@
         a = Number(a) || 0;
         // build2124 RAID ネリサ：各光線は手前の雫で止まる
         const block = state.nerisa ? getNerisaLaserBlockDist(startX, startY, a, Number(c.laserWidth || 10) / 2 + 2, now) : Infinity;
-        getVLaserTargets(startX, startY, a, hitWidth).forEach(t => {
+        const vT = getVLaserTargets(startX, startY, a, hitWidth);
+        // build2407: 盾に当たった光線は、当たった所から撃った位置へまっすぐ返る
+        if (azuraTargetsHaveBoss(vT) && state.boss && !(Number.isFinite(block) && (startY - Number(state.boss.y)) / Math.max(.2, Math.cos(a)) >= block)) {
+          const by = Number(state.boss.y) + 30, hx = startX + (startY - by) * Math.tan(a);
+          reflectAzuraLaser('v' + i, hx, by, Math.atan2(Math.cos(a), -Math.sin(a)), Math.min(22, hitWidth * .6), now);
+        }
+        vT.forEach(t => {
           if (seen.has(t.target)) return;
           if (Number.isFinite(block) && ((t.x - startX) * Math.sin(a) - (t.y - startY) * Math.cos(a)) >= block) return;
           seen.add(t.target); targets.push(t);
@@ -14021,6 +14027,7 @@
       state.ignisLaserHideAt = now + Number(c.laserVisualHoldMs || 130);
     } else {
       targets = getIgnisLaserTargets(startX, startY, hitWidth);
+      if (azuraTargetsHaveBoss(targets)) reflectAzuraVerticalLaser('ignis', startX, Math.min(26, hitWidth * .6), now); // build2407
     }
 
     // v542: Laserは全サイズ共通で貫通。見た目も最初の敵で止めず画面上端まで伸ばす。
@@ -15284,6 +15291,11 @@
           if (Number.isFinite(block)) targets = targets.filter(t => muzzleY - Number(t.y || 0) < block);
         }
         if (!targets.length) continue;
+        // build2407: 髑髏の盾に当たった光線は真下へ跳ね返る
+        if (azuraTargetsHaveBoss(targets)) {
+          if (!turret._rkey) turret._rkey = 'wt' + Math.random().toString(36).slice(2, 8);
+          reflectAzuraVerticalLaser(turret._rkey + k, bx, 6, now);
+        }
         const hits = applyLaserDamageToEntries(c, targets, perBeam, c.element, now, true);
         if (hits > 0) {
           anyHit += hits;
@@ -34692,6 +34704,8 @@
     // 霊体化：束縛されると0.15秒で抜け出し（その場で止まらない）、1秒間は攻撃がすり抜ける。抜けたあと6秒は束縛無効
     bindEscapeDelayMs: 150, ghostMs: 1000, bindImmuneMs: 6000,
     // build2368: パペットは10秒で姿を消す。10秒以内に倒すと制限時間＋20秒。消えても倒しても、30秒後に1体蘇生
+    // build2407: 記憶決戦のみ、パペットを取り逃す（10秒で消える）と制限時間−10秒（合計で最大−30秒）。レイドはペナルティなし
+    puppetMissPenaltySec: 10, puppetMissPenaltyMaxSec: 30,
     puppetHp: 6000, puppetLifeMs: 10000, puppetRespawnMs: 30000, puppetFirstMs: 900, puppetExtendSec: 20, puppetExtendMaxSec: 120,
     puppetSlots: [[.2, .22], [.8, .22], [.5, .36]],
     puppetCurseEveryMs: 8000, puppetCurseFirstMs: 3000, puppetCurseMs: 4000, puppetCurseMul: 0.5, puppetCurseDamage: 150,
@@ -34728,7 +34742,7 @@
   }
   // build2367: 骸骨パペットを倒して延びたレイドの制限時間（秒）
   function getAzuraExtraTimeSec() {
-    return isAzuraBattle() && state.azura ? Math.max(0, Number(state.azura.extraSec || 0)) : 0;
+    return isAzuraBattle() && state.azura ? Math.max(0, Number(state.azura.extraSec || 0)) - Math.max(0, Number(state.azura.penaltySec || 0)) : 0;
   }
   // 束縛（行動停止・移動停止・時間停止・マグダレーナの大鎌など）されているか
   function isAzuraBoundRaw(now) {
@@ -34960,9 +34974,10 @@
     const px = Number(p.x || 0), py = Number(p.y || 0);
     let vx = px - Number(prevX || px), vy = py - Number(prevY || py);
     if (Math.hypot(vx, vy) < .5) { vx = Number(p.vx || 0); vy = Number(p.vy || -1); }
-    // build2369: 盾を「下向きの平らな鏡」として扱う。縦の向きだけ反転し、横の向きはそのまま
-    //  （真上に撃った弾は真下へ、斜めに撃った弾は同じ角度で斜めに返る＝入射角どおり）
-    const rx = vx, ry = Math.abs(vy) > .01 ? Math.abs(vy) : 1;
+    // build2407: 来た方向へそのまま返す（真上に撃った弾は真下へ、斜めの弾は撃った位置へ）。
+    //  以前は「下向きの鏡」で横の向きを残していたため、ウィステリアの結界で跳ね返った弾など
+    //  いろいろな角度で当たる弾が、盾で四方へばらけていた
+    const rx = -vx, ry = -vy;
     const rl = Math.hypot(rx, ry) || 1;
     const sp = clamp(Math.hypot(Number(p.vx || 0), Number(p.vy || 0)) * .55 || 380, AZURA.reflectSpeedMin, AZURA.reflectSpeedMax);
     if ((state.enemyBullets || []).length < AZURA.reflectMaxBullets) {
@@ -35022,6 +35037,7 @@
       e.lastPhase = phase;
       startAzuraReshield(now, w, h, phase, bossEl);
     }
+    updateAzuraReflectBeams(now); // build2407
     const t = (now - e.startedAt) / 1000;
     if (e.orb && !e.firstBreakDone) {
       // 最初の盾の間は、ゆっくり漂うだけ（攻撃しない）
@@ -35140,6 +35156,60 @@
   }
 
   // ---- 即死弾（PHASE2〜） ----
+  // ============================================================
+  // build2407: 髑髏の盾はレーザーも跳ね返す。
+  //  当たっている間だけ、当たった位置から来た方向へまっすぐ反射レーザーが伸びる（金色）。
+  //  反射レーザーに触れると AZURA.reflectDamage（0.45秒ごと）。光線1本ごとに1つ。当たらなくなって0.23秒で消える
+  // ============================================================
+  function reflectAzuraLaser(key, x, y, ang, width, now) {
+    if (!isAzuraOrbActive() || !state.azura) return;
+    const e = state.azura;
+    if (!e.refBeams) e.refBeams = new Map();
+    let B = e.refBeams.get(key);
+    if (!B) {
+      const layer = getAzuraLayer();
+      if (!layer) return;
+      if (!document.getElementById('azura-rbeam-style-v2407')) {
+        const st = document.createElement('style'); st.id = 'azura-rbeam-style-v2407';
+        st.textContent = '#azura-layer .azura-rbeam{position:absolute;left:0;top:0;width:1800px;transform-origin:0 50%;pointer-events:none;z-index:30;border-radius:3px;'
+          + 'background:linear-gradient(90deg,#fff 0,rgba(255,236,170,.95) 6%,rgba(255,206,96,.7) 55%,rgba(255,206,96,0));will-change:transform,opacity;animation:azRb .08s steps(2) infinite alternate}'
+          + '@keyframes azRb{to{opacity:.7}}';
+        document.head.appendChild(st);
+      }
+      const el = document.createElement('div'); el.className = 'azura-rbeam';
+      layer.appendChild(el);
+      B = { el, nextHitAt: 0 };
+      e.refBeams.set(key, B);
+    }
+    const w = Math.max(4, Number(width || 8));
+    B.x = x; B.y = y; B.ang = ang; B.w = w; B.holdUntil = now + 230;
+    B.el.style.height = w + 'px';
+    B.el.style.transform = `translate(${x.toFixed(1)}px,${(y - w / 2).toFixed(1)}px) rotate(${ang}rad)`;
+  }
+  function updateAzuraReflectBeams(now) {
+    const e = state.azura;
+    if (!e || !e.refBeams || !e.refBeams.size) return;
+    e.refBeams.forEach((B, key) => {
+      if (now >= B.holdUntil || !isAzuraOrbActive()) { B.el.remove(); e.refBeams.delete(key); return; }
+      if (!state.player || now < B.nextHitAt || now < Number(state.player.invulnUntil || 0)) return;
+      const dx = Number(state.player.x) - B.x, dy = Number(state.player.y) - B.y;
+      const along = dx * Math.cos(B.ang) + dy * Math.sin(B.ang);
+      const perp = Math.abs(-dx * Math.sin(B.ang) + dy * Math.cos(B.ang));
+      if (along > 0 && perp <= B.w / 2 + 6) {
+        B.nextHitAt = now + 450;
+        damagePlayer(now, AZURA.reflectDamage, 'boss', 'light', 'enemy-bullet');
+      }
+    });
+  }
+  // 縦向き（上へ）のレーザーが盾に当たった：当たった所から真下へ
+  function reflectAzuraVerticalLaser(key, x, width, now) {
+    if (!isAzuraOrbActive() || !state.boss) return;
+    reflectAzuraLaser(key, x, Number(state.boss.y || 0) + 30, Math.PI / 2, width, now);
+  }
+  function azuraTargetsHaveBoss(targets) {
+    return isAzuraOrbActive() && Array.isArray(targets) && targets.some(t => t && (t.kind === 'boss' || t.target === state.boss));
+  }
+
   function fireAzuraDanger(now) {
     if (!state.boss) return;
     const aim = getEnemyAimPosition();
@@ -35326,6 +35396,16 @@
       if (en && !en.azuraVanished && en.hp > 0 && !halted && now - Number(slot.spawnedAt || now) >= AZURA.puppetLifeMs) {
         // 10秒以内に倒せなかった → 消える。30秒後に蘇生
         vanishAzuraPuppet(en);
+        // build2407: 記憶決戦は取り逃しで制限時間−10秒（合計−30秒まで）
+        if (isMemoryBattleStage()) {
+          const pb = Math.max(0, Number(e.penaltySec || 0));
+          const sub = Math.max(0, Math.min(AZURA.puppetMissPenaltySec, AZURA.puppetMissPenaltyMaxSec - pb));
+          if (sub > 0) {
+            e.penaltySec = pb + sub;
+            popAzuraTextAt('取り逃し 制限時間 −' + sub + '秒', en.x, en.y + 26);
+            showFacelessBattleCut('骸骨パペット 取り逃し', `制限時間 −${sub}秒`);
+          }
+        }
         slot.en = null;
         slot.nextAt = now + AZURA.puppetRespawnMs;
         return;
@@ -35337,8 +35417,9 @@
           const add = Math.max(0, Math.min(AZURA.puppetExtendSec, AZURA.puppetExtendMaxSec - before));
           if (add > 0) {
             e.extraSec = before + add;
-            popAzuraTextAt('レイド時間 +' + add + '秒', en.x, en.y);
-            showFacelessBattleCut('骸骨パペット撃破', `レイド時間 +${add}秒`);
+            const tl = isMemoryBattleStage() ? '制限時間' : 'レイド時間'; // build2407: 記憶決戦は「制限時間」
+            popAzuraTextAt(tl + ' +' + add + '秒', en.x, en.y);
+            showFacelessBattleCut('骸骨パペット撃破', `${tl} +${add}秒`);
           }
         }
         slot.en = null;
