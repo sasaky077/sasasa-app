@@ -38,6 +38,12 @@
 .sasaphia-admin-friend-card input{width:100%;height:40px;border:1px solid rgba(216,188,128,.32);background:#0e0d0c;color:#fff;padding:0 11px;font-size:13px;outline:none}.sasaphia-admin-friend-card input:focus{border-color:#d8bc80}
 .sasaphia-admin-user-preview{min-height:27px;padding:6px 9px;background:rgba(255,255,255,.04);font-size:11px;color:#aaa}.sasaphia-admin-user-preview.is-ok{color:#bfe5be;border-left:2px solid #79b878}.sasaphia-admin-user-preview.is-error{color:#e9a7a7;border-left:2px solid #c96868}
 .sasaphia-admin-user-check,.sasaphia-admin-friend-btn{border:1px solid rgba(216,188,128,.5);background:rgba(216,188,128,.11);color:#e5ca90;min-height:38px;padding:8px 12px;cursor:pointer}.sasaphia-admin-friend-btn{width:100%;margin-top:8px}
+/* build2412: テストステージのバナー */
+.sasaphia-admin-panel-card{max-height:calc(100dvh - 32px);overflow-y:auto}
+.sasaphia-admin-cosmos-banner{position:relative;display:block;width:100%;margin-top:10px;padding:0;border:1px solid rgba(216,188,128,.55);border-radius:8px;overflow:hidden;background:#141430;cursor:pointer;transition:transform .08s,filter .08s}
+.sasaphia-admin-cosmos-banner img{display:block;width:100%;height:auto;pointer-events:none}
+.sasaphia-admin-cosmos-banner small{position:absolute;left:6px;top:6px;padding:1px 7px;border-radius:99px;font:700 10px/1.5 sans-serif;letter-spacing:.12em;color:#f3e3bd;background:rgba(20,18,48,.72);border:1px solid rgba(216,188,128,.5)}
+.sasaphia-admin-cosmos-banner:active{transform:translateY(1px) scale(.98);filter:brightness(.9)}
 `;
       document.head.appendChild(style);
     }
@@ -87,6 +93,7 @@
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-gem-max>結晶を9999にする</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-force-friend>ユーザー同士をフレンド化</button>
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
+          <button type="button" class="sasaphia-admin-cosmos-banner" data-admin-cosmos-test aria-label="テスト：星降ル夜（星図の創造主）"><img src="images/banner_cosmos_test.webp?v=2412" alt="" draggable="false"><small>TEST STAGE</small></button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
           <button type="button" class="sasaphia-admin-close" data-admin-panel-close>閉じる</button>
         </div>`;
@@ -99,6 +106,12 @@
         if(e.target.closest('[data-admin-force-friend]')) {
           closeAdminPanel();
           openForceFriend();
+        }
+        // build2409: テストステージ「星図の創造主」へ出撃（パーティ編成から）
+        if(e.target.closest('[data-admin-cosmos-test]')) {
+          closeAdminPanel();
+          if(typeof window.openShootingEvent === 'function') window.openShootingEvent({ stageId: 'shooting_test_cosmos' });
+          else showToast('戦闘の準備ができていません。少し待ってからもう一度お試しください');
         }
         if(e.target.closest('[data-admin-raid-reset]')) {
           closeAdminPanel();
