@@ -22,7 +22,14 @@
 #sub-shot-lab .ssl-back[hidden]{display:none}
 @media(max-width:365px){ #sub-shot-lab .ssl-back{width:75px;height:32px} #sub-shot-lab .ssl-top{grid-template-columns:75px 1fr 75px} }
 /* トップ以外の画面：上部のユーザー情報の下、戻るボタンと同じ高さに見出しを並べる（他のコンテンツと同じ構成） */
-#sub-shot-lab:not(.is-top){padding-top:var(--zb-back-y,calc(var(--header-h,72px) + 8px))}
+#sub-shot-lab:not(.is-top){
+  box-sizing:border-box;
+  --ssl-content-top:clamp(0px,var(--zb-back-y,calc(var(--header-h,72px) + 8px)),min(140px,20vh));
+  padding-top:var(--ssl-content-top);
+}
+#sub-shot-lab:not(.is-top) .ssl-back{top:var(--ssl-content-top)!important}
+#sub-shot-lab:not(.is-top) .ssl-top,
+#sub-shot-lab:not(.is-top) .ssl-body > *{flex-shrink:0}
 #sub-shot-lab .ssl-mode{width:min(100%,440px);margin-top:8px;font-size:10.5px;line-height:1.5;padding:5px 8px;border:1px solid rgba(183,145,75,.45);color:#8a6214;background:#fff6dc}
 #sub-shot-lab .ssl-mode[hidden]{display:none}
 #sub-shot-lab .ssl-body{width:min(100%,440px);flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:12px;display:flex;flex-direction:column;gap:12px;padding-bottom:6px;position:relative;z-index:1}

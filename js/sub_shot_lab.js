@@ -465,6 +465,7 @@
         <button class="ssl-btn is-primary" data-ssl-act="learn">習得する</button>
         <button class="ssl-btn" data-ssl-act="discard">破棄する（+${DISCARD_POINTS[p.grade] || 0}pt）</button></div>`;
     }
+    body().scrollTop = 0;
   }
   function renderResultCard(p, animate){
     view = 'result'; setBack(false); setCloseVisible(false); show();
