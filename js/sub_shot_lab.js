@@ -301,11 +301,11 @@
     root.id = 'sub-shot-lab';
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', '双星律');
+    // build2401: 閉じる（×）をやめ、他のコンテンツと同じ「戻る」ボタン（左上・同じ位置・同じ絵）に統一
     root.innerHTML = `
+      <button type="button" class="ssl-back" data-ssl-back aria-label="戻る">戻る</button>
       <div class="ssl-top">
-        <button type="button" class="ssl-back" data-ssl-back aria-label="戻る" hidden>‹</button>
         <div class="ssl-title"><small>DUAL STAR</small><b>双星律</b></div>
-        <button type="button" class="ssl-close" data-ssl-close aria-label="閉じる"><img src="images/button_close.webp" alt=""></button>
       </div>
       <div class="ssl-mode" hidden></div>
       <div class="ssl-body"></div>
@@ -316,23 +316,27 @@
   }
   function setBusy(v){ busy = !!v; if (root) root.classList.toggle('is-busy', busy); }
   function body(){ return ensureRoot().querySelector('.ssl-body'); }
-  function show(){ const r = ensureRoot(); r.hidden = false; r.style.display = ''; requestAnimationFrame(() => r.classList.add('show')); }
+  // build2401: 他の画面と同じく、ふわっと出さずにすぐ切り替える（以前は0.22秒かけて出していた）
+  function show(){ const r = ensureRoot(); r.hidden = false; r.style.display = ''; r.classList.add('show'); }
   function hideOverlay(){ syncUserFrame(false); if (!root) return; root.classList.remove('show'); root.style.display = 'none'; }
-  // build2383: トップ画面の間だけ、上部のユーザー情報（共通ヘッダー）を双星律の上に出す
-  function syncUserFrame(on){ try { document.body.classList.toggle('ssl-frame-on', !!on); } catch(_) {} }
+  // build2383: 上部のユーザー情報（共通ヘッダー）を双星律の上に出す。build2401: すべての画面で出す（他のコンテンツと同じ）。
+  //  星空のトップ画面の間だけ、文字を白にする（ssl-frame-dark）
+  function syncUserFrame(on, dark){
+    try { document.body.classList.toggle('ssl-frame-on', !!on); document.body.classList.toggle('ssl-frame-dark', !!(on && dark)); } catch(_) {}
+  }
   function close(){
     if (run.active) return;
     if (!root) return;
     syncUserFrame(false);
     root.classList.remove('show');
-    setTimeout(() => { if (root && !root.classList.contains('show')) root.style.display = 'none'; }, 220);
+    root.style.display = 'none';
   }
   function setBack(visible){
     if (root) root.classList.remove('is-top'); // トップ以外の画面は、上の見出し付きの作り
-    syncUserFrame(false);
-    const b = root && root.querySelector('[data-ssl-back]'); if (b) b.hidden = !visible;
+    syncUserFrame(true, false);
   }
-  function setCloseVisible(visible){ const b = root && root.querySelector('[data-ssl-close]'); if (b) b.style.visibility = visible ? '' : 'hidden'; }
+  // build2401: 戻るボタンの表示（以前の「閉じる」と同じ場面で出す。結果の選択中などは出さない）
+  function setCloseVisible(visible){ const b = root && root.querySelector('[data-ssl-back]'); if (b) b.hidden = !visible; }
   function renderModeBadge(){
     const el = root && root.querySelector('.ssl-mode');
     if (!el) return;
@@ -365,7 +369,7 @@
   function renderTop(){
     view = 'top'; setBack(false); setCloseVisible(true); renderModeBadge();
     ensureRoot().classList.add('is-top');
-    syncUserFrame(true);
+    syncUserFrame(true, true);
     const unavailable = data.mode === 'unavailable';
     // build2383: トップ画面はモックの絵（images/dual_star_top_v2.webp・887×1774）を1枚で表示し、
     //  ボタンは絵の上に透明な押し場所を重ねる。再構成ptの数字だけ文字で重ねる（絵からは消してある）。
@@ -373,9 +377,8 @@
     body().innerHTML = `
       <div class="ssl-home2">
         <div class="ssl-h2-stage${unavailable ? ' is-unavailable' : ''}">
-          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2383-10pt" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
-          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2383-10pt" alt="" aria-hidden="true" decoding="async" draggable="false">
-          <button type="button" class="ssl-h2-hit is-close" data-ssl-close aria-label="閉じる"></button>
+          <img class="ssl-h2-art" src="images/dual_star_top_v2.webp?v=2401-noclose" alt="DUAL STAR 双星律　新たな力に目覚めよ" decoding="async" draggable="false">
+          <img class="ssl-h2-art-front" src="images/dual_star_top_v2.webp?v=2401-noclose" alt="" aria-hidden="true" decoding="async" draggable="false">
           <button type="button" class="ssl-h2-hit is-detail" data-ssl-act="detail" aria-label="コンテンツ詳細"></button>
           <div class="ssl-h2-pt" aria-label="再構成pt ${unavailable ? 0 : data.points}pt"><b>${unavailable ? '—' : data.points}</b><em>PT</em></div>
           ${unavailable
@@ -557,7 +560,8 @@
     const t = ev.target;
     if (t.closest('.ssl-modal')) return;
     if (t.closest('[data-ssl-close]')) { close(); return; }
-    if (t.closest('[data-ssl-back]')) { renderTop(); return; }
+    // build2401: トップ・エラー画面では巡行へ戻る。それ以外（キャラ選択・再構成など）はトップへ戻る
+    if (t.closest('[data-ssl-back]')) { if (view === 'top' || view === 'error') close(); else renderTop(); return; }
     const go = t.closest('[data-ssl-go]');
     if (go) {
       const to = go.dataset.sslGo;
@@ -842,14 +846,25 @@
   async function open(){
     if (typeof window.requireChapter03ContentUnlock === 'function' && !window.requireChapter03ContentUnlock()) return;
     ensureRoot();
+    // build2401: 前回の控え（端末に保存した状態）があれば、待たずにすぐトップを出す（他のコンテンツと同じ）。
+    //  サーバーから読み直したら、変わった所だけ入れ直す。控えがない時だけ「読み込み中…」
+    const cachedReady = (data.mode === 'server' || data.mode === 'local' || data.mode === 'unavailable') && !data.pending;
+    if (cachedReady) renderTop();
+    else { setBack(false); setCloseVisible(true); body().innerHTML = '<p class="ssl-note ssl-center">読み込み中…</p>'; }
     show();
-    body().innerHTML = '<p class="ssl-note ssl-center">読み込み中…</p>';
+    const shownMode = data.mode, shownPoints = data.points;
     await refresh();
-    if (data.mode === 'unknown') { renderError('サーバーへ接続できません', ''); return; }
+    if (data.mode === 'unknown') { if (!cachedReady) renderError('サーバーへ接続できません', ''); return; }
     if (data.pending) { renderResult(false); return; }
     const pendingReroll = Array.from(data.rerollPending.keys())[0];
     if (pendingReroll) { renderRerollResult(pendingReroll); return; }
-    renderTop();
+    if (!cachedReady) { renderTop(); return; }
+    if (view !== 'top') return; // 読み直している間に他の画面へ進んでいたらそのまま
+    if (data.mode !== shownMode) { renderTop(); return; }
+    if (data.points !== shownPoints) {
+      const pt = root && root.querySelector('.ssl-h2-pt');
+      if (pt) { const b = pt.querySelector('b'); if (b) b.textContent = data.mode === 'unavailable' ? '—' : String(data.points); pt.setAttribute('aria-label', `再構成pt ${data.mode === 'unavailable' ? 0 : data.points}pt`); }
+    }
   }
 
   // 全バトル共通：習得したサブ（ノア以外も）。端末モードの間は端末のデータ
@@ -860,6 +875,13 @@
 
   // 起動時：前回の控えをすぐ使い、ログインが済んだらサーバーから読み直す
   loadCache();
+  // build2401: トップの絵を先に読み込んでおく（開いた瞬間に紺色の背景だけが見えるのを防ぐ）
+  (function preloadTopArt(){
+    const go = () => ['images/dual_star_top_v2.webp?v=2401-noclose', 'images/dual_star_top_v2_backdrop.webp?v=2383b'].forEach(src => {
+      try { const im = new Image(); im.decoding = 'async'; im.src = src; if (im.decode) im.decode().catch(() => {}); } catch(_) {}
+    });
+    try { if (document.readyState === 'complete') setTimeout(go, 1500); else window.addEventListener('load', () => setTimeout(go, 1500), { once: true }); } catch(_) {}
+  })();
   try { const m = localStorage.getItem(MODE_KEY); if (m === 'local' && isAdmin()) data.mode = 'local'; } catch(_) {}
   (function boot(tries){
     if (sb() && userId()) { void refresh(); return; }
