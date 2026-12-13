@@ -101,3 +101,44 @@ html body #screen-summon .summon-cat-tab.is-premium.active{
   html body #screen-summon .summon-cat-tab .summon-cat-jp{font-size:12px}
   html body #screen-summon .summon-cat-tab.is-premium .summon-cat-jp{font-size:10.5px}
 }
+
+/* build2392: 新しいガチャの通知ドット（初回だけ）。見た目は「キャラ」の通知ドットと同じ赤丸 */
+html body #screen-summon .summon-cat-tab .summon-cat-new-dot{display:none}
+html body #screen-summon .summon-cat-tab.has-new .summon-cat-new-dot{
+  display:block;
+  position:absolute;
+  top:-4px;
+  right:-4px;
+  width:11px;
+  height:11px;
+  box-sizing:border-box;
+  border-radius:50%;
+  background:#e33b3b;
+  border:1.5px solid rgba(255,255,255,.96);
+  box-shadow:0 1px 3px rgba(75,25,18,.28),0 0 0 2px rgba(227,59,59,.10);
+  pointer-events:none;
+}
+html body:not(.ui-immersive) #bottom-nav-shared.bottom-nav > #bnav-summon-notice.bottom-nav-notice-overlay{
+  position:absolute !important;
+  left:calc(70% + 12px) !important;
+  right:auto !important;
+  top:calc(7px + 3mm) !important;
+  bottom:auto !important;
+  width:11px !important;
+  height:11px !important;
+  min-width:11px !important;
+  min-height:11px !important;
+  box-sizing:border-box !important;
+  padding:0 !important;
+  margin:0 !important;
+  border-radius:50% !important;
+  background:#e33b3b !important;
+  border:1.5px solid rgba(255,255,255,.96) !important;
+  box-shadow:0 1px 3px rgba(75,25,18,.28),0 0 0 2px rgba(227,59,59,.10) !important;
+  opacity:1 !important;
+  filter:none !important;
+  transform:none !important;
+  animation:none !important;
+  pointer-events:none !important;
+  z-index:2147483647 !important;
+}
