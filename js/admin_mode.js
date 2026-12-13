@@ -93,7 +93,7 @@
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-gem-max>結晶を9999にする</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-force-friend>ユーザー同士をフレンド化</button>
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
-          <button type="button" class="sasaphia-admin-cosmos-banner" data-admin-cosmos-test aria-label="テスト：星降ル夜（星図の創造主）"><img src="images/banner_cosmos_test.webp?v=2412" alt="" draggable="false"><small>TEST STAGE</small></button>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-cosmos-test>テスト：星降ル夜</button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
           <button type="button" class="sasaphia-admin-close" data-admin-panel-close>閉じる</button>
         </div>`;

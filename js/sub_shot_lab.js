@@ -32,7 +32,7 @@
   const CACHE_PREFIX = 'zs_sublab_subs_v1:';
   const MODE_KEY = 'zs_sublab_mode_v1';
   const LOCAL_KEY = 'zs_sublab_local_v1';
-  const MIN_CLEAR_MS = 60000; // サーバーと同じ（出撃から60秒未満のクリアは記録しない）
+  const MIN_CLEAR_MS = 20000; // build2419: サーバーと同じ（出撃から20秒未満のクリアは不正として記録しない。60秒以内のクリアもあり得るため60→20秒）
 
   // ---------- 小物 ----------
   function sb(){ return window.zsSupabase || null; }

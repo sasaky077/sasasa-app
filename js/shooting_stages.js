@@ -107,6 +107,7 @@
     RAID_TEST: 'shooting_raid_test',
     BULLET_HELL_TEST: 'shooting_event_bullet_hell_test',
     INORI_SPECIAL: 'shooting_special_inori',
+    COSMOS_TEST: 'shooting_test_cosmos', // build2409: テスト「星図の創造主」（図形が積もるボス戦。管理者モードから出撃）
     ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
     PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
     DEINOVA_SPECIAL: 'shooting_special_deinova', // build2057: 特別巡行「最恐 -デイノヴァ-」（挑戦無制限・S確定/A50%でデイノヴァ）
@@ -1984,6 +1985,32 @@
           Object.freeze({ name:'置き弾', desc:'PHASE2（25%）から。立ち止まると足元に赤い輪が縮み、閉じると即死弾が置かれる。' }),
           Object.freeze({ name:'加速', desc:'ゲージ1本ごと（25%・50%・75%）に弾幕が変わる。時間がたっても進み、3分を過ぎると弾が一気に増える。' }),
         ]),
+      }),
+      playable: true,
+    }),
+
+    // build2409: テストステージ「星図の創造主」。弾幕・図形・物理は shooting_core.js updateCosmosMechanics（Matter.js）。
+    //  管理者モードの「テスト：星図の創造主」から出撃。スコア・報酬・中断復帰なし。
+    [SHOOTING_STAGE_ID.COSMOS_TEST]: Object.freeze({
+      id: SHOOTING_STAGE_ID.COSMOS_TEST,
+      chapter: 0,
+      stageNo: 9,
+      eventId: 'cosmos_test',
+      eventTitle: '星降ル夜（テスト）',
+      stageInfoName: '星降ル夜 ― TEST ―', // build2413: ステージ名を「星降ル夜」に
+      difficultyLabel: '',
+      type: 'boss',
+      background: 'images/cosmos_bg.webp',
+      introImage: 'images/cosmos_battle_start.webp', // build2415: 開幕の絵（月を背にした全身）
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.COSMOS_BOSS]),
+      bossElement: 'neutral',
+      enemyElement: 'neutral',
+      bossGauges: 3,
+      bossGaugeHps: Object.freeze([20000, 22000, 25000]),
+      timeLimitSeconds: 240,
+      mission: Object.freeze({
+        type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
+        text: '描かれた星は、落ちて積もる。',
       }),
       playable: true,
     }),

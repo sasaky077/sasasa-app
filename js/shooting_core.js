@@ -12983,6 +12983,7 @@
   function applyElementDamage(amount, attackElement, targetElement, options) {
     const v = applyElementDamageBase(amount, attackElement, targetElement, options);
     if (BOSS && BOSS.originMechanics) return capOriginBodyDamage(v, options); // build2373: オリジンはコア以外25%
+    if (BOSS && BOSS.cosmosMechanics) return capCosmosArmorDamage(v, options); // build2420: 星降ル夜・星座の装甲
     return (BOSS && BOSS.azuraMechanics) ? capAzuraOrbDamage(v, options) : v;
   }
   function applyElementDamageBase(amount, attackElement, targetElement, options) {
@@ -35573,8 +35574,8 @@
     gravity: 0.0012,
     playerR: 8,
     clearAt: 12, clearHeightRate: 0.42, clearMs: 650,
-    drawMs: [760, 660, 560], holdMs: 160, intervalMs: [2700, 2200, 1750], firstMs: 2000,
-    throwSpeed: [11, 12.5, 14], // px / 1ステップ（1/60秒）
+    drawMs: [760, 660, 900], holdMs: 160, intervalMs: [2700, 2200, 2500], firstMs: 2000, // build2420: 3ゲージ目は大きい図形を、ゆっくり
+    throwSpeed: [11, 12.5, 7.5], // px / 1ステップ（1/60秒）
     redChance: [0.2, 0.3, 0.4],
     bigFromPhase: 3, bigChance: 0.3,
     frontPx: 96,
@@ -35583,7 +35584,7 @@
     ringFromPhase: 2, ringEveryMs: [0, 5600, 4400], ringCount: [0, 14, 18], ringSpeed: 120, ringDamage: 150,
     landedSpeed: 1.2,
     // build2410: 大きさはバラバラ。今までの大きさ（1倍）がいちばん小さく、最大 sizeMax 倍。小さいものほど出やすい（sizePow）
-    sizeMax: [1.8, 2.2, 2.6], sizePow: 1.7,
+    sizeMin: [1, 1, 1.6], sizeMax: [1.8, 2.2, 3.0], sizePow: 1.7, // build2420: 3ゲージ目は 1.6〜3.0倍
     // build2410: 星震（シェイク）。予告のあと場が揺れ、積もった図形が跳ね上がる。跳ねている図形は「飛んでいる」扱い（白もまた当たる）
     quakeEveryMs: [14000, 11000, 8500], quakeFirstMs: [12000, 6000, 5000], quakeMinLanded: 3,
     quakeWarnMs: 1100, quakeShakeMs: 700, quakeJump: [7.5, 12.5], quakeSide: 3.5, quakeSpin: 0.12,
@@ -35637,6 +35638,32 @@
       #shooting-arena .cosmos-shape.is-landed:not(.is-red) .cs-line{fill:rgba(190,205,255,.13)}
       #shooting-arena .cosmos-shape.is-clearing{animation:csClear ${COSMOS.clearMs}ms ease-in forwards}
       @keyframes csClear{0%{filter:brightness(1)}35%{filter:brightness(2.4)}100%{filter:brightness(3);opacity:0}}
+      #shooting-arena .cosmos-windmill{z-index:26}
+      #shooting-arena .cosmos-diag{z-index:26}
+      #shooting-arena .cosmos-diag.is-vanishing svg{animation:csBuzz .05s steps(2) infinite alternate;filter:brightness(1.8)}
+      @keyframes csBuzz{from{translate:0 -1.5px}to{translate:0 1.5px}}
+      #shooting-arena .cosmos-armor{position:absolute;left:0;top:0;pointer-events:none;z-index:31;will-change:transform,opacity;filter:drop-shadow(0 0 6px rgba(200,214,255,.6))}
+      #shooting-arena .cosmos-armor.is-hit{filter:drop-shadow(0 0 10px #fff) brightness(1.5)}
+      #shooting-arena .cosmos-armor.is-break{animation:csArmorBreak .7s ease-out forwards}
+      @keyframes csArmorBreak{0%{filter:brightness(2.6);scale:1}100%{filter:brightness(3) blur(3px);scale:1.35;opacity:0}}
+      #shooting-arena .cosmos-armor-hp{position:absolute;left:0;top:0;z-index:32;pointer-events:none;padding:1px 9px;border-radius:99px;white-space:nowrap;
+        font:700 11px/1.4 "Noto Serif JP",serif;color:#e8ecff;background:rgba(18,20,52,.78);border:1px solid rgba(220,228,255,.55)}
+      #shooting-arena .cosmos-armor-hp b{font-size:13px;color:#fff}
+      #shooting-arena .cosmos-pop{position:absolute;z-index:40;pointer-events:none;transform:translate(-50%,-50%);font:800 13px/1 "Noto Serif JP",serif;color:#dfe4ff;
+        text-shadow:0 0 6px rgba(160,170,255,.9);animation:csPop .9s ease-out forwards}
+      @keyframes csPop{from{opacity:1;translate:0 0}to{opacity:0;translate:0 -22px}}
+      #shooting-arena .cosmos-meteor-warn{position:absolute;left:0;top:-1px;width:1800px;height:2px;transform-origin:0 50%;pointer-events:none;z-index:29;
+        background:linear-gradient(90deg,rgba(255,240,200,0),rgba(255,240,200,.75) 10%,rgba(255,240,200,.4) 70%,rgba(255,240,200,0));animation:csMWarn .2s ease-in-out infinite alternate}
+      @keyframes csMWarn{from{opacity:.35}to{opacity:1}}
+      #shooting-arena .cosmos-meteor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:31;will-change:transform}
+      #shooting-arena .cosmos-meteor i{position:absolute;right:-4px;top:-3px;width:${COSMOS_P3.meteorTail}px;height:6px;border-radius:6px;
+        background:linear-gradient(90deg,rgba(255,226,160,0),rgba(255,226,160,.7) 60%,#fff)}
+      #shooting-arena .cosmos-meteor b{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
+        background:radial-gradient(circle,#fff 0 30%,rgba(255,226,160,.95) 48%,rgba(255,226,160,0) 72%)}
+      #shooting-arena .cosmos-absorb{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;pointer-events:none;z-index:29;
+        border:1.5px solid rgba(235,240,255,.9);box-shadow:0 0 8px rgba(200,214,255,.8);animation:csAbsorb .35s ease-in forwards}
+      @keyframes csAbsorb{from{scale:1.4;opacity:1}to{scale:.1;opacity:0}}
+      #shooting-arena .cosmos-windmill .cs-line{fill:rgba(190,205,255,.1)}
       #shooting-arena .cosmos-shape.is-trembling svg{animation:csTremble .07s steps(2) infinite alternate}
       @keyframes csTremble{from{transform:translate(-1.5px,1px)}to{transform:translate(1.5px,-1px)}}
       #shooting-arena .cosmos-quake-warn{position:absolute;left:0;right:0;bottom:0;height:46%;pointer-events:none;z-index:27;
@@ -35672,6 +35699,7 @@
     M.Composite.add(engine.world, [floor, left, right]);
     e.engine = engine; e.floor = floor; e.walls = [floor, left, right]; e.w = w; e.h = h;
     e.probe = M.Bodies.circle(0, 0, COSMOS.playerR);
+    M.Events.on(engine, 'collisionStart', onCosmosWindmillCollision); // build2416: 星の風車
   }
   // 図形の体（まだ世界には入れない）と、見た目の頂点（中心からの位置）
   function cosmosMakeBody(M, kind, scale) {
@@ -35724,7 +35752,7 @@
     const kind = big ? 'bigrect' : COSMOS_KINDS[Math.floor(Math.random() * COSMOS_KINDS.length)];
     const red = Math.random() < COSMOS.redChance[pi];
     // build2410: 大きさ 1〜sizeMax 倍（小さいほど出やすい）
-    const scale = big ? 1 : 1 + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - 1);
+    const scale = big ? 1 : COSMOS.sizeMin[pi] + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - COSMOS.sizeMin[pi]);
     const { body, verts } = cosmosMakeBody(e.Matter, kind, scale);
     // 狙い：描き始めた瞬間の自機の位置（ここで固定）
     const tx = Number(P.x || 0), ty = Number(P.y || 0);
@@ -35770,6 +35798,21 @@
     const e = state.cosmos, P = state.player;
     for (let it = 0; it < 4; it++) {
       let moved = false;
+      // build2420: 斜めの棒（3ゲージ目）。描き終えた時にいた側から出られない
+      if (e.diag && e.diag.active) {
+        const o = cosmosDiagPush(e.diag, P.x, P.y, COSMOS.playerR);
+        if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; }
+      }
+      // build2418: 星の風車も図形の一部なので壁。羽の中には入れず、回る羽に押される
+      const wm = e.windmill;
+      if (wm && wm.active && !wm.removing) {
+        const o = cosmosWindmillPush(wm, P.x, P.y, COSMOS.playerR);
+        if (o) {
+          P.x += o.x; P.y += o.y;
+          P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
+          moved = true;
+        }
+      }
       for (const sh of e.shapes) {
         if (!sh.inWorld || !sh.landed || sh.red || sh.clearing) continue;
         const o = cosmosOverlap(e, sh, P.x, P.y);
@@ -35813,10 +35856,13 @@
     if (!e) return;
     e.shapes.forEach(sh => cosmosRemoveShape(e, sh));
     e.shapes = [];
+    try { removeCosmosWindmill(0, true); } catch (_) {}
+    try { removeCosmosPhase3(); } catch (_) {}
     try { e.countEl && e.countEl.remove(); } catch (_) {}
     if (e.engine && e.Matter) { try { e.Matter.Engine.clear(e.engine); } catch (_) {} }
     e.engine = null; e.countEl = null;
     document.querySelectorAll('#shooting-arena .cosmos-shape, #shooting-arena .cosmos-count, #shooting-arena .cosmos-quake-warn').forEach(el => el.remove());
+    e.windmillDone = false;
     document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking');
     e.quake = null;
   }
@@ -35869,6 +35915,461 @@
     if (!q.jumped && now >= q.jumpAt) { q.jumped = true; try { q.warnEl.remove(); } catch (_) {} cosmosQuakeJump(now); }
     if (now >= q.endAt) { document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking'); e.quake = null; }
   }
+  // ============================================================
+  // build2416: 2ゲージ目の「星の風車」。開幕に画面中央へ、回転する星座の風車を描く（2ゲージ目の間ずっと回る）。
+  //  ・図形も弾（敵弾・自機の弾）も、羽に当たると跳ね返る。跳ね返る向きには回転の向きが乗る
+  //    （羽の当たった場所の動く向き＝回転方向へはじかれる。中心から遠いほど強い）。
+  //  ・自機は羽をすり抜ける（当たらない）。跳ねた白い図形は「飛んでいる」扱いになり、また当たる。
+  //  ・3ゲージ目の開始で消える。
+  // ============================================================
+  const COSMOS_WINDMILL = Object.freeze({
+    phase: 2, cyRate: 0.56, armRate: 0.36, armMax: 150, bladeW: 12,
+    omega: 0.95, // rad/秒
+    drawMs: 1300, fadeMs: 600,
+    bulletPush: 0.9, // 羽の動く速さを弾の向きにどれだけ足すか
+    shapeKick: 1.0, shapeNormal: 2.6, // 図形：羽の動く速さ×shapeKick ＋ 面から押し出す速さ（px/ステップ）
+  });
+  function cosmosWindmillSvg(L, hw, drawMs) {
+    let blades = '';
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      const c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c;
+      // 羽：中心から先へ細くなる四角（星座の線）
+      const p1 = [c * 18 + nx * hw, s * 18 + ny * hw], p2 = [c * L + nx * hw * .6, s * L + ny * hw * .6];
+      const p3 = [c * L - nx * hw * .6, s * L - ny * hw * .6], p4 = [c * 18 - nx * hw, s * 18 - ny * hw];
+      const pts = [p1, p2, p3, p4].map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      const len = (L * 2 + hw * 3.2).toFixed(1);
+      blades += `<polygon class="cs-glow" points="${pts}" stroke-dasharray="${len}" style="--len:${len}"/>`
+        + `<polygon class="cs-line" points="${pts}" stroke-dasharray="${len}" style="--len:${len}"/>`
+        + `<line class="cs-spoke" x1="0" y1="0" x2="${(c * L).toFixed(1)}" y2="${(s * L).toFixed(1)}"/>`
+        + [p1, p2, p3, p4].map(p => `<circle class="cs-dot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('')
+        + `<circle class="cs-ring" cx="${(c * L).toFixed(1)}" cy="${(s * L).toFixed(1)}" r="6"/>`;
+    }
+    const R = L + 14;
+    return `<svg viewBox="${-R} ${-R} ${R * 2} ${R * 2}" style="left:${-R}px;top:${-R}px;width:${R * 2}px;height:${R * 2}px;--draw:${drawMs}ms" aria-hidden="true">`
+      + `<circle class="cs-ring" r="${(L * .62).toFixed(1)}" stroke-dasharray="3 6"/>`
+      + blades
+      + `<circle class="cs-line" r="16"/><circle class="cs-dot" r="3.2"/><circle class="cs-ring" r="9"/></svg>`;
+  }
+  function spawnCosmosWindmill(now) {
+    const e = state.cosmos, M = e.Matter, arena = document.getElementById('shooting-arena');
+    if (!arena || !M || !e.engine || e.windmill) return;
+    ensureCosmosStyle();
+    const W = COSMOS_WINDMILL, cx = e.w / 2, cy = e.h * W.cyRate;
+    const L = Math.min(W.armMax, e.w * W.armRate), hw = W.bladeW / 2;
+    const parts = [];
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2, mid = (L + 18) / 2;
+      parts.push(M.Bodies.rectangle(cx + Math.cos(a) * mid, cy + Math.sin(a) * mid, L - 18, W.bladeW, { angle: a }));
+    }
+    parts.push(M.Bodies.circle(cx, cy, 16));
+    const body = M.Body.create({ parts, isStatic: true, friction: 0.4, restitution: 0.2 });
+    M.Body.setPosition(body, { x: cx, y: cy });
+    const el = document.createElement('div');
+    el.className = 'cosmos-shape cosmos-windmill is-drawing';
+    el.innerHTML = cosmosWindmillSvg(L, hw + 2, W.drawMs);
+    arena.appendChild(el);
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    e.windmill = { body, el, cx, cy, L, hw, dir, angle: 0, t0: now, active: false, removing: 0 };
+    el.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0) rotate(0rad)`;
+    try { showFacelessBattleCut('星の風車', '回る星座が、すべてを弾く'); } catch (_) {}
+  }
+  function removeCosmosWindmill(now, instant) {
+    const e = state && state.cosmos, wm = e && e.windmill;
+    if (!wm) return;
+    if (wm.active && e.engine) { try { e.Matter.Composite.remove(e.engine.world, wm.body); } catch (_) {} }
+    wm.active = false;
+    if (instant) { try { wm.el.remove(); } catch (_) {} e.windmill = null; return; }
+    if (!wm.removing) { wm.removing = now + COSMOS_WINDMILL.fadeMs; wm.el.classList.add('is-clearing'); }
+  }
+  // 図形が羽に当たった瞬間：羽の動く速さ（回転方向）＋面から押し出す向きで、はじき飛ばす
+  function onCosmosWindmillCollision(ev) {
+    const e = state && state.cosmos, wm = e && e.windmill;
+    if (!wm || !wm.active) return;
+    const M = e.Matter;
+    ev.pairs.forEach(pair => {
+      const a = pair.bodyA.parent || pair.bodyA, b = pair.bodyB.parent || pair.bodyB;
+      let shapeBody = null, sign = 1;
+      if (a === wm.body) { shapeBody = b; sign = 1; } else if (b === wm.body) { shapeBody = a; sign = -1; } else return;
+      const sh = shapeBody.cosmosShape;
+      if (!sh || sh.clearing) return;
+      const col = pair.collision;
+      const sp = (col.supports && col.supports[0]) || shapeBody.position;
+      const rx = sp.x - wm.cx, ry = sp.y - wm.cy;
+      const w = COSMOS_WINDMILL.omega * wm.dir / 60; // rad/ステップ
+      // 面の向き（羽→図形）
+      let nx = col.normal.x * sign, ny = col.normal.y * sign;
+      if ((shapeBody.position.x - sp.x) * nx + (shapeBody.position.y - sp.y) * ny < 0) { nx = -nx; ny = -ny; }
+      const tvx = -w * ry, tvy = w * rx; // 羽の動く速さ
+      const k = COSMOS_WINDMILL.shapeKick, pn = COSMOS_WINDMILL.shapeNormal;
+      try { M.Sleeping.set(shapeBody, false); } catch (_) {}
+      M.Body.setVelocity(shapeBody, { x: shapeBody.velocity.x + tvx * k + nx * pn, y: shapeBody.velocity.y + tvy * k + ny * pn });
+      M.Body.setAngularVelocity(shapeBody, shapeBody.angularVelocity + w * 1.5);
+      sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
+    });
+  }
+  // 弾が羽に当たったら跳ね返す。羽の動く向きが跳ね返る向きに乗る
+  function cosmosWindmillBounceBullet(wm, p, r, now) {
+    if (!p || p._cwmUntil > now) return;
+    const vx0 = Number(p.vx || 0), vy0 = Number(p.vy || 0), sp = Math.hypot(vx0, vy0);
+    if (sp < 1) return;
+    const px = Number(p.x || 0), py = Number(p.y || 0);
+    const dx = px - wm.cx, dy = py - wm.cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > wm.L + r + 4) return;
+    for (let i = 0; i < 4; i++) {
+      const a = wm.angle + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      const along = dx * c + dy * s;
+      if (along < 0 || along > wm.L + r) continue;
+      const perp = -dx * s + dy * c;
+      if (Math.abs(perp) > wm.hw + r) continue;
+      // 面の法線（弾がいる側）
+      const side = perp >= 0 ? 1 : -1, nx = -s * side, ny = c * side;
+      const vn = vx0 * nx + vy0 * ny;
+      let rvx = vx0, rvy = vy0;
+      if (vn < 0) { rvx = vx0 - 2 * vn * nx; rvy = vy0 - 2 * vn * ny; } // 鏡のように反射
+      // 羽の動く速さ（px/秒）を足して向きを曲げる
+      const w = COSMOS_WINDMILL.omega * wm.dir;
+      const tvx = -w * dy, tvy = w * dx;
+      rvx += tvx * COSMOS_WINDMILL.bulletPush; rvy += tvy * COSMOS_WINDMILL.bulletPush;
+      const l = Math.hypot(rvx, rvy) || 1;
+      p.vx = rvx / l * sp; p.vy = rvy / l * sp;
+      // 羽の外へ出す
+      const push = wm.hw + r + 1 - Math.abs(perp);
+      p.x = px + nx * push; p.y = py + ny * push;
+      p._cwmUntil = now + 120;
+      return;
+    }
+  }
+  // build2418: 自機（半径r）が羽に重なっていたら、外へ出すずれ {x,y} を返す（羽の面の外向き。中心の輪は放射方向）
+  function cosmosWindmillPush(wm, x, y, r) {
+    const dx = x - wm.cx, dy = y - wm.cy, d = Math.hypot(dx, dy);
+    if (d > wm.L + r + 4) return null;
+    let best = null;
+    const hubR = 16 + r;
+    if (d < hubR) { const k = d > 0.01 ? 1 / d : 0; best = { x: (d > 0.01 ? dx * k : 0) * (hubR - d + .5), y: (d > 0.01 ? dy * k : -1) * (hubR - d + .5), depth: hubR - d }; }
+    for (let i = 0; i < 4; i++) {
+      const a = wm.angle + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      const along = dx * c + dy * s;
+      if (along < 0 || along > wm.L + r * .5) continue;
+      const perp = -dx * s + dy * c, depth = wm.hw + r - Math.abs(perp);
+      if (depth <= 0) continue;
+      const side = perp >= 0 ? 1 : -1;
+      if (!best || depth < best.depth) best = { x: -s * side * (depth + .5), y: c * side * (depth + .5), depth };
+    }
+    return best;
+  }
+  // build2417: 羽に重なっているか（中心からの距離と、羽の太さで判定）
+  function cosmosWindmillHits(wm, x, y, r) {
+    const dx = x - wm.cx, dy = y - wm.cy;
+    if (Math.hypot(dx, dy) > wm.L + r + 4) return false;
+    if (Math.hypot(dx, dy) <= 16 + r) return true; // 中心の輪
+    for (let i = 0; i < 4; i++) {
+      const a = wm.angle + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      const along = dx * c + dy * s;
+      if (along < 0 || along > wm.L + r) continue;
+      if (Math.abs(-dx * s + dy * c) <= wm.hw + r) return true;
+    }
+    return false;
+  }
+  // build2417: 跳ね返せない自機の弾（ボム・クラスター・チャージ・オービット・ホーミング・ブーメラン・トラップ・カミラの糸など）は、
+  //  羽に当たると吸い込まれて消える（すり抜けてボスに届かない）
+  function cosmosWindmillAbsorb(wm, p, now) {
+    const x = Number(p.x || 0), y = Number(p.y || 0);
+    if (!cosmosWindmillHits(wm, x, y, Number(p._hw || 6))) return false;
+    try { p.el && p.el.remove(); } catch (_) {}
+    ['shadowEl', 'ringEl', 'trailEl', 'glowEl'].forEach(k => { try { p[k] && p[k].remove && p[k].remove(); } catch (_) {} });
+    const arena = document.getElementById('shooting-arena');
+    if (arena) {
+      const fx = document.createElement('i'); fx.className = 'cosmos-absorb';
+      fx.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+      arena.appendChild(fx); setTimeout(() => fx.remove(), 360);
+    }
+    return true;
+  }
+  function updateCosmosWindmill(now, dtMs, phase) {
+    const e = state.cosmos;
+    if (phase === COSMOS_WINDMILL.phase && !e.windmill && !e.windmillDone && e.engine) { e.windmillDone = true; spawnCosmosWindmill(now); }
+    const wm = e.windmill;
+    if (!wm) return;
+    if (wm.removing) { if (now >= wm.removing) { try { wm.el.remove(); } catch (_) {} e.windmill = null; } return; }
+    if (phase !== COSMOS_WINDMILL.phase) { removeCosmosWindmill(now, false); return; }
+    const M = e.Matter;
+    if (!wm.active && now - wm.t0 >= COSMOS_WINDMILL.drawMs) {
+      wm.active = true; wm.el.classList.remove('is-drawing');
+      M.Composite.add(e.engine.world, wm.body);
+    }
+    if (!wm.active) return;
+    wm.angle += COSMOS_WINDMILL.omega * wm.dir * dtMs / 1000;
+    M.Body.setAngle(wm.body, wm.angle);
+    wm.el.style.transform = `translate3d(${wm.cx.toFixed(1)}px,${wm.cy.toFixed(1)}px,0) rotate(${wm.angle.toFixed(3)}rad)`;
+    // 羽の近くで眠っている図形を起こす（羽が離れても宙に浮いたままにならないよう）
+    const bx = wm.body.bounds;
+    e.shapes.forEach(sh => {
+      if (!sh.inWorld || !sh.body.isSleeping) return;
+      const sb = sh.body.bounds;
+      if (sb.max.x > bx.min.x && sb.min.x < bx.max.x && sb.max.y > bx.min.y && sb.min.y < bx.max.y) { try { M.Sleeping.set(sh.body, false); } catch (_) {} }
+    });
+    // 弾：敵弾と自機の弾
+    (state.enemyBullets || []).forEach(p => cosmosWindmillBounceBullet(wm, p, Number(p.canvasRadius || p._hw || 5), now));
+    let absorbed = false;
+    (state.bullets || []).forEach(p => {
+      if (!p) return;
+      if (p.kind && p.kind !== 'wisteria_reflect' && p.kind !== 'conjure_bullet') { // 軌道が決まっている特殊な弾は跳ね返さず、吸い込む
+        if (cosmosWindmillAbsorb(wm, p, now)) { p._cwmDead = true; absorbed = true; }
+        return;
+      }
+      cosmosWindmillBounceBullet(wm, p, Number(p._hw || 4), now);
+    });
+    if (absorbed) state.bullets = state.bullets.filter(p => p && !p._cwmDead);
+  }
+
+  // ============================================================
+  // build2420: 3ゲージ目（最終）
+  //  ・図形は大きく、ゆっくり飛ぶ。積もった図形は消えない（12個で消える仕組みなし。安全のため phase3SafetyMax を超えたら古いものから静かに消す）
+  //  ・流星レーザーが降る（予告線のあと、画面上の外から自機を狙って高速の流れ星。1本につき1回だけ当たる）
+  //  ・星座の装甲（ハニカム）：一撃 armorMinHit 以上の攻撃だけが通り、装甲を削る。armorHp を削り切ると砕ける。それまで本体にダメージは入らない
+  //  ・斜めの棒：右上から左下へ、画面を分断する長い棒（壁）。描き終えた時にどちら側にいるかで、そのまま戦う側が決まる
+  // ============================================================
+  const COSMOS_P3 = Object.freeze({
+    armorImage: 'images/cosmos_armor.webp?v=2420', armorScale: 1.25, armorMinHit: 350, armorHp: 2000,
+    meteorFirstMs: 2600, meteorEveryMs: 2300, meteorWarnMs: 600, meteorSpeed: 1300, meteorDamage: 180, meteorTail: 150,
+    barDrawMs: 1400, barThick: 18, barDelayMs: 900, barSegs: 12,
+    // build2421: 棒の上に図形が dropAt 個を超える、または山がボスのすぐ下（dropBelowBossPx）まで届くと、棒が下から消えて図形が落ちる
+    dropAt: 10, dropBelowBossPx: 110, vanishMs: 1000, fallenMs: 4500, resetGapMs: 1100,
+  });
+  function isCosmosArmorActive() {
+    const e = state && state.cosmos;
+    return !!(isCosmosBattle() && e && e.armor && e.armor.hp > 0);
+  }
+  // 本体へのダメージ（applyElementDamage から）。装甲がある間は本体に入らない
+  function capCosmosArmorDamage(value, options) {
+    if (!(value > 0) || (options && options.incoming)) return value;
+    if (combatElementTarget !== (state && state.boss) || !isCosmosArmorActive()) return value;
+    const ar = state.cosmos.armor, now = performance.now();
+    if (value >= COSMOS_P3.armorMinHit) {
+      ar.hp = Math.max(0, ar.hp - value);
+      ar.flashAt = now;
+      if (ar.hp <= 0) breakCosmosArmor(now);
+    } else if (now - Number(ar.blockTextAt || 0) > 700) {
+      ar.blockTextAt = now;
+      cosmosPopText('無効', Number(state.boss.x), Number(state.boss.y) - 40, 'is-block');
+    }
+    return 0;
+  }
+  function cosmosPopText(text, x, y, cls) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const el = document.createElement('div'); el.className = 'cosmos-pop ' + (cls || ''); el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    arena.appendChild(el); setTimeout(() => el.remove(), 900);
+  }
+  function spawnCosmosArmor(now) {
+    const e = state.cosmos, arena = document.getElementById('shooting-arena');
+    if (!arena || e.armor) return;
+    const img = document.createElement('img'); img.className = 'cosmos-armor'; img.alt = ''; img.src = COSMOS_P3.armorImage; img.draggable = false;
+    const tag = document.createElement('div'); tag.className = 'cosmos-armor-hp';
+    arena.appendChild(img); arena.appendChild(tag);
+    e.armor = { hp: COSMOS_P3.armorHp, img, tag, flashAt: 0, shownHp: -1 };
+    try { showFacelessBattleCut('星座の装甲', `一撃${COSMOS_P3.armorMinHit}以上しか通らない`); } catch (_) {}
+  }
+  function breakCosmosArmor(now) {
+    const ar = state.cosmos.armor;
+    if (!ar || ar.broken) return;
+    ar.broken = true; ar.hp = 0;
+    ar.img.classList.add('is-break');
+    try { ar.tag.remove(); } catch (_) {}
+    setTimeout(() => { try { ar.img.remove(); } catch (_) {} }, 700);
+    try { showFacelessBattleCut('星座の装甲', '砕けた'); } catch (_) {}
+  }
+  function syncCosmosArmor(now) {
+    const ar = state.cosmos.armor;
+    if (!ar || ar.broken || !state.boss) return;
+    const bossEl = document.getElementById(BOSS_ID);
+    const bw = bossEl ? (bossEl.offsetWidth || 150) : 150, bh = bossEl ? (bossEl.offsetHeight || 150) : 150;
+    const size = Math.max(bw, bh * .8) * COSMOS_P3.armorScale;
+    const k = ar.hp / COSMOS_P3.armorHp;
+    ar.img.style.width = size + 'px'; ar.img.style.height = size + 'px';
+    ar.img.style.transform = `translate3d(${(state.boss.x - size / 2).toFixed(1)}px,${(state.boss.y - size / 2).toFixed(1)}px,0)`;
+    const flash = now - Number(ar.flashAt || 0) < 140;
+    ar.img.style.opacity = String((.45 + k * .5) * (flash ? 1.25 : 1));
+    ar.img.classList.toggle('is-hit', flash);
+    const hp = Math.ceil(ar.hp);
+    if (hp !== ar.shownHp) { ar.shownHp = hp; ar.tag.innerHTML = `<b>${hp}</b> / ${COSMOS_P3.armorHp}`; }
+    ar.tag.style.transform = `translate3d(${state.boss.x.toFixed(1)}px,${(state.boss.y + size * .46).toFixed(1)}px,0) translateX(-50%)`;
+  }
+  // ---- 流星レーザー ----
+  function spawnCosmosMeteor(now) {
+    const e = state.cosmos, arena = document.getElementById('shooting-arena'), P = state.player;
+    if (!arena || !P) return;
+    const sx = e.w * (0.06 + Math.random() * 0.88), sy = -30;
+    const ang = Math.atan2(Number(P.y) - sy, Number(P.x) - sx);
+    const warn = document.createElement('div'); warn.className = 'cosmos-meteor-warn';
+    warn.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) rotate(${ang}rad)`;
+    arena.appendChild(warn);
+    (e.meteors || (e.meteors = [])).push({ x: sx, y: sy, ang, warn, el: null, fireAt: now + COSMOS_P3.meteorWarnMs, hit: false });
+  }
+  function updateCosmosMeteors(now, dtMs) {
+    const e = state.cosmos;
+    if (!e.meteors || !e.meteors.length) return;
+    const P = state.player, arena = document.getElementById('shooting-arena');
+    e.meteors = e.meteors.filter(m => {
+      if (!m.el) {
+        if (now < m.fireAt) return true;
+        try { m.warn.remove(); } catch (_) {}
+        if (!arena) return false;
+        m.el = document.createElement('div'); m.el.className = 'cosmos-meteor';
+        m.el.innerHTML = '<i></i><b></b>';
+        arena.appendChild(m.el);
+      }
+      const step = COSMOS_P3.meteorSpeed * dtMs / 1000;
+      const px0 = m.x, py0 = m.y;
+      m.x += Math.cos(m.ang) * step; m.y += Math.sin(m.ang) * step;
+      m.el.style.transform = `translate3d(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px,0) rotate(${m.ang}rad)`;
+      if (!m.hit && P && now >= Number(P.invulnUntil || 0)) {
+        // 進んだ線分と自機の距離（すり抜け防止）
+        const vx = m.x - px0, vy = m.y - py0, l2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((P.x - px0) * vx + (P.y - py0) * vy) / l2));
+        if (Math.hypot(P.x - (px0 + vx * t), P.y - (py0 + vy * t)) <= 10) {
+          m.hit = true;
+          damagePlayer(now, COSMOS_P3.meteorDamage, 'boss', 'neutral', 'enemy-bullet');
+        }
+      }
+      if (m.x < -260 || m.x > e.w + 260 || m.y > e.h + 260) { try { m.el.remove(); } catch (_) {} return false; }
+      return true;
+    });
+  }
+  function clearCosmosMeteors() {
+    const e = state && state.cosmos;
+    if (!e || !e.meteors) return;
+    e.meteors.forEach(m => { try { m.warn.remove(); } catch (_) {} try { m.el && m.el.remove(); } catch (_) {} });
+    e.meteors = [];
+  }
+  // ---- 斜めの棒（画面の分断） ----
+  function spawnCosmosDiagBar(now) {
+    const e = state.cosmos, M = e.Matter, arena = document.getElementById('shooting-arena');
+    if (!arena || !M || !e.engine || e.diag) return;
+    const x1 = e.w + 12, y1 = e.h * 0.18, x2 = -12, y2 = e.h * 0.98; // 右上 → 左下（端は画面の外まで：すき間を作らない）
+    const len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1);
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, t = COSMOS_P3.barThick;
+    // build2421: 棒は細かい区切り（barSegs）で作り、消える時は下（左下の端）から順に外す
+    const N = COSMOS_P3.barSegs, segs = [];
+    for (let k = 0; k < N; k++) {
+      const f = (k + .5) / N; // 0＝右上 → 1＝左下
+      segs.push(M.Bodies.rectangle(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, len / N + 2, t, { isStatic: true, angle: ang, friction: 0.6, restitution: 0.05 }));
+    }
+    const el = document.createElement('div');
+    el.className = 'cosmos-shape cosmos-diag is-drawing';
+    const hl = len / 2, ht = t / 2, lineLen = (len * 2 + t * 2).toFixed(1);
+    let dots = '';
+    for (let k = 0; k <= 8; k++) { const x = -hl + len * k / 8; dots += `<circle class="cs-dot" cx="${x.toFixed(1)}" cy="0" r="2.4"/><circle class="cs-ring" cx="${x.toFixed(1)}" cy="0" r="5.5"/>`; }
+    el.innerHTML = `<svg viewBox="${-hl - 8} ${-ht - 8} ${len + 16} ${t + 16}" style="left:${(-hl - 8).toFixed(1)}px;top:${(-ht - 8).toFixed(1)}px;width:${(len + 16).toFixed(1)}px;height:${(t + 16).toFixed(1)}px;--draw:${COSMOS_P3.barDrawMs}ms" aria-hidden="true">`
+      + `<rect class="cs-glow" x="${-hl}" y="${-ht}" width="${len}" height="${t}" stroke-dasharray="${lineLen}" style="--len:${lineLen}"/>`
+      + `<line class="cs-spoke" x1="${-hl}" y1="0" x2="${hl}" y2="0"/>`
+      + `<rect class="cs-line" x="${-hl}" y="${-ht}" width="${len}" height="${t}" stroke-dasharray="${lineLen}" style="--len:${lineLen}"/>` + dots + `</svg>`;
+    el.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0) rotate(${ang}rad)`;
+    arena.appendChild(el);
+    e.diag = { segs, el, x1, y1, x2, y2, cx, cy, ang, t, len, t0: now, active: false, cut: 0 };
+    try { showFacelessBattleCut('分かたれた星図', 'どちらに立つかは、あなた次第'); } catch (_) {}
+  }
+  // 自機が棒に重なっていたら、自機がいる側へ押し出す
+  function cosmosDiagPush(d, x, y, r) {
+    const ux = Math.cos(d.ang), uy = Math.sin(d.ang), nx = -uy, ny = ux;
+    const perp = (x - d.cx) * nx + (y - d.cy) * ny;
+    const along = (x - d.cx) * ux + (y - d.cy) * uy; // -len/2（右上）〜 +len/2（左下）
+    if (along > d.len / 2 - d.cut * d.len + r) return null; // 消えた部分（下から）には当たらない
+    const depth = d.t / 2 + r - Math.abs(perp);
+    if (depth <= 0) return null;
+    const side = d.side || (perp >= 0 ? 1 : -1);
+    const want = side * (d.t / 2 + r + .5);
+    return { x: nx * (want - perp), y: ny * (want - perp) };
+  }
+  function updateCosmosDiagBar(now) {
+    const e = state.cosmos, d = e.diag;
+    if (!d || d.active) return;
+    if (now - d.t0 < COSMOS_P3.barDrawMs) return;
+    d.active = true; d.el.classList.remove('is-drawing');
+    // 描き終えた瞬間に自機がいる側で決まる
+    const P = state.player, ux = Math.cos(d.ang), uy = Math.sin(d.ang);
+    const perp = P ? (Number(P.x) - d.cx) * -uy + (Number(P.y) - d.cy) * ux : 1;
+    d.side = perp >= 0 ? 1 : -1;
+    e.Matter.Composite.add(e.engine.world, d.segs);
+  }
+  function removeCosmosPhase3() {
+    const e = state && state.cosmos;
+    if (!e) return;
+    clearCosmosMeteors();
+    if (e.armor) { try { e.armor.img.remove(); } catch (_) {} try { e.armor.tag.remove(); } catch (_) {} e.armor = null; }
+    removeCosmosDiag();
+    e.p3Started = false; e.p3 = null;
+  }
+  function removeCosmosDiag() {
+    const e = state && state.cosmos, d = e && e.diag;
+    if (!d) return;
+    try { d.el.remove(); } catch (_) {}
+    if (e.engine) d.segs.forEach(b => { try { e.Matter.Composite.remove(e.engine.world, b); } catch (_) {} });
+    e.diag = null;
+  }
+  // build2421: 棒が下から「ブゥゥン」と消える。消えた区切りから順に、上に乗っている図形が落ちる
+  function startCosmosDiagVanish(now) {
+    const d = state.cosmos.diag;
+    if (!d || d.vanishAt) return;
+    d.vanishAt = now; d.removed = 0;
+    d.el.classList.add('is-vanishing');
+    try { showFacelessBattleCut('分かたれた星図', '崩れる'); } catch (_) {}
+  }
+  function updateCosmosDiagVanish(now) {
+    const e = state.cosmos, d = e.diag, M = e.Matter;
+    if (!d || !d.vanishAt) return false;
+    const k = Math.min(1, (now - d.vanishAt) / COSMOS_P3.vanishMs);
+    d.cut = k;
+    const svg = d.el.querySelector('svg');
+    if (svg) svg.style.clipPath = `inset(0 ${(k * 100).toFixed(1)}% 0 0)`; // 左下の端（右側）から削る
+    const want = Math.floor(k * d.segs.length + 1e-6);
+    while (d.removed < want) {
+      const b = d.segs[d.segs.length - 1 - d.removed]; // 左下から
+      try { M.Composite.remove(e.engine.world, b); } catch (_) {}
+      d.removed++;
+    }
+    // 落ち始める図形を起こす
+    e.shapes.forEach(sh => { if (sh.inWorld && sh.body.isSleeping) { try { M.Sleeping.set(sh.body, false); } catch (_) {} } });
+    if (k >= 1) { removeCosmosDiag(); return true; }
+    return false;
+  }
+  // 3ゲージ目の流れ：盤面リセット → 棒を描く → 図形が棒の上に乗っていく → 棒が下から消えて図形が落ちる → しばらくして、また盤面リセット
+  function updateCosmosPhase3(now, dtMs, phase) {
+    const e = state.cosmos;
+    if (phase < 3) return;
+    if (!e.p3Started && e.engine) {
+      e.p3Started = true;
+      spawnCosmosArmor(now);
+      e.nextMeteorAt = now + COSMOS_P3.meteorFirstMs;
+      e.p3 = { st: 'reset', at: now + COSMOS_P3.barDelayMs };
+    }
+    if (!e.p3Started) return;
+    const c = e.p3;
+    if (c.st === 'reset' && now >= c.at) { spawnCosmosDiagBar(now); c.st = 'draw'; }
+    else if (c.st === 'draw') { updateCosmosDiagBar(now); if (e.diag && e.diag.active) c.st = 'hold'; }
+    else if (c.st === 'hold') {
+      const landed = e.shapes.filter(sh => sh.landed && !sh.clearing);
+      const reachTop = state.boss ? Number(state.boss.y) + COSMOS_P3.dropBelowBossPx : e.h * .3;
+      if (landed.length > COSMOS_P3.dropAt || landed.some(sh => sh.body.bounds.min.y < reachTop)) { startCosmosDiagVanish(now); c.st = 'vanish'; }
+    } else if (c.st === 'vanish') {
+      if (updateCosmosDiagVanish(now)) { c.st = 'fallen'; c.at = now + COSMOS_P3.fallenMs; }
+    } else if (c.st === 'fallen' && now >= c.at) {
+      cosmosClearAll(now, true);
+      c.st = 'reset'; c.at = now + COSMOS.clearMs + COSMOS_P3.resetGapMs;
+    }
+    if (now >= e.nextMeteorAt) { e.nextMeteorAt = now + COSMOS_P3.meteorEveryMs * (0.8 + Math.random() * 0.4); spawnCosmosMeteor(now); }
+    updateCosmosMeteors(now, dtMs);
+    syncCosmosArmor(now);
+  }
+  // 3ゲージ目：図形を出してよいか（棒の上に乗せる間と、落ちたあとだけ）
+  function cosmosPhase3AllowsSpawn() {
+    const c = state.cosmos && state.cosmos.p3;
+    return !c || c.st === 'hold' || c.st === 'fallen';
+  }
+
   function updateCosmosMechanics(now) {
     if (!isCosmosBattle()) return;
     const e = ensureCosmosState();
@@ -35888,7 +36389,7 @@
     if (!e.startedAt) {
       e.startedAt = now;
       e.nextShapeAt = now + COSMOS.firstMs; e.nextFanAt = now + 1400; e.nextRingAt = now + 3000;
-      try { showFacelessBattleCut('星図の創造主', '描かれた星は、落ちて積もる。'); } catch (_) {}
+      try { showFacelessBattleCut('星降ル夜', '描かれた星は、落ちて積もる。'); } catch (_) {} // build2413
     }
     const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
     if (phase > e.lastPhase) { e.lastPhase = phase; cosmosClearAll(now, true); }
@@ -35910,10 +36411,15 @@
       e.shapes.forEach(sh => { sh.t0 += dtMs; }); e.nextShapeAt += dtMs; e.nextFanAt += dtMs; e.nextRingAt += dtMs;
       if (e.nextQuakeAt) e.nextQuakeAt += dtMs;
       if (e.quake) { e.quake.jumpAt += dtMs; e.quake.endAt += dtMs; }
+      if (e.nextMeteorAt) e.nextMeteorAt += dtMs;
+      if (e.diag && !e.diag.active) e.diag.t0 += dtMs;
+      if (e.diag && e.diag.vanishAt) e.diag.vanishAt += dtMs;
+      if (e.p3 && e.p3.at) e.p3.at += dtMs;
+      (e.meteors || []).forEach(m => { if (!m.el) m.fireAt += dtMs; });
       return;
     }
     const pi = phase - 1;
-    if (e.engine && now >= e.nextShapeAt) { e.nextShapeAt = now + COSMOS.intervalMs[pi]; spawnCosmosShape(now, phase); }
+    if (e.engine && now >= e.nextShapeAt && (phase < 3 || cosmosPhase3AllowsSpawn())) { e.nextShapeAt = now + COSMOS.intervalMs[pi]; spawnCosmosShape(now, phase); }
     if (now >= e.nextFanAt) { e.nextFanAt = now + COSMOS.fanEveryMs[pi]; fireCosmosFan(now, phase); }
     if (phase >= COSMOS.ringFromPhase && now >= e.nextRingAt) { e.nextRingAt = now + COSMOS.ringEveryMs[pi]; fireCosmosRing(now, phase); }
     if (!e.engine) return;
@@ -35927,6 +36433,8 @@
     updateCosmosQuake(now);
     // 物理を進める（1/60秒刻み・最大3回）
     let left = dtMs;
+    updateCosmosWindmill(now, dtMs, phase); // build2416: 星の風車（2ゲージ目）
+    updateCosmosPhase3(now, dtMs, phase); // build2420: 装甲・流星レーザー・斜めの棒（3ゲージ目）
     for (let k = 0; k < 3 && left > 0.5; k++) { const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step; }
     const P = state.player, M = e.Matter;
     const canHit = P && now >= Number(P.invulnUntil || 0);
@@ -35948,7 +36456,9 @@
       // 着地：床か、着地済みの図形に触れて遅くなった
       if (!sh.landed) {
         const slow = b.speed < COSMOS.landedSpeed || b.isSleeping;
-        if (slow && (b.position.y > h * .3)) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
+        // build2416: 風車の羽の上に乗っている間は「積もった」扱いにしない（宙で壁にならないよう）
+        const onMill = !!(e.windmill && e.windmill.active && Math.hypot(b.position.x - e.windmill.cx, b.position.y - e.windmill.cy) < e.windmill.L + 46);
+        if (slow && !onMill && (b.position.y > h * .3)) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
         if (sh.slowSince && now - sh.slowSince > 120) { sh.landed = true; sh.el.classList.add('is-landed'); }
       }
       // 画面外へ出た図形は消す
@@ -35967,7 +36477,7 @@
     // 一定数積もる・山が高すぎる → 全部消える
     const landed = e.shapes.filter(s => s.landed && !s.clearing);
     const tooHigh = landed.some(s => s.body.bounds.min.y < h * COSMOS.clearHeightRate);
-    if (landed.length >= COSMOS.clearAt || tooHigh) {
+    if (phase < 3 && (landed.length >= COSMOS.clearAt || tooHigh)) { // build2420: 3ゲージ目は消えない
       cosmosClearAll(now, false);
       try { showFacelessBattleCut('星図', '積もった星が還っていく'); } catch (_) {}
     }

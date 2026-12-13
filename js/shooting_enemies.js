@@ -60,6 +60,7 @@
     RAID_NERISA_CLONE: 'shooting_raid_nerisa_clone',
     RAID_AZURA: 'shooting_raid_azura',             // build2361: レイド・アジュラ（光）
     RAID_AZURA_PUPPET: 'shooting_raid_azura_puppet', // build2362: アジュラが召喚する骸骨パペット（従者）
+    COSMOS_BOSS: 'test_cosmos_boss',              // build2409: テスト「星図の創造主」
     ORIGIN: 'event_origin_boss',                   // build2373: 期間限定イベント「オリジン」
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
@@ -889,6 +890,25 @@
       behavior: 'origin_v1',
       originMechanics: true,
       uiScale: 1.5,
+    }),
+    // build2409: テスト「星図の創造主」のボス。攻撃・移動は shooting_core.js updateCosmosMechanics。HPはステージの bossGaugeHps が正本。
+    [SHOOTING_ENEMY_ID.COSMOS_BOSS]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.COSMOS_BOSS,
+      kind: 'boss',
+      implemented: true,
+      name: '星図の創造主',
+      displayName: 'ASTRAL MAKER　星図の創造主',
+      image: 'images/cosmos_boss_battle.webp',
+      element: 'neutral',
+      gaugeHp: 20000,
+      gauges: 3,
+      bulletSpeed: 200,
+      fireRate: 99999,
+      bulletDamage: 160,
+      contactDamage: 0,
+      behavior: 'cosmos_v1',
+      cosmosMechanics: true,
+      uiScale: 1.35,
     }),
     // build2362 / build2368: アジュラが召喚する骸骨パペット。無属性（属性バリアなし）。10秒で消える。倒してもレイドの得点には入らない。移動・攻撃は updateAzuraMechanics。
     [SHOOTING_ENEMY_ID.RAID_AZURA_PUPPET]: Object.freeze({
