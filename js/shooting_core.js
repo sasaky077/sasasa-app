@@ -5208,7 +5208,7 @@
   function saveShootingResumeState(reason) {
     if (isPhaseOdysseyTestStage()) return false;
     // Unintentional interruptions keep a checkpoint in all modes including Phase Odyssey.
-    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || suppressShootingResumeSave) return false;
+    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || isCosmosStage() || suppressShootingResumeSave) return false;
     try {
       const noLivingParty = !!(
         state &&
@@ -7979,6 +7979,7 @@
   function clearProjectiles() {
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
+    try { cleanupCosmos(); } catch (_) {} // build2409
     clearSmileBoxes();
     clearInoriGuard(); // build1817
     clearNightshadeSpinRings();
@@ -26152,6 +26153,7 @@
     // build2361: アジュラは専用の攻撃のみ（updateAzuraMechanics）
     if (isAzuraBattle()) return;
     if (isOriginBattle()) return; // build2373: オリジンは専用の弾幕のみ（updateOriginMechanics）
+    if (isCosmosBattle()) return; // build2409: 星図の創造主は専用の攻撃のみ（updateCosmosMechanics）
     // build2125: ネリサは雫に散っている間は撃たない
     if (isNerisaBattle() && isNerisaLiquid(now)) return;
     // build2057: ディノヴァはPLASMA（扇状＋狙い撃ち）のみ。突進中は撃たない。
@@ -26676,6 +26678,7 @@
     applyBarrierKnock(dt, minY, maxY);
     state.player.x = clamp(state.player.x, dynamicMinX, Math.max(dynamicMinX, dynamicMaxX));
     state.player.y = clamp(state.player.y, minY, maxY);
+    resolveCosmosPlayerBlock(dynamicMinX, dynamicMaxX, minY, maxY); // build2409: 積もった図形の中には入れない
     // build1592: カミラの罠に捕縛されている間はその場から動けない。
     if (state.camillaBindPos && Number(now) < Number(state.camillaBindUntil || 0)) {
       state.player.x = state.camillaBindPos.x;
@@ -26738,7 +26741,7 @@
     // これを止めないとフェイスレス等のAIが毎フレーム座標を上書きして
     // 吸引が見た目上ほぼ無効になっていた。
     if (!isNormalBattle() && !bossGrabbed && !bossStunned && !bossBlackHolePulled) {
-      if (BOSS && (BOSS.azuraMechanics || BOSS.originMechanics)) {
+      if (BOSS && (BOSS.azuraMechanics || BOSS.originMechanics || BOSS.cosmosMechanics)) {
         // build2373: オリジンも位置は updateOriginMechanics が決める
         // build2367: アジュラの位置は updateAzuraMechanics だけが決める（共通の移動AIで上書きしない）
       } else if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
@@ -35556,6 +35559,423 @@
   //  ・build2382: HP残り25%（削った%が75%）から「図形投げ」。目の前に図形（長方形・立方体・三角・細長い板）を描き、描き終えたら自機へ投げる（即死）。
   //  ・結果は削った%（0.1刻み）。報酬（結晶）は js/origin_event.js がサーバーへ送る。
   // ============================================================
+  // ============================================================
+  // build2409: テストステージ「星図の創造主」（宇宙・星座の線画）。
+  //  ボスが目の前に図形（星座のような白い線画）を描き、描き終えると自機へ投げつける。
+  //  投げられた図形は重力で落ち、画面の下に積み上がる（物理演算は Matter.js。js/vendor/matter.min.js を戦闘開始時に読み込む）。
+  //   ・白い図形：飛んでいる間に当たるとダメージ。積もると「壁」になり、自機は中に入れない（押し出される）。
+  //   ・赤い図形：飛んでいても積もっていても、触れると即死。
+  //   ・積もった数が clearAt に達する（または山が高くなりすぎる）と、全部が光って消える。ゲージが進んだ時も消える。
+  //  自機の弾は図形をすり抜ける。ボスは補助の弾幕（自機狙いの扇・PHASE2からは輪）も撃つ。
+  // ============================================================
+  const COSMOS = Object.freeze({
+    matterSrc: 'js/vendor/matter.min.js?v=0.20.0',
+    gravity: 0.0012,
+    playerR: 8,
+    clearAt: 12, clearHeightRate: 0.42, clearMs: 650,
+    drawMs: [760, 660, 560], holdMs: 160, intervalMs: [2700, 2200, 1750], firstMs: 2000,
+    throwSpeed: [11, 12.5, 14], // px / 1ステップ（1/60秒）
+    redChance: [0.2, 0.3, 0.4],
+    bigFromPhase: 3, bigChance: 0.3,
+    frontPx: 96,
+    hitDamage: 220,
+    fanEveryMs: [2600, 2200, 1900], fanCount: [3, 5, 5], fanSpread: 0.2, fanSpeed: 210, fanDamage: 160,
+    ringFromPhase: 2, ringEveryMs: [0, 5600, 4400], ringCount: [0, 14, 18], ringSpeed: 120, ringDamage: 150,
+    landedSpeed: 1.2,
+    // build2410: 大きさはバラバラ。今までの大きさ（1倍）がいちばん小さく、最大 sizeMax 倍。小さいものほど出やすい（sizePow）
+    sizeMax: [1.8, 2.2, 2.6], sizePow: 1.7,
+    // build2410: 星震（シェイク）。予告のあと場が揺れ、積もった図形が跳ね上がる。跳ねている図形は「飛んでいる」扱い（白もまた当たる）
+    quakeEveryMs: [14000, 11000, 8500], quakeFirstMs: [12000, 6000, 5000], quakeMinLanded: 3,
+    quakeWarnMs: 1100, quakeShakeMs: 700, quakeJump: [7.5, 12.5], quakeSide: 3.5, quakeSpin: 0.12,
+  });
+  // 図形の種類：[種類, 大きさ(半径 or 幅・高さ)]
+  const COSMOS_KINDS = ['tri', 'square', 'pent', 'hex', 'diamond', 'rect', 'bar', 'tri', 'hex'];
+  let cosmosMatterPromise = null;
+  function isCosmosStage() {
+    return !!(selectedStage && selectedStage.eventId === 'cosmos_test');
+  }
+  function isCosmosBattle() {
+    return !!(state && BOSS && BOSS.cosmosMechanics && isCosmosStage() && !isNormalBattle());
+  }
+  function loadCosmosMatter() {
+    if (window.Matter) return Promise.resolve(window.Matter);
+    if (cosmosMatterPromise) return cosmosMatterPromise;
+    cosmosMatterPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = COSMOS.matterSrc; s.async = true;
+      s.onload = () => window.Matter ? resolve(window.Matter) : reject(new Error('Matter missing'));
+      s.onerror = () => { cosmosMatterPromise = null; reject(new Error('Matter load failed')); };
+      document.head.appendChild(s);
+    });
+    return cosmosMatterPromise;
+  }
+  function ensureCosmosStyle() {
+    if (document.getElementById('cosmos-style-v2409')) return;
+    const st = document.createElement('style'); st.id = 'cosmos-style-v2409';
+    st.textContent = `
+      html body #shooting-event-root[data-shooting-stage="shooting_test_cosmos"] .shooting-stage{background:#0a0c22 !important}
+      html body #shooting-event-root[data-shooting-stage="shooting_test_cosmos"] .shooting-bg{background:url('images/cosmos_bg.webp?v=2409') center center/cover no-repeat !important;opacity:1 !important;filter:none !important}
+      #shooting-arena .cosmos-shape{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:28;will-change:transform}
+      #shooting-arena .cosmos-shape svg{position:absolute;overflow:visible}
+      #shooting-arena .cosmos-shape .cs-glow{fill:none;stroke:rgba(200,214,255,.28);stroke-width:7;stroke-linejoin:round}
+      #shooting-arena .cosmos-shape .cs-line{fill:rgba(190,205,255,.06);stroke:#f4f6ff;stroke-width:2;stroke-linejoin:round}
+      #shooting-arena .cosmos-shape .cs-spoke{stroke:rgba(230,236,255,.35);stroke-width:1}
+      #shooting-arena .cosmos-shape .cs-dot{fill:#fff}
+      #shooting-arena .cosmos-shape .cs-ring{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1}
+      #shooting-arena .cosmos-shape.is-red .cs-glow{stroke:rgba(255,40,80,.5);animation:csRed .5s ease-in-out infinite alternate}
+      #shooting-arena .cosmos-shape.is-red .cs-line{stroke:#ff4d6d;fill:rgba(255,40,80,.14)}
+      #shooting-arena .cosmos-shape.is-red .cs-spoke{stroke:rgba(255,120,140,.45)}
+      #shooting-arena .cosmos-shape.is-red .cs-dot{fill:#ffd0d8}
+      #shooting-arena .cosmos-shape.is-red .cs-ring{stroke:rgba(255,120,140,.7)}
+      @keyframes csRed{from{opacity:.45}to{opacity:1}}
+      #shooting-arena .cosmos-shape.is-drawing .cs-line,#shooting-arena .cosmos-shape.is-drawing .cs-glow{animation:csDraw var(--draw) linear forwards}
+      #shooting-arena .cosmos-shape.is-drawing .cs-spoke,#shooting-arena .cosmos-shape.is-drawing .cs-dot,#shooting-arena .cosmos-shape.is-drawing .cs-ring{opacity:0;animation:csFade .2s ease-out forwards;animation-delay:calc(var(--draw) * .8)}
+      @keyframes csDraw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+      @keyframes csFade{to{opacity:1}}
+      #shooting-arena .cosmos-shape.is-ready svg{animation:csReady .16s ease-out}
+      @keyframes csReady{50%{transform:scale(1.12)}}
+      #shooting-arena .cosmos-shape.is-landed:not(.is-red) .cs-line{fill:rgba(190,205,255,.13)}
+      #shooting-arena .cosmos-shape.is-clearing{animation:csClear ${COSMOS.clearMs}ms ease-in forwards}
+      @keyframes csClear{0%{filter:brightness(1)}35%{filter:brightness(2.4)}100%{filter:brightness(3);opacity:0}}
+      #shooting-arena .cosmos-shape.is-trembling svg{animation:csTremble .07s steps(2) infinite alternate}
+      @keyframes csTremble{from{transform:translate(-1.5px,1px)}to{transform:translate(1.5px,-1px)}}
+      #shooting-arena .cosmos-quake-warn{position:absolute;left:0;right:0;bottom:0;height:46%;pointer-events:none;z-index:27;
+        background:linear-gradient(0deg,rgba(255,236,190,.26),rgba(255,236,190,.08) 55%,rgba(255,236,190,0));animation:csQuakeWarn .22s ease-in-out infinite alternate}
+      #shooting-arena .cosmos-quake-warn::before{content:"星震";position:absolute;left:50%;top:18%;transform:translateX(-50%);font:900 26px/1 "Noto Serif JP",serif;
+        letter-spacing:.3em;color:#fff6dc;text-shadow:0 0 10px rgba(255,220,150,.95),0 0 22px rgba(255,190,90,.7)}
+      @keyframes csQuakeWarn{from{opacity:.45}to{opacity:1}}
+      html body #shooting-event-root.cosmos-quaking .shooting-bg{animation:csBgShake .09s linear infinite}
+      @keyframes csBgShake{0%{transform:translate(0,0)}25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-4px)}75%{transform:translate(-4px,-2px)}100%{transform:translate(3px,4px)}}
+      #shooting-arena .cosmos-count{position:absolute;right:8px;top:38%;z-index:40;pointer-events:none;padding:3px 10px;border-radius:99px;
+        font:800 12px/1.3 "Noto Serif JP",serif;color:#eef1ff;background:rgba(18,20,52,.72);border:1px solid rgba(220,228,255,.5);letter-spacing:.06em}
+      #shooting-arena .cosmos-count.is-near{color:#fff;border-color:#fff;box-shadow:0 0 8px rgba(220,230,255,.8)}
+    `;
+    document.head.appendChild(st);
+  }
+  function ensureCosmosState() {
+    if (!state) return null;
+    if (!state.cosmos) {
+      state.cosmos = { startedAt: 0, engine: null, Matter: null, loading: false, shapes: [], nextShapeAt: 0, nextFanAt: 0, nextRingAt: 0,
+        lastPhase: 1, clearing: null, probe: null, countEl: null, tickAt: 0, seq: 0 };
+    }
+    return state.cosmos;
+  }
+  function cosmosSetupWorld(e, w, h) {
+    const M = e.Matter;
+    const engine = M.Engine.create({ enableSleeping: true });
+    engine.gravity.y = 1; engine.gravity.scale = COSMOS.gravity;
+    engine.positionIterations = 8; engine.velocityIterations = 6;
+    const opt = { isStatic: true, friction: 0.9, restitution: 0.05 };
+    const floor = M.Bodies.rectangle(w / 2, h + 30, w * 3, 60, opt);
+    const left = M.Bodies.rectangle(-30, h / 2, 60, h * 4, opt);
+    const right = M.Bodies.rectangle(w + 30, h / 2, 60, h * 4, opt);
+    M.Composite.add(engine.world, [floor, left, right]);
+    e.engine = engine; e.floor = floor; e.walls = [floor, left, right]; e.w = w; e.h = h;
+    e.probe = M.Bodies.circle(0, 0, COSMOS.playerR);
+  }
+  // 図形の体（まだ世界には入れない）と、見た目の頂点（中心からの位置）
+  function cosmosMakeBody(M, kind, scale) {
+    const s = Math.max(1, Number(scale) || 1);
+    const o = { friction: 0.8, frictionStatic: 1.0, restitution: 0.08, density: 0.002, slop: 0.04 };
+    let b;
+    switch (kind) {
+      case 'tri': b = M.Bodies.polygon(0, 0, 3, 34 * s, o); break;
+      case 'square': b = M.Bodies.rectangle(0, 0, 50 * s, 50 * s, o); break;
+      case 'pent': b = M.Bodies.polygon(0, 0, 5, 30 * s, o); break;
+      case 'hex': b = M.Bodies.polygon(0, 0, 6, 30 * s, o); break;
+      case 'diamond': b = M.Bodies.fromVertices(0, 0, [[{ x: 0, y: -38 * s }, { x: 24 * s, y: 0 }, { x: 0, y: 38 * s }, { x: -24 * s, y: 0 }]], o); break;
+      case 'rect': b = M.Bodies.rectangle(0, 0, 76 * s, 40 * s, o); break;
+      case 'bar': b = M.Bodies.rectangle(0, 0, 104 * s, 20 * s, o); break;
+      case 'bigrect': b = M.Bodies.rectangle(0, 0, 170 * Math.min(s, 1.3), 56 * Math.min(s, 1.3), o); break;
+      default: b = M.Bodies.polygon(0, 0, 4, 32 * s, o);
+    }
+    M.Body.setPosition(b, { x: 0, y: 0 });
+    const verts = b.vertices.map(v => ({ x: v.x - b.position.x, y: v.y - b.position.y }));
+    return { body: b, verts };
+  }
+  function cosmosShapeSvg(verts, drawMs) {
+    let minX = 0, minY = 0, maxX = 0, maxY = 0;
+    verts.forEach(v => { minX = Math.min(minX, v.x); minY = Math.min(minY, v.y); maxX = Math.max(maxX, v.x); maxY = Math.max(maxY, v.y); });
+    const pad = 10;
+    const pts = verts.map(v => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' ');
+    let len = 0;
+    verts.forEach((v, i) => { const n = verts[(i + 1) % verts.length]; len += Math.hypot(n.x - v.x, n.y - v.y); });
+    const spokes = verts.map(v => `<line class="cs-spoke" x1="0" y1="0" x2="${v.x.toFixed(1)}" y2="${v.y.toFixed(1)}"/>`).join('');
+    const dots = verts.map(v => `<circle class="cs-dot" cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="2.4"/><circle class="cs-ring" cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="5"/>`).join('');
+    const vb = `${(minX - pad).toFixed(1)} ${(minY - pad).toFixed(1)} ${(maxX - minX + pad * 2).toFixed(1)} ${(maxY - minY + pad * 2).toFixed(1)}`;
+    return `<svg viewBox="${vb}" style="left:${(minX - pad).toFixed(1)}px;top:${(minY - pad).toFixed(1)}px;width:${(maxX - minX + pad * 2).toFixed(1)}px;height:${(maxY - minY + pad * 2).toFixed(1)}px;--len:${len.toFixed(1)};--draw:${drawMs}ms" aria-hidden="true">`
+      + `<polygon class="cs-glow" points="${pts}" stroke-dasharray="${len.toFixed(1)}"/>`
+      + spokes
+      + `<polygon class="cs-line" points="${pts}" stroke-dasharray="${len.toFixed(1)}"/>`
+      + `<circle class="cs-dot" cx="0" cy="0" r="1.8"/>` + dots + `</svg>`;
+  }
+  function cosmosPlaceEl(sh) {
+    const b = sh.body;
+    const x = sh.inWorld ? b.position.x : sh.x, y = sh.inWorld ? b.position.y : sh.y, a = sh.inWorld ? b.angle : sh.angle;
+    sh.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${a.toFixed(3)}rad)`;
+  }
+  function spawnCosmosShape(now, phase) {
+    const e = state.cosmos, arena = document.getElementById('shooting-arena'), P = state.player, boss = state.boss;
+    if (!arena || !P || !boss || !e.Matter) return;
+    ensureCosmosStyle();
+    const pi = phase - 1;
+    const big = phase >= COSMOS.bigFromPhase && !e.lastBig && Math.random() < COSMOS.bigChance;
+    e.lastBig = big;
+    const kind = big ? 'bigrect' : COSMOS_KINDS[Math.floor(Math.random() * COSMOS_KINDS.length)];
+    const red = Math.random() < COSMOS.redChance[pi];
+    // build2410: 大きさ 1〜sizeMax 倍（小さいほど出やすい）
+    const scale = big ? 1 : 1 + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - 1);
+    const { body, verts } = cosmosMakeBody(e.Matter, kind, scale);
+    // 狙い：描き始めた瞬間の自機の位置（ここで固定）
+    const tx = Number(P.x || 0), ty = Number(P.y || 0);
+    const ang0 = Math.atan2(ty - boss.y, tx - boss.x);
+    const x = clamp(boss.x + Math.cos(ang0) * COSMOS.frontPx, 50, e.w - 50), y = boss.y + Math.max(40, Math.sin(ang0) * COSMOS.frontPx);
+    const drawMs = Math.round(COSMOS.drawMs[pi] * (big ? 1.3 : (1 + (scale - 1) * 0.35))); // 大きいほど描くのに時間がかかる
+    const el = document.createElement('div');
+    el.className = 'cosmos-shape is-drawing' + (red ? ' is-red' : '');
+    el.innerHTML = cosmosShapeSvg(verts, drawMs);
+    arena.appendChild(el);
+    const sh = { id: ++e.seq, kind, red, big, scale, body, el, x, y, angle: (Math.random() - 0.5) * 0.5, tx, ty, t0: now, drawMs,
+      state: 'draw', inWorld: false, landed: false, hitDone: false, slowSince: 0 };
+    body.cosmosShape = sh;
+    cosmosPlaceEl(sh);
+    e.shapes.push(sh);
+  }
+  function cosmosThrow(sh, phase) {
+    const e = state.cosmos, M = e.Matter;
+    M.Body.setPosition(sh.body, { x: sh.x, y: sh.y });
+    M.Body.setAngle(sh.body, sh.angle);
+    const dx = sh.tx - sh.x, dy = sh.ty - sh.y, d = Math.hypot(dx, dy) || 1;
+    const sp = COSMOS.throwSpeed[phase - 1] * (sh.big ? 0.8 : 1) / Math.sqrt(sh.scale || 1); // 大きいほど遅い
+    M.Body.setVelocity(sh.body, { x: dx / d * sp, y: dy / d * sp });
+    M.Body.setAngularVelocity(sh.body, (Math.random() < 0.5 ? -1 : 1) * (sh.big ? 0.03 : 0.08));
+    M.Composite.add(e.engine.world, sh.body);
+    sh.inWorld = true; sh.state = 'fly';
+    sh.el.classList.remove('is-drawing', 'is-ready');
+  }
+  // 自機（円）と図形の重なり。重なっていれば押し出す向きと深さを返す
+  function cosmosOverlap(e, sh, px, py) {
+    const M = e.Matter;
+    M.Body.setPosition(e.probe, { x: px, y: py });
+    const c = M.Collision.collides(e.probe, sh.body);
+    if (!c || !c.collided) return null;
+    let nx = c.normal.x, ny = c.normal.y;
+    // 図形の中心から自機へ向かう向きにそろえる
+    if ((px - sh.body.position.x) * nx + (py - sh.body.position.y) * ny < 0) { nx = -nx; ny = -ny; }
+    return { nx, ny, depth: c.depth };
+  }
+  // 移動のあと（updateMovement から）：積もった白い図形の中には入れない
+  function resolveCosmosPlayerBlock(minX, maxX, minY, maxY) {
+    if (!isCosmosBattle() || !state.cosmos || !state.cosmos.engine || !state.player) return;
+    const e = state.cosmos, P = state.player;
+    for (let it = 0; it < 4; it++) {
+      let moved = false;
+      for (const sh of e.shapes) {
+        if (!sh.inWorld || !sh.landed || sh.red || sh.clearing) continue;
+        const o = cosmosOverlap(e, sh, P.x, P.y);
+        if (!o) continue;
+        P.x += o.nx * (o.depth + 0.5); P.y += o.ny * (o.depth + 0.5);
+        P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
+        moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+  // build2411: 積もった数は画面に出さない（気づいた人だけが意識する）。12個で消える仕組みはそのまま
+  const COSMOS_SHOW_COUNT = false;
+  function cosmosUpdateCount(e) {
+    if (!COSMOS_SHOW_COUNT) { if (e.countEl) { try { e.countEl.remove(); } catch (_) {} e.countEl = null; } return; }
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    if (!e.countEl || !e.countEl.isConnected) { e.countEl = document.createElement('div'); e.countEl.className = 'cosmos-count'; arena.appendChild(e.countEl); }
+    const n = e.shapes.filter(s => s.landed && !s.clearing).length;
+    const txt = `星図 ${n} / ${COSMOS.clearAt}`;
+    if (e.countEl.textContent !== txt) e.countEl.textContent = txt;
+    e.countEl.classList.toggle('is-near', n >= COSMOS.clearAt - 2);
+  }
+  // 積もった図形を全部光らせて消す
+  function cosmosClearAll(now, includeFlying) {
+    const e = state.cosmos;
+    if (!e) return;
+    e.shapes.forEach(sh => {
+      if (sh.clearing || (!includeFlying && !sh.landed)) return;
+      sh.clearing = true; sh.clearAt = now + COSMOS.clearMs;
+      sh.el.classList.add('is-clearing');
+    });
+  }
+  function cosmosRemoveShape(e, sh) {
+    try { sh.el.remove(); } catch (_) {}
+    if (sh.inWorld && e.engine) { try { e.Matter.Composite.remove(e.engine.world, sh.body); } catch (_) {} }
+    sh.inWorld = false;
+  }
+  function cleanupCosmos() {
+    const e = state && state.cosmos;
+    if (!e) return;
+    e.shapes.forEach(sh => cosmosRemoveShape(e, sh));
+    e.shapes = [];
+    try { e.countEl && e.countEl.remove(); } catch (_) {}
+    if (e.engine && e.Matter) { try { e.Matter.Engine.clear(e.engine); } catch (_) {} }
+    e.engine = null; e.countEl = null;
+    document.querySelectorAll('#shooting-arena .cosmos-shape, #shooting-arena .cosmos-count, #shooting-arena .cosmos-quake-warn').forEach(el => el.remove());
+    document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking');
+    e.quake = null;
+  }
+  function fireCosmosFan(now, phase) {
+    const boss = state.boss, aim = getEnemyAimPosition();
+    const n = COSMOS.fanCount[phase - 1], base = Math.atan2(aim.y - boss.y, aim.x - boss.x);
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * COSMOS.fanSpread;
+      const p = makeProjectile('shooting-enemy-bullet', boss.x, boss.y + 30, Math.cos(a) * COSMOS.fanSpeed, Math.sin(a) * COSMOS.fanSpeed, COSMOS.fanDamage);
+      if (p) { p.attackElement = 'neutral'; p.element = 'neutral'; appendEnemyProjectile(p); }
+    }
+  }
+  function fireCosmosRing(now, phase) {
+    const boss = state.boss, n = COSMOS.ringCount[phase - 1], off = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const a = off + i * Math.PI * 2 / n;
+      const p = makeProjectile('shooting-enemy-bullet', boss.x, boss.y, Math.cos(a) * COSMOS.ringSpeed, Math.sin(a) * COSMOS.ringSpeed, COSMOS.ringDamage);
+      if (p) { p.attackElement = 'neutral'; p.element = 'neutral'; appendEnemyProjectile(p); }
+    }
+  }
+  // build2410: 星震（シェイク）。予告（地鳴り・図形が震える）→ 場が揺れて、積もった図形が跳ね上がる
+  function startCosmosQuake(now) {
+    const e = state.cosmos, arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const warn = document.createElement('div'); warn.className = 'cosmos-quake-warn';
+    arena.appendChild(warn);
+    e.shapes.forEach(sh => { if (sh.landed && !sh.clearing) sh.el.classList.add('is-trembling'); });
+    e.quake = { warnEl: warn, jumpAt: now + COSMOS.quakeWarnMs, endAt: now + COSMOS.quakeWarnMs + COSMOS.quakeShakeMs, jumped: false };
+    try { showFacelessBattleCut('星震', '積もった星が、跳ねる'); } catch (_) {}
+  }
+  function cosmosQuakeJump(now) {
+    const e = state.cosmos, M = e.Matter;
+    document.getElementById(ROOT_ID)?.classList.add('cosmos-quaking');
+    e.shapes.forEach(sh => {
+      sh.el.classList.remove('is-trembling');
+      if (!sh.inWorld || sh.clearing) return;
+      const b = sh.body;
+      try { M.Sleeping.set(b, false); } catch (_) {}
+      const k = 1 / Math.pow(Math.max(1, sh.scale || 1), 0.35); // 大きいものは少しだけ低く跳ぶ
+      const jump = (COSMOS.quakeJump[0] + Math.random() * (COSMOS.quakeJump[1] - COSMOS.quakeJump[0])) * k;
+      M.Body.setVelocity(b, { x: (Math.random() * 2 - 1) * COSMOS.quakeSide, y: -jump });
+      M.Body.setAngularVelocity(b, (Math.random() * 2 - 1) * COSMOS.quakeSpin);
+      // 跳ねている間は「飛んでいる」扱い：白い図形もまた当たる
+      sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
+    });
+  }
+  function updateCosmosQuake(now) {
+    const e = state.cosmos, q = e.quake;
+    if (!q) return;
+    if (!q.jumped && now >= q.jumpAt) { q.jumped = true; try { q.warnEl.remove(); } catch (_) {} cosmosQuakeJump(now); }
+    if (now >= q.endAt) { document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking'); e.quake = null; }
+  }
+  function updateCosmosMechanics(now) {
+    if (!isCosmosBattle()) return;
+    const e = ensureCosmosState();
+    if (!e || !state.boss) return;
+    const { w, h } = getShienArenaSize();
+    const halted = state.ended || state.finishing || state.koTransition || state.phaseTransition || !(state.boss.hp > 0);
+    const bossEl = document.getElementById(BOSS_ID);
+    if (!e.Matter && window.Matter) e.Matter = window.Matter;
+    if (!e.Matter) {
+      if (!e.loading) {
+        e.loading = true;
+        loadCosmosMatter().then(M => { if (state && state.cosmos === e) e.Matter = M; }).catch(err => { e.loading = false; console.warn('[cosmos] matter load failed', err); });
+      }
+    } else if (!e.engine) {
+      cosmosSetupWorld(e, w, h);
+    }
+    if (!e.startedAt) {
+      e.startedAt = now;
+      e.nextShapeAt = now + COSMOS.firstMs; e.nextFanAt = now + 1400; e.nextRingAt = now + 3000;
+      try { showFacelessBattleCut('星図の創造主', '描かれた星は、落ちて積もる。'); } catch (_) {}
+    }
+    const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
+    if (phase > e.lastPhase) { e.lastPhase = phase; cosmosClearAll(now, true); }
+    const caps = getEnemyStopCapabilities(now);
+    const frozen = !!(caps.move || caps.time || caps.action);
+    const dtMs = Math.min(50, Math.max(0, now - Number(e.tickAt || now))); e.tickAt = now;
+    // ボス：上の方をゆっくり漂う
+    if (!halted && !frozen) {
+      const t = (now - e.startedAt) / 1000;
+      state.boss.x = w * .5 + Math.sin(t * .42) * w * .26;
+      state.boss.y = h * .2 + Math.sin(t * .77) * 16;
+    }
+    if (bossEl) positionUnit(bossEl, state.boss.x, state.boss.y);
+    if (halted) {
+      if (e.quake) { try { e.quake.warnEl.remove(); } catch (_) {} e.shapes.forEach(sh => sh.el.classList.remove('is-trembling')); document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking'); e.quake = null; }
+      cosmosUpdateCount(e); return;
+    }
+    if (frozen) {
+      e.shapes.forEach(sh => { sh.t0 += dtMs; }); e.nextShapeAt += dtMs; e.nextFanAt += dtMs; e.nextRingAt += dtMs;
+      if (e.nextQuakeAt) e.nextQuakeAt += dtMs;
+      if (e.quake) { e.quake.jumpAt += dtMs; e.quake.endAt += dtMs; }
+      return;
+    }
+    const pi = phase - 1;
+    if (e.engine && now >= e.nextShapeAt) { e.nextShapeAt = now + COSMOS.intervalMs[pi]; spawnCosmosShape(now, phase); }
+    if (now >= e.nextFanAt) { e.nextFanAt = now + COSMOS.fanEveryMs[pi]; fireCosmosFan(now, phase); }
+    if (phase >= COSMOS.ringFromPhase && now >= e.nextRingAt) { e.nextRingAt = now + COSMOS.ringEveryMs[pi]; fireCosmosRing(now, phase); }
+    if (!e.engine) return;
+    // build2410: 星震。積もった図形が quakeMinLanded 個以上ある時だけ
+    if (!e.nextQuakeAt || e.quakePhase !== phase) { e.quakePhase = phase; e.nextQuakeAt = Math.max(Number(e.nextQuakeAt || 0), now + COSMOS.quakeFirstMs[pi]); }
+    if (!e.quake && now >= e.nextQuakeAt) {
+      const n = e.shapes.filter(s => s.landed && !s.clearing).length;
+      if (n >= COSMOS.quakeMinLanded) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi]; }
+      else e.nextQuakeAt = now + 1500;
+    }
+    updateCosmosQuake(now);
+    // 物理を進める（1/60秒刻み・最大3回）
+    let left = dtMs;
+    for (let k = 0; k < 3 && left > 0.5; k++) { const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step; }
+    const P = state.player, M = e.Matter;
+    const canHit = P && now >= Number(P.invulnUntil || 0);
+    e.shapes = e.shapes.filter(sh => {
+      if (sh.clearing) {
+        if (sh.inWorld) cosmosPlaceEl(sh);
+        if (now >= sh.clearAt) { cosmosRemoveShape(e, sh); return false; }
+        return true;
+      }
+      if (sh.state === 'draw') {
+        if (now - sh.t0 >= sh.drawMs) { sh.state = 'hold'; sh.el.classList.add('is-ready'); }
+        return true;
+      }
+      if (sh.state === 'hold') {
+        if (now - sh.t0 >= sh.drawMs + COSMOS.holdMs) cosmosThrow(sh, phase);
+        return true;
+      }
+      const b = sh.body;
+      // 着地：床か、着地済みの図形に触れて遅くなった
+      if (!sh.landed) {
+        const slow = b.speed < COSMOS.landedSpeed || b.isSleeping;
+        if (slow && (b.position.y > h * .3)) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
+        if (sh.slowSince && now - sh.slowSince > 120) { sh.landed = true; sh.el.classList.add('is-landed'); }
+      }
+      // 画面外へ出た図形は消す
+      if (b.position.y > h + 200 || b.position.x < -200 || b.position.x > w + 200) { cosmosRemoveShape(e, sh); return false; }
+      cosmosPlaceEl(sh);
+      // 当たり：赤はいつでも即死。白は飛んでいる間だけダメージ（1個につき1回）
+      if (P && canHit && (sh.red || (!sh.landed && !sh.hitDone))) {
+        const o = cosmosOverlap(e, sh, Number(P.x), Number(P.y));
+        if (o) {
+          if (sh.red) { damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet'); }
+          else { sh.hitDone = true; damagePlayer(now, COSMOS.hitDamage, 'boss', 'neutral', 'enemy-bullet'); }
+        }
+      }
+      return true;
+    });
+    // 一定数積もる・山が高すぎる → 全部消える
+    const landed = e.shapes.filter(s => s.landed && !s.clearing);
+    const tooHigh = landed.some(s => s.body.bounds.min.y < h * COSMOS.clearHeightRate);
+    if (landed.length >= COSMOS.clearAt || tooHigh) {
+      cosmosClearAll(now, false);
+      try { showFacelessBattleCut('星図', '積もった星が還っていく'); } catch (_) {}
+    }
+    cosmosUpdateCount(e);
+  }
+  window.__cosmosDebug = () => state && state.cosmos;
+  try { ensureCosmosStyle(); } catch (_) {} // build2409: 背景の指定を先に入れておく（パーティ編成・カウントダウン中から宇宙の背景）
+
   const ORIGIN = Object.freeze({
     // 絵（images/origin_battle.webp）の中の輪：中心（幅・高さに対する割合）と半径（幅に対する割合）
     haloCx: 0.5127, haloCy: 0.1552, haloR: 0.1867,
@@ -37097,6 +37517,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     try { updateAzuraMechanics(ts); } catch (err) { if (!state.azuraErrLogged) { state.azuraErrLogged = true; console.warn('[azura] update skipped', err); } }
     // build2373 イベント「オリジン」: コア / 段階ごとの弾幕 / 置き弾
     try { updateOriginMechanics(ts); } catch (err) { if (!state.originErrLogged) { state.originErrLogged = true; console.warn('[origin] update skipped', err); } }
+    // build2409 テスト「星図の創造主」: 図形を描いて投げる・積もる（Matter.js）
+    try { updateCosmosMechanics(ts); } catch (err) { if (!state.cosmosErrLogged) { state.cosmosErrLogged = true; console.warn('[cosmos] update skipped', err); } }
     // build2150 イベント「パラレル・ソワレ」: 夜会の客・祝杯のグラス・ボーナスタイム
     updatePartyMechanics(ts);
     // build1630: リズム弾幕（譜面・仮ドラム・判定）
@@ -39926,7 +40348,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
   // v163: first-clear gem reward must be tied to a server-issued shooting run.
   // A stage_id alone is no longer enough to claim gems from the console.
   async function beginSecureShootingRun() {
-    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage() || isSubShotLabStage()) return null;
+    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage() || isSubShotLabStage() || isCosmosStage()) return null;
     if (state.secureRunToken) return state.secureRunToken;
     if (state.secureRunPromise) return state.secureRunPromise;
 
@@ -40707,6 +41129,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     // ステージ別最高スコアをローカルへ即時反映し、Supabaseへ非同期保存。
     // v172: score/result is accepted only against this battle's server run token.
     state.secureFinalizePromise = isOriginStage() ? Promise.resolve(state.originFinishPromise || null) // build2373: オリジンはスコア・初回クリア報酬の対象外
+      : isCosmosStage() ? Promise.resolve(null) // build2409: テストステージはスコア・報酬なし
       : isSubShotLabStage() ? beginSubShotLabResult(!!win) // build2382: 双星律はスコアを送らず、サーバーで抽選する
       : (dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win));
     // build2150: サーバー未設定（RPC未作成）の間は、パネルの進み具合を端末に記録して試せるようにする（報酬は付かない）
