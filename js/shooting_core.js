@@ -1017,6 +1017,13 @@
     Object.freeze({ xRate: .25, yRate: .50, widthRate: .36, height: 22, moveRangeRate: 0, moveSpeed: 0, contactDamage: 55 }),
     Object.freeze({ xRate: .75, yRate: .50, widthRate: .36, height: 22, moveRangeRate: 0, moveSpeed: 0, contactDamage: 55 }),
   ]);
+  // build2388: ウィステリア試遊専用。左右に少しずらした2枚の遮蔽壁（重ねて画面の横幅をすべて覆う）。
+  //  見た目は遮蔽壁の共通デザイン。ふつうの弾は止まるが、大砲のレーザーは壁を貫通して奥の敵に当たる。
+  //  どこに大砲を置いても壁越しに当てられるので、貫通とコンボの伸びを体感できる。
+  const GACHA_TRIAL_WISTERIA_WALL = Object.freeze([
+    Object.freeze({ xRate: .31, yRate: .40, widthRate: .58, height: 24, moveRangeRate: 0, moveSpeed: 0, contactDamage: 55 }),
+    Object.freeze({ xRate: .69, yRate: .55, widthRate: .58, height: 24, moveRangeRate: 0, moveSpeed: 0, contactDamage: 55 }),
+  ]);
 
   function resolveSelectedStage(options) {
     if (options && options.stageId) selectedStageId = String(options.stageId);
@@ -13514,6 +13521,35 @@
       Math.hypot(state.player.x - field.x, state.player.y - field.y) <= field.radius;
   }
 
+  // build2389: 紫紺の結界の反射。結界に入った敵弾を、来た方向へ跳ね返す（ATK×0.5・闇属性）。
+  //  跳ね返した弾ではULTゲージは溜まらない（noUltGain）。画面に出ている反射弾は最大40発。
+  const WISTERIA_REFLECT_ATK_RATE = 0.5;
+  const WISTERIA_REFLECT_MAX = 40;
+  function tryWisteriaFieldReflect(p, now) {
+    const field = state && state.wisteriaField;
+    if (!field || now >= field.until || !p) return false;
+    const px = Number(p.x || 0), py = Number(p.y || 0);
+    if (Math.hypot(px - field.x, py - field.y) > field.radius) return false;
+    try { p.el && p.el.remove(); } catch (_) {}
+    const c = getBattleCharacter(field.ownerId) || getCurrentCharacter();
+    if (!c) return true;
+    const alive = (state.bullets || []).reduce((n, b) => n + (b && b.kind === 'wisteria_reflect' ? 1 : 0), 0);
+    if (alive >= WISTERIA_REFLECT_MAX) return true;
+    let vx = -Number(p.vx || 0), vy = -Number(p.vy || 0);
+    let sp = Math.hypot(vx, vy);
+    if (sp < 1) { vx = 0; vy = -1; sp = 1; } // 止まっている弾は真上へ
+    const speed = clamp(sp * 1.15, 420, 900);
+    const q = makeProjectile('shooting-bullet wisteria-reflect-bullet' + getCharacterBulletClass(c),
+      px, py, vx / sp * speed, vy / sp * speed, Math.max(1, Number(c.atk || 0) * WISTERIA_REFLECT_ATK_RATE), c.id);
+    if (!q) return true;
+    q.kind = 'wisteria_reflect';
+    q.attackElement = 'dark'; q.element = 'dark';
+    q.pierce = false; q.noUltGain = true;
+    q._hw = 5; q._hh = 5;
+    state.bullets.push(q);
+    return true;
+  }
+
   function clearWisteriaField() {
     state.wisteriaField?.el.remove();
     state.wisteriaField = null;
@@ -13527,10 +13563,16 @@
     const duration = c.ultFieldDurationMs;
     clearWisteriaField();
     const el = document.createElement('div');
-    el.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${x-radius}px;top:${y-radius}px;width:${2*radius}px;height:${2*radius}px;border-radius:50%;border:2px solid #ddaeff;background:radial-gradient(circle,rgba(118,66,170,.12) 50%,rgba(154,97,214,.42));z-index:2`;
+    el.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${x-radius}px;top:${y-radius}px;width:${2*radius}px;height:${2*radius}px;border-radius:50%;border:2px solid #ddaeff;background:radial-gradient(circle,rgba(118,66,170,.12) 50%,rgba(154,97,214,.42));box-shadow:0 0 18px rgba(205,150,255,.55),inset 0 0 22px rgba(205,150,255,.35);z-index:2`;
+    if (!document.getElementById('wisteria-reflect-style-v2389')) {
+      const st = document.createElement('style');
+      st.id = 'wisteria-reflect-style-v2389';
+      st.textContent = '#shooting-event-root .wisteria-reflect-bullet{width:10px!important;height:10px!important;border-radius:50%!important;background:radial-gradient(circle,#fff 0 30%,#e2b8ff 55%,#8d4fd0 100%)!important;box-shadow:0 0 8px #c98cff!important}';
+      document.head.appendChild(st);
+    }
     arena.appendChild(el);
     const now = performance.now();
-    state.wisteriaField = {el, x, y, radius, until:now+duration};
+    state.wisteriaField = {el, x, y, radius, until:now+duration, ownerId:c.id};
     state.ultLockUntil = now+320;
     showUltCut(c.ultName, c.effectKey);
     renderHud();
@@ -15117,32 +15159,97 @@
     }
   }
 
-  function fireWisteriaLaser(turret, c, now) {
-    const arena = turret.el.parentElement;
-    if (!arena) return;
-    const {x, y, aimAngle} = turret;
-    const angle = aimAngle + Math.PI / 2;
-    const block = state.nerisa ? getNerisaLaserBlockDist(x, y, angle, 5, now) : Infinity;
-    const length = Math.min(block, Math.hypot(arena.clientWidth, arena.clientHeight));
-    const beam = document.createElement('div');
-    beam.style.cssText = `position:absolute;pointer-events:none;z-index:5;left:${x}px;top:${y-2}px;width:${length}px;height:4px;transform-origin:left center;transform:rotate(${aimAngle}rad);background:#f4dcff;box-shadow:0 0 6px 2px #a765fc;border-radius:3px`;
-    arena.appendChild(beam);
-    setTimeout(() => beam.remove(), 160);
-    const targets = getVLaserTargets(x, y, angle, 7).filter(entry =>
-      (entry.x-x)*Math.cos(aimAngle) + (entry.y-y)*Math.sin(aimAngle) < length);
-    const hits = applyLaserDamageToEntries(c, targets, c.atk*c.shotPowerRate, c.element, now, true);
-    state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
-    if (hits) {
-      state.shotsHit += hits;
-      for (let i = 0; i < hits; i++) registerComboHit(c.id, now);
-      grantUltGaugeForHits(c, hits, c.id);
+  // ============================================================
+  // build2385: ウィステリア（ID59）の大砲
+  //  ・大きさはレクシアの結晶砲と同じ（40×65）。敵を追わず、設置した場所からまっすぐ前方（真上）へ照射する。
+  //  ・1基から細いレーザー3本を、設置から3秒間（大砲が消えるまで）途切れず照射。見た目は細かく明滅し続ける。
+  //  ・当たり判定は wisteriaBeamTickMs（0.15秒）ごと。1本ごとに ATK×shotPowerRate×3 ÷（判定回数×本数）。
+  //    → 3本すべてが当たる敵には、3秒で従来どおり ATK×0.9×3。
+  //  ・ULTゲージは従来（1基3HIT）と同じ量になるよう倍率を下げ、コンボは判定1回につき1HIT。
+  // ============================================================
+  function ensureWisteriaStyles() {
+    if (document.getElementById('wisteria-style-v2385')) return;
+    const style = document.createElement('style');
+    style.id = 'wisteria-style-v2385';
+    style.textContent = `
+      #shooting-arena .shooting-conjure-turret.is-wisteria{width:40px!important;height:65px!important}
+      #shooting-arena .shooting-conjure-turret.is-wisteria .shooting-conjure-object-img{object-fit:contain;rotate:0deg!important}
+      #shooting-arena .wisteria-beam{position:absolute;bottom:calc(100% - 6px);width:2px;margin-left:-1px;pointer-events:none;z-index:-1;
+        background:linear-gradient(0deg,#fff 0%,#f1dcff 30%,rgba(196,140,255,.85) 100%);
+        box-shadow:0 0 4px 1px rgba(167,101,252,.9);border-radius:2px;transform-origin:50% 100%;
+        will-change:opacity,transform;animation:wisteriaBeamFlicker .09s steps(2,end) infinite alternate}
+      #shooting-arena .wisteria-beam::after{content:"";position:absolute;left:50%;bottom:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;
+        background:radial-gradient(circle,#fff 0 30%,rgba(196,140,255,.9) 55%,transparent 75%)}
+      #shooting-arena .shooting-conjure-turret.is-wisteria.is-expiring .wisteria-beam{animation-duration:.05s}
+      @keyframes wisteriaBeamFlicker{0%{opacity:1;transform:scaleX(1)}100%{opacity:.55;transform:scaleX(.6)}}
+    `;
+    document.head.appendChild(style);
+  }
+  function setupWisteriaTurret(turret, c, now) {
+    ensureWisteriaStyles();
+    const el = turret.el;
+    if (!el) return;
+    el.classList.add('is-wisteria');
+    turret.wisteria = true;
+    turret.aimAngle = -Math.PI / 2; // 真上で固定（敵を追わない）
+    turret.nextBeamTickAt = now;
+    const count = Math.max(1, Math.floor(Number(c.wisteriaBeamCount || 3)));
+    const spacing = Number(c.wisteriaBeamSpacing || 10);
+    const len = Math.max(40, Number(turret.y || 0) + 20); // 画面の上の外まで
+    turret.beamOffsets = [];
+    for (let i = 0; i < count; i++) {
+      const off = (i - (count - 1) / 2) * spacing;
+      turret.beamOffsets.push(off);
+      const b = document.createElement('i');
+      b.className = 'wisteria-beam';
+      b.style.left = `calc(50% + ${off}px)`;
+      b.style.height = `${len}px`;
+      b.style.animationDelay = `${-i * 0.03}s`;
+      el.appendChild(b);
+    }
+  }
+  function updateWisteriaTurret(turret, c, now) {
+    const tick = Math.max(60, Number(c.wisteriaBeamTickMs || 150));
+    const life = Math.max(500, Number(c.conjureLifetimeMs || 3000));
+    const offsets = turret.beamOffsets || [0];
+    const ticksTotal = Math.max(1, Math.round(life / tick));
+    const perBeam = Number(c.atk || 0) * Number(c.shotPowerRate || 0.9) * 3 / (ticksTotal * offsets.length);
+    const hitWidth = Math.max(4, Number(c.wisteriaBeamHitWidth || 16));
+    const muzzleY = Number(turret.y || 0) - 26;
+    let guard = 0;
+    while (now >= Number(turret.nextBeamTickAt || Infinity) && now < Number(turret.expireAt || 0) && guard++ < 4) {
+      turret.nextBeamTickAt += tick;
+      let anyHit = 0;
+      for (let k = 0; k < offsets.length; k++) {
+        const bx = Number(turret.x || 0) + offsets[k];
+        let targets = getIgnisLaserTargets(bx, muzzleY, hitWidth);
+        // ボスは体が大きいので、中心から46px以内を通れば当たる（細いレーザーでも中心を外すと当たらない、を防ぐ）
+        const boss = state.boss;
+        if (!isNormalBattle() && !isBossPassThrough() && boss && boss.hp > 0 && !targets.some(t => t.kind === 'boss') &&
+            Math.abs(Number(boss.x || 0) - bx) <= 46 && Number(boss.y || 0) < muzzleY) {
+          targets.push({ kind: 'boss', target: boss, x: boss.x, y: boss.y });
+        }
+        if (state.nerisa && targets.length) {
+          const block = getNerisaLaserBlockDist(bx, muzzleY, 0, 2, now);
+          if (Number.isFinite(block)) targets = targets.filter(t => muzzleY - Number(t.y || 0) < block);
+        }
+        if (!targets.length) continue;
+        const hits = applyLaserDamageToEntries(c, targets, perBeam, c.element, now, true);
+        if (hits > 0) {
+          anyHit += hits;
+          // 従来の1基3HIT分と同じ量のULTゲージになるよう倍率を下げる
+          grantUltGaugeForHits(c, hits, c.id, 3 / (ticksTotal * offsets.length));
+        }
+      }
+      state.normalEnemies = (state.normalEnemies || []).filter(enemy => enemy && enemy.hp > 0);
+      if (anyHit > 0) { state.shotsHit += 1; registerComboHit(c.id, now); }
     }
   }
 
   function fireConjureTurretVolley(turret, c, now) {
     if (!state || !turret || !c) return;
     ensureConjureVisualStyles();
-    if (c.id === CHARACTER_ID.WISTERIA) return fireWisteriaLaser(turret, c, now);
+    if (c.id === CHARACTER_ID.WISTERIA) return; // build2385: ウィステリアは連続照射（updateWisteriaTurret）。弾は撃たない
     if (Number(c.id) === 102) {
       const candidates = (state.normalEnemies || []).filter(e => e && e.hp > 0 && e.el);
       if (!isNormalBattle() && state.boss && state.boss.hp > 0) candidates.push(state.boss);
@@ -15272,6 +15379,12 @@
     };
     positionUnit(el, turret.x, turret.y);
     state.conjureTurrets.push(turret);
+    if (Number(c.id) === CHARACTER_ID.WISTERIA) { // build2385: 3本のレーザーを3秒間照射し続ける大砲
+      setupWisteriaTurret(turret, c, now);
+      updateWisteriaTurret(turret, c, now);
+      turret.shotsFired = Math.max(1, Math.floor(Number(c.conjureVolleyCount || 3)));
+      return true;
+    }
     // build1792: 扇モードは生成時に一番近い敵へ向けておく（以後は旋回して追う）
     if (c.conjureAimMode === 'fan') {
       const t = findConjureAimTarget(turret);
@@ -15668,6 +15781,7 @@
         const exp = lifeLeft <= 500;
         if (turret.expiringShown !== exp) { turret.expiringShown = exp; turret.el.classList.toggle('is-expiring', exp); }
       }
+      if (turret.wisteria) { updateWisteriaTurret(turret, c, now); return; } // build2385
       if (c.conjureAimMode === 'fan') updateConjureTurretAim(turret, c, now);
       const maxShots = Math.max(1, Math.floor(Number(c.conjureVolleyCount || 3)));
       const interval = Math.max(100, Number(c.conjureVolleyIntervalMs || 1000));
@@ -19092,6 +19206,10 @@
       if (isGachaTrialStage() && gachaTrialCharacterId === 58) {
         def = Object.assign({}, def, { element: 'wood' });
       }
+      // build2388: ウィステリア（闇）試遊は光属性の敵にして、属性有利（Weak）とコンボの伸びが見えるようにする。
+      if (isGachaTrialStage() && gachaTrialCharacterId === 59) {
+        def = Object.assign({}, def, { element: 'light' });
+      }
 
       // build1241: 通常戦でスポーン順ごとの属性指定を許可する。
       // CH03-03は同じMINI_03を、木→火→水→闇→光の5属性で1体ずつ出す。
@@ -20369,6 +20487,7 @@
     if (isGachaTrialStage()) {
       if (gachaTrialCharacterId === 40) return GACHA_TRIAL_OLIVIA_WALL;
       if (gachaTrialCharacterId === 56) return GACHA_TRIAL_SMILE_WALL;
+      if (gachaTrialCharacterId === 59) return GACHA_TRIAL_WISTERIA_WALL;
       return [];
     }
     if (selectedStage && Array.isArray(selectedStage.chapter6Barriers) && selectedStage.chapter6Barriers.length) {
@@ -20647,6 +20766,53 @@
       barrier._hitFxTimer = null;
     }, 120);
     return true;
+  }
+
+  // ============================================================
+  // build2385: 遮蔽壁の共通デザイン
+  //  「遮蔽壁」はすべて、残響の塔・CH06・DAILY上級などと同じ「神聖な光の妨害壁」の見た目にする
+  //  （CSS は css/shooting_event.css の build1455「.shooting-ch06-barrier」。光の帯・刻印・中央の聖印・両端の光柱）。
+  //  弾が当たると白く光り、当たった所から金の光の粒が散る（spawnBarrierSparks）。
+  //  使い方：createSharedBarrier(親要素, 中心x, 中心y, 幅, 高さ) → 壁オブジェクト（el・x・y・width・height）
+  //          hitSharedBarrier(壁, 当たったx, 当たったy) … 光る＋光の粒
+  //          removeSharedBarrier(壁) … ふっと消えて外れる
+  //  当たり判定は使う側で持つ（見た目だけの共通部品）。
+  // ============================================================
+  function ensureSharedBarrierStyle() {
+    if (document.getElementById('shared-barrier-style-v2385')) return;
+    const st = document.createElement('style');
+    st.id = 'shared-barrier-style-v2385';
+    st.textContent = `
+      #shooting-event-root .shooting-ch06-barrier.shooting-ch06-barrier.is-shared-barrier{z-index:24!important}
+      #shooting-event-root .shooting-ch06-barrier.shooting-ch06-barrier.is-shared-barrier.is-in{animation:sbIn .28s ease-out both,hbBreath 2.6s ease-in-out .28s infinite!important}
+      #shooting-event-root .shooting-ch06-barrier.shooting-ch06-barrier.is-shared-barrier.is-out{opacity:0!important;transition:opacity .3s ease-out!important;animation:none!important}
+      @keyframes sbIn{from{opacity:0;clip-path:inset(0 50% 0 50%)}to{opacity:1;clip-path:inset(0 -40px 0 -40px)}}
+    `;
+    document.head.appendChild(st);
+  }
+  function createSharedBarrier(parent, cx, cy, width, height) {
+    if (!parent) return null;
+    ensureSharedBarrierStyle();
+    const el = document.createElement('div');
+    el.className = 'shooting-ch06-barrier is-shared-barrier is-in';
+    el.innerHTML = '<i></i><b></b>';
+    el.setAttribute('aria-hidden', 'true');
+    const barrier = { el, x: Number(cx || 0), y: Number(cy || 0), width: Math.max(70, Number(width || 0)), height: Math.max(22, Number(height || 22)) };
+    el.style.width = `${barrier.width}px`;
+    el.style.height = `${barrier.height}px`;
+    el.style.transform = `translate3d(${barrier.x}px,${barrier.y}px,0) translate(-50%,-50%)`;
+    parent.appendChild(el);
+    setTimeout(() => { try { el.classList.remove('is-in'); } catch (_) {} }, 320);
+    return barrier;
+  }
+  function hitSharedBarrier(barrier, hitX, hitY) {
+    return pulseChapter6Barrier(barrier, hitX, hitY);
+  }
+  function removeSharedBarrier(barrier) {
+    if (!barrier || !barrier.el) return;
+    const el = barrier.el;
+    el.classList.add('is-out');
+    setTimeout(() => { try { el.remove(); } catch (_) {} }, 320);
   }
 
   function getChapter4CurtainConfig() {
@@ -26752,7 +26918,7 @@
         p.el.remove();
         return false;
       }
-      if (p.kind !== 'inori_boomerang' && (p.y < -20 || p.x < -20 || p.x > w + 20 || ((p.kind === 'bomb_fragment' || p.kind === 'conjure_bullet') && p.y > h + 20))) {
+      if (p.kind !== 'inori_boomerang' && (p.y < -20 || p.x < -20 || p.x > w + 20 || ((p.kind === 'bomb_fragment' || p.kind === 'conjure_bullet' || p.kind === 'wisteria_reflect') && p.y > h + 20))) {
         p.el.remove();
         return false;
       }
@@ -26860,7 +27026,9 @@
         facelessObjectTarget = null;
       }
       // build2361: アジュラの遮蔽壁はこちらの弾を止める（build2383: 貫通する弾は抜ける）
-      if (isAzuraBattle() && isAzuraWallBlocking(p, projectilePrevX, projectilePrevY)) {
+      const azuraWallHit = isAzuraBattle() ? isAzuraWallBlocking(p, projectilePrevX, projectilePrevY) : null;
+      if (azuraWallHit) {
+        hitSharedBarrier(azuraWallHit, Number(p.x || 0), Number(projectilePrevY ?? p.y)); // build2385: 当たると光って光の粒が散る
         try { p.el.remove(); } catch (_) {}
         return false;
       }
@@ -27130,6 +27298,8 @@
 
     state.enemyBullets = state.enemyBullets.filter(p => {
       if (!p || !p.el) return false;
+      // build2389: ウィステリアの紫紺の結界に入った敵弾は跳ね返す
+      if (state.wisteriaField && tryWisteriaFieldReflect(p, now)) return false;
       // 1フレームで箱をすり抜ける高速弾も遮蔽するため始点を保存。
       const smileBulletStartX = Number(p.x || 0);
       const smileBulletStartY = Number(p.y || 0);
@@ -34454,7 +34624,7 @@
     shieldImage: 'images/raid_azura_shield.webp?v=2362', shieldScale: 1.35,
     bossScale: 0.85, // build2367: 自キャラより一回り大きい程度
     reflectDamage: 100, reflectSpeedMin: 240, reflectSpeedMax: 560, reflectMaxBullets: 150,
-    teleportMs: [3000, 2600, 2200], teleportWarnMs: 380, teleportMinDistRate: .38,
+    teleportMs: [3000, 2600, 2200], teleportWarnMs: 850, teleportMinDistRate: .38, teleportPlayerClearPx: 170, // build2390: 予告0.38→0.85秒。移動先は自機から170px以上離す
     laserEveryMs: [4200, 3600, 3000], laserFirstMs: 2200, laserWarnMs: 900, laserGapMs: 350, laserFireMs: 260, laserBand: 30, laserDamage: 180,
     wallFromPhase: 2, wallEveryMs: 9000, wallFirstMs: 3000, wallMs: 5000, wallWidthRate: 0.46, wallThick: 14,
     dangerFromPhase: 2, dangerEveryMs: [0, 3400, 2700], dangerSpeed: 165,
@@ -34542,13 +34712,21 @@
   function pickAzuraTeleportTarget(w, h) {
     const bx = Number(state.boss.x || w / 2), by = Number(state.boss.y || h * .2);
     const minD = Math.min(w, h) * AZURA.teleportMinDistRate;
-    let best = null, bestD = -1;
-    for (let i = 0; i < 14; i++) {
+    // build2390: 自機の上・すぐそばには移らない（急に体当たりされる理不尽をなくす）
+    const pl = state.player || {};
+    const px = Number(pl.x), py = Number(pl.y);
+    const hasPlayer = Number.isFinite(px) && Number.isFinite(py);
+    const clear = AZURA.teleportPlayerClearPx;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < 24; i++) {
       const x = clamp(w * (.12 + Math.random() * .76), 50, w - 50);
       const y = h * (.1 + Math.random() * .4);
       const d = Math.hypot(x - bx, y - by);
-      if (d >= minD) return { x, y };
-      if (d > bestD) { bestD = d; best = { x, y }; }
+      const dp = hasPlayer ? Math.hypot(x - px, y - py) : Infinity;
+      if (d >= minD && dp >= clear) return { x, y };
+      // 条件を満たす場所がない時は、自機から離れていることを最優先に選ぶ
+      const score = Math.min(dp, clear * 2) * 3 + Math.min(d, minD);
+      if (score > bestScore) { bestScore = score; best = { x, y }; }
     }
     return best || { x: w / 2, y: h * .2 };
   }
@@ -34665,11 +34843,17 @@
         font:700 12px/1.3 "Cinzel","Noto Serif JP",serif;letter-spacing:.08em;color:#6b4a10;background:rgba(255,250,232,.9);border:1px solid rgba(201,163,95,.9);
         box-shadow:0 2px 8px rgba(120,86,20,.3)}
       #azura-orb-hit.eh-orb-hit b{font-size:15px;color:#a0700c}
-      #shooting-event-root #${BOSS_ID}.azura-warp{animation:azWarp .38s ease-in forwards}
+      #shooting-event-root #${BOSS_ID}.azura-warp{animation:azWarp .85s ease-in forwards}
       @keyframes azWarp{0%{filter:none}30%{filter:brightness(1.8) drop-shadow(0 0 10px rgba(200,170,255,.95))}100%{filter:brightness(2.6) blur(1px);transform:translate(-50%,-50%) scale(.82,1.12);opacity:.5}}
-      #azura-layer .eh-warp-mark{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px dashed rgba(190,150,255,.95);
-        box-shadow:0 0 14px rgba(190,150,255,.8),inset 0 0 14px rgba(190,150,255,.5);animation:azMark .38s ease-in forwards}
-      @keyframes azMark{from{transform:scale(1.6);opacity:0}to{transform:scale(.7);opacity:1}}
+      #azura-layer .eh-warp-mark{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px dashed rgba(170,120,255,1);
+        background:radial-gradient(circle,rgba(150,100,230,.30) 0 45%,rgba(150,100,230,.08) 70%,rgba(150,100,230,0) 100%);
+        box-shadow:0 0 18px rgba(170,120,255,.95),inset 0 0 18px rgba(170,120,255,.6);animation:azMark .85s ease-in forwards}
+      #azura-layer .eh-warp-mark::before{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid rgba(200,170,255,.9);animation:azMarkRing .85s linear forwards}
+      #azura-layer .eh-warp-mark::after{content:"!";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 40px/1 "Noto Serif JP",serif;color:#fff;
+        text-shadow:0 0 6px #8a4fe0,0 0 14px #8a4fe0,0 0 2px #5a2aa0;animation:azMarkBang .28s steps(2) infinite}
+      @keyframes azMark{0%{transform:scale(1.5);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.88);opacity:1}}
+      @keyframes azMarkRing{from{transform:scale(1.35);opacity:.2}to{transform:scale(.6);opacity:1}}
+      @keyframes azMarkBang{0%{opacity:1}50%{opacity:.35}}
       #azura-layer .eh-bounce-trail{position:absolute}
       #shooting-event-root #${BOSS_ID}.azura-ghost{opacity:.22!important;filter:blur(1.5px) saturate(.4) brightness(1.6)!important;transition:opacity .2s,filter .2s}
       #azura-status-tag{position:absolute;z-index:62;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;padding:3px 10px 3px 4px;border-radius:99px;
@@ -34978,16 +35162,16 @@
     const ww = w * AZURA.wallWidthRate;
     const cx = clamp(Number(state.player.x || w / 2), ww / 2 + 6, w - ww / 2 - 6);
     const y = clamp(Number(state.player.y || h * .7) - 130, h * .3, h * .75);
-    const el = document.createElement('div'); el.className = 'eh-wall';
-    el.style.left = (cx - ww / 2) + 'px'; el.style.top = (y - AZURA.wallThick / 2) + 'px';
-    el.style.width = ww + 'px'; el.style.height = AZURA.wallThick + 'px';
-    layer.appendChild(el);
-    state.azura.walls.push({ el, x1: cx - ww / 2, x2: cx + ww / 2, y1: y - AZURA.wallThick / 2 - 4, y2: y + AZURA.wallThick / 2 + 4, until: now + AZURA.wallMs });
+    // build2385: 見た目は遮蔽壁の共通デザイン（光の帯＋当たると光の粒が散る）。当たり判定は今までどおり。
+    const thick = Math.max(22, AZURA.wallThick);
+    const bar = createSharedBarrier(layer, cx, y, ww, thick);
+    if (!bar) return;
+    state.azura.walls.push(Object.assign(bar, { x1: cx - ww / 2, x2: cx + ww / 2, y1: y - AZURA.wallThick / 2 - 4, y2: y + AZURA.wallThick / 2 + 4, until: now + AZURA.wallMs }));
   }
   function updateAzuraWalls(now) {
     const e = state.azura;
     e.walls = e.walls.filter(W => {
-      if (now >= W.until) { W.el.classList.add('is-out'); setTimeout(() => W.el.remove(), 320); return false; }
+      if (now >= W.until) { removeSharedBarrier(W); return false; }
       return true;
     });
   }
@@ -35000,7 +35184,7 @@
     const x = Number(p.x || 0), y = Number(p.y || 0);
     for (const W of e.walls) {
       const minY = Math.min(y, Number(prevY ?? y)), maxY = Math.max(y, Number(prevY ?? y));
-      if (x >= W.x1 && x <= W.x2 && maxY >= W.y1 && minY <= W.y2) return true;
+      if (x >= W.x1 && x <= W.x2 && maxY >= W.y1 && minY <= W.y2) return W;
     }
     return false;
   }
@@ -42675,7 +42859,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       console.warn('[shooting trial] start rejected:', reason, { characterId:id });
       return false;
     };
-    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア
+    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 59 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア／build2388: 59=ウィステリア
     if (!SHOOTING_CHARACTERS[id]) return rejectTrial('character-definition-missing');
     const existing = document.getElementById(ROOT_ID);
     if (existing && existing.classList.contains('open')) return rejectTrial('another-battle-open');

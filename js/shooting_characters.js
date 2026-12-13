@@ -1055,7 +1055,7 @@
     "element": "dark",
     "hp": 590,
     "atk": 275,
-    "image": "images/chara_59_battle_back.webp",
+    "image": "images/chara_59_battle_back.webp?v=2387",
     "panelImage": "images/chara_59_panel.webp",
     "cutinImage": "images/chara_59_cutin.webp",
     "uiScale": {
@@ -3292,15 +3292,21 @@
     ...oliviaProfile,
     id: CHARACTER_ID.WISTERIA,
     label: 'CONJURE / LASER',
-    description: '指を離すと前方に大砲を設置する。最大2基。大砲は近くの敵を狙い、3秒間に計3回、闇属性のレーザーを放つ。',
+    description: '指を離すと前方に大砲を設置する。最大2基。大砲は敵を追わず、設置した場所からまっすぐ前方へ、細い3本の闇属性レーザーを3秒間照射し続ける。',
     conjureObjectImage: 'images/chara_59_cannon.webp',
     shotPowerRate: 0.9,
+    // build2385: 大砲はレクシアの結晶砲と同じ大きさ（40×65）。敵を追わない（向きは真上で固定）。
+    //  1基から細いレーザー3本（間隔10px）を、設置から3秒間（conjureLifetimeMs）途切れず照射。0.15秒ごとに当たり判定。
+    //  火力は従来（3秒で3回×ATK×0.9）と同じ：3本すべてが当たる敵に、3秒で ATK×0.9×3。ULTゲージの溜まり方も従来と同じ量に合わせる。
+    conjureAimMode: 'none',
+    wisteriaBeamCount: 3, wisteriaBeamSpacing: 10, wisteriaBeamTickMs: 150, wisteriaBeamHitWidth: 16,
     ultType: 'wisteria_field',
     ultBaseType: 'support',
     ultAddons: ['invincible'],
     ultName: '紫紺の結界',
-    ultDescription: '発動位置に円形の結界を設置する。範囲内の操作キャラは無敵。無凸・1凸で5秒、2凸・3凸で6秒、4凸で7秒。',
-    ultFieldRadius: 76, ultFieldDurationMs: 5000,
+    ultDescription: '発動位置に大きな円形の結界を設置する。範囲内の操作キャラは無敵。結界に入った敵弾は跳ね返り、敵にATK×0.5のダメージ（反射ではULTゲージは溜まらない）。無凸・1凸で5秒、2凸・3凸で6秒、4凸で7秒。',
+    // build2389: 結界を大きく（半径76→128）。結界に入った敵弾を跳ね返す（shooting_core.js tryWisteriaFieldReflect）
+    ultFieldRadius: 128, ultFieldDurationMs: 5000,
   });
 
 
