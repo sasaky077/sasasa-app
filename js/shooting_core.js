@@ -34704,8 +34704,8 @@
     // 霊体化：束縛されると0.15秒で抜け出し（その場で止まらない）、1秒間は攻撃がすり抜ける。抜けたあと6秒は束縛無効
     bindEscapeDelayMs: 150, ghostMs: 1000, bindImmuneMs: 6000,
     // build2368: パペットは10秒で姿を消す。10秒以内に倒すと制限時間＋20秒。消えても倒しても、30秒後に1体蘇生
-    // build2407: 記憶決戦のみ、パペットを取り逃す（10秒で消える）と制限時間−10秒（合計で最大−30秒）。レイドはペナルティなし
-    puppetMissPenaltySec: 10, puppetMissPenaltyMaxSec: 30,
+    // build2408: 記憶決戦のみ、パペットを取り逃す（10秒で消える）と、消えた場所から大きな即死弾を3発（自機狙いの扇）。レイドはペナルティなし
+    puppetMissDangerCount: 3, puppetMissDangerSpread: 0.38, puppetMissDangerSpeed: 150, puppetMissDangerRadius: 30,
     puppetHp: 6000, puppetLifeMs: 10000, puppetRespawnMs: 30000, puppetFirstMs: 900, puppetExtendSec: 20, puppetExtendMaxSec: 120,
     puppetSlots: [[.2, .22], [.8, .22], [.5, .36]],
     puppetCurseEveryMs: 8000, puppetCurseFirstMs: 3000, puppetCurseMs: 4000, puppetCurseMul: 0.5, puppetCurseDamage: 150,
@@ -34742,7 +34742,7 @@
   }
   // build2367: 骸骨パペットを倒して延びたレイドの制限時間（秒）
   function getAzuraExtraTimeSec() {
-    return isAzuraBattle() && state.azura ? Math.max(0, Number(state.azura.extraSec || 0)) - Math.max(0, Number(state.azura.penaltySec || 0)) : 0;
+    return isAzuraBattle() && state.azura ? Math.max(0, Number(state.azura.extraSec || 0)) : 0;
   }
   // 束縛（行動停止・移動停止・時間停止・マグダレーナの大鎌など）されているか
   function isAzuraBoundRaw(now) {
@@ -35396,16 +35396,8 @@
       if (en && !en.azuraVanished && en.hp > 0 && !halted && now - Number(slot.spawnedAt || now) >= AZURA.puppetLifeMs) {
         // 10秒以内に倒せなかった → 消える。30秒後に蘇生
         vanishAzuraPuppet(en);
-        // build2407: 記憶決戦は取り逃しで制限時間−10秒（合計−30秒まで）
-        if (isMemoryBattleStage()) {
-          const pb = Math.max(0, Number(e.penaltySec || 0));
-          const sub = Math.max(0, Math.min(AZURA.puppetMissPenaltySec, AZURA.puppetMissPenaltyMaxSec - pb));
-          if (sub > 0) {
-            e.penaltySec = pb + sub;
-            popAzuraTextAt('取り逃し 制限時間 −' + sub + '秒', en.x, en.y + 26);
-            showFacelessBattleCut('骸骨パペット 取り逃し', `制限時間 −${sub}秒`);
-          }
-        }
+        // build2408: 記憶決戦は取り逃すと、消えた場所から大きな即死弾が3発
+        if (isMemoryBattleStage()) fireAzuraPuppetMissDanger(en.x, en.y);
         slot.en = null;
         slot.nextAt = now + AZURA.puppetRespawnMs;
         return;
@@ -35447,6 +35439,21 @@
       if (now >= slot.laserAt) { slot.laserAt = now + AZURA.puppetLaserEveryMs; fireAzuraPuppetLaser(p, now); }
     });
     updateAzuraPuppetBeams(now);
+  }
+  // build2408: パペット取り逃しのペナルティ。自機を狙った扇で、大きくゆっくりした即死弾
+  function fireAzuraPuppetMissDanger(x, y) {
+    const aim = getEnemyAimPosition();
+    const base = Math.atan2(Number(aim.y) - y, Number(aim.x) - x);
+    const n = Math.max(1, AZURA.puppetMissDangerCount), sp = AZURA.puppetMissDangerSpeed, r = AZURA.puppetMissDangerRadius;
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * AZURA.puppetMissDangerSpread;
+      const p = makeProjectile('shooting-enemy-bullet shooting-danger-bullet azura-danger-bullet azura-miss-danger', x, y + 10, Math.cos(a) * sp, Math.sin(a) * sp, 999999);
+      if (!p) continue;
+      p.canvasRadius = r; p.canvasHalfWidth = r * .85; p.canvasHalfHeight = r * .85; p._hw = r * .85; p._hh = r * .85;
+      appendEnemyProjectile(p);
+    }
+    popAzuraTextAt('取り逃し', x, y + 26);
+    showFacelessBattleCut('骸骨パペット 取り逃し', '即死弾が放たれた');
   }
   function syncAzuraPuppetTimer(p, leftMs) {
     let tag = p.azuraTimerEl;
