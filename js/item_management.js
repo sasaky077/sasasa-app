@@ -109,6 +109,8 @@
 
   const FLOWER_R_EXCHANGES = [
     {group:'R ×25',id:'flower_sr_1',cost:25,name:'聖霊花(SR) ×1',img:'images/item_flower_sr.webp',desc:'聖霊花(SR)を1個獲得'},
+    // build2406: レイドリセット券（付与はサーバー exchange_spirit_flower_r の 'raid_reset_ticket_1'）
+    {group:'R ×10',id:'raid_reset_ticket_1',cost:10,name:'レイドリセット券 ×1',img:'images/item_raid_reset_ticket.webp',desc:'その日のレイドの挑戦回数を 0 / 3 に戻す'},
     // build2221: プロフィールのカードデザイン（各1回）。付与はサーバー（exchange_spirit_flower_r → player_profile_card_designs）
     {group:'R ×5',id:'pcard_study',cost:5,designId:'study',name:'陽だまりの書斎',img:'images/profile_card_study.webp',desc:'カードデザインを解放（プロフィール）'},
     {group:'R ×5',id:'pcard_festival',cost:5,designId:'festival',name:'星夜の祝祭',img:'images/profile_card_festival.webp',desc:'カードデザインを解放（プロフィール）'},
@@ -1127,6 +1129,8 @@
         try{ window.ProfileCardDesign.loadOwned(); }catch(_){}
       }
 
+      // build2406: チケット（レイドリセット券など）の所持数キャッシュも更新
+      if(window.ItemTickets && typeof window.ItemTickets.fetchCounts==='function'){ try{ window.ItemTickets.fetchCounts(true); }catch(_){} }
       try{window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed'))}catch(_){}
       renderFlowerExchange();
       render();
