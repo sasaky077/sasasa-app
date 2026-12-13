@@ -260,6 +260,7 @@
           if (!client || typeof client.rpc !== 'function' || !userId()) return false;
           try {
             const d = await call('get_sub_shot_state');
+            if (!d || d.ok !== true) throw new Error(d && d.error || 'invalid_state');
             data.mode = 'server';
             applyState(d);
             try { localStorage.setItem(MODE_KEY, 'server'); } catch(_) {}
@@ -276,10 +277,8 @@
       } catch (err) {
         console.warn('[sub shot lab] state load failed', err);
         return false;
-      } finally {
-        loadPromise = null;
       }
-    })();
+    })().finally(() => { loadPromise = null; });
     return loadPromise;
   }
 
@@ -441,6 +440,17 @@
   function renderResult(animate){
     const p = data.pending;
     if (!p) { renderTop(); return; }
+    try {
+      renderResultCard(p, animate);
+    } catch (err) {
+      console.warn('[sub shot lab] result display failed', err);
+      show(); setBack(false); setCloseVisible(false);
+      body().innerHTML = `<div class="ssl-card"><b>抽選結果</b><p>${esc(ELEMENT_LABEL[p.element])}属性 / ${esc(p.shot_type)} / 威力${esc(p.power_pct)}%</p>
+        <button class="ssl-btn is-primary" data-ssl-act="learn">習得する</button>
+        <button class="ssl-btn" data-ssl-act="discard">破棄する（+${DISCARD_POINTS[p.grade] || 0}pt）</button></div>`;
+    }
+  }
+  function renderResultCard(p, animate){
     view = 'result'; setBack(false); setCloseVisible(false); show();
     const cur = currentSubOf(p.chara_id);
     const pts = DISCARD_POINTS[p.grade] || 0;
@@ -576,6 +586,7 @@
     const act = t.closest('[data-ssl-act]');
     if (!act || busy) return;
     const a = act.dataset.sslAct;
+    if (a === 'reload-state') { await open(); return; }
     if (a === 'again-id') startRun(Number(act.dataset.id));
     else if (a === 'learn' || a === 'discard') await resolvePending(a);
     else if (a === 'keep-new' || a === 'keep-old') await resolveReroll(Number(act.dataset.id), a === 'keep-new' ? 'new' : 'old');
@@ -853,7 +864,11 @@
     else { setBack(false); setCloseVisible(true); body().innerHTML = '<p class="ssl-note ssl-center">読み込み中…</p>'; }
     show();
     const shownMode = data.mode, shownPoints = data.points;
-    await refresh();
+    const loaded = await refresh();
+    if (!loaded && !data.pending && data.mode !== 'unavailable') {
+      renderError('抽選結果を読み込めませんでした', 'reload-state');
+      return;
+    }
     if (data.mode === 'unknown') { if (!cachedReady) renderError('サーバーへ接続できません', ''); return; }
     if (data.pending) { renderResult(false); return; }
     const pendingReroll = Array.from(data.rerollPending.keys())[0];
