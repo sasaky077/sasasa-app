@@ -1779,6 +1779,9 @@
     const details = Array.isArray(row.party_details) ? row.party_details : [];
     ids.forEach((id, i) => {
       const card = el('div', 'po-ranking-party-unit');
+      // build2430: カードをタップすると、このプレイヤーのキャラ詳細を開く（js/sub_shot_lab.js）
+      card.dataset.partyOwner = String(row.user_id || ''); card.dataset.partyOwnerName = String(row.display_name || ''); card.dataset.partyChara = String(Number(id));
+      { const dd = details[i]; if (dd && Number(dd.id) === Number(id)) { if (dd.level != null) card.dataset.partyLevel = String(Number(dd.level)); if (dd.limitBreak != null) card.dataset.partyLb = String(Number(dd.limitBreak)); } }
       const img = el('img'); img.src = rankPanelSrc(id); img.alt = ''; img.loading = 'lazy';
       img.onerror = () => { img.style.visibility = 'hidden'; };
       card.append(img);
@@ -1789,8 +1792,7 @@
       card.append(el('span', 'po-ranking-party-unit-stats', valid
         ? 'Lv.' + Math.max(1, Number(d.level)) + ' / 凸' + Math.max(0, Number(d.limitBreak))
         : '育成記録なし'));
-      // build2382: サブショット（今のサブ）
-      if (window.SubShotLab && typeof window.SubShotLab.subLineHTML === 'function' && row.user_id) card.insertAdjacentHTML('beforeend', window.SubShotLab.subLineHTML(row.user_id, id, null));
+      // build2430: サブはカードに出さない（タップしたキャラ詳細で見る）
       units.append(card);
     });
     if (!ids.length) units.append(el('p', 'po-ranking-party-missing', '編成記録がありません'));

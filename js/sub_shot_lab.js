@@ -1003,6 +1003,24 @@
       el.classList.add('is-filled');
     });
   }
+  // build2430: 編成カード（レイドのBEST PARTY・位相回遊のランキング）をタップすると、そのプレイヤーのキャラ詳細を開く
+  //  （共通のキャラ詳細を閲覧専用で。index.html の openPlayerPartyCharacterDetail）
+  //  カードの data-party-owner / -chara / -level / -lb / -owner-name / -sub（記録した時のサブ。JSON）を読む
+  document.addEventListener('click', e => {
+    const card = e.target && e.target.closest && e.target.closest('.dr-party-unit[data-party-chara], .po-ranking-party-unit[data-party-chara]');
+    if (!card || typeof window.openPlayerPartyCharacterDetail !== 'function') return;
+    e.preventDefault(); e.stopPropagation();
+    const d = card.dataset;
+    let sub;
+    if (d.partySub) { try { sub = JSON.parse(d.partySub); } catch (_) { sub = undefined; } }
+    window.openPlayerPartyCharacterDetail({
+      ownerId: d.partyOwner || '', ownerName: d.partyOwnerName || '', charaId: Number(d.partyChara),
+      level: d.partyLevel !== undefined && d.partyLevel !== '' ? Number(d.partyLevel) : null,
+      limitBreak: d.partyLb !== undefined && d.partyLb !== '' ? Number(d.partyLb) : null,
+      sub
+    });
+  }, true);
+
   // 記録用（レイドの編成記録などに一緒に保存する）
   function getSubSnapshot(id){
     const s = getLearnedSub(id);

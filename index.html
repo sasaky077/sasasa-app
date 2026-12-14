@@ -427,7 +427,7 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2317-notice-center">
   <link rel="stylesheet" href="css/memory_battle.css?v=2084-rank-pips">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2404-press">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2430-subdetail">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
@@ -11493,8 +11493,11 @@ startTitleBgm();
 
   // build1463: フレンドのホーム設定キャラを、相手の実際の育成状況（レベル・共鳴）で表示する。
   // 閲覧専用：強化・衣装変更・ホーム設定・削除は出さない。
-  async function openFriendFavoriteCharacterDetail(fid){
-    var entry = window.__friendFavoriteDetail && window.__friendFavoriteDetail[fid];
+  // build2430: override = { entry, sub, zIndex }。レイドのBEST PARTY・ランキングの編成から、他のプレイヤーのキャラを開く時に使う
+  //  （entry＝表示するキャラと育成、sub＝記録した時のサブ。undefinedなら今のサブをサーバーから読む）
+  async function openFriendFavoriteCharacterDetail(fid, override){
+    override = override || null;
+    var entry = (override && override.entry) || (window.__friendFavoriteDetail && window.__friendFavoriteDetail[fid]);
     var favorite = entry && entry.favorite;
     if(!favorite || !favorite.chara){
       if(typeof showToast === 'function') showToast('キャラクター情報を取得できませんでした');
@@ -11520,12 +11523,17 @@ startTitleBgm();
     var modal = document.getElementById('detail-modal');
     if(!modal) return;
     modal.classList.add('is-friend-character-detail');
+    // build2430: レイドのBEST PARTYなど、上に重なった画面から開いた時は、その前に出す（閉じる時に closeModal が戻す）
+    if(override && override.zIndex) modal.style.setProperty('z-index', String(override.zIndex), 'important');
 
     // 強化ボタン・衣装選択なしで中身を作り直す（相手の個体なので操作は不可）
     var opts = document.getElementById('detail-opts');
     if(opts) opts.innerHTML = buildCharacterDetailHTML(data, { showLimitBreakButton:false, showSkinSelector:false });
     // build2382: フレンドが習得したサブショットを読み、届いたら中身を作り直す（習得していなければキャラ本来のサブのまま）
-    if(opts && window.SubShotLab && typeof window.SubShotLab.getPlayerSub === 'function'){
+    if(opts && override && override.sub){
+      // build2430: 記録した時のサブ（BEST PARTY）があれば、それで作り直す
+      opts.innerHTML = buildCharacterDetailHTML(data, { showLimitBreakButton:false, showSkinSelector:false, otherSub: override.sub });
+    } else if(opts && fid && window.SubShotLab && typeof window.SubShotLab.getPlayerSub === 'function'){
       window.SubShotLab.getPlayerSub(fid, chara.id).then(function(sub){
         if(!sub || !opts.isConnected || !modal.classList.contains('is-friend-character-detail')) return;
         opts.innerHTML = buildCharacterDetailHTML(data, { showLimitBreakButton:false, showSkinSelector:false, otherSub: sub });
@@ -11534,7 +11542,7 @@ startTitleBgm();
 
     // 持ち主の名前を、未使用の detail-rank 欄に表示
     var owner = document.getElementById('detail-rank');
-    if(owner) owner.textContent = (entry.ownerName ? limitPlayerDisplayName(entry.ownerName) + ' のキャラクター' : 'フレンドのキャラクター');
+    if(owner) owner.textContent = (entry.ownerName ? limitPlayerDisplayName(entry.ownerName) + ' のキャラクター' : (override ? 'プレイヤーのキャラクター' : 'フレンドのキャラクター'));
 
     var favBtn = modal.querySelector('.btn-set-fav');
     if(favBtn) favBtn.style.display = 'none';
@@ -11583,6 +11591,24 @@ startTitleBgm();
     }catch(_){}
   }
   window.openFriendFavoriteCharacterDetail = openFriendFavoriteCharacterDetail;
+
+  // build2430: レイドのBEST PARTY・位相回遊のランキングの編成カードから、そのプレイヤーのキャラ詳細を閲覧専用で開く
+  //  o = { ownerId, ownerName, charaId, level, limitBreak, sub }（level・limitBreak は記録が無ければ null。sub は記録した時のサブ）
+  function openPlayerPartyCharacterDetail(o){
+    o = o || {};
+    var chara = (Array.isArray(CHARACTERS) ? CHARACTERS : []).find(function(ch){ return Number(ch.id) === Number(o.charaId); }) || null;
+    if(!chara){
+      if(typeof showToast === 'function') showToast('キャラクター情報を取得できませんでした');
+      return;
+    }
+    var hasGrowth = o.level != null && o.limitBreak != null && Number.isFinite(Number(o.level)) && Number.isFinite(Number(o.limitBreak));
+    var entry = {
+      favorite: { chara: chara, favData: hasGrowth ? { character_level: Math.max(1, Number(o.level)), limit_break: Math.max(0, Number(o.limitBreak)) } : null },
+      ownerName: o.ownerName || ''
+    };
+    return openFriendFavoriteCharacterDetail(String(o.ownerId || ''), { entry: entry, sub: o.sub || undefined, zIndex: 1000500 });
+  }
+  window.openPlayerPartyCharacterDetail = openPlayerPartyCharacterDetail;
 
   function closeRemoveFriendConfirm(){
     var ov = document.getElementById('friend-remove-confirm');
@@ -22105,7 +22131,7 @@ window.returnToTitleScreen = function(){
 <script src="js/shooting_event.js?v=2429-reflect-fix"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/admin_mode.js?v=2414-hoshifuru"></script>
-<script src="js/raid_event.js?v=2383-azura-wall-pierce"></script>
+<script src="js/raid_event.js?v=2430-subdetail"></script>
 <script src="js/skin_system.js?v=2273-smile-xmas"></script>
 <script src="js/skin_everywhere.js?v=2234-allowlist"></script>
 <script src="js/title_system.js?v=2252-noble-guard"></script>
@@ -22138,9 +22164,9 @@ window.returnToTitleScreen = function(){
 
 <script src="js/score_attack.js?v=2382-other-sub"></script>
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
-<script src="js/phase_odyssey.js?v=2382-other-sub"></script>
+<script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2383-azura-panel"></script>
-<script src="js/sub_shot_lab.js?v=2419-min20"></script>
+<script src="js/sub_shot_lab.js?v=2430-subdetail"></script>
 <script src="js/towa_encounter.js?v=1748-towa-flash"></script>
 <script src="js/towa_dawn.js?v=1981-ios-canvas-guard"></script>
 <script src="js/towa_notice.js?v=1554"></script>

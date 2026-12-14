@@ -77,10 +77,15 @@
       const stats=detail&&Number(detail.id)===Number(id)&&Number.isFinite(Number(detail.level))&&Number.isFinite(Number(detail.limitBreak))
         ? `Lv.${Math.max(1,Number(detail.level))} / 凸${Math.max(0,Number(detail.limitBreak))}` : '育成記録なし';
       // build2382: サブショット（記録した時のサブがあればそれ、無ければ今のサブ）
-      const subLine=window.SubShotLab&&typeof window.SubShotLab.subLineHTML==='function'?window.SubShotLab.subLineHTML(memberId,id,detail&&Number(detail.id)===Number(id)?detail.sub:null):'';
-      return `<div class="dr-party-unit"><img src="${esc(getCharacterPanelById(id))}" alt=""><span>${esc(ch&&ch.name||'ID '+id)}</span><small class="dr-party-stats">${esc(stats)}</small>${subLine}</div>`;
+      // build2430: カードをタップすると、このプレイヤーのキャラ詳細（記録した時のLv・凸・サブ）を開く（js/sub_shot_lab.js）
+      const okDetail=detail&&Number(detail.id)===Number(id);
+      const partyAttrs=` data-party-owner="${esc(memberId)}" data-party-owner-name="${esc(member&&member.display_name||'')}" data-party-chara="${Number(id)}"`
+        +(okDetail&&Number.isFinite(Number(detail.level))?` data-party-level="${Number(detail.level)}"`:'')
+        +(okDetail&&Number.isFinite(Number(detail.limitBreak))?` data-party-lb="${Number(detail.limitBreak)}"`:'')
+        +(okDetail&&detail.sub?` data-party-sub="${esc(JSON.stringify(detail.sub))}"`:'');
+      return `<div class="dr-party-unit"${partyAttrs}><img src="${esc(getCharacterPanelById(id))}" alt=""><span>${esc(ch&&ch.name||'ID '+id)}</span><small class="dr-party-stats">${esc(stats)}</small></div>`; // build2430: サブはカードに出さない（タップしたキャラ詳細で見る）
     }).join('');
-    modal.innerHTML=`<div class="dr-party-sheet"><div class="dr-party-top"><div><div class="dr-party-kicker">DAILY RAID / BEST PARTY</div><div class="dr-party-owner">${esc(member&&member.display_name||memberId)}</div></div><button type="button" class="dr-party-close" aria-label="閉じる">×</button></div><div class="dr-party-score"><small>BEST DAMAGE</small>${fmt(member&&member.best_damage)}</div>${saved&&cards?`<div class="dr-party-units">${cards}</div><p class="dr-party-note">このスコアを記録した時点の編成です。</p>`:`<p class="dr-party-note">編成記録はありません。新機能導入後のBEST更新から表示されます。</p>`}</div>`;
+    modal.innerHTML=`<div class="dr-party-sheet"><div class="dr-party-top"><div><div class="dr-party-kicker">DAILY RAID / BEST PARTY</div><div class="dr-party-owner">${esc(member&&member.display_name||memberId)}</div></div><button type="button" class="dr-party-close" aria-label="閉じる">×</button></div><div class="dr-party-score"><small>BEST DAMAGE</small>${fmt(member&&member.best_damage)}</div>${saved&&cards?`<div class="dr-party-units">${cards}</div><p class="dr-party-note">このスコアを記録した時点の編成です。キャラをタップすると、キャラ詳細が見られます。</p>`:`<p class="dr-party-note">編成記録はありません。新機能導入後のBEST更新から表示されます。</p>`}</div>`;
     const close=()=>modal.remove();modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.dr-party-close'))close();});
     document.body.appendChild(modal);
     try{if(window.SubShotLab&&typeof window.SubShotLab.fillSubLines==='function')void window.SubShotLab.fillSubLines(modal);}catch(_){}

@@ -285,10 +285,9 @@
 .ssl-sub-line em.g-B{background:#5d8bb0}
 .ssl-sub-line em.g-C{background:#8e8a82}
 .ssl-sub-line .ssl-sl-none{color:#9b8a68;font-weight:500}
-/* 編成のカード（3人並び）の中では小さく、2行に折り返してよい */
-.dr-party-unit .ssl-sub-line,.po-ranking-party-unit .ssl-sub-line{display:flex;font-size:9.5px;gap:2px;margin-top:4px;white-space:normal;row-gap:2px}
-.dr-party-unit .ssl-sub-line .ssl-sl-k,.po-ranking-party-unit .ssl-sub-line .ssl-sl-k{font-size:8px;padding:1px 3px}
-.dr-party-unit .ssl-sub-line img.ssl-el,.po-ranking-party-unit .ssl-sub-line img.ssl-el{width:11px;height:11px}
+/* build2430: 編成のカード（3人並び）にはサブを出さない。タップすると共通のキャラ詳細（閲覧専用）が開き、そこで見る */
+.dr-party-unit[data-party-chara],.po-ranking-party-unit[data-party-chara]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.dr-party-unit[data-party-chara]:active,.po-ranking-party-unit[data-party-chara]:active{transform:scale(.97)}
 .score-attack-character-sheet .ssl-sub-line{display:flex;margin:8px auto 0;font-size:12px}
 /* フレンドのキャラ詳細の見出し行 */
 .ssl-friend-sub{display:flex;justify-content:center;margin:6px 0 2px}
