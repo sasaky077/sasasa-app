@@ -2,7 +2,8 @@
 /* build2034: RPG内の会話は本編ノベル(#story-novel-root, z-index:260500)で表示。再生中だけRPGをその下へ */
 .ch10-rpg-novel-open .ch10-rpg-modal{z-index:260000!important}
 /* build2037: RPG表示中は背面の本編画面を描画しない（見えないのに描き続けて重くなるのを防ぐ） */
-body.ch10-rpg-modal-open:not(.ch10-rpg-battle-open) > *:not(.ch10-rpg-modal):not(#story-novel-root):not(#ch10-party-root):not(#shooting-party-filter-layer):not(script):not(style):not(link){visibility:hidden!important}
+/* build2431: RPGの上に出す画面（クリスマスの鈴の交換所・射的など、class="zr-over-rpg"）は隠さない */
+body.ch10-rpg-modal-open:not(.ch10-rpg-battle-open) > *:not(.ch10-rpg-modal):not(#story-novel-root):not(#ch10-party-root):not(#shooting-party-filter-layer):not(.zr-over-rpg):not(script):not(style):not(link){visibility:hidden!important}
 /* build2040: エンカウント戦闘中は RPG を戦闘画面(#shooting-event-root, z-index:240000)の後ろへ隠す */
 .ch10-rpg-battle-open .ch10-rpg-modal{z-index:200000!important;visibility:hidden!important;pointer-events:none!important}
 /* build2046: RPGの編成画面（本編のパーティ編成と同じ見た目。詳細は css/ch10_rpg_party.css） */
