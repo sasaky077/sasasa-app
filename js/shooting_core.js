@@ -16205,7 +16205,18 @@
     st.textContent = `
       #shooting-arena .sub-shot-orbit{width:9px!important;height:9px!important;border-radius:50%}
       #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:30px!important;height:30px!important}
-      #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:.8}
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:0}
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser.active{opacity:.8}
+      /* build2436: MAINと同じ属性のレーザーの上に重なる時は、白い光が上へ流れる縞＋黒い縁取りにして見分けやすくする */
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el.active{opacity:1}
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el i{
+        background:repeating-linear-gradient(to top,rgba(255,255,255,.98) 0 9px,var(--sub-laser-color,#fff) 9px 20px)!important;
+        background-size:100% 20px!important;
+        animation:subLaserFlow .22s linear infinite;
+        box-shadow:0 0 0 1.5px rgba(12,6,22,.82),0 0 8px rgba(255,255,255,.85)!important;
+      }
+      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el b{display:none!important}
+      @keyframes subLaserFlow{from{background-position:0 0}to{background-position:0 -20px}}
       #shooting-arena .sub-shot-zap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:22;overflow:visible}
       #shooting-arena .sub-shot-zap polyline{fill:none;stroke-linecap:round;stroke-linejoin:round;animation:subShotZapFade .18s ease-out forwards}
       @keyframes subShotZapFade{from{opacity:1}to{opacity:0}}
@@ -16376,7 +16387,8 @@
         return;
       }
       case 'laser':
-        fireSubShotLaser(c, cfg, power, now, x0, y);
+        // build2436: サブのレーザーは自機の真ん中から（左右にずらさない）
+        fireSubShotLaser(c, cfg, power, now, Number(state.player.x || 0), y);
         return;
       case 'lightning':
         fireSubShotLightning(c, cfg, power, now, x0, y);
@@ -16405,11 +16417,14 @@
     const width = Math.max(3, Number(cfg.laserWidth || 6));
     let targets = getIgnisLaserTargets(x0, startY, hitWidth);
     let beamHeight = Math.max(18, startY - 12);
+    state.subLaserBlock = 0;
+    state.subLaserOffsetY = Number(cfg.shotOffsetY || 0);
     if (state.nerisa) {
       const block = getNerisaLaserBlockDist(x0, startY, 0, width / 2 + 2, now);
       if (Number.isFinite(block)) {
         targets = targets.filter(t => startY - Number(t.y || 0) < block);
         beamHeight = Math.max(18, block);
+        state.subLaserBlock = beamHeight;
       }
     }
     let el = state.subLaserEl;
@@ -16425,6 +16440,16 @@
     if (elementClass) el.classList.add(elementClass);
     el.dataset.laserSize = 'M';
     el.dataset.attackElement = cfg.element;
+    // build2436: MAINのレーザーより前に描く（あとに置かれた方が前になる）
+    const mainLaserEls = [state.ignisLaserEl].concat((state.vLaserEls || []).map(v => v && v.wrap));
+    if (mainLaserEls.some(m => m && m.isConnected && m.parentNode === el.parentNode &&
+        (el.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING))) arena.appendChild(el);
+    // build2436: MAINもレーザーで同じ属性なら、サブだけ縞模様にして見分けやすくする
+    const mainIsLaser = String((c && c.mainShot && c.mainShot.type) || (c && c.shotType) || '').toLowerCase() === 'laser';
+    const mainLaserElement = normalizeCombatElement((c && c.laserElement) || (c && c.element));
+    const subLaserElement = normalizeCombatElement(cfg.element);
+    el.classList.toggle('sub-same-el', mainIsLaser && !!subLaserElement && mainLaserElement === subLaserElement);
+    el.style.setProperty('--sub-laser-color', SUB_SHOT_ZAP_COLOR[subLaserElement] || '#e8e8f0');
     el.style.setProperty('--ignis-laser-width', `${width}px`);
     el.style.left = `${x0}px`;
     el.style.top = `${startY}px`;
@@ -35604,6 +35629,8 @@
   function isCosmosStage() {
     return !!(selectedStage && selectedStage.eventId === 'cosmos_test');
   }
+  // build2435: 隠しステージ「黄道の門」は図形・弾幕の間隔を0.75倍に（速く）
+  function cosmosGateRate() { return selectedStage && selectedStage.cosmosGate ? 0.75 : 1; }
   function isCosmosBattle() {
     return !!(state && BOSS && BOSS.cosmosMechanics && isCosmosStage() && !isNormalBattle());
   }
@@ -35761,7 +35788,7 @@
     const big = phase >= COSMOS.bigFromPhase && !e.lastBig && Math.random() < COSMOS.bigChance;
     e.lastBig = big;
     const kind = big ? 'bigrect' : COSMOS_KINDS[Math.floor(Math.random() * COSMOS_KINDS.length)];
-    const red = Math.random() < COSMOS.redChance[pi];
+    const red = Math.random() < COSMOS.redChance[pi] + (selectedStage && selectedStage.cosmosGate ? 0.12 : 0); // build2435: 黄道の門は赤が多い
     // build2410: 大きさ 1〜sizeMax 倍（小さいほど出やすい）
     const scale = big ? 1 : COSMOS.sizeMin[pi] + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - COSMOS.sizeMin[pi]);
     const { body, verts } = cosmosMakeBody(e.Matter, kind, scale);
@@ -36486,15 +36513,15 @@
       return;
     }
     const pi = phase - 1;
-    if (e.engine && now >= e.nextShapeAt && (phase < 3 || cosmosPhase3AllowsSpawn())) { e.nextShapeAt = now + COSMOS.intervalMs[pi]; spawnCosmosShape(now, phase); }
-    if (now >= e.nextFanAt) { e.nextFanAt = now + COSMOS.fanEveryMs[pi]; fireCosmosFan(now, phase); }
-    if (phase >= COSMOS.ringFromPhase && now >= e.nextRingAt) { e.nextRingAt = now + COSMOS.ringEveryMs[pi]; fireCosmosRing(now, phase); }
+    if (e.engine && now >= e.nextShapeAt && (phase < 3 || cosmosPhase3AllowsSpawn())) { e.nextShapeAt = now + COSMOS.intervalMs[pi] * cosmosGateRate(); spawnCosmosShape(now, phase); }
+    if (now >= e.nextFanAt) { e.nextFanAt = now + COSMOS.fanEveryMs[pi] * cosmosGateRate(); fireCosmosFan(now, phase); }
+    if (phase >= COSMOS.ringFromPhase && now >= e.nextRingAt) { e.nextRingAt = now + COSMOS.ringEveryMs[pi] * cosmosGateRate(); fireCosmosRing(now, phase); }
     if (!e.engine) return;
     // build2410: 星震。積もった図形が quakeMinLanded 個以上ある時だけ
     if (!e.nextQuakeAt || e.quakePhase !== phase) { e.quakePhase = phase; e.nextQuakeAt = Math.max(Number(e.nextQuakeAt || 0), now + COSMOS.quakeFirstMs[pi]); }
     if (!e.quake && now >= e.nextQuakeAt) {
       const n = e.shapes.filter(s => s.landed && !s.clearing).length;
-      if (n >= COSMOS.quakeMinLanded) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi]; }
+      if (n >= COSMOS.quakeMinLanded) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi] * cosmosGateRate(); }
       else e.nextQuakeAt = now + 1500;
     }
     updateCosmosQuake(now);
@@ -38042,7 +38069,19 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     )) {
       hideIgnisLaser();
     }
-    if (state.subLaserEl && ts >= Number(state.subLaserHideAt || 0)) state.subLaserEl.classList.remove('active'); // build2382
+    // build2436: サブのレーザーは指を離したらすぐ消し、出ている間は毎フレーム自機の真ん中に合わせる
+    if (state.subLaserEl) {
+      const subLaserChar = getCurrentCharacter();
+      if (!pointerActive || ts >= Number(state.subLaserHideAt || 0) ||
+          !(subLaserChar && subLaserChar.subShot && String(subLaserChar.subShot.type || '').toLowerCase() === 'laser')) {
+        state.subLaserEl.classList.remove('active');
+      } else if (state.player && state.subLaserEl.classList.contains('active')) {
+        const sy = Number(state.player.y || 0) - Number(state.subLaserOffsetY || 0);
+        state.subLaserEl.style.left = `${Number(state.player.x || 0)}px`;
+        state.subLaserEl.style.top = `${sy}px`;
+        state.subLaserEl.style.height = `${state.subLaserBlock > 0 ? state.subLaserBlock : Math.max(18, sy - 12)}px`;
+      }
+    }
     const ultLocked = ts < (state.ultLockUntil || 0);
     const camillaRootedBoss = (state.boss && ts<Number(state.boss.camillaWebRootUntil||0))
       ? {x:state.boss.x,y:state.boss.y} : null;
@@ -41664,6 +41703,19 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     } else if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isSubShotLabStage()) { // build2382: 双星律もRESULTから再挑戦しない
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = 'none';
+    } else if (isCosmosStage() && window.CosmosZodiac && typeof window.CosmosZodiac.finishRun === 'function') {
+      // build2435: 星降ル夜：クリアで星座をひとつ（サーバーが抽選・結晶を付与）。RESULTの1行に表示
+      const czLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label');
+      if (czLabel) czLabel.textContent = (selectedStage && selectedStage.cosmosGate) ? 'ZODIAC GATE' : 'CONSTELLATION';
+      if (raidRow) raidRow.style.display = win ? '' : 'none';
+      if (raidDamageEl) raidDamageEl.textContent = '…';
+      if (retryBtn) retryBtn.style.display = 'none';
+      if (!state.cosmosFinished) {
+        state.cosmosFinished = true;
+        state.cosmosFinishPromise = Promise.resolve(window.CosmosZodiac.finishRun({ win: !!win, elapsedMs: Math.round(Number(state.clearTimeMs || 0)) }))
+          .then(r => { if (raidDamageEl) raidDamageEl.textContent = window.CosmosZodiac.resultText(r) || '―'; return r; })
+          .catch(err => { console.warn('[cosmos] finish failed', err); return null; });
+      }
     } else if (isOriginStage()) {
       // build2373: イベント「オリジン」：削った%を表示し、サーバーへ送る（結晶はサーバーが付与）
       const originPct = getOriginPercent();
@@ -41721,7 +41773,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     // ステージ別最高スコアをローカルへ即時反映し、Supabaseへ非同期保存。
     // v172: score/result is accepted only against this battle's server run token.
     state.secureFinalizePromise = isOriginStage() ? Promise.resolve(state.originFinishPromise || null) // build2373: オリジンはスコア・初回クリア報酬の対象外
-      : isCosmosStage() ? Promise.resolve(null) // build2409: テストステージはスコア・報酬なし
+      : isCosmosStage() ? Promise.resolve(state.cosmosFinishPromise || null) // build2409/2435: スコアなし。星座はサーバー（finish_cosmos_run）
       : isSubShotLabStage() ? beginSubShotLabResult(!!win) // build2382: 双星律はスコアを送らず、サーバーで抽選する
       : (dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win));
     // build2150: サーバー未設定（RPC未作成）の間は、パネルの進み具合を端末に記録して試せるようにする（報酬は付かない）
@@ -43845,6 +43897,12 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       }
     }
 
+    // build2435: 星降ル夜／黄道の門：サーバーの出撃記録（run token）を取ってから始める（クリアで星座）
+    if (isCosmosStage() && window.CosmosZodiac && typeof window.CosmosZodiac.beginRun === 'function') {
+      const cosmosRun = await window.CosmosZodiac.beginRun({ gate: !!(selectedStage && selectedStage.cosmosGate), partyIds: selectedPartyIds.slice() });
+      if (!cosmosRun || !cosmosRun.ok) return;
+    }
+
     // build2373: イベント「オリジン」：サーバーの出撃記録（run token）を取ってから始める
     if (isOriginStage()) {
       const originApi = window.OriginEvent;
@@ -44543,7 +44601,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     // 先に退避してからクリアし、古い戻り先が次回起動へ残らないようにする。
     const returnContext = window.__shootingReturnContext || null;
     window.__shootingReturnContext = null;
-    if (returnContext && (returnContext.type === 'resonanceTower' || returnContext.type === 'phaseOdyssey' || returnContext.type === 'memoryBattle' || returnContext.type === 'originEvent') && resultWasVisible) { // build1877: 20Fの夜明け抽選もここで待つ
+    if (returnContext && (returnContext.type === 'resonanceTower' || returnContext.type === 'phaseOdyssey' || returnContext.type === 'memoryBattle' || returnContext.type === 'originEvent' || returnContext.type === 'cosmosZodiac') && resultWasVisible) { // build1877: 20Fの夜明け抽選もここで待つ
       try { await (state?.secureFinalizePromise || Promise.resolve()); } catch (err) { console.warn('[tower] finalization not confirmed',err); }
     }
 
@@ -44741,6 +44799,11 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     if (returnContext && returnContext.type === 'memoryBattle') {
       if (typeof window.openMemoryBattle==='function') window.openMemoryBattle();
+      clearShootingResultExitFade();
+      return;
+    }
+    if (returnContext && returnContext.type === 'cosmosZodiac') { // build2435: 星降ル夜の星図へ戻る（新しい星座の演出）
+      if (typeof window.openCosmosZodiac==='function') window.openCosmosZodiac({ afterBattle: true });
       clearShootingResultExitFade();
       return;
     }

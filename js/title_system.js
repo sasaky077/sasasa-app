@@ -62,6 +62,17 @@
       tone: 'noble',
       noRank: true, // build2225: 段階のない称号。I・II などのローマ数字を出さない（無印）
       effect: Object.freeze({ kind: 'lethal_guard', base: 40, perLv: 0, maxLv: 1 }) // build2252: 50→40%
+    }),
+    // build2435: 星降ル夜で12星座をそろえた報酬（js/cosmos_zodiac.js。付与は finish_cosmos_run）
+    stellar_heir: Object.freeze({
+      id: 'stellar_heir',
+      rarity: 'SR',
+      name: '星図の継承者',
+      desc: '降りそそぐ星をひとつずつ拾い集め、12の星座で星図を完成させた者に贈られる称号。',
+      how: '星降ル夜で12星座をそろえる',
+      tone: 'reason',
+      noRank: true,
+      effect: Object.freeze({ kind: 'atk', base: 10, perLv: 0, maxLv: 1 })
     })
   });
 

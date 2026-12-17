@@ -42,24 +42,20 @@ if(typeof window.isXmasEventOpenNow !== 'function'){
   };
 }
 
-// build2414: テストステージ「星降ル夜」へ（管理者モードの時だけホームにバナーを出す）
+// ホームから「星降ル夜」のパーティ編成を開く
 window.openCosmosTestFromHome = function(){
+  // build2435: まず星図（12星座あつめ）の画面を開く。そこから出撃（js/cosmos_zodiac.js）
+  if(typeof window.openCosmosZodiac === 'function'){ window.openCosmosZodiac(); return; }
   if(typeof window.openShootingEvent === 'function') window.openShootingEvent({ stageId: 'shooting_test_cosmos' });
   else if(typeof window.showToast === 'function') window.showToast('戦闘の準備ができていません。少し待ってからもう一度お試しください');
 };
 
 window.HOME_EVENT_BANNERS = [
   {
-    // build2414: テストステージ「星降ル夜」。管理者モードの時だけ出す
     id: 'test_cosmos_hoshifuru',
     img: 'images/banner_cosmos_test.webp?v=2412',
-    alt: '星降ル夜（テストステージ）',
-    actionName: 'openCosmosTestFromHome',
-    get hidden(){
-      let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());
-      try{ admin = admin || localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){}
-      return !admin;
-    }
+    alt: '星降ル夜',
+    actionName: 'openCosmosTestFromHome'
   },
   {
     // build2373: 期間限定イベント「― オリジン ―」（js/origin_event.js）。ゲリラ開催なので、サーバーが開催中と返した時だけ出す（管理者は常に）

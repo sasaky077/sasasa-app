@@ -107,6 +107,7 @@
     RAID_TEST: 'shooting_raid_test',
     BULLET_HELL_TEST: 'shooting_event_bullet_hell_test',
     INORI_SPECIAL: 'shooting_special_inori',
+    COSMOS_GATE: 'shooting_cosmos_gate', // build2435: 隠しステージ「黄道の門」（星降ル夜で12星座をそろえると開く）
     COSMOS_TEST: 'shooting_test_cosmos', // build2409: テスト「星図の創造主」（図形が積もるボス戦。管理者モードから出撃）
     ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
     PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
@@ -1989,15 +1990,15 @@
       playable: true,
     }),
 
-    // build2409: テストステージ「星図の創造主」。弾幕・図形・物理は shooting_core.js updateCosmosMechanics（Matter.js）。
-    //  管理者モードの「テスト：星図の創造主」から出撃。スコア・報酬・中断復帰なし。
+    // 星降ル夜の弾幕・図形・物理は shooting_core.js の updateCosmosMechanics（Matter.js）。
+    // スコア・報酬・中断復帰なし。
     [SHOOTING_STAGE_ID.COSMOS_TEST]: Object.freeze({
       id: SHOOTING_STAGE_ID.COSMOS_TEST,
       chapter: 0,
       stageNo: 9,
       eventId: 'cosmos_test',
-      eventTitle: '星降ル夜（テスト）',
-      stageInfoName: '星降ル夜 ― TEST ―', // build2413: ステージ名を「星降ル夜」に
+      eventTitle: '星降ル夜',
+      stageInfoName: '星降ル夜',
       difficultyLabel: '',
       type: 'boss',
       background: 'images/cosmos_bg.webp',
@@ -2011,6 +2012,32 @@
       mission: Object.freeze({
         type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
         text: '描かれた星は、落ちて積もる。',
+      }),
+      playable: true,
+    }),
+
+    // build2435: 隠しステージ「黄道の門」。星図の創造主の真の姿：HP1.5倍・図形と弾幕の間隔0.75倍・赤い図形+12%（shooting_core.js の cosmosGateRate）
+    [SHOOTING_STAGE_ID.COSMOS_GATE]: Object.freeze({
+      id: SHOOTING_STAGE_ID.COSMOS_GATE,
+      chapter: 0,
+      stageNo: 10,
+      eventId: 'cosmos_test',
+      cosmosGate: true,
+      eventTitle: '黄道の門',
+      stageInfoName: '黄道の門',
+      difficultyLabel: '',
+      type: 'boss',
+      background: 'images/cosmos_bg.webp',
+      introImage: 'images/cosmos_battle_start.webp',
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.COSMOS_BOSS]),
+      bossElement: 'neutral',
+      enemyElement: 'neutral',
+      bossGauges: 3,
+      bossGaugeHps: Object.freeze([30000, 33000, 37500]),
+      timeLimitSeconds: 240,
+      mission: Object.freeze({
+        type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
+        text: '星図の創造主、その真の姿。',
       }),
       playable: true,
     }),

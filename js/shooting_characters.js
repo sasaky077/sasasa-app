@@ -3617,8 +3617,8 @@
     piercing:  Object.freeze({ count: 1, fireRate: 200, shotPowerRate: 0.0786, bulletSpeed: 900, area: true }),
     // 高威力の単発貫通：0.3144÷0.80秒＝0.393
     shotgun:   Object.freeze({ count: 1, fireRate: 800, shotPowerRate: 0.3144, bulletSpeed: 1300, area: true }),
-    // 細い貫通レーザー（MAINの少し右）：0.0472÷0.12秒＝0.393
-    laser:     Object.freeze({ count: 1, fireRate: 120, shotPowerRate: 0.0472, laserWidth: 6, laserHitWidth: 22, laserVisualHoldMs: 150, offsetX: 14, area: true }),
+    // 細い貫通レーザー（自機の真ん中から。build2436）：0.0472÷0.12秒＝0.393
+    laser:     Object.freeze({ count: 1, fireRate: 120, shotPowerRate: 0.0472, laserWidth: 6, laserHitWidth: 22, laserVisualHoldMs: 150, offsetX: 0, area: true }),
     // 一番近い敵へ放電し2体まで連鎖（50%ずつ）：0.1415÷0.36秒＝0.393
     lightning: Object.freeze({ count: 1, fireRate: 360, shotPowerRate: 0.1415, lightningRange: 260, lightningChainRange: 150,
                                lightningMaxTargets: 3, lightningChainDecay: 0.5, area: true }),
