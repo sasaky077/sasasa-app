@@ -115,6 +115,7 @@
   //   合計：レイドリセット券6／TICKET イノリ8／TICKET ノア2／聖霊花(R)5（全部で鈴250）
   //   幻影の落とし物：鈴1個（7割）／袋3個（3割）＝1戦あたり平均1.6個。1日の上限30個（サーバー）
   const SHOP = Object.freeze([
+    { id:'gem50',       price:30, limit:3, rewards:{ gem:50 } },   // build2432: 鈴30個で結晶50個（3回まで）。サーバーの xmas_shop_items にも同じ行が必要
     { id:'raid_reset',  price:20, limit:6, rewards:{ raid_reset_ticket:1 } },
     { id:'inori',       price:10, limit:8, rewards:{ inori_challenge_ticket:1 } },
     { id:'noa',         price:15, limit:2, rewards:{ special_stage_ticket:1 } },

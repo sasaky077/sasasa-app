@@ -10,6 +10,9 @@
 //   日付（JST）・期間・1日1回の判定はサーバーで行う。仕様は xmas_event_server_spec.md
 //   RPCが未作成の間はカードを出さない（受け取れない物を見せない）。
 // ・login_bonus.js から window.XmasLogin.mount(list, claimedToday) / hasUnclaimed() を呼ぶ。
+// ・build2433：12/25 だけは結晶ではなく「🎁 クリスマスプレゼント」＝トレジャーハンター（🎄版）の挑戦権。
+//   当日受け取るまで中身は「？」のプレゼント箱で隠す。受け取ると「トレジャー挑戦権」になり、挑戦ボタンが出る（12/31 23:59まで）。
+//   サーバーの claim_xmas_login は 12/25 に結晶ではなく挑戦権を付与する（xmas_treasure_gpt_prompt.txt）。
 // =========================================================
 (function(){
   'use strict';
@@ -17,6 +20,8 @@
   const PERIOD = Object.freeze({ start:'2026-12-07', end:'2026-12-25' });
   const GEM_PER_DAY = 3;
   const CARD_ID = 'xmas-login-card';
+  const PRESENT_DAY = '2026-12-25';   // build2433：この日だけトレジャー挑戦権
+  const TREASURE_UNTIL = '2026-12-31';
 
   function sb(){ return window.zsSupabase || null; }
   function toast(m){ if(typeof window.showToast === 'function') window.showToast(m); }
@@ -86,7 +91,7 @@
         if(window.userProfile && Number.isFinite(Number(d.gem))) window.userProfile.gem = Math.max(0, Number(d.gem));
         try{ if(typeof window.updateMainUI === 'function') window.updateMainUI(); }catch(_){}
         try{ if(typeof window.updateSummonGemUI === 'function') window.updateSummonGemUI(); }catch(_){}
-        toast('🎄 聖夜のログインボーナス：結晶 ×' + GEM_PER_DAY);
+        toast(today === PRESENT_DAY ? '🎁 クリスマスプレゼント：トレジャーハンター挑戦権！' : '🎄 聖夜のログインボーナス：結晶 ×' + GEM_PER_DAY);
       }
     }catch(err){
       console.warn('[xmas login] claim failed', err && (err.message || err));
@@ -145,6 +150,19 @@
 #${CARD_ID} .xl-stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;z-index:3;
   padding:10px 18px;border:2px solid #ffd77a;background:rgba(20,40,28,.92);color:#ffe7a6;font-size:16px;letter-spacing:.1em;white-space:nowrap;transition:transform .3s,opacity .3s}
 #${CARD_ID} .xl-stamp.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#${CARD_ID} .xl-day.is-present{background:linear-gradient(160deg,rgba(214,52,66,.55),rgba(120,20,30,.45));border-color:#ffd77a;box-shadow:0 0 10px rgba(255,215,122,.35)}
+#${CARD_ID} .xl-gift{position:relative;width:22px;height:20px;margin-top:2px}
+#${CARD_ID} .xl-gift::before{content:"";position:absolute;left:1px;right:1px;bottom:0;height:14px;border-radius:2px;
+  background:linear-gradient(90deg,transparent 42%,#ffe08a 42% 58%,transparent 58%),linear-gradient(160deg,#e24a5a,#a51d2e);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+#${CARD_ID} .xl-gift::after{content:"";position:absolute;left:0;right:0;top:2px;height:5px;border-radius:2px;background:linear-gradient(90deg,#c0283a 42%,#ffe08a 42% 58%,#c0283a 58%)}
+#${CARD_ID} .xl-gift i{position:absolute;left:50%;top:-3px;width:12px;height:6px;margin-left:-6px;border:2px solid #ffe08a;border-radius:50% 50% 0 0;border-bottom:0;box-sizing:border-box}
+#${CARD_ID} .xl-day.is-present b{font-size:12px;color:#fff3c8}
+#${CARD_ID} .xl-day.is-present b.tk{font-family:"Noto Serif JP",serif;font-size:7.5px;letter-spacing:0;line-height:1.1;text-align:center}
+#${CARD_ID} .xl-day.is-present:not(.is-claimed) .xl-gift{animation:xlGift 1.6s ease-in-out infinite}
+@keyframes xlGift{0%,100%{transform:rotate(0)}10%{transform:rotate(-8deg)}20%{transform:rotate(7deg)}30%{transform:rotate(0)}}
+#${CARD_ID} .xl-day.is-present.is-claimed{opacity:1}
+#${CARD_ID} .xl-day.is-present.is-claimed::after{content:none}
+#${CARD_ID} .xl-treasure{margin-top:8px;width:100%;min-height:40px;border:1px solid #ffd77a;background:linear-gradient(180deg,#e04656,#a51d2e);color:#fff3d6;font:inherit;font-size:13px;font-weight:700;letter-spacing:.08em;box-shadow:0 4px 12px rgba(165,29,46,.4)}
 #${CARD_ID} .xl-retry{margin-top:8px;width:100%;min-height:34px;border:1px solid rgba(255,215,122,.6);background:rgba(255,215,122,.12);color:#ffe7a6;font-size:12px}
 `;
     document.head.appendChild(st);
@@ -162,20 +180,35 @@
       if(i === list.length - 1) cls.push('is-last');
       if(state.justClaimed === d) cls.push('is-just');
       const md = Number(d.slice(5,7)) + '/' + Number(d.slice(8,10));
+      if(d === PRESENT_DAY){
+        // build2433：受け取るまで「？」のプレゼント箱。受け取るとトレジャー挑戦権
+        cls.push('is-present');
+        cells += `<div class="${cls.join(' ')}"><em>${md}</em><span class="xl-gift"><i></i></span>${claimed ? '<b class="tk">トレジャー<br>挑戦権</b>' : '<b>？</b>'}</div>`;
+        return;
+      }
       cells += `<div class="${cls.join(' ')}"><em>${md}</em><img src="images/icon_gem.webp" alt="結晶"><b>×${GEM_PER_DAY}</b></div>`;
     });
     const unclaimed = inPeriod() && !state.claimed.has(today);
+    const canTreasure = state.claimed.has(PRESENT_DAY) && today <= TREASURE_UNTIL;
     return `<div class="xl-head"><small>HOLY NIGHT BONUS</small><h3>🎄 聖夜のログインボーナス</h3>
-      <p>12/7〜12/25 の毎日、結晶 ×${GEM_PER_DAY}</p></div>
+      <p>12/7〜12/24 の毎日、結晶 ×${GEM_PER_DAY}。12/25 は……🎁？</p></div>
       <div class="xl-grid">${cells}</div>
       <div class="xl-foot">毎日 0:00（JST）に更新されます。受け取れなかった日の分は、あとからは受け取れません。</div>
-      ${unclaimed && !state.claiming ? '<button type="button" class="xl-retry" data-xl-claim>受け取る</button>' : ''}`;
+      ${unclaimed && !state.claiming ? '<button type="button" class="xl-retry" data-xl-claim>受け取る</button>' : ''}
+      ${canTreasure ? '<button type="button" class="xl-treasure" data-xl-treasure>🎁 クリスマス・トレジャーに挑戦する</button>' : ''}`;
   }
 
   function paint(){
     const card = document.getElementById(CARD_ID); if(!card) return;
     card.innerHTML = cardHtml();
     const b = card.querySelector('[data-xl-claim]'); if(b) b.onclick = () => claim();
+    const tb = card.querySelector('[data-xl-treasure]');
+    if(tb) tb.onclick = () => {
+      // ボーナス画面・ポップアップを閉じてから開く
+      try{ closeModal(); }catch(_){}
+      try{ if(typeof window.closeBonusScreen === 'function') window.closeBonusScreen(); }catch(_){}
+      if(typeof window.openXmasTreasureHunter === 'function') window.openXmasTreasureHunter();
+    };
     state.justClaimed = '';
   }
 
@@ -218,7 +251,7 @@
   }
   function stamp(){
     const card = document.getElementById(CARD_ID); if(!card || !state.claimed.has(jstToday())) return;
-    const st = document.createElement('div'); st.className = 'xl-stamp'; st.textContent = `結晶 ×${GEM_PER_DAY} 受け取りました`;
+    const st = document.createElement('div'); st.className = 'xl-stamp'; st.textContent = jstToday() === PRESENT_DAY ? '🎁 トレジャー挑戦権 を受け取りました' : `結晶 ×${GEM_PER_DAY} 受け取りました`;
     card.appendChild(st); requestAnimationFrame(() => st.classList.add('show'));
     setTimeout(() => { st.classList.remove('show'); setTimeout(() => st.remove(), 320); }, 1500);
   }

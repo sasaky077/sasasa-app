@@ -5094,6 +5094,16 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
+    // build2433: 🎄クリスマス・トレジャー（12/25の聖夜ログボの挑戦権。12/31 23:59まで）。js/treasure_hunter.js（edition:'xmas'）
+    id: 'notice_xmas_treasure_2433',
+    date: '2026.12.25',
+    publishAt: '2026-12-24T15:00:00Z', // 12/25 00:00 JST
+    title: '🎁 メリークリスマス！ 「クリスマス・トレジャー」挑戦権をプレゼント！',
+    body: '12/25 の「🎄聖夜のログインボーナス」は、トレジャーハンターのクリスマス版「クリスマス・トレジャー」の挑戦権です！\n\n・100個のプレゼントの箱をめくって、結晶を集めよう（最大1000個）\n・ルールは前回のトレジャーハンターと同じです\n・挑戦は1人1回。練習は何回でも遊べます\n\n挑戦できるのは 12/31 23:59 まで。\nボーナス画面で挑戦権を受け取ってから、下のボタンで挑戦してね！',
+    link: { label: 'クリスマス・トレジャーに挑戦する', target: 'xmas_treasure' },
+    hidden: false
+  },
+  {
     // build2388: ウィステリアPU（gacha_11）。ナイトシェードPUと差し替え
     id: 'notice_wisteria_pickup_2388',
     date: '2026.12.13',
@@ -6511,6 +6521,8 @@ window.NOTICE_ITEMS = [
     ticket_exchange_items: function () { window.openItemScreen('other'); },
     // build2306: トレジャーハンター
     treasure_hunter: function () { if (typeof window.openTreasureHunter === 'function') window.openTreasureHunter(); },
+    // build2433: 🎄クリスマス・トレジャー
+    xmas_treasure: function () { if (typeof window.openXmasTreasureHunter === 'function') window.openXmasTreasureHunter(); },
     // build2382: 双星律 -DUAL STAR-
     dual_star: function () { if (typeof window.openSubShotLab === 'function') window.openSubShotLab(); },
     party_soiree: function () {
@@ -21858,8 +21870,8 @@ function fadeOutOpeningBgm(){
   - 画像はService Workerで全面管理しない
 -->
 <!-- 7日周期ログインボーナス -->
-<script src="js/xmas_login.js?v=2328"></script>
-<script src="js/treasure_hunter.js?v=2325"></script>
+<script src="js/xmas_login.js?v=2433"></script>
+<script src="js/treasure_hunter.js?v=2433"></script>
 <script src="js/login_bonus.js?v=2382-bonus-layout"></script>
 
 
@@ -22139,7 +22151,7 @@ window.returnToTitleScreen = function(){
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
 <script src="js/item_management.js?v=2406-raidticket"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
-<script src="js/xmas_event.js?v=2372"></script>
+<script src="js/xmas_event.js?v=2433"></script>
 <script src="js/xmas_shooting.js?v=2372"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
 

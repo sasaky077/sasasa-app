@@ -18,6 +18,10 @@
 //        reveal：R／S の時だけ、終わった並びの100文字（'G'/'R'/'S'。マス番号順）。gem：付与後の結晶残高。
 //   練習は、同じ仕組みを端末の中だけで動かす（報酬なし）。
 // ・お知らせのリンク target:'treasure_hunter' から開く。
+// ・build2433：🎄クリスマス版「クリスマス・トレジャー」（edition:'xmas'）。12/25の聖夜のログインボーナスで挑戦権（1回）。
+//   遊べるのは 12/31 23:59（JST）まで。ルール・報酬（最大1000個）は通常版と同じで、見た目だけクリスマス仕様。
+//   openTreasureHunter({ edition:'xmas' }) で開く。RPCは get/start/flip_treasure_hunter_xmas（通常版とは別の記録）。
+//   get は挑戦権が無ければ status:'no_ticket'、期限切れなら status:'expired' を返す（xmas_treasure_gpt_prompt.txt）。
 // =========================================================
 (function(){
   'use strict';
@@ -30,6 +34,14 @@
     { mult:3, gems:95, resets:2, skulls:3 }
   ];
   const stDef = st => STAGE_DEF[Math.min(st, STAGES - 1)];
+  // build2433：版ごとの違い（サーバーの記録・題名・見た目）
+  const EDITIONS = {
+    default: { rpc:{ get:'get_treasure_hunter', start:'start_treasure_hunter', flip:'flip_treasure_hunter' },
+      title:'トレジャーハンター', en:'TREASURE HUNTER', theme:'' },
+    xmas: { rpc:{ get:'get_treasure_hunter_xmas', start:'start_treasure_hunter_xmas', flip:'flip_treasure_hunter_xmas' },
+      title:'クリスマス・トレジャー', en:'CHRISTMAS TREASURE', theme:'th-xmas', deadline:'2026-12-31T23:59:59+09:00' }
+  };
+  let ED = EDITIONS.default;
 
   function sb(){ return window.zsSupabase || null; }
   function toast(m){ if(typeof window.showToast === 'function') window.showToast(m); }
@@ -81,9 +93,9 @@
     const syncGem = d => { if(window.userProfile && d && Number.isFinite(Number(d.gem))) window.userProfile.gem = Math.max(0, Number(d.gem)); };
     return {
       practice: false,
-      state: async () => { const d = await call('get_treasure_hunter'); syncGem(d); return d; },
-      start: async () => { const d = await call('start_treasure_hunter'); syncGem(d); return d; },
-      flip: async cell => { const d = await call('flip_treasure_hunter', { p_cell: Number(cell) }); syncGem(d); return d; }
+      state: async () => { const d = await call(ED.rpc.get); syncGem(d); return d; },
+      start: async () => { const d = await call(ED.rpc.start); syncGem(d); return d; },
+      flip: async cell => { const d = await call(ED.rpc.flip, { p_cell: Number(cell) }); syncGem(d); return d; }
     };
   }
 
@@ -195,6 +207,65 @@
 #treasure-hunter .th-card button{position:relative;width:100%;min-height:46px;border:1px solid #b58b3d;background:linear-gradient(180deg,#f0d58c,#c9a14e);color:#3a2a10;font:inherit;font-size:15px;font-weight:700;letter-spacing:.14em;box-shadow:0 4px 12px rgba(155,106,24,.2)}
 #treasure-hunter .th-card button.sub{margin-top:8px;background:linear-gradient(180deg,#fffdf8,#f5ead2);color:#705630;border-color:rgba(183,145,75,.55);font-weight:400;box-shadow:none}
 #treasure-hunter .th-card button:disabled{opacity:.55}
+/* ===== build2433：🎄クリスマス・トレジャー ===== */
+#treasure-hunter.th-xmas{color:#f6efdf;background:radial-gradient(circle at 50% -10%,rgba(255,226,150,.28),transparent 50%),radial-gradient(circle at 50% 115%,rgba(190,40,52,.35),transparent 55%),linear-gradient(180deg,#1d3a2d 0%,#14281f 55%,#2a1216 100%)}
+#treasure-hunter.th-xmas::before{border-color:rgba(232,204,140,.35)}
+#treasure-hunter.th-xmas::after{content:"";position:absolute;inset:-40px 0 0;pointer-events:none;z-index:-1;opacity:.7;
+  background-image:radial-gradient(2px 2px at 10% 10%,#fff 60%,transparent 61%),radial-gradient(1.5px 1.5px at 30% 30%,#fff 60%,transparent 61%),radial-gradient(2.5px 2.5px at 55% 15%,#fff 60%,transparent 61%),
+    radial-gradient(1.6px 1.6px at 75% 40%,#fff 60%,transparent 61%),radial-gradient(2px 2px at 90% 20%,#fff 60%,transparent 61%),radial-gradient(1.4px 1.4px at 20% 60%,#fff 60%,transparent 61%),
+    radial-gradient(2px 2px at 45% 70%,#fff 60%,transparent 61%),radial-gradient(1.8px 1.8px at 68% 85%,#fff 60%,transparent 61%),radial-gradient(1.5px 1.5px at 85% 65%,#fff 60%,transparent 61%);
+  background-size:220px 220px;animation:thSnow 9s linear infinite}
+@keyframes thSnow{from{background-position:0 0}to{background-position:-40px 220px}}
+#treasure-hunter.th-xmas .th-title small{color:#e8c77a}
+#treasure-hunter.th-xmas .th-title b{color:#fff6e0;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+#treasure-hunter.th-xmas .th-stage,#treasure-hunter.th-xmas .th-progress small[data-th-mult]{color:#ffe7a6;background:rgba(180,30,44,.55);border-color:rgba(255,215,122,.55)}
+#treasure-hunter.th-xmas .th-mode{color:#ffe7a6;background:rgba(0,0,0,.25);border-color:rgba(255,215,122,.5)}
+#treasure-hunter.th-xmas .th-progress small,#treasure-hunter.th-xmas .th-progress em{color:#d9e4d6}
+#treasure-hunter.th-xmas .th-progress b,#treasure-hunter.th-xmas .th-gems b{color:#ffe08a}
+#treasure-hunter.th-xmas .th-bar{background:rgba(255,255,255,.08);border-color:rgba(255,215,122,.45)}
+#treasure-hunter.th-xmas .th-bar i{background:linear-gradient(90deg,#c0283a,#ffd77a)}
+#treasure-hunter.th-xmas .th-grid{border-color:rgba(255,215,122,.5);background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1)}
+#treasure-hunter.th-xmas .th-grid::before{border-color:rgba(255,215,122,.2)}
+/* パネルの裏はプレゼントの箱（赤・緑を交互に、金のリボン） */
+#treasure-hunter.th-xmas .th-cell .f{background:
+    linear-gradient(90deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(0deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(150deg,#d8404e,#a51d2e);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 1px 3px rgba(0,0,0,.35)}
+#treasure-hunter.th-xmas .th-cell:nth-child(even) .f{background:
+    linear-gradient(90deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(0deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(150deg,#2f7a52,#1b5236)}
+#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+11) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+13) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+15) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+17) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+19) .f{background:
+    linear-gradient(90deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(0deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(150deg,#2f7a52,#1b5236)}
+#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+12) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+14) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+16) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+18) .f,#treasure-hunter.th-xmas .th-grid .th-cell:nth-child(20n+20) .f{background:
+    linear-gradient(90deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(0deg,transparent 42%,#f3cf6e 42%,#ffe9a8 50%,#d8a845 58%,transparent 58%),
+    linear-gradient(150deg,#d8404e,#a51d2e)}
+#treasure-hunter.th-xmas .th-cell .b{background:#fff8ec;border-color:rgba(255,215,122,.6)}
+#treasure-hunter.th-xmas .th-cell.t-G .b{background:radial-gradient(circle,#fffdf6 40%,#f3e2c4 100%)}
+#treasure-hunter.th-xmas .th-burst.r .veil{background:radial-gradient(circle at 50% 45%,rgba(255,246,214,.95),rgba(40,80,58,.85) 60%,rgba(20,40,30,.9))}
+#treasure-hunter.th-xmas .th-burst.r .cap{color:#ffe7a6;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#treasure-hunter.th-xmas .th-burst.r .cap small{color:#f6efdf}
+#treasure-hunter.th-xmas .th-banner{background:linear-gradient(160deg,#1f3b2e,#16281f);color:#ffe7a6;border-color:rgba(255,215,122,.7);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#treasure-hunter.th-xmas .th-banner small{color:#d9e4d6}
+#treasure-hunter.th-xmas .th-foot button{background:linear-gradient(180deg,#2c5a43,#1d3d2e);color:#ffe7a6;border-color:rgba(255,215,122,.55)}
+#treasure-hunter.th-xmas .th-foot button.on{background:linear-gradient(180deg,#d8404e,#a51d2e);color:#fff3d6;border-color:#ffd77a}
+#treasure-hunter.th-xmas .th-note{color:#c9d6c8}
+#treasure-hunter.th-xmas .th-sheet{background:rgba(14,28,20,.6)}
+#treasure-hunter.th-xmas .th-card{color:#f6efdf;border-color:rgba(255,215,122,.6);background:radial-gradient(circle at 85% -10%,rgba(255,236,170,.22),transparent 40%),linear-gradient(160deg,#1f3b2e 0%,#16281f 60%,#3a1418 140%)}
+#treasure-hunter.th-xmas .th-card::before{border-color:rgba(255,215,122,.22)}
+#treasure-hunter.th-xmas .th-card small{color:#e8c77a}
+#treasure-hunter.th-xmas .th-card h3{color:#fff6e0}
+#treasure-hunter.th-xmas .th-howto p,#treasure-hunter.th-xmas .th-card p{color:#e6ece4}
+#treasure-hunter.th-xmas .th-howto b,#treasure-hunter.th-xmas .th-howto .lead{color:#ffd77a}
+#treasure-hunter.th-xmas .th-howto .hint{color:#c9d6c8}
+#treasure-hunter.th-xmas .th-big{color:#ffe08a}
+#treasure-hunter.th-xmas .th-card button{background:linear-gradient(180deg,#e04656,#a51d2e);color:#fff3d6;border-color:#ffd77a;box-shadow:0 4px 14px rgba(165,29,46,.4)}
+#treasure-hunter.th-xmas .th-card button.sub{background:linear-gradient(180deg,#2c5a43,#1d3d2e);color:#ffe7a6;border-color:rgba(255,215,122,.5)}
+#treasure-hunter.th-xmas .th-xmas-deadline{display:block;margin:-6px 0 12px;font-size:11px;color:#ffd1d6;letter-spacing:.04em}
 `;
     document.head.appendChild(st);
   }
@@ -253,9 +324,10 @@
   function build(){
     ensureStyle(); preload();
     root = document.createElement('div'); root.id = 'treasure-hunter';
+    if(ED.theme) root.className = ED.theme;
     root.innerHTML = `
       <div class="th-top"><span class="th-top-sp"></span>
-        <div class="th-title"><small>TREASURE HUNTER</small><b>トレジャーハンター</b></div>
+        <div class="th-title"><small>${ED.en}</small><b>${ED.theme === 'th-xmas' ? '🎄 ' : ''}${ED.title}</b></div>
         <button type="button" class="th-close" data-th-close aria-label="閉じる"><img src="images/button_close.webp" alt=""></button></div>
       <div class="th-hud"><div class="th-stage" data-th-stage>STAGE 1/3</div><span class="th-mode" data-th-mode hidden>練習中（報酬なし）</span><span class="sp"></span>
         <div class="th-gems"><img src="${GEM_IMG}" alt="結晶"><b data-th-gems>0</b></div></div>
@@ -460,7 +532,7 @@
     game.done = true; game.auto = false; syncAuto();
     const practice = game.practice, all = game.gems >= MAX_GEMS;
     if(!practice){ menu.main = 'played'; menu.gems = game.gems; }
-    sheet(`<small>${practice ? 'PRACTICE' : 'RESULT'}</small><h3>${practice ? '練習の結果' : (all ? 'パーフェクト！' : 'トレジャーハンター 終了')}</h3>
+    sheet(`<small>${practice ? 'PRACTICE' : 'RESULT'}</small><h3>${practice ? '練習の結果' : (all ? 'パーフェクト！' : ED.title + ' 終了')}</h3>
       <div class="th-big">${game.gems}</div><p>${practice ? `練習では ${game.gems}個 まで集められました。<br>（練習のため、結晶は届きません）`
         : `結晶を ${game.gems}個 手に入れました。<br>結晶はすでに受け取り済みです。`}</p>
       ${practice ? '<button type="button" data-th-menu>もどる</button><button type="button" class="sub" data-th-practice>もう一度練習する</button>'
@@ -497,10 +569,16 @@
     const mainBtn = m === 'ready' ? '<button type="button" data-th-main>本番に挑戦する（1回きり）</button>'
       : m === 'playing' ? '<button type="button" data-th-main>本番の続きをする</button>'
       : m === 'played' ? '<button type="button" data-th-main>本番の結果を見る</button>'
+      : m === 'no_ticket' ? '<button type="button" disabled>挑戦権がありません</button>'
+      : m === 'expired' ? '<button type="button" disabled>挑戦期間は終了しました</button>'
       : '<button type="button" disabled>本番は準備中です</button>';
-    sheet(`<small>TREASURE HUNTER</small><h3>トレジャーハンター</h3>
+    const isXmas = ED.theme === 'th-xmas';
+    const xmasNote = !isXmas ? '' : m === 'no_ticket'
+      ? '<span class="th-xmas-deadline">挑戦権は 12/25 の「🎄聖夜のログインボーナス」でもらえます</span>'
+      : '<span class="th-xmas-deadline">🎁 クリスマスプレゼント！ 挑戦できるのは 12/31 23:59 まで</span>';
+    sheet(`<small>${ED.en}</small><h3>${isXmas ? '🎄 ' : ''}${ED.title}</h3>${xmasNote}
       <div class="th-howto">
-        <p>100マスのパネルをめくる。<br><b>結晶マス</b>を当てると結晶をゲット。</p>
+        <p>100マスの${isXmas ? 'プレゼントの箱' : 'パネル'}をめくる。<br><b>結晶マス</b>を当てると結晶をゲット。</p>
         <p><b>リセット</b>をめくると全パネルが伏せられ、<br>改めて並べ直される。</p>
         <p><b>どくろ</b>をめくると終了。</p>
         <p>結晶を100個集めると、次のステージに進める。<br>ステージが進むと結晶マスの結晶の数が増える。</p>
@@ -526,13 +604,15 @@
     }
   }
 
-  async function open(){
+  async function open(opts){
     if(root) return;
+    ED = EDITIONS[(opts && opts.edition) || 'default'] || EDITIONS.default;
     menu.main = 'off';
     let st = null;
     try{
       st = await serverEngine().state();
-      if(st && st.ok !== false) menu.main = st.status === 'done' ? 'played' : st.status === 'playing' ? 'playing' : 'ready';
+      if(st && st.ok !== false) menu.main = st.status === 'done' ? 'played' : st.status === 'playing' ? 'playing'
+        : st.status === 'no_ticket' ? 'no_ticket' : st.status === 'expired' ? 'expired' : 'ready';
     }catch(err){
       if(!isMissingRpc(err)) console.warn('[treasure hunter] status failed', err && (err.message || err));
     }
@@ -542,5 +622,7 @@
   }
 
   window.openTreasureHunter = open;
+  // build2433：🎄クリスマス・トレジャー（12/25の聖夜ログボの挑戦権。12/31 23:59まで）
+  window.openXmasTreasureHunter = () => open({ edition:'xmas' });
   window.TreasureHunter = Object.freeze({ open, close, practiceEngine, NEED, STAGES, MAX_GEMS, STAGE_DEF });
 })();
