@@ -1989,15 +1989,15 @@
       playable: true,
     }),
 
-    // build2409: テストステージ「星図の創造主」。弾幕・図形・物理は shooting_core.js updateCosmosMechanics（Matter.js）。
-    //  管理者モードの「テスト：星図の創造主」から出撃。スコア・報酬・中断復帰なし。
+    // 星降ル夜の弾幕・図形・物理は shooting_core.js の updateCosmosMechanics（Matter.js）。
+    // スコア・報酬・中断復帰なし。
     [SHOOTING_STAGE_ID.COSMOS_TEST]: Object.freeze({
       id: SHOOTING_STAGE_ID.COSMOS_TEST,
       chapter: 0,
       stageNo: 9,
       eventId: 'cosmos_test',
-      eventTitle: '星降ル夜（テスト）',
-      stageInfoName: '星降ル夜 ― TEST ―', // build2413: ステージ名を「星降ル夜」に
+      eventTitle: '星降ル夜',
+      stageInfoName: '星降ル夜',
       difficultyLabel: '',
       type: 'boss',
       background: 'images/cosmos_bg.webp',
