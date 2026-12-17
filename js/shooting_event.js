@@ -10,7 +10,11 @@
   const currentVersionParam = current && current.src
     ? new URL(current.src, location.href).searchParams.get('v')
     : '';
+<<<<<<< HEAD
   const MODULE_VERSION = '20261218-build2436-sublaser';
+=======
+  const MODULE_VERSION = '20261217-build2434-hoshifuru';
+>>>>>>> 6b8a3891777c7a62c6f59200acc8689088f441a6
   window.__sasaphiaShootingLoaderVersion = MODULE_VERSION;
 
   window.openShootingEvent = window.openShootingEvent || function (...args) {
