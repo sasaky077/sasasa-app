@@ -505,21 +505,13 @@
       ctx.restore();
     };
     strokeU(-1, 0.55, 1.4, 8); strokeU(1, 0.55, 1.4, 8);
-    // 4本の光の筋：拍ごとに小さな星の粒が並ぶ（流れてくる）
-    for(let sl = Math.ceil(slotNow); sl < slotNow + lookSlots; sl++){
-      const z = (sl - slotNow) / lookSlots; if(z < 0 || z > vis + 0.05) continue;
+    // build2459: 拍の目印は、小節ごとに道を横切るごく淡い白い線だけ（色つきの粒はノーツと見間違えるのでやめた）
+    for(let sl = Math.ceil(slotNow / 6) * 6; sl < slotNow + lookSlots; sl += 6){
+      const z = (sl - slotNow) / lookSlots; if(z < 0.04 || z > vis + 0.05) continue;
       const p = proj(z, G), cx = centerX(z, cv), hw = G.roadHalf * p.s;
-      const bar = sl % 6 === 0;
-      const fade = Math.min(1, (1.02 - z) / 0.3) * (z > vis ? Math.max(0, 1 - (z - vis) / 0.05) : 1);
-      for(let l = 0; l < 4; l++){
-        ctx.fillStyle = rgba(COLORS[l], ((bar ? 0.38 : 0.16) * fade).toFixed(3));
-        const r = Math.max(0.6, (bar ? 2.2 : 1.4) * p.s * 1.6);
-        ctx.beginPath(); ctx.arc(cx + LANE_U[l] * hw, p.y, r, 0, Math.PI * 2); ctx.fill();
-      }
-      if(bar){
-        ctx.strokeStyle = `rgba(220,228,255,${(0.08 * fade).toFixed(3)})`; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(cx - hw, p.y); ctx.lineTo(cx + hw, p.y); ctx.stroke();
-      }
+      const fade = Math.min(1, (1.02 - z) / 0.3) * (z > vis ? Math.max(0, 1 - (z - vis) / 0.05) : 1) * Math.min(1, z / 0.25);
+      ctx.strokeStyle = `rgba(220,228,255,${(0.07 * fade).toFixed(3)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - hw, p.y); ctx.lineTo(cx + hw, p.y); ctx.stroke();
     }
     // 道の果ての星（消失点）
     glowDot(pts[0].cx, pts[0].y, 26, '220,228,255', 0.35 * Math.min(1, light + 0.2));
@@ -559,21 +551,13 @@
         const missed = n.judged === 'miss';
         if(missed) alpha *= Math.max(0, 0.6 - (now - n.jAt) / 500);
         if(alpha <= 0.01) continue;
-        const R = Math.max(2.5, 20 * p.s);
-        const col = missed ? '150,155,180' : c.rgb.join(',');
-        // 道に落ちる光
+        // build2459: ノーツは1つの光の粒だけ（白い芯＋その色のやわらかい光）。輪や浮かぶ粒を重ねると、近づいた時に2つ3つに見えていた
+        const R = Math.max(3, 17 * p.s);
+        const col = c.rgb.join(',');
         ctx.save(); ctx.globalAlpha = alpha;
-        const eg = ctx.createRadialGradient(x, y, 0, x, y, R * 1.9);
-        eg.addColorStop(0, `rgba(${col},.35)`); eg.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(x, y, R * 1.9, R * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-        // 光の輪（道に寝かせた）
-        ctx.strokeStyle = `rgba(${col},.75)`; ctx.lineWidth = Math.max(0.8, 1.6 * p.s + 0.4);
-        ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
-        // 浮かぶ光の粒
-        const fy = y - R * 0.55;
-        const og = ctx.createRadialGradient(x, fy, 0, x, fy, R * 1.1);
-        og.addColorStop(0, missed ? 'rgba(200,204,220,.7)' : 'rgba(255,255,255,.95)'); og.addColorStop(0.25, `rgba(${col},.85)`); og.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = og; ctx.fillRect(x - R * 1.1, fy - R * 1.1, R * 2.2, R * 2.2);
+        const og = ctx.createRadialGradient(x, y, 0, x, y, R * 1.6);
+        og.addColorStop(0, 'rgba(255,255,255,1)'); og.addColorStop(0.18, 'rgba(255,255,255,.95)'); og.addColorStop(0.32, `rgba(${col},.9)`); og.addColorStop(0.62, `rgba(${col},.32)`); og.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = og; ctx.beginPath(); ctx.arc(x, y, R * 1.6, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
       // 触れた時：光の輪が広がり、星屑が舞い上がる
@@ -595,7 +579,8 @@
           const k = Math.min(1, (t - f.t) / f.dur);
           const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // ゆっくり→速く→ゆっくり
           const x0 = jcx + LANE_U[f.lane] * jhw, y0 = jp.y - 14;
-          const cx1 = x0 + f.side * W * 0.22, cy1 = (y0 + tgt.y) * 0.55;
+          // build2459: 道の外側（左の2色は左の端、右の2色は右の端）を回ってゲージへ。道の上を横切るとノーツに見えるため
+          const cx1 = f.lane < 2 ? -W * 0.08 : W * 1.08, cy1 = y0 - (y0 - tgt.y) * 0.45;
           const u = 1 - e, x = u * u * x0 + 2 * u * e * cx1 + e * e * tgt.x, y = u * u * y0 + 2 * u * e * cy1 + e * e * tgt.y;
           const c = COLORS[f.lane], col = c.rgb.join(','), per = f.kind === 'perfect';
           f.trail.push([x, y]); if(f.trail.length > (per ? 14 : 8)) f.trail.shift();
