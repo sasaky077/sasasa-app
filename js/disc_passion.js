@@ -3,7 +3,7 @@
 // ---------------------------------------------------------
 // ・管理者パネルの「テスト：ディスク・パッション」から開く。window.openDiscPassion()
 // ・塔に譜面のディスクが積み重なり、一定の速さで下へ流れて、判定ラインで消えていく。
-//   1拍＝ディスク1枚分。続く拍は隙間なく積み重なり、休みの拍はディスク1枚分あく（build2444）。
+//   1マス（build2452から半拍）＝ディスク1枚分。続くマスは隙間なく積み重なり、空きマスはディスク1枚分あく。
 //   ディスクが判定ラインに来た瞬間に、同じ色のボタン（黄・赤・青・緑）をタップする。
 // ・判定：PERFECT ±45ms / GOOD ±90ms / NICE ±140ms / それより外・押し忘れ・違う色は MISS。
 // ・MISS するとトラッシュボックスにディスクが1枚たまり、PERFECT で1枚消える。
@@ -25,7 +25,7 @@
   const SONG_BARS = 24;                // 譜面の長さ（小節）
   const WIN = { perfect:45, good:90, nice:140 };
   const SCORE = { perfect:1000, good:600, nice:300, miss:0 };
-  const PX_PER_BEAT = 17;   // build2446: 26→17（65%）              // 1拍ぶんの間隔（px）＝ディスク1枚の厚み。続く拍は隙間なく積み重なり、休みの拍はディスク1枚分あく（build2444）
+  const PX_PER_BEAT = 17;   // build2446: 26→17（65%）。build2452: 1拍ではなく「半拍」ぶんの間隔（＝ディスク1枚）              // 1拍ぶんの間隔（px）＝ディスク1枚の厚み。続く拍は隙間なく積み重なり、休みの拍はディスク1枚分あく（build2444）
   const COLORS = [
     { id:'y', name:'黄', base:'#f4c21c', light:'#ffe680', dark:'#a87a00', key:'d' },
     { id:'r', name:'赤', base:'#e2343f', light:'#ff8b8b', dark:'#8f1220', key:'f' },
@@ -42,6 +42,21 @@
   const SONG_SRC = 'audio/bgm_rhythm_01.mp3?v=1630';
   const SONG_BEATS_MS = Object.freeze([151,471,791,1111,1432,1752,2073,2393,2713,3032,3351,3669,3985,4300,4615,4928,5241,5553,5864,6173,6482,6789,7096,7403,7709,8014,8319,8623,8928,9234,9539,9844,10149,10454,10760,11066,11373,11681,11988,12296,12604,12913,13221,13529,13837,14145,14454,14763,15072,15381,15690,15999,16307,16615,16921,17228,17535,17841,18146,18452,18758,19064,19370,19675,19980,20285,20590,20895,21200,21505,21811,22116,22421,22725,23030,23335,23639,23944,24248,24552,24856,25161,25467,25772,26077,26382,26687,26991,27295,27600,27905,28210,28515,28820,29124,29429,29734,30039,30343,30647,30951,31255,31559,31863,32168,32473,32777,33081,33386,33690,33994,34299,34603,34908,35212,35516,35821,36125,36430,36734,37038,37343,37647,37951,38256,38560,38865,39170,39474,39778,40083,40387,40692,40996,41300,41605,41909,42214,42518,42822,43127,43431,43735,44040,44345,44649,44954,45258,45562,45866,46169,46473,46777,47081,47385,47689,47993,48297,48601,48904,49208,49511,49815,50119,50423,50728,51032,51336,51641,51945,52250,52554,52859,53163,53467,53772,54076,54381,54685,54989,55293,55597,55902,56206,56510,56815,57119,57423,57727,58032,58337,58641,58946,59250,59555,59859,60164,60468,60773,61077,61382,61686,61991,62295,62600,62904,63208,63513,63817,64121,64426,64730,65035,65340,65644,65949,66253,66557,66861,67165,67470,67774,68078,68382,68686,68990,69294,69598,69902,70206,70509,70813,71116,71420,71723,72026,72329,72633,72936,73240,73543,73846,74149,74452,74754,75057,75361,75664,75967,76271,76574,76878,77182,77485,77788,78092,78395,78699,79002,79305,79608,79912,80215,80519,80822,81125,81428,81730,82033,82336,82639,82943,83246,83549,83852,84155,84458,84762,85065,85368,85671,85974,86277,86580,86883,87186,87490,87793,88096,88399,88702,89004,89307,89609,89912,90215,90518,90820,91123,91425,91728,92030,92333,92635,92938,93240,93543,93845,94148,94450,94753,95056,95359,95662,95964,96267,96570,96873,97176,97479,97782,98085,98387,98690,98993,99296,99598,99901,100203,100506,100808,101110,101412,101714,102016,102319,102621,102923,103225,103527,103829,104131,104433,104735,105037,105339,105642,105944,106246,106548,106850,107152,107454,107756,108058,108360,108662,108963,109265,109566,109868,110170,110472,110774,111076,111378,111681,111983,112285,112587,112889,113192,113494,113797,114099,114402,114706,115009,115312,115615,115917,116220,116522,116825,117127,117430,117732,118034,118336,118639,118941,119243,119545,119846,120148,120450,120751,121053,121355,121656,121958,122260,122561,122863,123165,123467,123769,124071,124373,124675,124977,125278,125580,125882,126184,126485,126787,127089,127391,127693,127995,128297,128598,128900,129201,129503,129805,130107,130408,130710,131011,131313,131615,131917,132218,132520,132821,133123,133424,133726,134027,134329,134631,134932,135234,135535,135837,136138,136440,136742,137044,137346,137648,137950,138252,138554,138857,139158,139460,139762,140064,140367,140669,140971,141273,141574,141876,142177,142478,142778,143079,143380,143680,143981,144282,144582,144883,145184,145485,145785,146086,146387,146687,146988,147289,147590,147891,148192,148493,148795,149096,149397,149699,149999,150300,150601,150902,151202,151503,151803,152104,152404,152704,153004,153304,153604,153904,154203,154503,154802,155102,155402,155702,156002,156302,156602,156902,157201,157501,157801,158102,158402,158702,159002,159302,159602,159902,160202,160502,160802,161102,161402,161702,162002,162302,162602,162902,163202,163502,163802,164103,164403,164703,165003,165304,165604,165903,166202,166502,166801,167100,167400,167699,167997,168296,168594,168893,169191,169489,169787,170085,170384,170682,170981,171280,171578,171876,172174,172473,172771,173069,173368,173666,173964,174263,174561,174859,175158,175456,175754,176052,176350,176648,176946,177244,177543,177841,178139,178437,178736,179034,179332,179630,179929,180226,180525,180823,181122,181421,181721,182021,182323,182624,182926,183227,183529,183831,184134,184437,184740,185043,185347,185650,185954,186258,186562,186865,187166,187467,187767,188066,188366,188665,188962,189259,189555,189852,190148,190444,190740,191036,191331,191626,191922,192218,192514,192811,193108,193406,193704,194003,194302,194601,194901,195200,195500,195798,196097,196394,196691,196988,197284,197579,197875,198171,198466,198760,199053,199344,199634,199923]);
   const SONG_DOWNBEAT = 2;        // 拍2が1小節目の1拍目（3拍子）
+  // build2452: 譜面のマスを「半拍」にした（1拍＝ディスク2枚分）。SONG_SLOTS_MS[マス] の時刻にディスクを置く
+  //   偶数のマス＝拍ちょうど、奇数のマス＝拍と拍のまん中（裏）。1小節＝6マス
+  const SONG_SLOTS_MS = Object.freeze((() => {
+    const a = [];
+    for(let i = 0; i < SONG_BEATS_MS.length; i++){
+      a.push(SONG_BEATS_MS[i]);
+      if(i + 1 < SONG_BEATS_MS.length) a.push((SONG_BEATS_MS[i] + SONG_BEATS_MS[i + 1]) / 2);
+    }
+    return a;
+  })());
+  const SLOT_DOWNBEAT = SONG_DOWNBEAT * 2, SLOTS_PER_BAR = 6;
+  function slotLabel(i){
+    const bar = Math.floor((i - SLOT_DOWNBEAT) / SLOTS_PER_BAR), k = (i - SLOT_DOWNBEAT) % SLOTS_PER_BAR;
+    return { bar, beat: Math.floor(k / 2), half: k % 2 === 1 };
+  }
   const SONG_AUDIO_OFFSET_MS = 0; // 実機で音とディスクがずれる時の補正（+で判定を遅らせる）
   // [開始小節, 1小節に置くディスクの数の決め方]  rest:なし / walk:1拍目だけ / step:2つ / waltz:2〜3つ / full:3つ全部
   const SONG_SECTIONS = Object.freeze([
@@ -56,25 +71,30 @@
   function loadSavedChart(){
     try{
       const d = JSON.parse(localStorage.getItem(CHART_KEY) || 'null');
-      if(d && Array.isArray(d.notes) && d.notes.length) return normalizeChartNotes(d.notes);
+      if(d && Array.isArray(d.notes) && d.notes.length) return normalizeChartNotes(upgradeNotes(d.notes, d.v));
     }catch(_){}
     return null;
+  }
+  // 1拍1マス（v1）の譜面は、半拍マス（v2）に直す
+  function upgradeNotes(list, v){
+    if(Number(v) >= 2) return list;
+    return (list || []).map(n => Array.isArray(n) ? [Number(n[0]) * 2, n[1]] : { slot: Number(n && n.slot) * 2, color: n && n.color });
   }
   function normalizeChartNotes(list){
     const map = new Map();
     (list || []).forEach(n => {
       const slot = Math.floor(Number(Array.isArray(n) ? n[0] : n && n.slot));
       const color = Math.floor(Number(Array.isArray(n) ? n[1] : n && n.color));
-      if(slot >= 0 && slot < SONG_BEATS_MS.length && color >= 0 && color < 4) map.set(slot, color);
+      if(slot >= 0 && slot < SONG_SLOTS_MS.length && color >= 0 && color < 4) map.set(slot, color);
     });
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
   }
   function saveChart(notes){
-    try{ localStorage.setItem(CHART_KEY, JSON.stringify({ v:1, song:'bgm_rhythm_01', notes: normalizeChartNotes(notes), savedAt: Date.now() })); return true; }
+    try{ localStorage.setItem(CHART_KEY, JSON.stringify({ v:2, song:'bgm_rhythm_01', notes: normalizeChartNotes(notes), savedAt: Date.now() })); return true; }
     catch(_){ return false; }
   }
   function chartFromNotes(notes){
-    return normalizeChartNotes(notes).map(([slot, color]) => ({ slot, t: SONG_BEATS_MS[slot] + SONG_AUDIO_OFFSET_MS, color, judged:null, el:null }));
+    return normalizeChartNotes(notes).map(([slot, color]) => ({ slot, t: SONG_SLOTS_MS[slot] + SONG_AUDIO_OFFSET_MS, color, judged:null, el:null }));
   }
   // ランダム譜面を [拍, 色] の並びで（エディタの「自動で置く」用）
   function randomSongNotes(){ return buildSongChart(true).map(n => [n.slot, n.color]); }
@@ -94,16 +114,16 @@
       else if(kind === 'waltz') pat = Math.random() < .55 ? [0, 1, 2] : (Math.random() < .5 ? [0, 1] : [0, 2]);
       else pat = [0, 1, 2];
       pat.forEach(k => {
-        const slot = SONG_DOWNBEAT + bar * 3 + k;
-        if(slot >= SONG_BEATS_MS.length) return;
-        notes.push({ slot, t: SONG_BEATS_MS[slot] + SONG_AUDIO_OFFSET_MS, color: pick(), judged:null, el:null });
+        const slot = SLOT_DOWNBEAT + bar * SLOTS_PER_BAR + k * 2; // 拍ちょうどのマス
+        if(slot >= SONG_SLOTS_MS.length) return;
+        notes.push({ slot, t: SONG_SLOTS_MS[slot] + SONG_AUDIO_OFFSET_MS, color: pick(), judged:null, el:null });
       });
     }
     return notes;
   }
-  // 曲の時刻(ms) → 何拍目か（小数）。ディスクを拍の位置ぴったりに積むため
+  // 曲の時刻(ms) → 何マス目か（小数。1マス＝半拍）。ディスクを拍の位置ぴったりに積むため
   function songSlotAt(ms){
-    const B = SONG_BEATS_MS, n = B.length;
+    const B = SONG_SLOTS_MS, n = B.length;
     if(ms <= B[0]) return (ms - B[0]) / (B[1] - B[0]);
     if(ms >= B[n - 1]) return n - 1 + (ms - B[n - 1]) / (B[n - 1] - B[n - 2]);
     let lo = 0, hi = n - 1;
@@ -660,6 +680,9 @@
 #dp-editor .ed-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(150,180,255,.2);border-bottom:1px solid rgba(150,180,255,.2)}
 #dp-editor .ed-row{display:grid;grid-template-columns:58px repeat(4,1fr);align-items:center;gap:6px;height:34px;padding:0 10px;border-bottom:1px solid rgba(255,255,255,.04)}
 #dp-editor .ed-row.bar{border-top:1px solid rgba(150,180,255,.28)}
+#dp-editor .ed-row.half{height:28px;background:rgba(255,255,255,.015)}
+#dp-editor .ed-row.half .ed-lab{color:#4f5a85;padding-left:12px}
+#dp-editor .ed-row.half .ed-cell{height:20px;border-color:rgba(255,255,255,.08)}
 #dp-editor .ed-row.cursor{background:rgba(255,215,90,.12)}
 #dp-editor .ed-row.now{background:rgba(80,200,255,.22)}
 #dp-editor .ed-lab{font-size:11px;color:#8b9ccc;line-height:1.1;white-space:nowrap}
@@ -715,23 +738,24 @@
       <div class="ed-pads off" data-ed-pads>${COLORS.map((c, i) => `<button type="button" class="ed-pad" data-ed-pad="${i}" style="--l:${c.light};--b:${c.base};--d:${c.dark}" aria-label="${c.name}"></button>`).join('')}</div>`;
     root.appendChild(el);
     const audio = new Audio(SONG_SRC); audio.preload = 'auto'; audio.setAttribute('playsinline', '');
-    ed = { el, notes, audio, raf:0, cursor:SONG_DOWNBEAT, rec:false, follow:true, rateIdx:0, nowSlot:-1, rows:new Map(), undo:[], dirty:false, lastPerf:0, clockMs:0 };
+    ed = { el, notes, audio, raf:0, cursor:SLOT_DOWNBEAT, rec:false, follow:true, rateIdx:0, nowSlot:-1, rows:new Map(), undo:[], dirty:false, lastPerf:0, clockMs:0 };
     const list = el.querySelector('[data-ed-list]');
     // 行（1拍＝1行）。小節-拍 のラベル、曲の区切りの名前、4色のマス
     const frag = document.createDocumentFragment();
-    for(let i = SONG_DOWNBEAT; i < SONG_BEATS_MS.length; i++){
-      const bar = Math.floor((i - SONG_DOWNBEAT) / 3), k = (i - SONG_DOWNBEAT) % 3;
+    // 1マス＝半拍で1行。拍ちょうどの行は「小節-拍」、裏の行は「・」
+    for(let i = SLOT_DOWNBEAT; i < SONG_SLOTS_MS.length; i++){
+      const { bar, beat, half } = slotLabel(i);
       const row = document.createElement('div');
-      row.className = 'ed-row' + (k === 0 ? ' bar' : '');
+      row.className = 'ed-row' + (beat === 0 && !half ? ' bar' : '') + (half ? ' half' : '');
       row.dataset.slot = i;
-      const sec = k === 0 ? edSectionLabel(bar) : '';
-      row.innerHTML = `<div class="ed-lab" data-ed-seek>${bar + 1}-${k + 1}${sec ? `<i>${sec}</i>` : ''}</div>` +
+      const sec = beat === 0 && !half ? edSectionLabel(bar) : '';
+      row.innerHTML = `<div class="ed-lab" data-ed-seek>${half ? '・' : `${bar + 1}-${beat + 1}`}${sec ? `<i>${sec}</i>` : ''}</div>` +
         COLORS.map((c, ci) => `<button type="button" class="ed-cell" data-ed-cell="${ci}" style="--l:${c.light};--b:${c.base};--d:${c.dark}"></button>`).join('');
       frag.appendChild(row); ed.rows.set(i, row);
     }
     list.appendChild(frag);
     notes.forEach((c, slot) => paintRow(slot));
-    updateCount(); setCursor(SONG_DOWNBEAT);
+    updateCount(); setCursor(SLOT_DOWNBEAT);
 
     el.addEventListener('click', e => {
       const t = e.target;
@@ -741,7 +765,7 @@
       const seek = t.closest('[data-ed-seek]');
       if(seek){ const slot = Number(seek.closest('.ed-row').dataset.slot); setCursor(slot); if(!audio.paused) playFrom(slot); return; }
       if(t.closest('[data-ed-play]')){ if(audio.paused) playFrom(null); else pauseEd(); return; } // build2451: ▶は いつも曲の頭から
-      if(t.closest('[data-ed-rec]')){ ed.rec = !ed.rec; t.closest('button').classList.toggle('on', ed.rec); el.querySelector('[data-ed-pads]').classList.toggle('off', !ed.rec); edToast(ed.rec ? '録音：再生中に色ボタンを押すと、近い拍に置きます' : '録音オフ'); return; }
+      if(t.closest('[data-ed-rec]')){ ed.rec = !ed.rec; t.closest('button').classList.toggle('on', ed.rec); el.querySelector('[data-ed-pads]').classList.toggle('off', !ed.rec); edToast(ed.rec ? '録音：再生中に色ボタンを押すと、近い半拍に置きます' : '録音オフ'); return; }
       if(t.closest('[data-ed-rate]')){ ed.rateIdx = (ed.rateIdx + 1) % ED_RATES.length; audio.playbackRate = ED_RATES[ed.rateIdx]; t.closest('button').textContent = '速さ ' + ED_RATES[ed.rateIdx].toFixed(2).replace(/0$/, ''); return; }
       if(t.closest('[data-ed-follow]')){ ed.follow = !ed.follow; const b = t.closest('button'); b.classList.toggle('on', ed.follow); b.textContent = '追従 ' + (ed.follow ? 'ON' : 'OFF'); return; }
       if(t.closest('[data-ed-auto]')){ autoFill(); return; }
@@ -808,13 +832,13 @@
     if(!ed) return;
     const old = ed.rows.get(ed.cursor); if(old) old.classList.remove('cursor');
     ed.cursor = slot; const row = ed.rows.get(slot); if(row) row.classList.add('cursor');
-    const bar = Math.floor((slot - SONG_DOWNBEAT) / 3), k = (slot - SONG_DOWNBEAT) % 3;
-    ed.el.querySelector('[data-ed-pos]').textContent = `カーソル：${bar + 1}小節 ${k + 1}拍目（${(SONG_BEATS_MS[slot] / 1000).toFixed(1)}秒）`;
+    const { bar, beat, half } = slotLabel(slot);
+    ed.el.querySelector('[data-ed-pos]').textContent = `カーソル：${bar + 1}小節 ${beat + 1}拍目${half ? 'の裏' : ''}（${(SONG_SLOTS_MS[slot] / 1000).toFixed(1)}秒）`;
   }
   // slot が null なら曲の頭から（▶ボタン）。行の左をタップした時は、その1小節前から
   function playFrom(slot){
     const a = ed.audio;
-    const t = slot == null ? 0 : Math.max(0, SONG_BEATS_MS[Math.max(0, slot - 3)] / 1000);
+    const t = slot == null ? 0 : Math.max(0, SONG_SLOTS_MS[Math.max(0, slot - SLOTS_PER_BAR)] / 1000);
     if(slot == null){ const list = ed.el.querySelector('[data-ed-list]'); if(list) list.scrollTop = 0; }
     try{ a.currentTime = t; }catch(_){}
     a.playbackRate = ED_RATES[ed.rateIdx];
@@ -858,12 +882,12 @@
     if(!ed || !ed.rec || ed.audio.paused) return;
     const ms = edNow() - ((ed.audio.outputLatency || 0) * 1000);
     const slot = Math.round(songSlotAt(ms));
-    if(slot < SONG_DOWNBEAT || slot >= SONG_BEATS_MS.length) return;
+    if(slot < SLOT_DOWNBEAT || slot >= SONG_SLOTS_MS.length) return;
     pushUndo(); ed.notes.set(slot, c); paintRow(slot); updateCount();
   }
   function autoFill(){
     // カーソルの小節から8小節に、ランダム譜面と同じ決まりで置く（今あるディスクは置き換え）
-    const from = ed.cursor - ((ed.cursor - SONG_DOWNBEAT) % 3), to = from + 8 * 3;
+    const from = ed.cursor - ((ed.cursor - SLOT_DOWNBEAT) % SLOTS_PER_BAR), to = from + 8 * SLOTS_PER_BAR;
     pushUndo();
     for(let s = from; s < to; s++){ ed.notes.delete(s); }
     randomSongNotes().forEach(([slot, c]) => { if(slot >= from && slot < to) ed.notes.set(slot, c); });
@@ -871,7 +895,7 @@
     updateCount(); edToast('8小節ぶん自動で置きました');
   }
   function clearBars(){
-    const from = ed.cursor - ((ed.cursor - SONG_DOWNBEAT) % 3), to = from + 8 * 3;
+    const from = ed.cursor - ((ed.cursor - SLOT_DOWNBEAT) % SLOTS_PER_BAR), to = from + 8 * SLOTS_PER_BAR;
     pushUndo();
     for(let s = from; s < to; s++){ ed.notes.delete(s); paintRow(s); }
     updateCount(); edToast('8小節ぶん消しました');
@@ -881,7 +905,7 @@
     ed.el.appendChild(m); return m;
   }
   function exportChart(){
-    const text = JSON.stringify({ v:1, song:'bgm_rhythm_01', notes: normalizeChartNotes(Array.from(ed.notes.entries())) });
+    const text = JSON.stringify({ v:2, song:'bgm_rhythm_01', notes: normalizeChartNotes(Array.from(ed.notes.entries())) });
     const m = edModal(`<p>この文字をまるごとコピーして送ってもらえれば、正式な譜面として組み込めます（${ed.notes.size}枚）。</p>
       <textarea readonly data-t></textarea><div class="row"><button type="button" data-copy>コピー</button><button type="button" data-ok>とじる</button></div>`);
     const ta = m.querySelector('[data-t]'); ta.value = text;
@@ -893,11 +917,11 @@
   }
   function importChart(){
     const m = edModal(`<p>書き出した文字を貼り付けて「読み込む」。今の譜面は置き換わります（元に戻すで戻せます）。</p>
-      <textarea data-t placeholder='{"v":1,"notes":[[8,0],[11,2],...]}'></textarea><div class="row"><button type="button" data-load>読み込む</button><button type="button" data-ok>やめる</button></div>`);
+      <textarea data-t placeholder='{"v":2,"notes":[[16,0],[18,2],...]}'></textarea><div class="row"><button type="button" data-load>読み込む</button><button type="button" data-ok>やめる</button></div>`);
     m.querySelector('[data-load]').addEventListener('click', () => {
       try{
         const d = JSON.parse(m.querySelector('[data-t]').value);
-        const list = normalizeChartNotes(Array.isArray(d) ? d : d.notes);
+        const list = normalizeChartNotes(Array.isArray(d) ? d : upgradeNotes(d.notes, d.v));
         if(!list.length) throw new Error('empty');
         pushUndo(); const before = ed.notes; ed.notes = new Map(list);
         new Set([...before.keys(), ...ed.notes.keys()]).forEach(paintRow); updateCount();
@@ -908,5 +932,5 @@
   }
 
   window.openDiscPassion = open;
-  window.DiscPassion = Object.freeze({ open, close, BPM, WIN, _now: () => songNow(), _game: () => game, _ed: () => ed, _beats: SONG_BEATS_MS });
+  window.DiscPassion = Object.freeze({ open, close, BPM, WIN, _now: () => songNow(), _game: () => game, _ed: () => ed, _beats: SONG_BEATS_MS, _slots: SONG_SLOTS_MS });
 })();
