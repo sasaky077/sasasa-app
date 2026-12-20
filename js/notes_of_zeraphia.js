@@ -26,7 +26,7 @@
   const SCORE = { perfect:1000, good:600, nice:300, miss:0 };
   const LOOKAHEAD_MS = 2100;
   const K_DEPTH = 7;
-  const GAUGE_STEP = { perfect:2, good:1, nice:0, miss:-1 }; // 目盛り
+  const GAUGE_STEP = { perfect:2, good:1, nice:0, miss:-3 }; // 目盛り（build2462: MISS -1 → -3）
   const GAUGE_START = 0.3, GAUGE_CLEAR = 0.7;
   // 淡い4色（月の金・薔薇・夜明けの空・翠）
   const COLORS = [
@@ -37,6 +37,9 @@
   ];
   const rgba = (c, a) => `rgba(${c.rgb[0]},${c.rgb[1]},${c.rgb[2]},${a})`;
   const LANE_U = [-0.75, -0.25, 0.25, 0.75];
+  const SONG_TITLE = '律動'; // build2461: ゲージの上に曲名
+  const BG_SRC = 'images/noz_bg.webp?v=2461';
+  let bgImg = null;
 
   let root = null, game = null, level = 1, useSaved = false;
   const held = new Map(); // 指（pointerId／キー）→ 押さえているボタン
@@ -55,47 +58,51 @@
   font-family:"Cormorant Garamond","Cinzel","Noto Serif JP","Hiragino Mincho ProN",serif}
 #${ROOT_ID} *{box-sizing:border-box}
 #${ROOT_ID} canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#${ROOT_ID} .nz-hud{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;align-items:flex-start;justify-content:space-between;padding:0 16px;z-index:5;pointer-events:none}
-#${ROOT_ID} .nz-score small{display:block;font-size:9px;letter-spacing:.45em;color:rgba(220,228,255,.55)}
-#${ROOT_ID} .nz-score b{font-size:19px;letter-spacing:.18em;font-weight:400;color:rgba(248,250,255,.92);text-shadow:0 0 12px rgba(170,190,255,.45)}
-#${ROOT_ID} .nz-right{display:flex;align-items:center;gap:12px;pointer-events:auto}
-#${ROOT_ID} .nz-gauge{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:5;pointer-events:none}
-#${ROOT_ID} .nz-gauge-head{display:flex;justify-content:space-between;align-items:baseline;font-family:"Noto Serif JP",serif;font-size:11px;letter-spacing:.25em;color:rgba(230,236,255,.75);margin-bottom:6px}
-#${ROOT_ID} .nz-gauge-head b{font-family:"Cormorant Garamond","Cinzel",serif;font-size:22px;font-weight:300;letter-spacing:.05em;color:rgba(250,251,255,.95);text-shadow:0 0 12px rgba(180,195,255,.6)}
-#${ROOT_ID} .nz-gauge-head b small{font-size:12px;margin-left:2px}
-#${ROOT_ID} .nz-bar{position:relative;height:14px;border:1px solid rgba(220,228,255,.3);background:rgba(255,255,255,.04);box-shadow:inset 0 0 10px rgba(120,140,255,.15)}
-#${ROOT_ID} .nz-bar-fill{position:absolute;left:0;top:0;bottom:0;width:30%;background:linear-gradient(90deg,rgba(150,175,255,.35),rgba(200,215,255,.85));box-shadow:0 0 14px rgba(170,190,255,.7);transition:width .18s ease-out,background .3s}
-#${ROOT_ID} .nz-bar.clear .nz-bar-fill{background:linear-gradient(90deg,rgba(255,215,150,.4),rgba(255,240,205,.95));box-shadow:0 0 16px rgba(255,220,160,.8)}
-#${ROOT_ID} .nz-bar.danger .nz-bar-fill{background:linear-gradient(90deg,rgba(255,150,180,.35),rgba(255,190,210,.85));box-shadow:0 0 14px rgba(255,160,190,.8);animation:nzDanger .6s ease-in-out infinite}
+/* build2461: モックに合わせたHUD（スコア左上・ひし形の一時停止・右上のコンボ・曲名つきの細い装飾ゲージ） */
+#${ROOT_ID} .nz-hud{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 18px);display:flex;align-items:flex-start;justify-content:space-between;padding:0 24px 0 28px;z-index:5;pointer-events:none}
+#${ROOT_ID} .nz-score small{display:block;font-size:10px;letter-spacing:.5em;color:rgba(232,236,255,.85)}
+#${ROOT_ID} .nz-score b{display:block;font-size:30px;letter-spacing:.14em;font-weight:400;line-height:1.1;color:#f6f4ff;text-shadow:0 0 14px rgba(190,180,255,.5)}
+#${ROOT_ID} .nz-right{display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:auto}
+#${ROOT_ID} .nz-x{position:relative;width:34px;height:34px;margin:4px 4px 0 0;border-radius:0 !important;padding:0;transform:rotate(45deg);border:1px solid rgba(225,215,255,.7);background:rgba(20,16,50,.35);color:#f2f0ff;box-shadow:0 0 10px rgba(170,150,255,.35)}
+#${ROOT_ID} .nz-x span{display:block;transform:rotate(-45deg);font-size:14px;letter-spacing:-1px;font-weight:600}
+#${ROOT_ID} .nz-combo{text-align:right;pointer-events:none;opacity:0;transition:opacity .25s;margin-top:4px}
+#${ROOT_ID} .nz-combo.on{opacity:1}
+#${ROOT_ID} .nz-combo b{display:block;font-size:34px;font-weight:400;line-height:1;color:#f6f4ff;text-shadow:0 0 14px rgba(190,180,255,.6)}
+#${ROOT_ID} .nz-combo small{display:block;font-size:10px;letter-spacing:.3em;color:rgba(232,236,255,.85)}
+#${ROOT_ID} .nz-gauge{position:absolute;left:22px;right:22px;top:calc(env(safe-area-inset-top,0px) + 84px);z-index:5;pointer-events:none}
+#${ROOT_ID} .nz-song{font-family:"Noto Serif JP",serif;font-size:15px;letter-spacing:.12em;color:#f4f2ff;margin:0 0 14px 4px;text-shadow:0 0 10px rgba(170,160,255,.5)}
+#${ROOT_ID} .nz-song i{font-style:normal;margin-right:6px;font-size:17px}
+#${ROOT_ID} .nz-bar{position:relative;height:9px;margin:0 10px;border-top:1px solid rgba(215,205,255,.75);border-bottom:1px solid rgba(215,205,255,.75);background:rgba(10,8,30,.55);box-shadow:0 0 10px rgba(150,130,255,.25)}
+#${ROOT_ID} .nz-bar::before,#${ROOT_ID} .nz-bar::after{content:"";position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border:1px solid rgba(215,205,255,.85);transform:rotate(45deg);background:rgba(10,8,30,.6)}
+#${ROOT_ID} .nz-bar::before{left:-10px}
+#${ROOT_ID} .nz-bar::after{right:-10px}
+#${ROOT_ID} .nz-bar-fill{position:absolute;left:0;top:1px;bottom:1px;width:30%;background:linear-gradient(90deg,rgba(110,90,230,.7),rgba(190,175,255,.95) 85%,#fff);box-shadow:0 0 12px rgba(160,140,255,.8);transition:width .18s ease-out,background .3s}
+#${ROOT_ID} .nz-bar.clear .nz-bar-fill{background:linear-gradient(90deg,rgba(150,120,230,.75),rgba(255,226,170,.95) 85%,#fff);box-shadow:0 0 14px rgba(255,220,160,.8)}
+#${ROOT_ID} .nz-bar.danger .nz-bar-fill{background:linear-gradient(90deg,rgba(200,90,160,.7),rgba(255,190,220,.9));animation:nzDanger .6s ease-in-out infinite}
 @keyframes nzDanger{50%{opacity:.45}}
 #${ROOT_ID} .nz-bar.flash .nz-bar-fill{animation:nzFlash .35s ease-out}
 #${ROOT_ID} .nz-bar.flash-big .nz-bar-fill{animation:nzFlashBig .5s ease-out}
 @keyframes nzFlash{0%{filter:brightness(1.6)}100%{filter:none}}
 @keyframes nzFlashBig{0%{filter:brightness(2.1);box-shadow:0 0 26px rgba(255,245,220,1)}100%{filter:none}}
-#${ROOT_ID} .nz-bar-ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(8,10,30,.55) calc(10% - 1px),rgba(8,10,30,.55) 10%)}
-#${ROOT_ID} .nz-bar-line{position:absolute;top:-5px;bottom:-5px;left:70%;width:1px;background:rgba(255,236,200,.9);box-shadow:0 0 6px rgba(255,225,170,.9)}
-#${ROOT_ID} .nz-bar-line::after{content:"CLEAR";position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.2em;color:rgba(255,236,200,.85);font-family:"Cormorant Garamond","Cinzel",serif}
-#${ROOT_ID} .nz-x{width:34px;height:34px;border-radius:50% !important;border:1px solid rgba(220,228,255,.35);background:rgba(255,255,255,.03);color:rgba(240,244,255,.8);font-size:14px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#${ROOT_ID} .nz-combo{position:absolute;left:0;right:0;top:31%;text-align:center;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
-#${ROOT_ID} .nz-combo.on{opacity:1}
-#${ROOT_ID} .nz-combo b{display:block;font-size:38px;font-weight:300;line-height:1;color:rgba(250,251,255,.85);text-shadow:0 0 18px rgba(170,190,255,.7)}
-#${ROOT_ID} .nz-combo small{font-size:9px;letter-spacing:.5em;color:rgba(210,220,255,.55)}
-#${ROOT_ID} .nz-jt{position:absolute;left:50%;top:57%;transform:translateX(-50%);font-size:24px;font-style:italic;font-weight:400;letter-spacing:.2em;white-space:nowrap;pointer-events:none;z-index:4;animation:nzJt .7s ease-out forwards}
-#${ROOT_ID} .nz-jt.perfect{color:rgba(255,246,220,.95);text-shadow:0 0 16px rgba(255,225,160,.9)}
-#${ROOT_ID} .nz-jt.good{color:rgba(220,232,255,.9);text-shadow:0 0 14px rgba(160,196,255,.85)}
-#${ROOT_ID} .nz-jt.nice{color:rgba(220,250,236,.85);text-shadow:0 0 12px rgba(160,238,208,.8)}
-#${ROOT_ID} .nz-jt.miss{color:rgba(170,176,200,.55);text-shadow:none}
+#${ROOT_ID} .nz-bar-ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),rgba(200,190,255,.16) calc(12.5% - 1px),rgba(200,190,255,.16) 12.5%)}
+#${ROOT_ID} .nz-bar-line{position:absolute;top:-7px;bottom:-7px;left:70%;width:2px;margin-left:-1px;background:linear-gradient(180deg,#f5dc9e,#c99b4b);box-shadow:0 0 6px rgba(255,220,150,.9)}
+#${ROOT_ID} .nz-bar-line::after{content:"CLEAR";position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:.25em;color:#e9c987;font-family:"Cormorant Garamond","Cinzel",serif;text-shadow:0 0 6px rgba(255,210,130,.6)}
+#${ROOT_ID} .nz-bar-line::before{content:"";position:absolute;top:-7px;left:50%;width:30px;height:5px;margin-left:-15px;border-bottom:1px solid #d9b46a;border-radius:0 0 50% 50%}
+#${ROOT_ID} .nz-jt{position:absolute;left:50%;top:48%;transform:translateX(-50%);font-size:34px;font-style:italic;font-weight:400;letter-spacing:.18em;white-space:nowrap;pointer-events:none;z-index:4;animation:nzJt .7s ease-out forwards;padding:0 56px}
+#${ROOT_ID} .nz-jt::before,#${ROOT_ID} .nz-jt::after{content:"";position:absolute;top:50%;width:44px;height:1px;background:linear-gradient(90deg,transparent,currentColor);opacity:.7}
+#${ROOT_ID} .nz-jt::before{left:4px}
+#${ROOT_ID} .nz-jt::after{right:4px;transform:scaleX(-1)}
+#${ROOT_ID} .nz-jt.perfect{color:#fff3d6;text-shadow:0 0 16px rgba(255,220,150,.9)}
+#${ROOT_ID} .nz-jt.good{color:#dfe6ff;text-shadow:0 0 14px rgba(160,180,255,.85)}
+#${ROOT_ID} .nz-jt.nice{color:#dff8ec;text-shadow:0 0 12px rgba(150,230,200,.8)}
+#${ROOT_ID} .nz-jt.miss{color:rgba(205,200,232,.7);text-shadow:0 0 10px rgba(120,110,200,.5)}
 @keyframes nzJt{0%{transform:translate(-50%,6px);opacity:0;filter:blur(4px)}22%{transform:translate(-50%,0);opacity:1;filter:blur(0)}70%{opacity:1}100%{transform:translate(-50%,-16px);opacity:0;filter:blur(2px)}}
-#${ROOT_ID} .nz-pads{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;justify-content:center;gap:12px;z-index:6;touch-action:none}
-#${ROOT_ID} .nz-pad{width:74px;height:74px;border-radius:50% !important;padding:0;position:relative;border:1px solid rgba(var(--c),.55);
-  background:radial-gradient(circle at 50% 50%,rgba(var(--c),.16) 0,rgba(var(--c),.06) 55%,rgba(255,255,255,.02) 100%);
-  box-shadow:0 0 18px rgba(var(--c),.18),inset 0 0 16px rgba(var(--c),.14);transition:box-shadow .12s,background .12s,transform .08s}
-#${ROOT_ID} .nz-pad::before{content:"";position:absolute;inset:14px;border-radius:50%;border:1px solid rgba(var(--c),.28)}
-#${ROOT_ID} .nz-pad::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(var(--c),.95);box-shadow:0 0 10px 3px rgba(var(--c),.7)}
-#${ROOT_ID} .nz-pad.down{transform:scale(.95);background:radial-gradient(circle at 50% 50%,rgba(var(--c),.42) 0,rgba(var(--c),.14) 60%,rgba(255,255,255,.03) 100%);
-  box-shadow:0 0 30px rgba(var(--c),.55),inset 0 0 22px rgba(var(--c),.4)}
+/* ボタンは canvas に描く。ここは触れる場所だけ */
+#${ROOT_ID} .nz-pads{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 54px);display:flex;justify-content:center;gap:4px;z-index:6;touch-action:none}
+#${ROOT_ID} .nz-pad{width:84px;height:84px;border-radius:50% !important;padding:0;border:0 !important;background:transparent !important;box-shadow:none !important;-webkit-tap-highlight-color:transparent;outline:none}
+#${ROOT_ID} .nz-pause{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(6,4,20,.55)}
 #${ROOT_ID} .nz-card{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(3,4,13,.35)}
-#${ROOT_ID} .nz-card-in{width:min(84vw,330px);padding:28px 22px 20px;text-align:center;border:1px solid rgba(220,228,255,.18);
+#${ROOT_ID} .nz-card-in{width:min(84vw,330px);padding:28px 22px 20px;text-align:center;border:1px solid rgba(222,192,130,.5);outline:1px solid rgba(222,192,130,.18);outline-offset:4px;
   background:linear-gradient(180deg,rgba(30,36,80,.38),rgba(8,10,28,.55));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 50px rgba(120,140,255,.12)}
 #${ROOT_ID} .nz-title{font-size:12px;letter-spacing:.6em;color:rgba(220,228,255,.6);margin-left:.6em}
 #${ROOT_ID} .nz-title b{display:block;font-size:30px;letter-spacing:.2em;font-weight:300;color:rgba(250,251,255,.95);margin:8px 0 4px .2em;text-shadow:0 0 22px rgba(180,195,255,.6)}
@@ -134,16 +141,17 @@
     root = document.createElement('div'); root.id = ROOT_ID;
     root.innerHTML = `<canvas></canvas>
       <div class="nz-hud"><div class="nz-score"><small>SCORE</small><b data-score>0000000</b></div>
-        <div class="nz-right"><button type="button" class="nz-x" data-close aria-label="とじる">✕</button></div></div>
-      <div class="nz-gauge"><div class="nz-gauge-head"><span>星明かり</span><b data-gauge-pct>30<small>%</small></b></div>
+        <div class="nz-right"><button type="button" class="nz-x" data-close aria-label="一時停止"><span data-x-label>✕</span></button>
+          <div class="nz-combo" data-combo><b data-combo-n>0</b><small>COMBO</small></div></div></div>
+      <div class="nz-gauge"><div class="nz-song"><i>♪</i>${SONG_TITLE}</div>
         <div class="nz-bar" data-bar><div class="nz-bar-fill" data-gauge></div><div class="nz-bar-ticks"></div><div class="nz-bar-line"></div></div></div>
-      <div class="nz-combo" data-combo><b data-combo-n>0</b><small>COMBO</small></div>
       <div class="nz-pads">${COLORS.map((c, i) => `<button type="button" class="nz-pad" data-pad="${i}" style="--c:${c.rgb.join(',')}" aria-label="${c.name}"></button>`).join('')}</div>`;
     document.body.appendChild(root);
     canvas = root.querySelector('canvas'); ctx = canvas.getContext('2d');
     resize(); window.addEventListener('resize', resize);
     syncMainBgm();
-    root.querySelector('[data-close]').addEventListener('click', close);
+    root.querySelector('[data-close]').addEventListener('click', () => { if(game && !game.ended) pauseGame(); else close(); });
+    if(!bgImg){ bgImg = new Image(); bgImg.onload = () => { if(canvas) buildSky(); }; bgImg.src = BG_SRC; }
     // ボタン：押さえている間は光る。指を離さずに別のボタンへ滑らせると、入ったボタンがそのまま反応する
     const pads = root.querySelector('.nz-pads');
     const laneAt = (x, y) => { const el = document.elementFromPoint(x, y); const b = el && el.closest && el.closest('[data-pad]'); return b && root.contains(b) ? Number(b.dataset.pad) : -1; };
@@ -203,7 +211,7 @@
       <p class="nz-howto">星の海に浮かぶ道を、光の音が渡ってくる。<br>
       光がボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）に重なった瞬間に、触れて。<br>
       指を離さずに滑らせれば、触れたボタンがそのまま応える。<br>
-      <span style="color:#fff">星明かり</span>は30%から。曲の終わりに70%以上でクリア。消えてしまうと、そこでおしまい。</p>
+      ゲージは30%から。曲の終わりに70%以上でクリア。0%になると、そこでおしまい。</p>
       <div class="nz-lv">${S().levels.map((n, i) => `<button type="button" class="nz-btn${!useSaved && i === level ? ' on' : ''}" data-lv="${i}">${n}</button>`).join('')}</div>
       ${saved ? `<button type="button" class="nz-btn${useSaved ? ' on' : ''}" data-saved>譜面エディタで保存した譜面</button>` : ''}
       <button type="button" class="nz-btn main" data-start>START</button>`);
@@ -283,15 +291,35 @@
       count:{ perfect:0, good:0, nice:0, miss:0 }, ended:false, waitMs:0, lastPerf:performance.now(), fx:[], sparks:[], lanePulse:[0,0,0,0],
       endT: chart.length ? chart[chart.length - 1].t + 2500 : 3000 };
     if(sfx){ try{ sfx.ac.resume(); }catch(_){} }
+    { const xl = root.querySelector('[data-x-label]'); if(xl) xl.textContent = 'II'; }
     song.play(); setLoading(true); updateHud();
     cancelAnimationFrame(idleRaf);
     game.raf = requestAnimationFrame(loop);
+  }
+  // build2461: 一時停止（右上のひし形）
+  function pauseGame(){
+    const g = game; if(!g || g.ended || g.paused) return;
+    g.paused = true; try{ g.song.el.pause(); }catch(_){}
+    const o = document.createElement('div'); o.className = 'nz-pause';
+    o.innerHTML = `<div class="nz-card-in"><div class="nz-title">PAUSE<b>${SONG_TITLE}</b></div>
+      <button type="button" class="nz-btn main" data-resume>再開する</button>
+      <button type="button" class="nz-btn" data-retry>はじめから</button>
+      <button type="button" class="nz-btn" data-quit>タイトルへ</button></div>`;
+    root.appendChild(o);
+    o.querySelector('[data-resume]').addEventListener('click', () => {
+      o.remove(); if(game !== g) return;
+      g.paused = false; g.song.clk.started = false; // 再生が戻った所で時計を合わせ直す
+      g.song.play();
+    });
+    o.querySelector('[data-retry]').addEventListener('click', () => { o.remove(); startGame(); });
+    o.querySelector('[data-quit]').addEventListener('click', () => { o.remove(); stopGame(); idleLoop(); showTitle(); });
   }
   function stopGame(){
     if(!game) return;
     cancelAnimationFrame(game.raf);
     game.song.stop(); if(game.sfx) game.sfx.close();
     game = null; setLoading(false);
+    { const xl = root && root.querySelector('[data-x-label]'); if(xl) xl.textContent = '✕'; }
   }
   function setLoading(on){
     if(!root) return;
@@ -302,6 +330,8 @@
   function loop(){
     if(!game || !root) return;
     const g = game;
+    if(g.paused){ draw(g.song.clk.last, g); g.raf = requestAnimationFrame(loop); return; }
+    if(!g.song.clk.started && g.song.clk.last > 0){ g.song.now(); draw(g.song.clk.last, g); g.raf = requestAnimationFrame(loop); return; } // 再開の直後
     if(!g.song.clk.started){
       const p = performance.now(); g.waitMs += p - g.lastPerf; g.lastPerf = p;
       g.song.now();
@@ -322,7 +352,7 @@
     g.raf = requestAnimationFrame(loop);
   }
   function press(lane){
-    if(!game || game.ended || game.gameOver || !game.song.clk.started) return;
+    if(!game || game.ended || game.paused || game.gameOver || !game.song.clk.started) return;
     const now = game.song.now();
     game.lanePulse[lane] = 1;
     let best = null, bestD = Infinity;
@@ -371,10 +401,9 @@
     if(!root || !game) return;
     $('[data-score]').textContent = String(game.score).padStart(7, '0');
     $('[data-combo-n]').textContent = game.combo;
-    $('[data-combo]').classList.toggle('on', game.combo >= 5);
+    $('[data-combo]').classList.toggle('on', game.combo >= 2);
     const pct = Math.max(0, Math.min(game.gaugeMax, game.gaugeVisual)) / game.gaugeMax * 100;
     $('[data-gauge]').style.width = pct.toFixed(1) + '%';
-    $('[data-gauge-pct]').innerHTML = `${Math.floor(pct)}<small>%</small>`;
     const bar = $('[data-bar]');
     bar.classList.toggle('clear', pct >= GAUGE_CLEAR * 100);
     bar.classList.toggle('danger', pct > 0 && pct < 15);
@@ -392,31 +421,58 @@
     buildSky();
   }
   // 動かない空（夜空のグラデーション・星雲・天の川）は一度だけ描いておく
+  // build2461: 背景（背景画像＋金の細い飾り枠）は一度だけ描いておく
   function buildSky(){
     bg = document.createElement('canvas'); bg.width = canvas.width; bg.height = canvas.height;
     const b = bg.getContext('2d'); b.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const sky = b.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#03040f'); sky.addColorStop(0.45, '#0a0e2a'); sky.addColorStop(0.75, '#0d1034'); sky.addColorStop(1, '#05061a');
-    b.fillStyle = sky; b.fillRect(0, 0, W, H);
-    const neb = (x, y, r, c, a) => { const g = b.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); b.fillStyle = g; b.fillRect(x - r, y - r, r * 2, r * 2); };
-    neb(W * 0.2, H * 0.2, W * 0.7, '90,80,200', 0.16);
-    neb(W * 0.85, H * 0.38, W * 0.6, '60,140,200', 0.11);
-    neb(W * 0.5, H * 0.62, W * 0.8, '140,90,190', 0.08);
-    // 天の川（斜めの淡い帯と、細かい星）
-    b.save(); b.translate(W * 0.5, H * 0.3); b.rotate(-0.55);
-    const mw = b.createLinearGradient(0, -H * 0.09, 0, H * 0.09);
-    mw.addColorStop(0, 'rgba(180,190,255,0)'); mw.addColorStop(0.5, 'rgba(200,205,255,.09)'); mw.addColorStop(1, 'rgba(180,190,255,0)');
-    b.fillStyle = mw; b.fillRect(-W, -H * 0.09, W * 2, H * 0.18);
-    for(let i = 0; i < 520; i++){
-      const x = (Math.random() - 0.5) * W * 2, y = (Math.random() + Math.random() - 1) * H * 0.07;
-      b.fillStyle = `rgba(230,234,255,${(Math.random() * 0.5 + 0.1).toFixed(2)})`; b.fillRect(x, y, 0.8, 0.8);
+    b.fillStyle = '#0a0820'; b.fillRect(0, 0, W, H);
+    if(bgImg && bgImg.complete && bgImg.naturalWidth){
+      const sc = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight);
+      const iw = bgImg.naturalWidth * sc, ih = bgImg.naturalHeight * sc;
+      b.drawImage(bgImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+    } else {
+      const sky = b.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#07061a'); sky.addColorStop(0.5, '#1a1446'); sky.addColorStop(1, '#0b0a24');
+      b.fillStyle = sky; b.fillRect(0, 0, W, H);
     }
-    b.restore();
-    for(let i = 0; i < 260; i++){
-      b.fillStyle = `rgba(235,238,255,${(Math.random() * 0.35 + 0.05).toFixed(2)})`; b.fillRect(Math.random() * W, Math.random() * H, 0.9, 0.9);
-    }
-    stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H * 0.95, r: Math.random() * 1.2 + 0.5, p: Math.random() * 6.28, sp: 500 + Math.random() * 1500 }));
-    motes = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: Math.random() * H, vy: 0.05 + Math.random() * 0.12, r: Math.random() * 1.6 + 0.6, p: Math.random() * 6.28 }));
+    // 上と下を少し暗く（文字とボタンを読みやすく）
+    const vg = b.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0, 'rgba(6,4,20,.45)'); vg.addColorStop(0.2, 'rgba(6,4,20,0)'); vg.addColorStop(0.8, 'rgba(6,4,20,0)'); vg.addColorStop(1, 'rgba(6,4,20,.35)');
+    b.fillStyle = vg; b.fillRect(0, 0, W, H);
+    // 金の細い飾り枠
+    const gold = 'rgba(222,192,130,.55)', ins = 9;
+    b.strokeStyle = gold; b.lineWidth = 1;
+    b.strokeRect(ins + 0.5, ins + 0.5, W - ins * 2 - 1, H - ins * 2 - 1);
+    b.strokeStyle = 'rgba(222,192,130,.22)'; b.strokeRect(ins + 4.5, ins + 4.5, W - ins * 2 - 9, H - ins * 2 - 9);
+    const orn = (x, y, dir) => { // 上下まん中の飾り（弧と星）
+      b.strokeStyle = gold; b.lineWidth = 1;
+      for(const sgn of [-1, 1]){
+        b.beginPath(); b.moveTo(x, y); b.quadraticCurveTo(x + sgn * 30, y + dir * 14, x + sgn * 70, y + dir * 2); b.stroke();
+        b.beginPath(); b.moveTo(x + sgn * 8, y + dir * 3); b.quadraticCurveTo(x + sgn * 26, y + dir * 20, x + sgn * 44, y + dir * 10); b.stroke();
+      }
+      starBurstOn(b, x, y + dir * 6, 16, '255,236,200', 0.95);
+    };
+    orn(W / 2, ins, 1); orn(W / 2, H - ins, -1);
+    for(const [x, y] of [[ins, ins], [W - ins, ins], [ins, H - ins], [W - ins, H - ins]]) starBurstOn(b, x, y, 7, '255,236,200', 0.8);
+    starBurstOn(b, ins, H * 0.42, 6, '255,236,200', 0.6); starBurstOn(b, W - ins, H * 0.42, 6, '255,236,200', 0.6);
+    stars = Array.from({ length: 36 }, () => ({ x: Math.random() * W, y: Math.random() * H * 0.5, r: Math.random() * 1.2 + 0.5, p: Math.random() * 6.28, sp: 500 + Math.random() * 1500 }));
+    motes = Array.from({ length: 18 }, () => ({ x: Math.random() * W, y: Math.random() * H, vy: 0.05 + Math.random() * 0.12, r: Math.random() * 1.6 + 0.6, p: Math.random() * 6.28 }));
+    petals = Array.from({ length: 7 }, () => newPetal(true));
+  }
+  // 4方向に光が伸びる星（ボタンの芯・飾り）
+  function starBurstOn(c, x, y, size, rgb, a){
+    c.save(); c.globalAlpha = a;
+    const g = c.createRadialGradient(x, y, 0, x, y, size * 0.9);
+    g.addColorStop(0, `rgba(255,255,255,1)`); g.addColorStop(0.3, `rgba(${rgb},.75)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, size * 0.9, 0, Math.PI * 2); c.fill();
+    c.fillStyle = `rgba(255,255,255,.95)`;
+    c.beginPath(); c.moveTo(x - size * 1.6, y); c.quadraticCurveTo(x, y - size * 0.12, x + size * 1.6, y); c.quadraticCurveTo(x, y + size * 0.12, x - size * 1.6, y); c.fill();
+    c.beginPath(); c.moveTo(x, y - size * 1.6); c.quadraticCurveTo(x + size * 0.12, y, x, y + size * 1.6); c.quadraticCurveTo(x - size * 0.12, y, x, y - size * 1.6); c.fill();
+    c.restore();
+  }
+  let petals = [];
+  function newPetal(anyY){
+    return { x: Math.random() * W * 1.1 - W * 0.05, y: anyY ? Math.random() * H : -20, vx: 0.15 + Math.random() * 0.3, vy: 0.25 + Math.random() * 0.35, r: 4 + Math.random() * 4, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 0.03, p: Math.random() * 6.28 };
   }
   const S1 = 1 / (1 + K_DEPTH);
   // build2457: 判定位置はボタンの真ん中。4本の筋がボタンの真ん中を通るように、道の幅と中心を合わせる
@@ -435,7 +491,7 @@
     return { horizonY: H * 0.24, judgeY, roadHalf: padGeo ? padGeo.half : W * 0.44, center: padGeo ? padGeo.center : W / 2 };
   }
   function proj(z, G){
-    const s = 1 / (1 + K_DEPTH * Math.max(-0.12, z));
+    const s = 1 / (1 + K_DEPTH * Math.max(-0.13, z));
     const k = (s - S1) / (1 - S1);
     return { y: G.horizonY + (G.judgeY - G.horizonY) * k, s: Math.max(0.015, k) };
   }
@@ -473,52 +529,51 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const light = g ? g.lightShown / 100 : 1;
-    // またたく星（星明かりが弱いと、星も少し暗い）
+    // またたく星
     for(const st of stars){
       const a = (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t / st.sp + st.p))) * (0.45 + 0.55 * light);
-      glowDot(st.x, st.y, st.r * 3.2, '225,232,255', a * 0.5);
-      ctx.fillStyle = `rgba(245,247,255,${a.toFixed(2)})`; ctx.fillRect(st.x - st.r / 2, st.y - st.r / 2, st.r, st.r);
+      glowDot(st.x, st.y, st.r * 3.2, '225,222,255', a * 0.5);
+      ctx.fillStyle = `rgba(245,244,255,${a.toFixed(2)})`; ctx.fillRect(st.x - st.r / 2, st.y - st.r / 2, st.r, st.r);
     }
     // 流れ星（ときどき）
-    if(!shoot && Math.random() < 0.004) shoot = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.25, t };
+    if(!shoot && Math.random() < 0.004) shoot = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.3, t };
     if(shoot){
       const k = (t - shoot.t) / 900;
       if(k > 1) shoot = null;
       else {
-        const x = shoot.x - k * 160, y = shoot.y + k * 70;
-        const gr = ctx.createLinearGradient(x, y, x + 60, y - 26);
-        gr.addColorStop(0, `rgba(255,255,255,${(0.8 * (1 - k)).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.strokeStyle = gr; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60, y - 26); ctx.stroke();
+        const x = shoot.x - k * 170, y = shoot.y + k * 90;
+        const gr = ctx.createLinearGradient(x, y, x + 70, y - 37);
+        gr.addColorStop(0, `rgba(255,255,255,${(0.85 * (1 - k)).toFixed(2)})`); gr.addColorStop(1, 'rgba(200,190,255,0)');
+        ctx.strokeStyle = gr; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 37); ctx.stroke();
       }
     }
     // 漂う光の粒
     for(const m of motes){
       m.y -= m.vy; if(m.y < -5){ m.y = H + 5; m.x = Math.random() * W; }
-      glowDot(m.x + Math.sin(t / 2000 + m.p) * 6, m.y, m.r * 4, '200,210,255', 0.12 * (0.5 + 0.5 * Math.sin(t / 900 + m.p)));
+      glowDot(m.x + Math.sin(t / 2000 + m.p) * 6, m.y, m.r * 4, '200,190,255', 0.12 * (0.5 + 0.5 * Math.sin(t / 900 + m.p)));
     }
 
-    // 光の道
+    // 光の道（夜を映す、半透明の道。縁は白く光る）
     const cv = curveAt(now);
     const slotAt = S().slotAt;
     const slotNow = g ? slotAt(now) : now / 300;
     const lookSlots = g ? slotAt(now + LOOKAHEAD_MS) - slotNow : LOOKAHEAD_MS / 300;
     const N = 40, pts = [];
     for(let i = 0; i <= N; i++){
-      const z = 1 - i / N * 1.08;
+      const z = 1 - i / N * 1.13;
       const p = proj(z, G);
       pts.push({ z, y: p.y, cx: centerX(Math.max(0, z), cv), hw: G.roadHalf * p.s, s: p.s });
     }
     const vis = 0.22 + light * 0.85;
-    // 道の面：ごく淡い光のヴェール（手前ほど少し明るい）
     for(let i = 0; i < N; i++){
       const a = pts[i], b = pts[i + 1], zm = (a.z + b.z) / 2;
-      let al = 0.035 + 0.075 * (1 - Math.max(0, Math.min(1, zm)));
+      let al = 0.5 + 0.28 * (1 - Math.max(0, Math.min(1, zm)));
       if(zm > vis) al *= Math.max(0, 1 - (zm - vis) / 0.15);
-      ctx.fillStyle = `rgba(170,185,255,${al.toFixed(3)})`;
+      al *= Math.min(1, (1.02 - zm) / 0.12);
+      ctx.fillStyle = `rgba(24,18,62,${al.toFixed(3)})`;
       ctx.beginPath(); ctx.moveTo(a.cx - a.hw, a.y); ctx.lineTo(a.cx + a.hw, a.y); ctx.lineTo(b.cx + b.hw, b.y); ctx.lineTo(b.cx - b.hw, b.y); ctx.closePath(); ctx.fill();
     }
-    // 道の縁：やわらかく光る細い線（遠い所と、星明かりの届かない所は消える）
-    const strokeU = (u, alpha, width) => {
+    const strokeU = (u, alpha, width, glow) => {
       ctx.lineCap = 'round';
       for(let i = 0; i < N; i++){
         const a = pts[i], b = pts[i + 1], zm = (a.z + b.z) / 2;
@@ -526,34 +581,56 @@
         if(zm > vis) al *= Math.max(0, 1 - (zm - vis) / 0.12);
         if(al <= 0.01) continue;
         ctx.beginPath(); ctx.moveTo(a.cx + u * a.hw, a.y); ctx.lineTo(b.cx + u * b.hw, b.y);
-        ctx.lineWidth = width * 4; ctx.strokeStyle = `rgba(190,205,255,${(al * 0.12).toFixed(3)})`; ctx.stroke(); // やわらかい光
-        ctx.lineWidth = width; ctx.strokeStyle = `rgba(225,232,255,${al.toFixed(3)})`; ctx.stroke();
+        if(glow){ ctx.lineWidth = width * 6; ctx.strokeStyle = `rgba(185,170,255,${(al * 0.14).toFixed(3)})`; ctx.stroke(); }
+        ctx.lineWidth = width; ctx.strokeStyle = `rgba(240,238,255,${al.toFixed(3)})`; ctx.stroke();
       }
     };
-    strokeU(-1, 0.55, 1.4); strokeU(1, 0.55, 1.4);
-    // build2459: 拍の目印は、小節ごとに道を横切るごく淡い白い線だけ（色つきの粒はノーツと見間違えるのでやめた）
+    strokeU(-1, 0.95, 1.8, true); strokeU(1, 0.95, 1.8, true);
+    strokeU(-0.5, 0.16, 0.8, false); strokeU(0, 0.2, 0.8, false); strokeU(0.5, 0.16, 0.8, false);
+    // 小節ごとの、道を横切るごく淡い線
     for(let sl = Math.ceil(slotNow / 6) * 6; sl < slotNow + lookSlots; sl += 6){
       const z = (sl - slotNow) / lookSlots; if(z < 0.04 || z > vis + 0.05) continue;
       const p = proj(z, G), cx = centerX(z, cv), hw = G.roadHalf * p.s;
       const fade = Math.min(1, (1.02 - z) / 0.3) * (z > vis ? Math.max(0, 1 - (z - vis) / 0.05) : 1) * Math.min(1, z / 0.25);
-      ctx.strokeStyle = `rgba(220,228,255,${(0.07 * fade).toFixed(3)})`; ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(225,220,255,${(0.1 * fade).toFixed(3)})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx - hw, p.y); ctx.lineTo(cx + hw, p.y); ctx.stroke();
     }
-    // 道の果ての星（消失点）
-    glowDot(pts[0].cx, pts[0].y, 26, '220,228,255', 0.35 * Math.min(1, light + 0.2));
+    glowDot(pts[0].cx, pts[0].y, 30, '220,215,255', 0.35 * Math.min(1, light + 0.2));
 
-    // 判定の光の輪
+    // 判定ライン：画面の端から端まで光る線と、小さな星
     const jp = proj(0, G), jcx = centerX(0, cv), jhw = G.roadHalf * jp.s;
-    const lg = ctx.createLinearGradient(jcx - jhw, 0, jcx + jhw, 0);
-    lg.addColorStop(0, 'rgba(230,236,255,0)'); lg.addColorStop(0.15, 'rgba(230,236,255,.55)'); lg.addColorStop(0.85, 'rgba(230,236,255,.55)'); lg.addColorStop(1, 'rgba(230,236,255,0)');
-    ctx.strokeStyle = lg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(jcx - jhw, jp.y); ctx.lineTo(jcx + jhw, jp.y); ctx.stroke();
+    const lg = ctx.createLinearGradient(0, 0, W, 0);
+    lg.addColorStop(0, 'rgba(240,236,255,.15)'); lg.addColorStop(0.5, 'rgba(240,236,255,.85)'); lg.addColorStop(1, 'rgba(240,236,255,.15)');
+    ctx.strokeStyle = lg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(14, jp.y); ctx.lineTo(W - 14, jp.y); ctx.stroke();
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(190,175,255,.08)'; ctx.beginPath(); ctx.moveTo(14, jp.y); ctx.lineTo(W - 14, jp.y); ctx.stroke();
+    starBurstOn(ctx, 16, jp.y, 6, '240,236,255', 0.9); starBurstOn(ctx, W - 16, jp.y, 6, '240,236,255', 0.9);
+    // ボタン（輪・目盛りの飾り・軌道の楕円・芯の星）
     const pulse = g ? g.lanePulse : [0, 0, 0, 0];
+    const on = new Set(held.values());
     for(let l = 0; l < 4; l++){
-      const x = jcx + LANE_U[l] * jhw, rw = jhw * 0.17, c = COLORS[l];
-      ctx.strokeStyle = rgba(c, (0.4 + pulse[l] * 0.5).toFixed(2)); ctx.lineWidth = 1 + pulse[l];
-      ctx.beginPath(); ctx.ellipse(x, jp.y, rw, rw * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
-      if(pulse[l] > 0.02) glowDot(x, jp.y, rw * 1.8, c.rgb.join(','), 0.25 * pulse[l]);
+      const x = jcx + LANE_U[l] * jhw, y = jp.y, c = COLORS[l], col = c.rgb.join(',');
+      const hot = Math.max(pulse[l], on.has(l) ? 0.55 : 0);
+      const R = 36;
+      glowDot(x, y, R * 1.5, col, 0.12 + hot * 0.35);
+      ctx.lineWidth = 6; ctx.strokeStyle = rgba(c, (0.12 + hot * 0.2).toFixed(2)); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = rgba(c, (0.85 + hot * 0.15).toFixed(2)); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = rgba(c, (0.45 + hot * 0.3).toFixed(2)); ctx.beginPath(); ctx.arc(x, y, R * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y, R * 0.98, R * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = rgba(c, 0.9); // 上下左右の小さなひし形
+      for(const [dx, dy] of [[0, -R], [0, R], [-R, 0], [R, 0]]){
+        ctx.beginPath(); ctx.moveTo(x + dx, y + dy - 3); ctx.lineTo(x + dx + 2.2, y + dy); ctx.lineTo(x + dx, y + dy + 3); ctx.lineTo(x + dx - 2.2, y + dy); ctx.closePath(); ctx.fill();
+      }
+      starBurstOn(ctx, x, y, 9 + hot * 6, col, 0.9);
       if(g) pulse[l] *= 0.88;
+    }
+    if(g || true){ // 花びら
+      for(const pt of petals){
+        pt.x += pt.vx + Math.sin(t / 1300 + pt.p) * 0.25; pt.y += pt.vy; pt.rot += pt.vr;
+        if(pt.y > H + 20 || pt.x > W + 20) Object.assign(pt, newPetal(false));
+        ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot); ctx.scale(1, 0.45 + 0.35 * Math.sin(t / 700 + pt.p));
+        ctx.fillStyle = 'rgba(255,205,225,.55)'; ctx.beginPath(); ctx.ellipse(0, 0, pt.r, pt.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
 
     // ノーツ：光の粒（白い芯・淡い色の光・道に落ちる光の楕円）
@@ -661,7 +738,7 @@
     };
     fade();
     const o = document.createElement('div'); o.className = 'nz-over';
-    o.innerHTML = '<b>GAME OVER</b><span>星明かりが、消えた</span>';
+    o.innerHTML = '<b>GAME OVER</b><span>光が、消えた</span>';
     root.appendChild(o);
   }
 
@@ -682,7 +759,7 @@
     root.querySelectorAll('.nz-over').forEach(e => e.remove());
     const el = card(`
       <div class="nz-title">RESULT<b>${verdict}</b></div>
-      <div class="nz-verdict ${verdict === 'CLEAR' ? 'clear' : 'failed'}">${verdict === 'CLEAR' ? '夜空に、音が灯った' : (g.gameOver ? '星明かりが、消えた' : '星明かりが、足りなかった')}　RANK ${rank}</div>
+      <div class="nz-verdict ${verdict === 'CLEAR' ? 'clear' : 'failed'}">${verdict === 'CLEAR' ? '夜空に、音が灯った' : (g.gameOver ? '光が、消えた' : '光が、足りなかった')}　RANK ${rank}</div>
       <div class="nz-big">${String(res.score).padStart(7, '0')}</div>
       <div class="nz-res">
         <span>PERFECT</span><span>${res.count.perfect}</span>
@@ -690,7 +767,7 @@
         <span>NICE</span><span>${res.count.nice}</span>
         <span>MISS</span><span>${res.count.miss}</span>
         <span>MAX COMBO</span><span>${res.maxCombo}</span>
-        <span>星明かり</span><span>${res.light}%（クリア 70%）</span>
+        <span>GAUGE</span><span>${res.light}%（クリア 70%）</span>
       </div>
       <button type="button" class="nz-btn main" data-retry>もう一度</button>
       <button type="button" class="nz-btn" data-title>タイトルへ</button>
