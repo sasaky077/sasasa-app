@@ -12,6 +12,9 @@
 //   曲の区切り（SONG_SECTIONS）でディスクの多さを変える。時計は曲の再生位置（なめらかに補正）。
 //   曲が読み込めない時だけ、WebAudio でテンポ128のビートをその場で鳴らす（前の方式）。
 // ・PCで試す時はキーボード D F J K でも押せる。
+// ・build2450: 譜面エディタ（タイトルの「譜面エディタ」）。曲を聞きながら、
+//   録音（色ボタンを押すと近い拍にディスク）・一覧のマスをタップして置く／消す・保存・書き出し／読み込み・この譜面で遊ぶ。
+//   保存した譜面は端末（localStorage：zeraphia_disc_passion_chart_v1）。保存した譜面があれば START はその譜面で遊ぶ。
 // =========================================================
 (function(){
   'use strict';
@@ -31,6 +34,7 @@
   ];
 
   let root = null, game = null;
+  let songChartOverride = null; // build2450: 今回遊ぶ譜面（保存した譜面／エディタの譜面）。null ならランダム
 
   // ---------------------------------------------------------
   // build2445: 曲（bgm_rhythm_01）の拍と区切り
@@ -46,7 +50,37 @@
     [192, 'full'], [200, 'step'], [212, 'rest']
   ]);
   function songSection(bar){ let k = 'rest'; for(const e of SONG_SECTIONS) if(bar >= e[0]) k = e[1]; return k; }
-  function buildSongChart(){
+  // build2450: 譜面の保存（[拍の番号, 色] の並び）。OFFICIAL_CHART は書き出した譜面を組み込む所（今は空＝ランダム）
+  const CHART_KEY = 'zeraphia_disc_passion_chart_v1';
+  const OFFICIAL_CHART = null;
+  function loadSavedChart(){
+    try{
+      const d = JSON.parse(localStorage.getItem(CHART_KEY) || 'null');
+      if(d && Array.isArray(d.notes) && d.notes.length) return normalizeChartNotes(d.notes);
+    }catch(_){}
+    return null;
+  }
+  function normalizeChartNotes(list){
+    const map = new Map();
+    (list || []).forEach(n => {
+      const slot = Math.floor(Number(Array.isArray(n) ? n[0] : n && n.slot));
+      const color = Math.floor(Number(Array.isArray(n) ? n[1] : n && n.color));
+      if(slot >= 0 && slot < SONG_BEATS_MS.length && color >= 0 && color < 4) map.set(slot, color);
+    });
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+  }
+  function saveChart(notes){
+    try{ localStorage.setItem(CHART_KEY, JSON.stringify({ v:1, song:'bgm_rhythm_01', notes: normalizeChartNotes(notes), savedAt: Date.now() })); return true; }
+    catch(_){ return false; }
+  }
+  function chartFromNotes(notes){
+    return normalizeChartNotes(notes).map(([slot, color]) => ({ slot, t: SONG_BEATS_MS[slot] + SONG_AUDIO_OFFSET_MS, color, judged:null, el:null }));
+  }
+  // ランダム譜面を [拍, 色] の並びで（エディタの「自動で置く」用）
+  function randomSongNotes(){ return buildSongChart(true).map(n => [n.slot, n.color]); }
+
+  function buildSongChart(forceRandom){
+    if(!forceRandom && songChartOverride) return chartFromNotes(songChartOverride);
     const notes = [];
     let last = -1;
     const pick = () => { let c; do { c = Math.floor(Math.random() * 4); } while(c === last && Math.random() < 0.55); last = c; return c; };
@@ -350,6 +384,7 @@
   function close(){
     if(!root) return;
     stopGame();
+    closeEditor();
     window.removeEventListener('keydown', onKey);
     root.remove(); root = null;
     syncMainBgm(); // build2449: 閉じたらホームのBGMに戻す
@@ -380,6 +415,7 @@
   }
   function showTitle(){
     const dot = c => `<i style="background:${COLORS[c].base}"></i>`;
+    const saved = loadSavedChart();
     const el = card(`
       <div class="dp-title">DISC<br>PASSION</div><div class="dp-sub">TEST VERSION</div>
       <p class="dp-howto">ディスクが下の白いラインに来た瞬間に、同じ色のボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）をタップ！<br>
@@ -387,8 +423,13 @@
       ディスクの隙間は休み。タイミングで PERFECT / GOOD / NICE / MISS。<br>
       MISS するとトラッシュボックスにディスクがたまり、PERFECT で1枚消えます。<br>
       <span style="color:#9aa6d6">※ 曲が流れます（約3分20秒）。PCは D F J K キーでも遊べます。</span></p>
-      <button type="button" class="dp-btn" data-start>START</button>`);
-    el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); startGame(); });
+      <button type="button" class="dp-btn" data-start>${saved ? 'START（保存した譜面）' : (OFFICIAL_CHART ? 'START' : 'START（ランダム譜面）')}</button>
+      ${saved || OFFICIAL_CHART ? '<button type="button" class="dp-btn sub" data-random>ランダム譜面で遊ぶ</button>' : ''}
+      <button type="button" class="dp-btn sub" data-editor>譜面エディタ</button>`);
+    el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); songChartOverride = saved || OFFICIAL_CHART || null; startGame(); });
+    const rnd = el.querySelector('[data-random]');
+    if(rnd) rnd.addEventListener('click', () => { el.remove(); songChartOverride = null; startGame(); });
+    el.querySelector('[data-editor]').addEventListener('click', () => { el.remove(); openEditor(); });
   }
 
   // ---------------------------------------------------------
@@ -588,11 +629,282 @@
         <span>TRASH</span><span>${g.trash.length}</span>
       </div>
       <button type="button" class="dp-btn" data-retry>もう一度</button>
+      <button type="button" class="dp-btn sub" data-editor2>譜面エディタ</button>
       <button type="button" class="dp-btn sub" data-close2>とじる</button>`);
     el.querySelector('[data-retry]').addEventListener('click', () => { el.remove(); startGame(); });
+    el.querySelector('[data-editor2]').addEventListener('click', () => { el.remove(); openEditor(); });
     el.querySelector('[data-close2]').addEventListener('click', close);
   }
 
+  // =========================================================
+  // build2450: 譜面エディタ
+  // =========================================================
+  let ed = null;
+  const ED_RATES = [1, 0.75, 0.5];
+  function edCss(){
+    if(document.getElementById('dp-editor-style')) return;
+    const st = document.createElement('style'); st.id = 'dp-editor-style';
+    st.textContent = `
+#dp-editor{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:linear-gradient(180deg,#0d1433,#070b1f);color:#e8eeff;
+  font-family:"Hiragino Sans","Noto Sans JP",sans-serif;padding-top:env(safe-area-inset-top,0px)}
+#dp-editor .ed-head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px}
+#dp-editor .ed-head b{flex:1;font-size:15px;letter-spacing:.08em}
+#dp-editor .ed-head small{font-size:11px;color:#9fb0e0;margin-left:6px;font-weight:400}
+#dp-editor .ed-x{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-size:16px}
+#dp-editor .ed-tools{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 8px}
+#dp-editor .ed-tools button{flex:1 1 auto;min-width:64px;padding:8px 6px;border-radius:8px;border:1px solid rgba(150,180,255,.35);background:rgba(40,60,130,.45);color:#e8eeff;font-size:12px}
+#dp-editor .ed-tools button.on{background:#d8335a;border-color:#ff8aa5}
+#dp-editor .ed-tools button.play.on{background:#2f8a55;border-color:#7ff0a8}
+#dp-editor .ed-tools button.main{background:linear-gradient(180deg,#ff8a3d,#e0408a);border:0}
+#dp-editor .ed-info{display:flex;justify-content:space-between;padding:0 12px 4px;font-size:11px;color:#9fb0e0}
+#dp-editor .ed-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(150,180,255,.2);border-bottom:1px solid rgba(150,180,255,.2)}
+#dp-editor .ed-row{display:grid;grid-template-columns:58px repeat(4,1fr);align-items:center;gap:6px;height:34px;padding:0 10px;border-bottom:1px solid rgba(255,255,255,.04)}
+#dp-editor .ed-row.bar{border-top:1px solid rgba(150,180,255,.28)}
+#dp-editor .ed-row.cursor{background:rgba(255,215,90,.12)}
+#dp-editor .ed-row.now{background:rgba(80,200,255,.22)}
+#dp-editor .ed-lab{font-size:11px;color:#8b9ccc;line-height:1.1;white-space:nowrap}
+#dp-editor .ed-lab i{display:block;font-style:normal;font-size:9px;color:#ffcf6a}
+#dp-editor .ed-cell{height:24px;border-radius:5px;border:1.5px dashed rgba(255,255,255,.14);position:relative;padding:0;background:transparent}
+#dp-editor .ed-cell.set{border:0;background:linear-gradient(180deg,var(--l) 0 38%,var(--b) 38% 76%,var(--d) 76% 100%)}
+#dp-editor .ed-cell.set::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:30%;transform:translateX(-50%);background:#fff;border-radius:3px;opacity:.9}
+#dp-editor .ed-pads{display:flex;justify-content:center;gap:12px;padding:10px 0 calc(env(safe-area-inset-bottom,0px) + 12px)}
+#dp-editor .ed-pad{width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 50% 35%,var(--l),var(--b) 55%,var(--d));box-shadow:0 4px 0 var(--d)}
+#dp-editor .ed-pad.down{transform:translateY(3px);box-shadow:0 1px 0 var(--d);filter:brightness(1.25)}
+#dp-editor .ed-pads.off .ed-pad{opacity:.35}
+#dp-editor .ed-toast{position:absolute;left:50%;top:40%;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.78);font-size:13px;pointer-events:none;white-space:nowrap;z-index:3}
+#dp-editor .ed-modal{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#dp-editor .ed-modal>div{width:min(90vw,360px);padding:14px;border-radius:12px;background:#141c44;border:1px solid rgba(150,180,255,.4)}
+#dp-editor .ed-modal textarea{width:100%;height:160px;border-radius:8px;border:1px solid rgba(150,180,255,.4);background:#0a0f28;color:#e8eeff;font-size:11px;font-family:monospace;padding:8px}
+#dp-editor .ed-modal p{font-size:12px;line-height:1.6;margin:0 0 8px;color:#cfd8ff}
+#dp-editor .ed-modal .row{display:flex;gap:8px;margin-top:10px}
+#dp-editor .ed-modal button{flex:1;padding:10px;border-radius:8px;border:1px solid rgba(150,180,255,.4);background:rgba(40,60,130,.6);color:#fff;font-size:13px}
+`;
+    document.head.appendChild(st);
+  }
+  function edSectionLabel(bar){
+    const names = { rest:'休み', walk:'イントロ', step:'Aメロ', waltz:'サビ', full:'山場' };
+    for(const e of SONG_SECTIONS) if(e[0] === bar) return names[e[1]] || '';
+    return '';
+  }
+  function openEditor(){
+    if(!root) return;
+    stopGame(); closeEditor(); edCss();
+    const notes = new Map(loadSavedChart() || OFFICIAL_CHART || []);
+    const el = document.createElement('div'); el.id = 'dp-editor';
+    el.innerHTML = `
+      <div class="ed-head"><b>譜面エディタ<small data-count></small></b><button type="button" class="ed-x" data-ed-close aria-label="とじる">✕</button></div>
+      <div class="ed-tools">
+        <button type="button" class="play" data-ed-play>▶ 再生</button>
+        <button type="button" data-ed-rec>● 録音</button>
+        <button type="button" data-ed-rate>速さ 1.0</button>
+        <button type="button" data-ed-follow class="on">追従 ON</button>
+      </div>
+      <div class="ed-tools">
+        <button type="button" data-ed-auto>自動で置く</button>
+        <button type="button" data-ed-clear>ここから8小節消す</button>
+        <button type="button" data-ed-undo>元に戻す</button>
+      </div>
+      <div class="ed-tools">
+        <button type="button" data-ed-save>保存</button>
+        <button type="button" data-ed-export>書き出し</button>
+        <button type="button" data-ed-import>読み込み</button>
+        <button type="button" class="main" data-ed-test>この譜面で遊ぶ</button>
+      </div>
+      <div class="ed-info"><span data-ed-pos>カーソル：—</span><span>行の左（小節-拍）をタップ＝そこから再生</span></div>
+      <div class="ed-list" data-ed-list></div>
+      <div class="ed-pads off" data-ed-pads>${COLORS.map((c, i) => `<button type="button" class="ed-pad" data-ed-pad="${i}" style="--l:${c.light};--b:${c.base};--d:${c.dark}" aria-label="${c.name}"></button>`).join('')}</div>`;
+    root.appendChild(el);
+    const audio = new Audio(SONG_SRC); audio.preload = 'auto'; audio.setAttribute('playsinline', '');
+    ed = { el, notes, audio, raf:0, cursor:SONG_DOWNBEAT, rec:false, follow:true, rateIdx:0, nowSlot:-1, rows:new Map(), undo:[], dirty:false, lastPerf:0, clockMs:0 };
+    const list = el.querySelector('[data-ed-list]');
+    // 行（1拍＝1行）。小節-拍 のラベル、曲の区切りの名前、4色のマス
+    const frag = document.createDocumentFragment();
+    for(let i = SONG_DOWNBEAT; i < SONG_BEATS_MS.length; i++){
+      const bar = Math.floor((i - SONG_DOWNBEAT) / 3), k = (i - SONG_DOWNBEAT) % 3;
+      const row = document.createElement('div');
+      row.className = 'ed-row' + (k === 0 ? ' bar' : '');
+      row.dataset.slot = i;
+      const sec = k === 0 ? edSectionLabel(bar) : '';
+      row.innerHTML = `<div class="ed-lab" data-ed-seek>${bar + 1}-${k + 1}${sec ? `<i>${sec}</i>` : ''}</div>` +
+        COLORS.map((c, ci) => `<button type="button" class="ed-cell" data-ed-cell="${ci}" style="--l:${c.light};--b:${c.base};--d:${c.dark}"></button>`).join('');
+      frag.appendChild(row); ed.rows.set(i, row);
+    }
+    list.appendChild(frag);
+    notes.forEach((c, slot) => paintRow(slot));
+    updateCount(); setCursor(SONG_DOWNBEAT);
+
+    el.addEventListener('click', e => {
+      const t = e.target;
+      if(t.closest('[data-ed-close]')){ edLeave(); return; }
+      const cell = t.closest('[data-ed-cell]');
+      if(cell){ const slot = Number(cell.closest('.ed-row').dataset.slot); toggleNote(slot, Number(cell.dataset.edCell)); return; }
+      const seek = t.closest('[data-ed-seek]');
+      if(seek){ const slot = Number(seek.closest('.ed-row').dataset.slot); setCursor(slot); if(!audio.paused) playFrom(slot); return; }
+      if(t.closest('[data-ed-play]')){ if(audio.paused) playFrom(ed.cursor); else pauseEd(); return; }
+      if(t.closest('[data-ed-rec]')){ ed.rec = !ed.rec; t.closest('button').classList.toggle('on', ed.rec); el.querySelector('[data-ed-pads]').classList.toggle('off', !ed.rec); edToast(ed.rec ? '録音：再生中に色ボタンを押すと、近い拍に置きます' : '録音オフ'); return; }
+      if(t.closest('[data-ed-rate]')){ ed.rateIdx = (ed.rateIdx + 1) % ED_RATES.length; audio.playbackRate = ED_RATES[ed.rateIdx]; t.closest('button').textContent = '速さ ' + ED_RATES[ed.rateIdx].toFixed(2).replace(/0$/, ''); return; }
+      if(t.closest('[data-ed-follow]')){ ed.follow = !ed.follow; const b = t.closest('button'); b.classList.toggle('on', ed.follow); b.textContent = '追従 ' + (ed.follow ? 'ON' : 'OFF'); return; }
+      if(t.closest('[data-ed-auto]')){ autoFill(); return; }
+      if(t.closest('[data-ed-clear]')){ clearBars(); return; }
+      if(t.closest('[data-ed-undo]')){ undoEd(); return; }
+      if(t.closest('[data-ed-save]')){ edToast(saveChart(Array.from(ed.notes.entries())) ? `保存しました（${ed.notes.size}枚）` : '保存できませんでした'); ed.dirty = false; return; }
+      if(t.closest('[data-ed-export]')){ exportChart(); return; }
+      if(t.closest('[data-ed-import]')){ importChart(); return; }
+      if(t.closest('[data-ed-test]')){
+        saveChart(Array.from(ed.notes.entries())); ed.dirty = false;
+        songChartOverride = normalizeChartNotes(Array.from(ed.notes.entries()));
+        closeEditor(); startGame(); return;
+      }
+    });
+    el.querySelectorAll('[data-ed-pad]').forEach(b => {
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); recPress(Number(b.dataset.edPad)); });
+      const up = () => b.classList.remove('down');
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    });
+    ed.onKey = e => {
+      if(e.repeat) return;
+      if(e.key === ' '){ e.preventDefault(); if(audio.paused) playFrom(ed.cursor); else pauseEd(); return; }
+      const i = COLORS.findIndex(c => c.key === String(e.key).toLowerCase());
+      if(i >= 0) recPress(i);
+    };
+    window.addEventListener('keydown', ed.onKey);
+    ed.raf = requestAnimationFrame(edLoop);
+  }
+  function edLeave(){
+    if(ed && ed.dirty && !confirm('保存していない変更があります。保存せずに戻りますか？')) return;
+    closeEditor(); showTitle();
+  }
+  function closeEditor(){
+    if(!ed) return;
+    cancelAnimationFrame(ed.raf);
+    try{ ed.audio.pause(); ed.audio.removeAttribute('src'); ed.audio.load(); }catch(_){}
+    window.removeEventListener('keydown', ed.onKey);
+    ed.el.remove(); ed = null;
+  }
+  function edToast(text){
+    if(!ed) return;
+    const old = ed.el.querySelector('.ed-toast'); if(old) old.remove();
+    const t = document.createElement('div'); t.className = 'ed-toast'; t.textContent = text; ed.el.appendChild(t);
+    setTimeout(() => t.remove(), 1600);
+  }
+  function paintRow(slot){
+    const row = ed.rows.get(slot); if(!row) return;
+    const c = ed.notes.has(slot) ? ed.notes.get(slot) : -1;
+    row.querySelectorAll('[data-ed-cell]').forEach((b, i) => b.classList.toggle('set', i === c));
+  }
+  function updateCount(){ if(ed) ed.el.querySelector('[data-count]').textContent = `ディスク ${ed.notes.size}枚`; }
+  function pushUndo(){ ed.undo.push(new Map(ed.notes)); if(ed.undo.length > 40) ed.undo.shift(); ed.dirty = true; }
+  function toggleNote(slot, c){
+    pushUndo();
+    if(ed.notes.get(slot) === c) ed.notes.delete(slot); else ed.notes.set(slot, c);
+    paintRow(slot); updateCount();
+  }
+  function undoEd(){
+    if(!ed.undo.length){ edToast('これ以上戻せません'); return; }
+    const before = ed.notes; ed.notes = ed.undo.pop();
+    new Set([...before.keys(), ...ed.notes.keys()]).forEach(paintRow); updateCount();
+  }
+  function setCursor(slot){
+    if(!ed) return;
+    const old = ed.rows.get(ed.cursor); if(old) old.classList.remove('cursor');
+    ed.cursor = slot; const row = ed.rows.get(slot); if(row) row.classList.add('cursor');
+    const bar = Math.floor((slot - SONG_DOWNBEAT) / 3), k = (slot - SONG_DOWNBEAT) % 3;
+    ed.el.querySelector('[data-ed-pos]').textContent = `カーソル：${bar + 1}小節 ${k + 1}拍目（${(SONG_BEATS_MS[slot] / 1000).toFixed(1)}秒）`;
+  }
+  function playFrom(slot){
+    const a = ed.audio;
+    const t = Math.max(0, SONG_BEATS_MS[Math.max(0, slot - 3)] / 1000); // 1小節前から
+    try{ a.currentTime = t; }catch(_){}
+    a.playbackRate = ED_RATES[ed.rateIdx];
+    const r = a.play(); if(r && r.catch) r.catch(() => edToast('再生できませんでした'));
+    ed.clockMs = t * 1000; ed.lastPerf = 0;
+    ed.el.querySelector('[data-ed-play]').classList.add('on'); ed.el.querySelector('[data-ed-play]').textContent = '❚❚ 停止';
+  }
+  function pauseEd(){
+    ed.audio.pause();
+    ed.el.querySelector('[data-ed-play]').classList.remove('on'); ed.el.querySelector('[data-ed-play]').textContent = '▶ 再生';
+    if(ed.nowSlot >= 0) setCursor(ed.nowSlot);
+  }
+  // 曲の位置（ms）。再生中はなめらかに補正
+  function edNow(){
+    const a = ed.audio, p = performance.now();
+    const dt = ed.lastPerf ? Math.min(100, p - ed.lastPerf) * (a.playbackRate || 1) : 0; ed.lastPerf = p;
+    if(a.paused) return a.currentTime * 1000;
+    const raw = a.currentTime * 1000, pred = ed.clockMs + dt;
+    ed.clockMs = Math.abs(raw - pred) > 60 ? raw : pred + (raw - pred) * 0.15;
+    return ed.clockMs;
+  }
+  function edLoop(){
+    if(!ed) return;
+    if(!ed.audio.paused){
+      const slot = Math.round(songSlotAt(edNow()));
+      if(slot !== ed.nowSlot){
+        const old = ed.rows.get(ed.nowSlot); if(old) old.classList.remove('now');
+        ed.nowSlot = slot;
+        const row = ed.rows.get(slot);
+        if(row){
+          row.classList.add('now');
+          if(ed.follow){ const list = ed.el.querySelector('[data-ed-list]'); list.scrollTop = row.offsetTop - list.offsetTop - list.clientHeight * 0.55; }
+        }
+      }
+      if(ed.audio.ended) pauseEd();
+    }
+    ed.raf = requestAnimationFrame(edLoop);
+  }
+  // 録音：再生中に色ボタン → いちばん近い拍に置く（同じ拍に別の色があれば置き換え）
+  function recPress(c){
+    if(!ed || !ed.rec || ed.audio.paused) return;
+    const ms = edNow() - ((ed.audio.outputLatency || 0) * 1000);
+    const slot = Math.round(songSlotAt(ms));
+    if(slot < SONG_DOWNBEAT || slot >= SONG_BEATS_MS.length) return;
+    pushUndo(); ed.notes.set(slot, c); paintRow(slot); updateCount();
+  }
+  function autoFill(){
+    // カーソルの小節から8小節に、ランダム譜面と同じ決まりで置く（今あるディスクは置き換え）
+    const from = ed.cursor - ((ed.cursor - SONG_DOWNBEAT) % 3), to = from + 8 * 3;
+    pushUndo();
+    for(let s = from; s < to; s++){ ed.notes.delete(s); }
+    randomSongNotes().forEach(([slot, c]) => { if(slot >= from && slot < to) ed.notes.set(slot, c); });
+    for(let s = from; s < to; s++) paintRow(s);
+    updateCount(); edToast('8小節ぶん自動で置きました');
+  }
+  function clearBars(){
+    const from = ed.cursor - ((ed.cursor - SONG_DOWNBEAT) % 3), to = from + 8 * 3;
+    pushUndo();
+    for(let s = from; s < to; s++){ ed.notes.delete(s); paintRow(s); }
+    updateCount(); edToast('8小節ぶん消しました');
+  }
+  function edModal(html){
+    const m = document.createElement('div'); m.className = 'ed-modal'; m.innerHTML = `<div>${html}</div>`;
+    ed.el.appendChild(m); return m;
+  }
+  function exportChart(){
+    const text = JSON.stringify({ v:1, song:'bgm_rhythm_01', notes: normalizeChartNotes(Array.from(ed.notes.entries())) });
+    const m = edModal(`<p>この文字をまるごとコピーして送ってもらえれば、正式な譜面として組み込めます（${ed.notes.size}枚）。</p>
+      <textarea readonly data-t></textarea><div class="row"><button type="button" data-copy>コピー</button><button type="button" data-ok>とじる</button></div>`);
+    const ta = m.querySelector('[data-t]'); ta.value = text;
+    m.querySelector('[data-copy]').addEventListener('click', async () => {
+      try{ await navigator.clipboard.writeText(text); edToast('コピーしました'); }
+      catch(_){ ta.focus(); ta.select(); try{ document.execCommand('copy'); edToast('コピーしました'); }catch(__){ edToast('長押しでコピーしてください'); } }
+    });
+    m.querySelector('[data-ok]').addEventListener('click', () => m.remove());
+  }
+  function importChart(){
+    const m = edModal(`<p>書き出した文字を貼り付けて「読み込む」。今の譜面は置き換わります（元に戻すで戻せます）。</p>
+      <textarea data-t placeholder='{"v":1,"notes":[[8,0],[11,2],...]}'></textarea><div class="row"><button type="button" data-load>読み込む</button><button type="button" data-ok>やめる</button></div>`);
+    m.querySelector('[data-load]').addEventListener('click', () => {
+      try{
+        const d = JSON.parse(m.querySelector('[data-t]').value);
+        const list = normalizeChartNotes(Array.isArray(d) ? d : d.notes);
+        if(!list.length) throw new Error('empty');
+        pushUndo(); const before = ed.notes; ed.notes = new Map(list);
+        new Set([...before.keys(), ...ed.notes.keys()]).forEach(paintRow); updateCount();
+        m.remove(); edToast(`読み込みました（${list.length}枚）`);
+      }catch(_){ edToast('読み込めませんでした'); }
+    });
+    m.querySelector('[data-ok]').addEventListener('click', () => m.remove());
+  }
+
   window.openDiscPassion = open;
-  window.DiscPassion = Object.freeze({ open, close, BPM, WIN, _now: () => songNow(), _game: () => game });
+  window.DiscPassion = Object.freeze({ open, close, BPM, WIN, _now: () => songNow(), _game: () => game, _ed: () => ed, _beats: SONG_BEATS_MS });
 })();
