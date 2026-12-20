@@ -16,7 +16,8 @@
 //     xmas_phantom_drop(p_kind)    → { ok, added, bells, capped }   p_kind：'bell'（1個）/'bag'（3個）。1日の上限あり
 //     xmas_exchange(p_item_id)     → { ok, bells, bought, rewards }
 //   🎄ログインボーナスは js/xmas_login.js
-// ・build2440：射的券（xmas_shoot_ticket）。開催期間中、戦闘のRESULT（勝利・レイド）で20%の確率で1枚落ちる（抽選はサーバー）。
+// ・build2440：射的券（xmas_shoot_ticket）。抽選はサーバー（確率もサーバー）。
+//   build2448：クリスマスの2DRPGマップの「聖夜の幻影」に勝った時だけ抽選し、落ちたらRESULTの報酬欄に表示（shooting_core.js）。
 //   交換所の上の「射的で遊ぶ」から、券1枚でコルク3発の射的（js/xmas_shooting.js の景品モード）。景品は SHOOT_PRIZES の7段階。
 //     get_xmas_shoot_status()                 → { ok, tickets, dropped_today, daily_cap }
 //     xmas_shoot_ticket_roll()                → { ok, dropped, tickets, capped }
@@ -407,9 +408,10 @@
     const r = rewardList(pz.rewards)[0];
     return Object.assign({}, pz, { name:r.name, qty:r.qty, img:r.img });
   }
-  // 戦闘のRESULTから呼ぶ（shooting_core.js）。抽選はサーバー（20%・連続抽選の間隔・1日の上限）
+  // 戦闘のRESULTから呼ぶ（shooting_core.js）。抽選はサーバー（確率・連続抽選の間隔・1日の上限）
+  //   opts.silent：画面上の「手に入れた！」を出さない（RESULTの報酬欄に出すため）
   let rollBusy = false;
-  async function rollShootTicket(){
+  async function rollShootTicket(opts){
     if(rollBusy || !window.isXmasEventOpenNow()) return null;
     const client = sb(); if(!client || typeof client.rpc !== 'function') return null;
     rollBusy = true;
@@ -418,12 +420,29 @@
       if(res && res.error) throw res.error;
       const d = parse(res && res.data) || {};
       if(Number.isFinite(Number(d.tickets))) shoot.tickets = Number(d.tickets);
-      if(d.ok !== false && d.dropped) setTimeout(() => dropToast(shoot.tickets), 1300);
+      if(d.ok !== false && d.dropped && !(opts && opts.silent)) setTimeout(() => dropToast(shoot.tickets), 1300);
       return d;
     }catch(err){
       if(!isMissingRpc(err)) console.warn('[xmas shoot] roll failed', err && (err.message || err));
       return null;
     }finally{ rollBusy = false; }
+  }
+  // build2448：聖夜の幻影に勝った（shooting_core.js のRESULTから）。EXPと射的券の抽選をサーバーでまとめて行う
+  //   finish_xmas_phantom_battle(p_elapsed_ms) → { ok, exp, total_score, dropped, tickets, capped }
+  //   サーバー未設定の間は、射的券の抽選（xmas_shoot_ticket_roll）だけ行う（EXPなし）
+  async function finishPhantomBattle(opts){
+    const client = sb(); if(!client || typeof client.rpc !== 'function') return null;
+    try{
+      const res = await client.rpc('finish_xmas_phantom_battle', { p_elapsed_ms: Math.max(0, Math.round(Number(opts && opts.elapsedMs) || 0)) });
+      if(res && res.error) throw res.error;
+      const d = parse(res && res.data) || {};
+      if(Number.isFinite(Number(d.tickets))) shoot.tickets = Number(d.tickets);
+      return d;
+    }catch(err){
+      if(!isMissingRpc(err)){ console.warn('[xmas phantom] finish failed', err && (err.message || err)); return { ok:false, message:'報酬を受け取れませんでした' }; }
+      const r = await rollShootTicket({ silent:true });
+      return r ? Object.assign({ exp:0 }, r) : null;
+    }
   }
   function dropToast(tickets){
     const el = document.createElement('div');
@@ -519,5 +538,5 @@
   window.ZERAPHIA_RPG_CALL_HANDLERS = Object.assign(window.ZERAPHIA_RPG_CALL_HANDLERS || {}, { [CHAPTER]: callHandler });
   window.openXmasEventFromHome = openFromHome;
   window.XmasEvent = Object.freeze({ CHAPTER, DAYS, GIFTS, SHOP, ITEM, PHANTOM_DROP, PHANTOM_DAILY_CAP, eventDay, claim, open:openFromHome, openShop, phantomDrop, fetchStatus, status,
-    SHOOT_PRIZES, SHOOT_DROP_RATE, SHOOT_DAILY_CAP, fetchShootStatus, rollShootTicket, playShootTicket, shoot });
+    SHOOT_PRIZES, SHOOT_DROP_RATE, SHOOT_DAILY_CAP, fetchShootStatus, rollShootTicket, playShootTicket, shoot, finishPhantomBattle });
 })();

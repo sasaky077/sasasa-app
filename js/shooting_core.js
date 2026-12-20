@@ -2043,6 +2043,55 @@
     try { clearProjectiles(); clearNormalBattleObjects(); } catch (_) {}
     if (typeof window.closeShootingEvent === 'function') void window.closeShootingEvent();
   }
+
+  // ============================================================
+  // build2448: クリスマスの射的券。クリスマスの2DRPGマップで出会う「聖夜の幻影」に勝った時だけ抽選する
+  //   （確率・1日の上限はサーバー。ほかのステージでは抽選しない）。
+  //   エンカウント戦はふだんRESULTなしでマップへ戻るが、聖夜の幻影に勝った時だけ、ふつうのRESULTを出す（RETRYなし・「戻る」でRPGへ）。
+  //   報酬欄に EXP と（落ちたら）射的券 ×1。EXPと射的券はサーバー（finish_xmas_phantom_battle）がまとめて付与。
+  // ============================================================
+  const XMAS_SHOOT_TICKET_STAGES = new Set(['shooting_rpg_ch10_06']);
+  function isXmasShootTicketStage() {
+    if (!isRpgEncounterStage()) return false;
+    if (!(window.XmasEvent && typeof window.XmasEvent.finishPhantomBattle === 'function')) return false;
+    if (typeof window.isXmasEventOpenNow === 'function' && !window.isXmasEventOpenNow()) return false;
+    return XMAS_SHOOT_TICKET_STAGES.has(String((state && state.stageId) || (selectedStage && selectedStage.id) || ''));
+  }
+  // 聖夜の幻影のRESULT：報酬欄に EXP と 射的券（サーバーの finish_xmas_phantom_battle の結果）
+  function renderXmasPhantomRewards() {
+    const section = document.getElementById('shooting-result-rewards');
+    const list = document.getElementById('shooting-result-reward-list');
+    const note = document.getElementById('shooting-result-reward-note');
+    if (!section || !list) return;
+    section.style.display = '';
+    const expRow = amount => buildShootingRewardItemHtml({ type:'exp', name:'EXP', amount, detail:'プレイヤーEXP', image:SHOOTING_RESULT_EXP_ICON, amountPrefix:'+' });
+    list.innerHTML = expRow('…');
+    const setNote = text => { if (!note) return; note.textContent = text || ''; note.style.display = text ? '' : 'none'; };
+    setNote('');
+    const runState = state;
+    Promise.resolve(runState && runState.xmasPhantomFinishPromise).then(r => {
+      if (state !== runState) return;
+      if (!r || r.ok === false) { list.innerHTML = ''; setNote((r && r.message) || '報酬を受け取れませんでした'); return; }
+      const exp = Math.max(0, Math.floor(Number(r.exp) || 0));
+      let html = exp > 0 ? expRow(exp) : '';
+      if (r.dropped) {
+        const item = window.XmasEvent && window.XmasEvent.ITEM && window.XmasEvent.ITEM.xmas_shoot_ticket;
+        const n = Number(r.tickets);
+        html += buildShootingRewardItemHtml({ type:'xmas-shoot-ticket', name:'射的券',
+          detail: Number.isFinite(n) ? `聖夜の幻影の落とし物（所持 ${n}枚）` : '聖夜の幻影の落とし物',
+          image: (item && item.img) || 'images/item_xmas_shoot_ticket.webp', amount: 1 });
+      }
+      list.innerHTML = html;
+      setNote(r.dropped ? '' : (r.capped ? '今日の射的券は、もう上限です' : ''));
+      // EXPはサーバーで付与済み。画面のEXPリングだけ合わせる（ここでは保存しない）
+      if (exp > 0 && window.userProfile) {
+        const total = Number(r.total_score);
+        window.userProfile.total_score = Number.isFinite(total) && total > 0 ? total : Math.max(0, Number(window.userProfile.total_score || 0)) + exp;
+        if (typeof window.refreshProfileHud === 'function') window.refreshProfileHud();
+        else if (typeof window.updateMainUI === 'function') window.updateMainUI();
+      }
+    }).catch(() => { if (state === runState) { list.innerHTML = ''; setNote('報酬を受け取れませんでした'); } });
+  }
   // RPGエンカウントは「前回エンカウントで出撃した編成」を覚えて、次回は編成画面なしで即出撃させる
   const RPG_ENCOUNTER_PARTY_KEY = 'zeraphia_rpg_encounter_party_v1';
   function readRpgEncounterParty() {
@@ -36737,6 +36786,7 @@
 @keyframes osMsg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes osArenaShake{0%,100%{translate:0 0}30%{translate:0 3px}60%{translate:0 -2px}}
 html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #shooting-result #shooting-result-retry{display:none!important}
+html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shooting-result #shooting-result-retry{display:none!important}
 .origin-core{position:absolute;left:0;top:0;z-index:58;will-change:transform;width:${ORIGIN.coreRadius * 2}px;height:${ORIGIN.coreRadius * 2}px;margin:-${ORIGIN.coreRadius}px 0 0 -${ORIGIN.coreRadius}px;border-radius:50%;pointer-events:none;
   background:#fff;border:1.5px solid #d6283a;box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 8px 2px rgba(255,255,255,.95)}
 .origin-core::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:1px solid rgba(255,255,255,.75);animation:originCorePulse 1s ease-out infinite}
@@ -41374,6 +41424,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     const list = document.getElementById('shooting-result-reward-list');
     const note = document.getElementById('shooting-result-reward-note');
     if (!section || !list) return;
+    if (win && isRpgEncounterStage() && state && state.xmasPhantomFinishPromise) { renderXmasPhantomRewards(); return; } // build2448: 聖夜の幻影
     if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isRpgEncounterStage()) {section.style.display='none';list.innerHTML='';return;} // build2040: エンカウント戦は報酬なし
 
     if (!win) {
@@ -41638,6 +41689,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (!stage) return '';
     // build2173: パラレル・ソワレは名前だけ（SPECIAL PROC. や (LIMITED EVENT) は付けない）
     if (stage.eventId === 'party_event') return 'パラレル・ソワレ ～並行世界への招待状～';
+    if (stage.eventId === 'rpg_encounter') return String(stage.name || 'ENCOUNTER'); // build2448: 聖夜の幻影
     if (stage.eventId === 'phase_odyssey') {
       return `${String(stage.eventTitle || '位相回遊').trim()} ｜ FLOOR ${Math.max(1, Math.floor(Number(stage.stageNo || 1)))}`;
     }
@@ -41668,7 +41720,11 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     if (isGachaTrialStage()) return; // 試遊ではRESULT・報酬・履歴処理に絶対に入らない
     if (!state || state.ended) return;
     window.__zsBattleRunning = false; // build2439
-    if (isRpgEncounterStage()) { finishRpgEncounterBattle(!!win); return; } // build2041: RESULTなしでRPGへ
+    if (isRpgEncounterStage()) {
+      // build2041: RESULTなしでRPGへ。build2448: 聖夜の幻影に勝った時だけ、ふつうのRESULTを出してから「戻る」でRPGへ
+      if (!(win && isXmasShootTicketStage())) { finishRpgEncounterBattle(!!win); return; }
+      captureRpgEncounterInfo('win');
+    }
 
     // build812: RESULT処理中にstage参照が変化してもDAILY判定を揺らさない。
     const dailyQuestAtResult = isDailyQuestStage();
@@ -41766,11 +41822,6 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     if (isMemoryBattleStage()) state.memoryResultRank = ''; // build2007: サーバーの判定が届くまでは A（勝利時）
     const rankLetter = getDisplayResultRank(state.score, win);
-    // build2440: クリスマスの射的券（勝利・レイドのRESULTで、サーバーが20%で抽選。30秒未満の戦闘は対象外）
-    try {
-      if ((win || isRaidStage()) && Number(state.clearTimeMs || 0) >= 30000 &&
-          window.XmasEvent && typeof window.XmasEvent.rollShootTicket === 'function') window.XmasEvent.rollShootTicket();
-    } catch (_) {}
 
     if (dailyQuestAtResult) {
       if (raidRow) raidRow.style.display = 'none';
@@ -41835,6 +41886,14 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
             console.warn('[shooting] raid finish failed; resume snapshot kept', err);
           });
       }
+    } else if (isRpgEncounterStage()) {
+      // build2448: 聖夜の幻影（RESULTを出すのはここだけ）。EXP・射的券はサーバーがまとめて付与
+      if (raidRow) raidRow.style.display = 'none';
+      if (retryBtn) retryBtn.style.setProperty('display', 'none', 'important'); // RETRYのCSSが !important のため
+      if (!state.xmasPhantomFinishPromise) {
+        state.xmasPhantomFinishPromise = Promise.resolve(window.XmasEvent.finishPhantomBattle({ elapsedMs: Math.round(Number(state.clearTimeMs || 0)) }))
+          .catch(err => { console.warn('[xmas phantom] finish failed', err); return null; });
+      }
     } else {
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = '';
@@ -41883,7 +41942,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     } catch (_) {}
     // STORY進捗へシューティング結果を通知。
     // build1643: 位相回遊の階層は無限に増えるため、STORY記録・各種イベントへは通知しない。
-    if (!isPhaseOdysseyStage() && !isSubShotLabStage()) try {
+    if (!isPhaseOdysseyStage() && !isSubShotLabStage() && !isRpgEncounterStage()) try { // build2448: エンカウント戦はSTORY記録へ通知しない
       window.dispatchEvent(new CustomEvent('shooting-stage-result', {
         detail: {
           stageId: state.stageId || (selectedStage && selectedStage.id) || null,
