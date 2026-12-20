@@ -37,7 +37,71 @@
   ];
   const rgba = (c, a) => `rgba(${c.rgb[0]},${c.rgb[1]},${c.rgb[2]},${a})`;
   const LANE_U = [-0.75, -0.25, 0.25, 0.75];
-  const SONG_TITLE = '律動'; // build2461: ゲージの上に曲名
+  // ---------------------------------------------------------
+  // build2463: 曲の一覧。1曲目「律動」はディスク・パッションと同じ（disc_passion.js）。
+  //   2曲目「トワイライト」は audio/bgm_battle_tower_03.mp3（4拍子・約139.5BPM・約3分38秒）。
+  //   拍の位置は曲を分析して1拍ずつ取ったもの（506拍）。半拍マスごとの音の立ち上がり（ONSET）・メロディの高さ（LANE）・
+  //   音量（ENERGY）と、小節ごとの音量から決めた曲の区切り（SECTIONS：[開始小節, 多さ]）でお任せ譜面を作る。
+  // ---------------------------------------------------------
+  const TWILIGHT = Object.freeze({
+    beatsMs: Object.freeze([0,406,807,1213,1649,2090,2537,2978,3419,3866,4307,4748,5190,5637,6072,6519,6960,7401,7860,8301,8742,9183,9625,10066,10507,10948,11395,11836,12278,12719,13160,13601,14042,14478,14919,15360,15795,16231,16666,17107,17543,17984,18425,18866,19302,19731,20172,20608,21037,21478,21920,22349,22785,23226,23661,24097,24532,24973,25420,25850,26285,26720,27156,27591,28026,28462,28903,29344,29780,30215,30650,31080,31515,31951,32392,32827,33263,33698,34133,34569,35004,35434,35869,36304,36740,37175,37611,38040,38475,38911,39346,39782,40217,40647,41082,41511,41947,42382,42818,43247,43683,44112,44547,44983,45418,45848,46283,46719,47154,47583,48019,48454,48890,49319,49755,50184,50620,51049,51484,51914,52349,52785,53220,53650,54085,54515,54950,55380,55815,56245,56680,57109,57545,57980,58416,58845,59281,59710,60145,60575,61010,61440,61875,62305,62735,63164,63599,64029,64459,64894,65329,65759,66194,66624,67059,67489,67918,68348,68783,69219,69648,70078,70513,70937,71367,71796,72231,72661,73091,73520,73956,74385,74815,75244,75674,76109,76545,76974,77404,77833,78263,78692,79128,79557,79987,80417,80852,81276,81711,82141,82570,83000,83429,83853,84283,84712,85142,85571,86007,86430,86866,87290,87725,88149,88584,89014,89443,89867,90302,90726,91156,91585,92015,92444,92874,93304,93733,94163,94598,95033,95463,95893,96328,96758,97187,97622,98058,98487,98929,99364,99799,100229,100659,101088,101518,101953,102388,102818,103248,103683,104112,104542,104972,105401,105831,106260,106696,107119,107549,107973,108408,108832,109261,109691,110126,110550,110980,111409,111839,112268,112698,113128,113563,113993,114422,114846,115287,115711,116135,116564,116994,117423,117853,118282,118712,119142,119571,120001,120436,120866,121289,121713,122143,122572,123002,123431,123861,124291,124720,125150,125579,126003,126433,126862,127292,127721,128151,128575,129010,129434,129863,130293,130723,131146,131576,132005,132435,132865,133294,133718,134147,134577,135007,135430,135854,136284,136713,137143,137567,137996,138426,138850,139279,139703,140138,140562,140992,141415,141845,142269,142698,143122,143552,143981,144411,144834,145264,145694,146123,146547,146977,147400,147830,148254,148683,149107,149537,149954,150384,150808,151237,151661,152091,152520,152950,153374,153803,154227,154657,155080,155510,155934,156363,156787,157217,157640,158064,158488,158917,159341,159771,160194,160624,161048,161477,161901,162331,162754,163184,163608,164037,164461,164885,165309,165738,166168,166592,167021,167451,167880,168310,168739,169175,169610,170046,170481,170916,171352,171787,172222,172658,173093,173529,173970,174405,174840,175276,175711,176147,176576,177012,177447,177882,178318,178753,179183,179624,180053,180489,180924,181354,181789,182224,182654,183084,183519,183954,184390,184819,185249,185678,186114,186549,186979,187414,187844,188273,188703,189132,189568,189997,190427,190856,191286,191716,192151,192580,193010,193440,193869,194293,194723,195152,195576,196005,196441,196870,197306,197735,198171,198600,199036,199471,199912,200348,200789,201230,201671,202106,202548,202989,203430,203865,204312,204759,205206,205653,206095,206541,206983,207424,207865,208318,208771,209218,209665,210117,210564,211011,211458,211905,212352,212805,213252,213699,214140,214570,214994,215417,215841,216265,216689,217112,217536,217966,218395]),
+    downbeat: 1, beatsPerBar: 4,
+    onset: '070101979061515471203150105097569893303120211120009020031051021032104235720200749353001202931410975500103020204084600003239614205691323033200000202022433130204002913291444032900191350321400063148200505290218032732640723000560672109586820090136042833340926003960051441111205140909026931342028014324224048000960250865103800040448797301492209010302261138000464986052140630541037220606390467096749460033001930140133202930146924251000350707037425090518051425890512112201031000000902230209473702042013282460191915700308582120331360070713620339422003002233010404020905383817126946050709054224650405212900491507010504092203021920500221110232428099964300100002140502490169006718424354003804080328000833743257498914160002011410550019406600293358445300060318093301094374201744564212010204160709061902250405010987370102010402111145020304160709965411120406320002853133012948096535000313080111237907090545848764440010000696833452140332050807640704491409175809540001110600030126012400091839075937366567342818421411500000001001',
+    lane: '300031113330212122000001112122333132012010101033332102211020002212321023332101032231102100302210123031102120312023321010002121223330212032310032001233012321201020211333221000123131102321303220212010213100002132210020233311310230033121200200033130212112310012110133233110100021302332310001123220312003002211300233221112120032111120202023213202310232010300121212102313032110022131313010002221320020223321103310201033221033102132100010012333322110010011332331000111003321211000213201123213321321100020102130223132200032113332211000003322201030123220201130323121020130102131002021330211231030231112000203332212000132002112332012002302313212300100102213330132122202001100331322100210223321121313200011002322300002301122202233131010122013021000132313012111322300110310333220100210103322123111000131222000133332010013202220002132201301332012300031221133200010112033232011321100203022321132303020113021323321110000012123132032232211221122100010211022310132302010313133211020001222233032103122232110100013332201011032103',
+    energy: '123322222222223222222232222221223676655556666656556666656554445555567777787543345799865444654344446754434343335566776544446554445577655555433333445455667787666655775455556665655576556777765566556655655565657644545466778666665566666666667666656556666666557655765565556567666665546554556666667767777787767766776676677666776676667677876677777777767665667666767677778777777777767777776677667677777787777776777676777766766677777677764443333223333343444344323344677655655556656666655566556666777787755456767554667664546577777777777666788777778777877677677776777543433343334333434343334343434576656665666576566655666565556566766777777677878876567777987787778877878788777777887787788777877787777776877786778777888888888888888888878887888888888888887888878888877888778887888788887543434343323232332332222221334355655675555555557766777777777777766666767777767788877776777788877776777788777788866677767778888887666688989999999753332232222222223222222233336899878787878887778889888888889999999999999998776655444333322211111',
+    sections: Object.freeze([[0,"rest"],[4,"step"],[20,"waltz"],[52,"walk"],[56,"step"],[60,"waltz"],[68,"walk"],[72,"step"],[76,"waltz"],[80,"full"],[96,"walk"],[100,"waltz"],[108,"full"],[112,"waltz"],[116,"walk"],[120,"full"],[124,"rest"]])
+  });
+  // お任せ譜面の決まり（disc_passion.js の AUTO_LEVELS と同じ）
+  const AUTO_LEVELS = Object.freeze([
+    { name:'やさしい',   on:{ walk:5, step:4, waltz:4, full:3 }, off:{ walk:99, step:7,  waltz:6,  full:5 }, maxRun:4 },
+    { name:'ふつう',     on:{ walk:4, step:3, waltz:2, full:2 }, off:{ walk:99, step:4,  waltz:3,  full:2 }, maxRun:6 },
+    { name:'むずかしい', on:{ walk:3, step:1, waltz:1, full:0 }, off:{ walk:5,  step:2,  waltz:2,  full:1 }, maxRun:10 }
+  ]);
+  function makeAnalyzedSong(id, title, src, data){
+    const B = data.beatsMs, slots = [];
+    for(let i = 0; i < B.length; i++){ slots.push(B[i]); if(i + 1 < B.length) slots.push((B[i] + B[i + 1]) / 2); }
+    const sd = data.downbeat * 2, spb = data.beatsPerBar * 2;
+    const section = bar => { let k = 'rest'; for(const e of data.sections) if(bar >= e[0]) k = e[1]; return k; };
+    const slotAt = ms => {
+      const n = slots.length;
+      if(ms <= slots[0]) return (ms - slots[0]) / (slots[1] - slots[0]);
+      if(ms >= slots[n - 1]) return n - 1 + (ms - slots[n - 1]) / (slots[n - 1] - slots[n - 2]);
+      let lo = 0, hi = n - 1;
+      while(hi - lo > 1){ const mid = (lo + hi) >> 1; if(slots[mid] <= ms) lo = mid; else hi = mid; }
+      return lo + (ms - slots[lo]) / (slots[hi] - slots[lo]);
+    };
+    const autoNotes = level => {
+      const L = AUTO_LEVELS[Math.max(0, Math.min(2, level | 0))];
+      const out = []; let run = 0, lastSlot = -9, lastColor = -1, same = 0;
+      for(let i = sd; i < slots.length; i++){
+        const bar = Math.floor((i - sd) / spb), k = (i - sd) % spb, beat = Math.floor(k / 2), half = k % 2 === 1;
+        const kind = section(bar);
+        if(kind === 'rest'){ run = 0; continue; }
+        const st = Number(data.onset[i]) || 0;
+        let place = half ? st >= L.off[kind] : st >= L.on[kind];
+        if(!half && beat === 0 && st >= 1 && kind !== 'walk') place = true;
+        if(kind === 'walk' && !half && beat % 2 !== 0 && L.on.walk > 3) place = false;
+        if(place && i === lastSlot + 1 && run >= L.maxRun) place = false;
+        if(!place) continue;
+        run = i === lastSlot + 1 ? run + 1 : 1;
+        let c = Math.max(0, Math.min(3, Number(data.lane[i]) || 0));
+        if(c === lastColor){ same++; if(same >= 2){ c = c >= 2 ? c - 1 : c + 1; same = 0; } } else same = 0;
+        out.push([i, c]); lastSlot = i; lastColor = c;
+      }
+      return out;
+    };
+    return { id, title, src, slotsMs: slots, slotAt, autoNotes, savedNotes: () => null, slotsPerBar: spb };
+  }
+  let songs = null, songIdx = 0, game_song = null;
+  function songList(){
+    if(songs) return songs;
+    const R = window.ZeraphiaRhythmSong;
+    songs = [];
+    if(R) songs.push({ id:'ritsudo', title:'律動', src:R.src, slotsMs:R.slotsMs, slotAt:R.slotAt, autoNotes:R.autoNotes, savedNotes:R.savedNotes, slotsPerBar:R.slotsPerBar || 6 });
+    songs.push(makeAnalyzedSong('twilight', 'トワイライト', 'audio/bgm_battle_tower_03.mp3?v=1621', TWILIGHT));
+    return songs;
+  }
+  const cur = () => songList()[songIdx] || songList()[0];
   const BG_SRC = 'images/noz_bg.webp?v=2461';
   let bgImg = null;
 
@@ -110,6 +174,8 @@
 #${ROOT_ID} .nz-howto{font-family:"Noto Serif JP",serif;font-size:11.5px;line-height:1.9;color:rgba(232,236,255,.78);text-align:left;margin:0 0 16px}
 #${ROOT_ID} .nz-howto i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px;vertical-align:0}
 #${ROOT_ID} .nz-lv{display:flex;gap:6px}
+#${ROOT_ID} .nz-songs{display:flex;gap:6px;margin-bottom:6px}
+#${ROOT_ID} .nz-songs .nz-btn{font-size:13px;letter-spacing:.08em}
 #${ROOT_ID} .nz-btn{display:block;width:100%;padding:11px 0;margin-top:8px;border:1px solid rgba(220,228,255,.28);background:rgba(255,255,255,.04);color:rgba(240,244,255,.9);
   font-family:"Noto Serif JP",serif;font-size:13px;letter-spacing:.2em}
 #${ROOT_ID} .nz-btn.on{border-color:rgba(255,238,200,.7);background:rgba(255,236,190,.12);box-shadow:0 0 14px rgba(255,225,160,.25)}
@@ -136,14 +202,14 @@
   // ---------------------------------------------------------
   function open(){
     if(root) return;
-    if(!S()){ alert('曲のデータを読み込めませんでした（disc_passion.js が必要です）'); return; }
+    songList();
     css();
     root = document.createElement('div'); root.id = ROOT_ID;
     root.innerHTML = `<canvas></canvas>
       <div class="nz-hud"><div class="nz-score"><small>SCORE</small><b data-score>0000000</b></div>
         <div class="nz-right"><button type="button" class="nz-x" data-close aria-label="一時停止"><span data-x-label>✕</span></button>
           <div class="nz-combo" data-combo><b data-combo-n>0</b><small>COMBO</small></div></div></div>
-      <div class="nz-gauge"><div class="nz-song"><i>♪</i>${SONG_TITLE}</div>
+      <div class="nz-gauge"><div class="nz-song"><i>♪</i><span data-song-title>${cur().title}</span></div>
         <div class="nz-bar" data-bar><div class="nz-bar-fill" data-gauge></div><div class="nz-bar-ticks"></div><div class="nz-bar-line"></div></div></div>
       <div class="nz-pads">${COLORS.map((c, i) => `<button type="button" class="nz-pad" data-pad="${i}" style="--c:${c.rgb.join(',')}" aria-label="${c.name}"></button>`).join('')}</div>`;
     document.body.appendChild(root);
@@ -204,7 +270,8 @@
     root.appendChild(el); return el;
   }
   function showTitle(){
-    const saved = S().savedNotes && S().savedNotes();
+    const saved = cur().savedNotes && cur().savedNotes();
+    if(!saved) useSaved = false;
     const dot = c => `<i style="background:${rgba(COLORS[c], 1)};box-shadow:0 0 6px ${rgba(COLORS[c], .9)}"></i>`;
     const el = card(`
       <div class="nz-title">NOTES of<b>ZERAPHIA</b></div><div class="nz-sub">夜空に、音を灯す</div>
@@ -212,7 +279,8 @@
       光がボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）に重なった瞬間に、触れて。<br>
       指を離さずに滑らせれば、触れたボタンがそのまま応える。<br>
       ゲージは30%から。曲の終わりに70%以上でクリア。0%になると、そこでおしまい。</p>
-      <div class="nz-lv">${S().levels.map((n, i) => `<button type="button" class="nz-btn${!useSaved && i === level ? ' on' : ''}" data-lv="${i}">${n}</button>`).join('')}</div>
+      <div class="nz-songs">${songList().map((sg, i) => `<button type="button" class="nz-btn${i === songIdx ? ' on' : ''}" data-song="${i}">♪ ${sg.title}</button>`).join('')}</div>
+      <div class="nz-lv">${AUTO_LEVELS.map(l => l.name).map((n, i) => `<button type="button" class="nz-btn${!useSaved && i === level ? ' on' : ''}" data-lv="${i}">${n}</button>`).join('')}</div>
       ${saved ? `<button type="button" class="nz-btn${useSaved ? ' on' : ''}" data-saved>譜面エディタで保存した譜面</button>` : ''}
       <button type="button" class="nz-btn main" data-start>START</button>`);
     const paint = () => {
@@ -220,6 +288,10 @@
       const sv = el.querySelector('[data-saved]'); if(sv) sv.classList.toggle('on', useSaved);
     };
     el.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { level = Number(b.dataset.lv); useSaved = false; paint(); }));
+    el.querySelectorAll('[data-song]').forEach(b => b.addEventListener('click', () => {
+      songIdx = Number(b.dataset.song); const t = root.querySelector('[data-song-title]'); if(t) t.textContent = cur().title;
+      el.remove(); showTitle();
+    }));
     const sv = el.querySelector('[data-saved]'); if(sv) sv.addEventListener('click', () => { useSaved = true; paint(); });
     el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); startGame(); });
   }
@@ -228,7 +300,7 @@
   // 曲・効果音
   // ---------------------------------------------------------
   function makeSong(){
-    const el = new Audio(S().src);
+    const el = new Audio(cur().src);
     el.preload = 'auto'; el.volume = 0.9; el.setAttribute('playsinline', '');
     const clk = { ms:0, started:false, failed:false, base:0, basePerf:0, last:0 };
     el.addEventListener('error', () => { clk.failed = true; });
@@ -281,8 +353,10 @@
   function startGame(){
     stopGame();
     const song = makeSong(), sfx = makeSfx();
-    const slots = S().slotsMs;
-    const src = useSaved && S().savedNotes() ? S().savedNotes() : S().autoNotes(level);
+    const song0 = cur(); game_song = song0;
+    { const t = root.querySelector('[data-song-title]'); if(t) t.textContent = song0.title; }
+    const slots = song0.slotsMs;
+    const src = useSaved && song0.savedNotes && song0.savedNotes() ? song0.savedNotes() : song0.autoNotes(level);
     const chart = src.map(([slot, color]) => ({ slot, t: slots[slot], lane: color, judged:null, jAt:0 }));
     const gaugeMax = Math.max(60, Math.min(200, Math.round(chart.length / 4)));
     const g0 = Math.round(gaugeMax * GAUGE_START);
@@ -301,7 +375,7 @@
     const g = game; if(!g || g.ended || g.paused) return;
     g.paused = true; try{ g.song.el.pause(); }catch(_){}
     const o = document.createElement('div'); o.className = 'nz-pause';
-    o.innerHTML = `<div class="nz-card-in"><div class="nz-title">PAUSE<b>${SONG_TITLE}</b></div>
+    o.innerHTML = `<div class="nz-card-in"><div class="nz-title">PAUSE<b>${cur().title}</b></div>
       <button type="button" class="nz-btn main" data-resume>再開する</button>
       <button type="button" class="nz-btn" data-retry>はじめから</button>
       <button type="button" class="nz-btn" data-quit>タイトルへ</button></div>`;
@@ -555,7 +629,7 @@
 
     // 光の道（夜を映す、半透明の道。縁は白く光る）
     const cv = curveAt(now);
-    const slotAt = S().slotAt;
+    const slotAt = (game_song || cur()).slotAt, spb = (game_song || cur()).slotsPerBar || 6;
     const slotNow = g ? slotAt(now) : now / 300;
     const lookSlots = g ? slotAt(now + LOOKAHEAD_MS) - slotNow : LOOKAHEAD_MS / 300;
     const N = 40, pts = [];
@@ -588,7 +662,7 @@
     strokeU(-1, 0.95, 1.8, true); strokeU(1, 0.95, 1.8, true);
     strokeU(-0.5, 0.16, 0.8, false); strokeU(0, 0.2, 0.8, false); strokeU(0.5, 0.16, 0.8, false);
     // 小節ごとの、道を横切るごく淡い線
-    for(let sl = Math.ceil(slotNow / 6) * 6; sl < slotNow + lookSlots; sl += 6){
+    for(let sl = Math.ceil(slotNow / spb) * spb; sl < slotNow + lookSlots; sl += spb){
       const z = (sl - slotNow) / lookSlots; if(z < 0.04 || z > vis + 0.05) continue;
       const p = proj(z, G), cx = centerX(z, cv), hw = G.roadHalf * p.s;
       const fade = Math.min(1, (1.02 - z) / 0.3) * (z > vis ? Math.max(0, 1 - (z - vis) / 0.05) : 1) * Math.min(1, z / 0.25);
