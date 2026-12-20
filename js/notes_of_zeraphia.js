@@ -16,6 +16,10 @@
 //   ゆっくり直す（戻る方向には動かさない）。光の粒・星の光は最初に作った絵を貼るだけにし、重いぼかし（shadowBlur）をやめた。
 // ・build2458: 消したノーツの演出。PERFECT＝手元ではじけ、大きな光の玉が小さな星を連れて尾を引きながらゲージへ吸い込まれる（届くとゲージが伸びて光る）。
 //   GOOD＝小さな光の玉がゲージへ。NICE＝手元ではじけるだけ。MISS＝何もなく消える。ゲージの見た目は光の玉が届いた時に伸びる。
+// ・build2465: お試し公開。お知らせの「遊んでみる」から開く（NOTICE_LINK_TARGETS.notes_of_zeraphia）。
+//   トップ（遊ぶ）→ 曲選択（律動 ⇔ トワイライトを左右スワイプで切替・PLAY）→ プレイ。むずかしさは「むずかしい」だけ（選ぶ画面はない）。
+//   プレイ中の右上ボタン＝メニュー（最初から／終了する）。最初から＝成績をリセットして曲の頭から。終了する＝トップへ。
+//   ハイスコアは曲ごとに端末に記録（localStorage 'noz_best_v1'）。更新したらリザルトに NEW RECORD。
 // ・曲と譜面は、ディスク・パッションと同じもの（window.ZeraphiaRhythmSong。disc_passion.js）。
 // ・描画は canvas（空・道・ノーツ・光）。ボタン・文字は HTML。PCはキーボード D F J K でも押せる。
 // =========================================================
@@ -26,7 +30,7 @@
   const SCORE = { perfect:1000, good:600, nice:300, miss:0 };
   const LOOKAHEAD_MS = 2100;
   const K_DEPTH = 7;
-  const GAUGE_STEP = { perfect:2, good:1, nice:0, miss:-3 }; // 目盛り（build2462: MISS -1 → -3）
+  const GAUGE_STEP = { perfect:2, good:1, nice:0, miss:-10 }; // 目盛り（build2462: MISS -1 → -3、build2464: -3 → -10）
   const GAUGE_START = 0.3, GAUGE_CLEAR = 0.7;
   // 淡い4色（月の金・薔薇・夜明けの空・翠）
   const COLORS = [
@@ -105,7 +109,13 @@
   const BG_SRC = 'images/noz_bg.webp?v=2461';
   let bgImg = null;
 
-  let root = null, game = null, level = 1, useSaved = false;
+  let root = null, game = null, level = 2, useSaved = false; // build2465: お試し公開は「むずかしい」固定
+  let screen = 'top';
+  const BEST_KEY = 'noz_best_v1';
+  function loadBest(){ try{ const o = JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; }catch(_){ return {}; } }
+  function bestOf(id){ const b = loadBest()[id]; return b && Number(b.score) >= 0 ? b : null; }
+  function saveBest(id, rec){ try{ const o = loadBest(); o[id] = rec; localStorage.setItem(BEST_KEY, JSON.stringify(o)); }catch(_){} }
+  const pad7 = n => String(Math.max(0, n | 0)).padStart(7, '0');
   const held = new Map(); // 指（pointerId／キー）→ 押さえているボタン
   let canvas = null, ctx = null, bg = null, W = 0, H = 0, DPR = 1;
   let stars = [], motes = [], shoot = null;
@@ -123,7 +133,7 @@
 #${ROOT_ID} *{box-sizing:border-box}
 #${ROOT_ID} canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* build2461: モックに合わせたHUD（スコア左上・ひし形の一時停止・右上のコンボ・曲名つきの細い装飾ゲージ） */
-#${ROOT_ID} .nz-hud{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 18px);display:flex;align-items:flex-start;justify-content:space-between;padding:0 24px 0 28px;z-index:5;pointer-events:none}
+#${ROOT_ID} .nz-hud{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 18px);display:flex;align-items:flex-start;justify-content:space-between;padding:0 24px 0 28px;z-index:11;pointer-events:none}
 #${ROOT_ID} .nz-score small{display:block;font-size:10px;letter-spacing:.5em;color:rgba(232,236,255,.85)}
 #${ROOT_ID} .nz-score b{display:block;font-size:30px;letter-spacing:.14em;font-weight:400;line-height:1.1;color:#f6f4ff;text-shadow:0 0 14px rgba(190,180,255,.5)}
 #${ROOT_ID} .nz-right{display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:auto}
@@ -174,6 +184,23 @@
 #${ROOT_ID} .nz-howto{font-family:"Noto Serif JP",serif;font-size:11.5px;line-height:1.9;color:rgba(232,236,255,.78);text-align:left;margin:0 0 16px}
 #${ROOT_ID} .nz-howto i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 2px;vertical-align:0}
 #${ROOT_ID} .nz-lv{display:flex;gap:6px}
+#${ROOT_ID} .nz-test{display:inline-block;font-size:10px;letter-spacing:.3em;padding:3px 10px 3px 13px;margin:0 0 12px;border:1px solid rgba(222,192,130,.45);color:rgba(255,232,190,.85)}
+#${ROOT_ID} .nz-sel{position:relative;overflow:hidden;margin:4px -6px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#${ROOT_ID} .nz-sel-track{display:flex;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+#${ROOT_ID} .nz-sel-item{flex:0 0 100%;padding:18px 0 14px;text-align:center}
+#${ROOT_ID} .nz-sel-item i{display:block;font-style:normal;font-size:13px;color:rgba(255,232,190,.8);margin-bottom:4px}
+#${ROOT_ID} .nz-sel-item b{display:block;font-family:"Noto Serif JP",serif;font-size:28px;font-weight:400;letter-spacing:.18em;margin-left:.18em;color:rgba(250,251,255,.96);text-shadow:0 0 20px rgba(180,195,255,.6)}
+#${ROOT_ID} .nz-sel-item small{display:block;margin-top:18px;font-size:10px;letter-spacing:.4em;color:rgba(220,228,255,.55)}
+#${ROOT_ID} .nz-sel-item em{display:block;font-style:normal;font-size:22px;letter-spacing:.14em;color:rgba(245,247,255,.9);margin-top:2px}
+#${ROOT_ID} .nz-sel-item span{display:block;font-size:11px;letter-spacing:.2em;color:rgba(255,232,190,.75);margin-top:3px;min-height:1.4em}
+#${ROOT_ID} .nz-sel-arrow{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:60px;border:0 !important;background:transparent !important;box-shadow:none !important;color:rgba(230,236,255,.45);font-size:24px;padding:0}
+#${ROOT_ID} .nz-sel-arrow.l{left:0}
+#${ROOT_ID} .nz-sel-arrow.r{right:0}
+#${ROOT_ID} .nz-dots{display:flex;justify-content:center;gap:9px;margin:2px 0 8px}
+#${ROOT_ID} .nz-dots i{width:6px;height:6px;transform:rotate(45deg);background:rgba(220,228,255,.25)}
+#${ROOT_ID} .nz-dots i.on{background:rgba(255,232,190,.95);box-shadow:0 0 8px rgba(255,220,160,.8)}
+#${ROOT_ID} .nz-record{font-size:12px;letter-spacing:.3em;color:rgba(255,236,200,.95);text-shadow:0 0 12px rgba(255,220,160,.8);margin:-2px 0 4px;animation:nzBlink 1.2s ease-in-out infinite}
+#${ROOT_ID} .nz-best{font-size:11px;letter-spacing:.2em;color:rgba(220,228,255,.6);margin:-4px 0 4px}
 #${ROOT_ID} .nz-songs{display:flex;gap:6px;margin-bottom:6px}
 #${ROOT_ID} .nz-songs .nz-btn{font-size:13px;letter-spacing:.08em}
 #${ROOT_ID} .nz-btn{display:block;width:100%;padding:11px 0;margin-top:8px;border:1px solid rgba(220,228,255,.28);background:rgba(255,255,255,.04);color:rgba(240,244,255,.9);
@@ -216,7 +243,12 @@
     canvas = root.querySelector('canvas'); ctx = canvas.getContext('2d');
     resize(); window.addEventListener('resize', resize);
     syncMainBgm();
-    root.querySelector('[data-close]').addEventListener('click', () => { if(game && !game.ended) pauseGame(); else close(); });
+    root.querySelector('[data-close]').addEventListener('click', () => {
+      if(game && !game.ended) pauseGame();
+      else if(game) return; // 終わった直後（リザルト待ち）は何もしない
+      else if(screen === 'select'){ const c = root.querySelector('.nz-card'); if(c) c.remove(); showTop(); }
+      else close();
+    });
     if(!bgImg){ bgImg = new Image(); bgImg.onload = () => { if(canvas) buildSky(); }; bgImg.src = BG_SRC; }
     // ボタン：押さえている間は光る。指を離さずに別のボタンへ滑らせると、入ったボタンがそのまま反応する
     const pads = root.querySelector('.nz-pads');
@@ -239,7 +271,7 @@
     root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKeyUp);
     idleLoop();
-    showTitle();
+    showTop();
   }
   function close(){
     if(!root) return;
@@ -269,32 +301,66 @@
     el.innerHTML = `<div class="nz-card-in">${html}</div>`;
     root.appendChild(el); return el;
   }
-  function showTitle(){
-    const saved = cur().savedNotes && cur().savedNotes();
-    if(!saved) useSaved = false;
-    const dot = c => `<i style="background:${rgba(COLORS[c], 1)};box-shadow:0 0 6px ${rgba(COLORS[c], .9)}"></i>`;
+  // build2465: トップ・曲選択に戻ったら、上の表示（スコア・コンボ・ゲージ）を始める前の状態に戻す
+  function resetHud(){
+    if(!root || game) return;
+    $('[data-score]').textContent = pad7(0);
+    $('[data-combo-n]').textContent = 0; $('[data-combo]').classList.remove('on');
+    $('[data-gauge]').style.width = (GAUGE_START * 100) + '%';
+    const bar = $('[data-bar]'); bar.classList.remove('clear'); bar.classList.remove('danger');
+  }
+  // build2465: トップ画面
+  function showTop(){
+    screen = 'top'; resetHud();
     const el = card(`
       <div class="nz-title">NOTES of<b>ZERAPHIA</b></div><div class="nz-sub">夜空に、音を灯す</div>
-      <p class="nz-howto">星の海に浮かぶ道を、光の音が渡ってくる。<br>
-      光がボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）に重なった瞬間に、触れて。<br>
-      指を離さずに滑らせれば、触れたボタンがそのまま応える。<br>
-      ゲージは30%から。曲の終わりに70%以上でクリア。0%になると、そこでおしまい。</p>
-      <div class="nz-songs">${songList().map((sg, i) => `<button type="button" class="nz-btn${i === songIdx ? ' on' : ''}" data-song="${i}">♪ ${sg.title}</button>`).join('')}</div>
-      <div class="nz-lv">${AUTO_LEVELS.map(l => l.name).map((n, i) => `<button type="button" class="nz-btn${!useSaved && i === level ? ' on' : ''}" data-lv="${i}">${n}</button>`).join('')}</div>
-      ${saved ? `<button type="button" class="nz-btn${useSaved ? ' on' : ''}" data-saved>譜面エディタで保存した譜面</button>` : ''}
-      <button type="button" class="nz-btn main" data-start>START</button>`);
-    const paint = () => {
-      el.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', !useSaved && Number(b.dataset.lv) === level));
-      const sv = el.querySelector('[data-saved]'); if(sv) sv.classList.toggle('on', useSaved);
-    };
-    el.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { level = Number(b.dataset.lv); useSaved = false; paint(); }));
-    el.querySelectorAll('[data-song]').forEach(b => b.addEventListener('click', () => {
-      songIdx = Number(b.dataset.song); const t = root.querySelector('[data-song-title]'); if(t) t.textContent = cur().title;
-      el.remove(); showTitle();
-    }));
-    const sv = el.querySelector('[data-saved]'); if(sv) sv.addEventListener('click', () => { useSaved = true; paint(); });
-    el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); startGame(); });
+      <div class="nz-test">TEST PLAY</div>
+      <p class="nz-howto">星の海に浮かぶ道を、音の光が渡ってくる。<br>
+      光がボタンに重なった瞬間にボタンに触れると、光が弾けて消える。<br>
+      タイミングよく押すと、光は昇っていく。<br>
+      MISSすると灯火が消えていく。<br>
+      70%以上でクリア。<br>
+      0%になるとそこでおしまい。<br>
+      さあ、頑張って。</p>
+      <button type="button" class="nz-btn main" data-play-top>遊ぶ</button>`);
+    el.querySelector('[data-play-top]').addEventListener('click', () => { el.remove(); showSelect(); });
   }
+  // build2465: 曲選択（左右スワイプで切替・PLAY だけ）
+  function showSelect(){
+    screen = 'select'; resetHud();
+    const list = songList();
+    const item = sg => { const b = bestOf(sg.id);
+      return `<div class="nz-sel-item"><i>♪</i><b>${sg.title}</b><small>HIGH SCORE</small><em>${b ? pad7(b.score) : '-------'}</em>
+        <span>${b ? `RANK ${b.rank}${b.clear ? '　CLEAR' : ''}` : ''}</span></div>`; };
+    const el = card(`
+      <div class="nz-title">SELECT</div>
+      <div class="nz-sel" data-sel><div class="nz-sel-track" data-track>${list.map(item).join('')}</div>
+        <button type="button" class="nz-sel-arrow l" data-step="-1" aria-label="前の曲">‹</button>
+        <button type="button" class="nz-sel-arrow r" data-step="1" aria-label="次の曲">›</button></div>
+      <div class="nz-dots">${list.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div>
+      <button type="button" class="nz-btn main" data-start>PLAY</button>`);
+    const track = el.querySelector('[data-track]'), sel = el.querySelector('[data-sel]');
+    const paint = dx => {
+      track.style.transform = `translateX(calc(${-songIdx * 100}% + ${dx || 0}px))`;
+      el.querySelectorAll('[data-dot]').forEach(d => d.classList.toggle('on', Number(d.dataset.dot) === songIdx));
+      const t = root.querySelector('[data-song-title]'); if(t) t.textContent = cur().title;
+    };
+    const go = step => { songIdx = (songIdx + step + list.length) % list.length; track.style.transition = ''; paint(); };
+    el.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.step))));
+    let sx = null, sy = 0, pid = null;
+    sel.addEventListener('pointerdown', e => { if(e.target.closest('[data-step]')) return; sx = e.clientX; sy = e.clientY; pid = e.pointerId; track.style.transition = 'none'; });
+    sel.addEventListener('pointermove', e => { if(sx === null || e.pointerId !== pid) return; paint((e.clientX - sx) * 0.6); });
+    const end = e => {
+      if(sx === null || e.pointerId !== pid) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+      track.style.transition = '';
+      if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); else paint();
+    };
+    sel.addEventListener('pointerup', end); sel.addEventListener('pointercancel', end);
+    paint();
+    el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); screen = 'play'; startGame(); });
+  }
+  const showTitle = showTop;
 
   // ---------------------------------------------------------
   // 曲・効果音
@@ -370,23 +436,17 @@
     cancelAnimationFrame(idleRaf);
     game.raf = requestAnimationFrame(loop);
   }
-  // build2461: 一時停止（右上のひし形）
+  // build2461: 一時停止（右上のひし形）。build2465: メニューは「最初から／終了する」だけ
   function pauseGame(){
     const g = game; if(!g || g.ended || g.paused) return;
     g.paused = true; try{ g.song.el.pause(); }catch(_){}
     const o = document.createElement('div'); o.className = 'nz-pause';
-    o.innerHTML = `<div class="nz-card-in"><div class="nz-title">PAUSE<b>${cur().title}</b></div>
-      <button type="button" class="nz-btn main" data-resume>再開する</button>
-      <button type="button" class="nz-btn" data-retry>はじめから</button>
-      <button type="button" class="nz-btn" data-quit>タイトルへ</button></div>`;
+    o.innerHTML = `<div class="nz-card-in"><div class="nz-title">MENU<b>${cur().title}</b></div>
+      <button type="button" class="nz-btn main" data-retry>最初から</button>
+      <button type="button" class="nz-btn" data-quit>終了する</button></div>`;
     root.appendChild(o);
-    o.querySelector('[data-resume]').addEventListener('click', () => {
-      o.remove(); if(game !== g) return;
-      g.paused = false; g.song.clk.started = false; // 再生が戻った所で時計を合わせ直す
-      g.song.play();
-    });
-    o.querySelector('[data-retry]').addEventListener('click', () => { o.remove(); startGame(); });
-    o.querySelector('[data-quit]').addEventListener('click', () => { o.remove(); stopGame(); idleLoop(); showTitle(); });
+    o.querySelector('[data-retry]').addEventListener('click', () => { o.remove(); root.querySelectorAll('.nz-over').forEach(e => e.remove()); startGame(); });
+    o.querySelector('[data-quit]').addEventListener('click', () => { o.remove(); stopGame(); root.querySelectorAll('.nz-over').forEach(e => e.remove()); idleLoop(); showTop(); });
   }
   function stopGame(){
     if(!game) return;
@@ -829,12 +889,19 @@
     const pct = Math.floor(g.gauge / g.gaugeMax * 100);
     const verdict = g.gameOver ? 'GAME OVER' : (pct >= GAUGE_CLEAR * 100 ? 'CLEAR' : 'FAILED');
     const res = { score:g.score, count:Object.assign({}, g.count), maxCombo:g.maxCombo, light:pct };
+    // build2465: ハイスコア（曲ごと）
+    const sid = (game_song || cur()).id, old = bestOf(sid);
+    const isNew = !old || res.score > old.score;
+    if(isNew && res.score > 0) saveBest(sid, { score:res.score, rank, clear: verdict === 'CLEAR', maxCombo:res.maxCombo, at: Date.now() });
+    else if(old && verdict === 'CLEAR' && !old.clear) saveBest(sid, Object.assign({}, old, { clear:true }));
+    const best = bestOf(sid);
     stopGame(); idleLoop();
     root.querySelectorAll('.nz-over').forEach(e => e.remove());
     const el = card(`
       <div class="nz-title">RESULT<b>${verdict}</b></div>
       <div class="nz-verdict ${verdict === 'CLEAR' ? 'clear' : 'failed'}">${verdict === 'CLEAR' ? '夜空に、音が灯った' : (g.gameOver ? '光が、消えた' : '光が、足りなかった')}　RANK ${rank}</div>
-      <div class="nz-big">${String(res.score).padStart(7, '0')}</div>
+      <div class="nz-big">${pad7(res.score)}</div>
+      ${isNew && res.score > 0 ? '<div class="nz-record">NEW RECORD</div>' : `<div class="nz-best">HIGH SCORE ${best ? pad7(best.score) : '-------'}</div>`}
       <div class="nz-res">
         <span>PERFECT</span><span>${res.count.perfect}</span>
         <span>GOOD</span><span>${res.count.good}</span>
@@ -844,11 +911,10 @@
         <span>GAUGE</span><span>${res.light}%（クリア 70%）</span>
       </div>
       <button type="button" class="nz-btn main" data-retry>もう一度</button>
-      <button type="button" class="nz-btn" data-title>タイトルへ</button>
-      <button type="button" class="nz-btn" data-close2>とじる</button>`);
-    el.querySelector('[data-retry]').addEventListener('click', () => { el.remove(); startGame(); });
-    el.querySelector('[data-title]').addEventListener('click', () => { el.remove(); showTitle(); });
-    el.querySelector('[data-close2]').addEventListener('click', close);
+      <button type="button" class="nz-btn" data-title>終了する</button>`);
+    screen = 'result';
+    el.querySelector('[data-retry]').addEventListener('click', () => { el.remove(); screen = 'play'; startGame(); });
+    el.querySelector('[data-title]').addEventListener('click', () => { el.remove(); showTop(); });
   }
 
   window.openNotesOfZeraphia = open;

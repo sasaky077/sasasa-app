@@ -5094,6 +5094,15 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 
 window.NOTICE_ITEMS = [
   {
+    // build2465: ノーツ・オブ・ゼラフィア（お試し公開）。js/notes_of_zeraphia.js
+    id: 'notice_notes_of_zeraphia_test_2465',
+    date: '2026.12.21',
+    title: '🎵 新ミニゲーム「ノーツ・オブ・ゼラフィア」テストプレイ公開中！',
+    body: '現在、リズムゲーム「ノーツ・オブ・ゼラフィア」を開発中です。\nひと足先に、テストプレイができます！\n\n星の海に浮かぶ道を、光の音（ノーツ）が渡ってきます。\nノーツが手前のボタンに重なった瞬間にタップしよう。\n指を離さずに滑らせても、ボタンが反応します。\n\n・お試しで遊べる曲：「律動」「トワイライト」\n・ゲージ30%からスタート。曲の終わりに70%以上でクリア、0%になるとGAME OVER\n・曲ごとのハイスコアが記録されます\n\nまだ開発中のため、内容は今後変わることがあります。\n下のボタンから遊んでみてね！',
+    link: { label: '遊んでみる', target: 'notes_of_zeraphia' },
+    hidden: false
+  },
+  {
     // build2433: 🎄クリスマス・トレジャー（12/25の聖夜ログボの挑戦権。12/31 23:59まで）。js/treasure_hunter.js（edition:'xmas'）
     id: 'notice_xmas_treasure_2433',
     date: '2026.12.25',
@@ -6519,6 +6528,8 @@ window.NOTICE_ITEMS = [
   // build1643: お知らせのリンクボタン。target はコンテンツ名（下の NOTICE_LINK_TARGETS で定義）。
   const NOTICE_LINK_TARGETS = {
     ticket_exchange_items: function () { window.openItemScreen('other'); },
+    // build2465: ノーツ・オブ・ゼラフィア（お試し公開）
+    notes_of_zeraphia: function () { if (typeof window.openNotesOfZeraphia === 'function') window.openNotesOfZeraphia(); },
     // build2306: トレジャーハンター
     treasure_hunter: function () { if (typeof window.openTreasureHunter === 'function') window.openTreasureHunter(); },
     // build2433: 🎄クリスマス・トレジャー
@@ -22147,7 +22158,7 @@ window.returnToTitleScreen = function(){
 <script src="js/shooting_event.js?v=2448-rpgonly"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
-<script src="js/notes_of_zeraphia.js?v=2463-twilight"></script>
+<script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
 <script src="js/admin_mode.js?v=2456-noz"></script>
 <script src="js/raid_event.js?v=2430-subdetail"></script>
 <script src="js/skin_system.js?v=2273-smile-xmas"></script>
