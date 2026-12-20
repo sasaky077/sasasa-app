@@ -12,11 +12,15 @@
 //   鈴を落とせたら { ok:true }、弾が切れたら { ok:false, message }（RPG側で中断 → 影に話しかけるともう一度）。
 // ・端末の中だけで動く（サーバー不要。結果で付与するものは無い）。
 // ・build2372: RPGより必ず前に出す（z-index を最前面に。RPG表示中に裏へ回り「始まっていない」ように見えた）
+// ・build2440: 景品モード play({ mode:'prize', prizes }) を追加（射的券で遊ぶ）。
+//   射的券1枚でコルク3発。7段階の景品が棚に並び、上の段・小さい・必要な威力が高いほど難しい。
+//   景品をひとつ落とした時点で終わり → { ok:true, prize:'景品ID' }。3発とも外したら { ok:false, prize:null }。
+//   途中で閉じると券がむだになるので、景品モードでは閉じるボタンを出さない。
 // =========================================================
 (function(){
   'use strict';
 
-  const CORKS = 10;
+  const CORKS_STORY = 10;
   // 目押しの速さ（端から端までのミリ秒）。小さいほど速い
   const SWEEP_X_MS = 1250, SWEEP_Y_MS = 1100, SWEEP_P_MS = 800;
   const SHORT_POWER = 15;    // これ未満はコルクが届かない
@@ -66,6 +70,9 @@
 #xmas-shooting .xs-item{position:absolute;z-index:3;pointer-events:none;transform-origin:50% 100%}
 #xmas-shooting .xs-item img{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
 #xmas-shooting .xs-item.target img{filter:drop-shadow(0 0 6px rgba(230,240,255,.9)) drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+#xmas-shooting .xs-prize img{filter:drop-shadow(0 0 5px rgba(255,236,180,.55)) drop-shadow(0 3px 3px rgba(0,0,0,.45))!important}
+#xmas-shooting .xs-tag{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;white-space:nowrap;font-family:"Noto Serif JP",serif;font-size:8.5px;line-height:1.2;color:#fff3c8;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+#xmas-shooting .xs-tag i{display:block;font-style:normal;color:#ffd36a;font-size:7.5px;letter-spacing:-.5px}
 #xmas-shooting .xs-item.wobble{animation:xsWobble .5s ease-in-out}
 @keyframes xsWobble{0%,100%{rotate:0deg}25%{rotate:-14deg}60%{rotate:10deg}}
 #xmas-shooting .xs-item.fall{transition:transform .7s cubic-bezier(.5,0,.9,.6),opacity .7s;opacity:0}
@@ -119,22 +126,25 @@
   function shuffle(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
   let running = null;
-  function play(){
+  function play(opts){
     if(running) return running;
+    const prizeMode = !!(opts && opts.mode === 'prize' && Array.isArray(opts.prizes) && opts.prizes.length);
+    const CORKS = prizeMode ? 3 : CORKS_STORY;
     running = new Promise(resolve => {
       ensureStyle();
       const old = document.getElementById('xmas-shooting'); if(old) old.remove();
       const root = document.createElement('div'); root.id = 'xmas-shooting'; root.className = 'zr-over-rpg';
       root.innerHTML = `<button type="button" class="xs-close" aria-label="閉じる" data-close></button>
-        <div class="xs-top"><small>SHOOTING GALLERY</small><b>影の射的屋</b><p>左右 → 高さ → 威力 の順に、タップでゲージを止めて撃つ</p></div>
+        <div class="xs-top"><small>SHOOTING GALLERY</small><b>影の射的屋</b><p>${prizeMode ? '射的券1枚で3発。景品をひとつ落とすまで' : '左右 → 高さ → 威力 の順に、タップでゲージを止めて撃つ'}</p></div>
         <div class="xs-steps"><div class="xs-step" data-step="x">① 左右<em data-v="x">―</em></div><div class="xs-step" data-step="y">② 高さ<em data-v="y">―</em></div><div class="xs-step" data-step="p">③ 威力<em data-v="p">―</em></div></div>
         <div class="xs-stage" data-stage><img class="xs-shadow" src="${IMG.shadow}" alt=""><div class="xs-gun" data-gun></div>
           <div class="xs-vline" data-vline></div><div class="xs-hline" data-hline hidden></div><div class="xs-aim" data-aim hidden></div></div>
         <div class="xs-power"><div class="xs-power-head"><span>威力</span><b data-pval>―</b></div>
           <div class="xs-bar idle" data-bar><div class="xs-short" style="width:${SHORT_POWER}%"></div><i data-fill></i>
-            <div class="xs-mark" style="left:${BELL_POWER}%"><span>銀の鈴</span></div></div></div>
+            ${prizeMode ? '' : `<div class="xs-mark" style="left:${BELL_POWER}%"><span>銀の鈴</span></div>`}</div></div>
         <div class="xs-hud"><div class="xs-corks" data-corks></div><b data-left></b></div>
         <button type="button" class="xs-stop" data-stop>とめる</button>`;
+      if(prizeMode) root.querySelector('[data-close]').remove();
       document.body.appendChild(root);
       requestAnimationFrame(() => root.classList.add('show'));
       const $ = s => root.querySelector(s);
@@ -155,7 +165,26 @@
 
       // 棚と景品（止まって並ぶ。いちばん上の段は毎回並びを入れ替える）
       const items = [];
-      SHELVES.forEach((sh, si) => {
+      if(prizeMode){
+        // build2440: 景品の棚。段（shelf 0=上 1=中 2=下）ごとに並べ、毎回左右の並びを入れ替える
+        const ys = [34, 58, 82];
+        [0, 1, 2].forEach(si => {
+          const shelf = document.createElement('div'); shelf.className = 'xs-shelf'; shelf.style.top = ys[si] + '%'; stage.appendChild(shelf);
+          const list = shuffle(opts.prizes.filter(pz => (pz.shelf | 0) === si));
+          const n = list.length;
+          list.forEach((pz, i) => {
+            const el = document.createElement('div'); el.className = 'xs-item xs-prize';
+            const cx = (i + .5) / n * 100 + (Math.random() * 6 - 3);
+            el.style.width = pz.w + '%';
+            el.style.left = Math.max(1, Math.min(99 - pz.w, cx - pz.w / 2)) + '%';
+            el.style.bottom = (100 - ys[si]) + '%';
+            el.innerHTML = `<img src="${pz.img}" alt=""><span class="xs-tag"><i>${'★'.repeat(pz.tier)}</i>${pz.qty > 1 ? `×${pz.qty}　` : ''}威力${pz.need}</span>`;
+            stage.appendChild(el);
+            items.push({ el, need: pz.need, target: true, prize: pz, down: false });
+          });
+        });
+      }
+      if(!prizeMode) SHELVES.forEach((sh, si) => {
         const shelf = document.createElement('div'); shelf.className = 'xs-shelf'; shelf.style.top = sh.y + '%'; stage.appendChild(shelf);
         const list = si === 0 ? shuffle(sh.items.slice()) : sh.items;
         const n = list.length;
@@ -251,12 +280,18 @@
             const m = document.createElement('div'); m.className = 'xs-miss'; m.style.left = x + '%'; m.style.top = y + '%'; stage.appendChild(m); setTimeout(() => m.remove(), 460);
           }else if(power < hit.need){
             hit.el.classList.remove('wobble'); void hit.el.offsetWidth; hit.el.classList.add('wobble');
-            pop(hit.target ? 'ぐらっ…（威力が足りない）' : 'ぐらっ…', x, y);
+            pop(hit.target ? `ぐらっ…（威力${hit.need}が必要）` : 'ぐらっ…', x, y);
           }else{
             hit.down = true;
             pop(power >= 95 ? '会心！' : 'HIT!', x, y);
             hit.el.style.transform = `translateY(${stage.clientHeight * .5}px) rotate(${(Math.random() > .5 ? 1 : -1) * 70}deg)`;
             hit.el.classList.add('fall');
+            if(hit.prize){
+              await wait(500);
+              await banner('命中！', `${hit.prize.name} ×${hit.prize.qty}`, 1500);
+              finish({ ok:true, prize: hit.prize.id });
+              return;
+            }
             if(hit.target){
               await wait(500);
               await banner('命中！', '銀の鈴を撃ち落とした', 1400);
@@ -267,6 +302,11 @@
         }
         if(left <= 0 && !done){
           await wait(300);
+          if(prizeMode){
+            await banner('弾切れ', '今回は、なにも落ちなかった……', 1500);
+            finish({ ok:false, prize:null });
+            return;
+          }
           await banner('弾切れ', '銀の鈴は、棚に残ったまま……', 1400);
           finish({ ok:false, message:'コルクが切れた……影が黙って、新しいコルクを置いた' });
           return;
@@ -290,7 +330,8 @@
         }
       }
 
-      root.querySelector('[data-close]').addEventListener('click', () => finish({ ok:false, message:'' }));
+      const closeBtn = root.querySelector('[data-close]');
+      if(closeBtn) closeBtn.addEventListener('click', () => finish({ ok:false, message:'' }));
       stage.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
       stopBtn.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
       stopBtn.addEventListener('click', e => e.preventDefault());
@@ -298,5 +339,5 @@
     return running;
   }
 
-  window.XmasShooting = Object.freeze({ play, CORKS, BELL_POWER });
+  window.XmasShooting = Object.freeze({ play, CORKS: CORKS_STORY, BELL_POWER });
 })();

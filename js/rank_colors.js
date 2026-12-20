@@ -34,7 +34,9 @@
     queued = false;
     try { document.querySelectorAll(SEL).forEach(tag); } catch (_) {}
   }
-  function queue(){ if (!queued) { queued = true; requestAnimationFrame(scan); } }
+  // build2439: 戦闘中は見張らない（弾・ダメージ数字・HUDが変わるたびに、画面全体を1秒に約30回調べていた）。
+  //  戦闘が終わってRESULTなどが表示されると、その書き換えで再び調べる。
+  function queue(){ if (window.__zsBattleRunning) return; if (!queued) { queued = true; requestAnimationFrame(scan); } }
   function start(){
     scan();
     new MutationObserver(queue).observe(document.body, { childList:true, subtree:true, characterData:true });

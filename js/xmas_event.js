@@ -16,6 +16,13 @@
 //     xmas_phantom_drop(p_kind)    → { ok, added, bells, capped }   p_kind：'bell'（1個）/'bag'（3個）。1日の上限あり
 //     xmas_exchange(p_item_id)     → { ok, bells, bought, rewards }
 //   🎄ログインボーナスは js/xmas_login.js
+// ・build2440：射的券（xmas_shoot_ticket）。開催期間中、戦闘のRESULT（勝利・レイド）で20%の確率で1枚落ちる（抽選はサーバー）。
+//   交換所の上の「射的で遊ぶ」から、券1枚でコルク3発の射的（js/xmas_shooting.js の景品モード）。景品は SHOOT_PRIZES の7段階。
+//     get_xmas_shoot_status()                 → { ok, tickets, dropped_today, daily_cap }
+//     xmas_shoot_ticket_roll()                → { ok, dropped, tickets, capped }
+//     xmas_shoot_start()                      → { ok, play_token, tickets }
+//     xmas_shoot_finish(p_play_token, p_prize_id) → { ok, prize_id, rewards, tickets }
+//   仕様は xmas_shoot_gpt_prompt.txt
 //   管理者は期間外でも入れる（確認する日を選ぶ。報酬は届かない）。
 // ・報酬表 GIFTS はサーバーの表と同じ内容にすること（表示用。実際の付与はサーバーの表）。
 // =========================================================
@@ -56,8 +63,22 @@
     phase_skip_ticket_gold:        { name:'位相回遊スキップ券（金）',    img:'images/item_phase_skip_ticket_gold.webp' },
     genesis_roulette_ticket_gold:  { name:'創世ptルーレット券（金）',    img:'images/item_genesis_roulette_ticket_gold.webp' },
     outfit_smile:                  { name:'限定衣装：スマイル（聖夜）',  img:'images/chara_56_b_panel.webp' },
-    xmas_bell:                     { name:'聖夜の鈴',                    img:'rpg/images/obj_xmas_bell_drop.webp?v=2302' }
+    xmas_bell:                     { name:'聖夜の鈴',                    img:'rpg/images/obj_xmas_bell_drop.webp?v=2302' },
+    xmas_shoot_ticket:             { name:'射的券',                      img:'images/item_xmas_shoot_ticket.webp' }
   });
+
+  // build2440：射的の景品（7段階）。shelf：0=上 1=中 2=下、w＝的の幅（%）、need＝落とすのに必要な威力
+  //   サーバーの表（xmas_shoot_prizes）と同じ内容にすること（表示用。実際の付与はサーバー）
+  const SHOOT_PRIZES = Object.freeze([
+    { id:'sp1', tier:1, shelf:2, w:16, need:20, rewards:{ xmas_bell:2 } },
+    { id:'sp2', tier:2, shelf:2, w:15, need:30, rewards:{ flower_r:1 } },
+    { id:'sp3', tier:3, shelf:1, w:14, need:40, rewards:{ xmas_bell:5 } },
+    { id:'sp4', tier:4, shelf:1, w:12, need:50, rewards:{ inori_challenge_ticket:1 } },
+    { id:'sp5', tier:5, shelf:1, w:11, need:60, rewards:{ gem:10 } },
+    { id:'sp6', tier:6, shelf:0, w:9,  need:72, rewards:{ raid_reset_ticket:1 } },
+    { id:'sp7', tier:7, shelf:0, w:7,  need:88, rewards:{ gem:50 } }
+  ]);
+  const SHOOT_DROP_RATE = 0.2, SHOOT_DAILY_CAP = 10;
 
   // 贈り物（id はRPGの { gift:'…' } とサーバーで共通）。day＝その日から受け取れる（0＝序章 12/7〜）
   //   build2301：レイドリセット券・TICKET イノリの一部を交換所（SHOP）へ移し、代わりに聖夜の鈴を入れた
@@ -266,6 +287,13 @@
 #xmas-shop .xs-buy.is-confirm{background:#d8b25a;color:#2a1d08;border-color:#ffe3a0;font-weight:700}
 #xmas-shop .xs-buy:disabled{opacity:.45;cursor:default}
 #xmas-shop .xs-msg{min-height:18px;text-align:center;font-size:11px;color:#ffd9a0;padding:0 12px}
+#xmas-shop .xs-shoot{position:relative;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;margin:2px 12px 8px;padding:8px 12px;border:1px solid rgba(255,215,122,.75);
+  background:linear-gradient(180deg,rgba(184,50,61,.55),rgba(120,24,32,.55));color:#fff3c8;font-family:inherit;text-align:left;cursor:pointer}
+#xmas-shop .xs-shoot img{width:40px;height:40px;object-fit:contain}
+#xmas-shop .xs-shoot b{display:block;font-size:14px;letter-spacing:.1em;font-weight:600}
+#xmas-shop .xs-shoot small{display:block;font-size:9.5px;color:#f1d9c0;margin-top:2px}
+#xmas-shop .xs-shoot em{font-style:normal;font-family:"Cinzel","Noto Serif JP",serif;font-size:13px;color:#ffe7a6;white-space:nowrap}
+#xmas-shop .xs-shoot:disabled{opacity:.5;cursor:default}
 #xmas-shop .xs-close{margin:8px 14px 14px;min-height:42px;border:1px solid rgba(226,196,128,.5);background:rgba(0,0,0,.25);color:#f6efdf;font-size:14px;font-family:inherit;letter-spacing:.1em}
 `;
     document.head.appendChild(st);
@@ -281,6 +309,7 @@
         <div class="xs-head"><small>HOLY NIGHT EXCHANGE</small><h3>鈴の交換所</h3>
           <p>屋台の奥の影が、鈴と品物を引き換えてくれる。</p>
           <div class="xs-wallet"><img src="${ITEM.xmas_bell.img}" alt=""><b data-bells>…</b><span>聖夜の鈴</span></div></div>
+        <button type="button" class="xs-shoot" data-shoot><img src="${ITEM.xmas_shoot_ticket.img}" alt="" onerror="this.style.visibility='hidden'"><span><b>射的で遊ぶ</b><small>射的券1枚でコルク3発・7段階の景品</small></span><em data-tickets>…</em></button>
         <div class="xs-list" data-list></div>
         <div class="xs-msg" data-msg aria-live="polite"></div>
         <button type="button" class="xs-close" data-close>とじる</button></div>`;
@@ -289,7 +318,13 @@
       const $ = q => el.querySelector(q);
       let confirmId = '', busy = false;
       const msg = t => { $('[data-msg]').textContent = t || ''; };
+      function paintShoot(){
+        const b = $('[data-shoot]');
+        $('[data-tickets]').textContent = shoot.available ? `×${shoot.tickets || 0}` : '—';
+        b.disabled = busy || shootBusy || !shoot.available || !(shoot.tickets > 0);
+      }
       function paint(){
+        paintShoot();
         const bells = status.bells;
         $('[data-bells]').textContent = status.available ? String(bells || 0) : '—';
         $('[data-list]').innerHTML = SHOP.map(it => {
@@ -323,19 +358,129 @@
           if(!(err && err.user)) console.warn('[xmas shop] exchange failed', err && (err.message || err));
         }finally{ busy = false; paint(); }
       }
+      async function startShoot(){
+        if(busy || shootBusy) return;
+        confirmId = ''; msg(''); paint();
+        const r = await playShootTicket();
+        if(r && r.message) msg(r.message);
+        await Promise.all([fetchShootStatus(), fetchStatus()]);
+        paint();
+      }
       el.addEventListener('click', e => {
+        if(e.target.closest('[data-shoot]')){ startShoot(); return; }
         const b = e.target.closest('[data-buy]'); if(b){ buy(b.dataset.buy); return; }
         if(e.target.closest('[data-close]') || e.target === el){
           el.classList.remove('show'); setTimeout(() => { el.remove(); shopOpen = null; resolve({ ok:true }); }, 220);
         }
       });
       paint();
+      fetchShootStatus().then(() => paint());
       fetchStatus().then(() => {
         if(status.available === false) msg(window.isXmasEventOpenNow() ? '交換所は準備中です（サーバー未設定）' : 'イベントの開催期間外のため、交換できません');
         paint();
       });
     });
     return shopOpen;
+  }
+
+  // =========================================================
+  // build2440：射的券と、券で遊ぶ射的
+  // =========================================================
+  const shoot = { tickets:null, droppedToday:0, available:null };
+  async function fetchShootStatus(){
+    const client = sb();
+    if(!client || typeof client.rpc !== 'function'){ shoot.available = false; return shoot; }
+    try{
+      const res = await client.rpc('get_xmas_shoot_status');
+      if(res && res.error) throw res.error;
+      const d = parse(res && res.data) || {};
+      shoot.tickets = Math.max(0, Number(d.tickets) || 0);
+      shoot.droppedToday = Math.max(0, Number(d.dropped_today) || 0);
+      shoot.available = d.ok !== false;
+    }catch(err){
+      if(!isMissingRpc(err)) console.warn('[xmas shoot] status failed', err && (err.message || err));
+      shoot.available = false;
+    }
+    return shoot;
+  }
+  function shootPrizeView(pz){
+    const r = rewardList(pz.rewards)[0];
+    return Object.assign({}, pz, { name:r.name, qty:r.qty, img:r.img });
+  }
+  // 戦闘のRESULTから呼ぶ（shooting_core.js）。抽選はサーバー（20%・連続抽選の間隔・1日の上限）
+  let rollBusy = false;
+  async function rollShootTicket(){
+    if(rollBusy || !window.isXmasEventOpenNow()) return null;
+    const client = sb(); if(!client || typeof client.rpc !== 'function') return null;
+    rollBusy = true;
+    try{
+      const res = await client.rpc('xmas_shoot_ticket_roll');
+      if(res && res.error) throw res.error;
+      const d = parse(res && res.data) || {};
+      if(Number.isFinite(Number(d.tickets))) shoot.tickets = Number(d.tickets);
+      if(d.ok !== false && d.dropped) setTimeout(() => dropToast(shoot.tickets), 1300);
+      return d;
+    }catch(err){
+      if(!isMissingRpc(err)) console.warn('[xmas shoot] roll failed', err && (err.message || err));
+      return null;
+    }finally{ rollBusy = false; }
+  }
+  function dropToast(tickets){
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:2147483100;transform:translate(-50%,-14px);opacity:0;transition:opacity .25s,transform .25s;' +
+      'display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:1px solid rgba(255,215,122,.75);background:linear-gradient(180deg,#2c3a2c,#1a2219);box-shadow:0 10px 26px rgba(0,0,0,.45);' +
+      'color:#fff3c8;font-family:"Noto Serif JP",serif;font-size:13px;letter-spacing:.04em;white-space:nowrap;pointer-events:none';
+    el.innerHTML = `<img src="${absUrl(ITEM.xmas_shoot_ticket.img)}" alt="" style="width:34px;height:34px;object-fit:contain" onerror="this.remove()">` +
+      `<div><small style="display:block;font-family:Cinzel,serif;font-size:9px;letter-spacing:.2em;color:#e3c37a">HOLY NIGHT DROP</small>射的券を手に入れた！${tickets != null ? `<span style="font-size:11px;color:#d8cfb8">（所持 ${tickets}枚）</span>` : ''}</div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translate(-50%,0)'; });
+    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,-14px)'; setTimeout(() => el.remove(), 300); }, 2800);
+  }
+  // 券1枚で遊ぶ。結果メッセージを返す
+  let shootBusy = false;
+  async function playShootTicket(){
+    if(shootBusy) return { ok:false, message:'' };
+    if(!window.isXmasEventOpenNow()) return { ok:false, message:'イベントの開催期間外のため、遊べません' };
+    const client = sb(); if(!client || typeof client.rpc !== 'function') return { ok:false, message:'通信できませんでした' };
+    shootBusy = true;
+    try{
+      let token = '';
+      try{
+        const res = await client.rpc('xmas_shoot_start');
+        if(res && res.error) throw res.error;
+        const d = parse(res && res.data) || {};
+        if(d.ok === false) return { ok:false, message: d.message || '射的券がありません' };
+        token = String(d.play_token || '');
+        if(Number.isFinite(Number(d.tickets))) shoot.tickets = Number(d.tickets);
+      }catch(err){
+        if(isMissingRpc(err)) return { ok:false, message:'射的は準備中です（サーバー未設定）' };
+        throw err;
+      }
+      const result = await window.XmasShooting.play({ mode:'prize', prizes: SHOOT_PRIZES.map(shootPrizeView) });
+      const prizeId = result && result.prize ? String(result.prize) : null;
+      for(let attempt = 0; attempt < 3; attempt++){
+        try{
+          const res = await client.rpc('xmas_shoot_finish', { p_play_token: token, p_prize_id: prizeId });
+          if(res && res.error) throw res.error;
+          const d = parse(res && res.data) || {};
+          if(Number.isFinite(Number(d.tickets))) shoot.tickets = Number(d.tickets);
+          if(d.ok === false) return { ok:false, message: d.message || '景品を受け取れませんでした' };
+          if(!prizeId) return { ok:true, message:'今回は、なにも落ちなかった……' };
+          const pz = SHOOT_PRIZES.find(x => x.id === prizeId);
+          const rw = d.rewards && typeof d.rewards === 'object' ? d.rewards : (pz ? pz.rewards : {});
+          refreshAfterGrant(rw);
+          const r = rewardList(rw)[0];
+          return { ok:true, message: r ? `景品「${r.name}」×${r.qty} を手に入れた！` : '景品を手に入れた！' };
+        }catch(err){
+          if(attempt === 2) throw err;
+          await new Promise(res => setTimeout(res, 800 * (attempt + 1)));
+        }
+      }
+      return { ok:false, message:'' };
+    }catch(err){
+      console.warn('[xmas shoot] play failed', err && (err.message || err));
+      return { ok:false, message:'通信に失敗しました。景品はあとで届かない場合があります' };
+    }finally{ shootBusy = false; }
   }
 
   // RPG の { call:'…' }
@@ -373,5 +518,6 @@
   window.ZERAPHIA_RPG_GIFT_HANDLERS = Object.assign(window.ZERAPHIA_RPG_GIFT_HANDLERS || {}, { [CHAPTER]: claim });
   window.ZERAPHIA_RPG_CALL_HANDLERS = Object.assign(window.ZERAPHIA_RPG_CALL_HANDLERS || {}, { [CHAPTER]: callHandler });
   window.openXmasEventFromHome = openFromHome;
-  window.XmasEvent = Object.freeze({ CHAPTER, DAYS, GIFTS, SHOP, ITEM, PHANTOM_DROP, PHANTOM_DAILY_CAP, eventDay, claim, open:openFromHome, openShop, phantomDrop, fetchStatus, status });
+  window.XmasEvent = Object.freeze({ CHAPTER, DAYS, GIFTS, SHOP, ITEM, PHANTOM_DROP, PHANTOM_DAILY_CAP, eventDay, claim, open:openFromHome, openShop, phantomDrop, fetchStatus, status,
+    SHOOT_PRIZES, SHOOT_DROP_RATE, SHOOT_DAILY_CAP, fetchShootStatus, rollShootTicket, playShootTicket, shoot });
 })();

@@ -37918,9 +37918,11 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
       // メニュー表示中はゲーム進行を完全停止。
       // RAFだけ継続して、復帰時のdtジャンプを防ぐ。
       prevTs = ts;
+      if (battlePerf) battlePerf.last = 0; // build2439: PAUSE中は計測しない
       rafId = requestAnimationFrame(gameLoop);
       return;
     }
+    sampleBattlePerf(ts); // build2439
 
     updateTowaDarkness(ts);
     trackEnemyAttackPause(ts);
@@ -39343,9 +39345,76 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     setTimeout(tick, Math.min(50, Math.max(16, remaining)));
   }
 
+  // ============================================================
+  // build2439: 「急に重くなり、アプリを再起動するまで直らない」対策
+  //  ・JS側の溜まり（rAF・タイマー・DOM・アニメ）は、試遊・ストーリーを十数回続けて計測しても増えていない。
+  //    残る原因は端末（iPhone）のメモリ・描画の圧迫で、ページを読み込み直すと戻る。
+  //  ・戦闘開始3秒後から8秒間のなめらかさ（fps）を測り、このアプリを開いてから一番良かった値の70%未満
+  //    かつ48fps未満なら「重くなった」と判断。戦闘を閉じた後に、読み込み直す案内を1回だけ出す。
+  //  ・計測値は診断画面の記録（zs_diag）にも残す（設定の見出し「設定」を3秒長押しで見られる）。
+  // ============================================================
+  let battlePerf = null, perfSessionBestFps = 0, perfSlowPending = false, perfPromptShown = false;
+  function resetBattlePerfSample(now) {
+    window.__zsBattleRunning = true;
+    battlePerf = { start: now + 3000, frames: 0, activeMs: 0, last: 0, done: false };
+  }
+  function sampleBattlePerf(ts) {
+    const b = battlePerf;
+    if (!b || b.done || ts < b.start) return;
+    if (document.visibilityState === 'hidden') { b.last = 0; return; }
+    if (b.last) {
+      const dt = ts - b.last;
+      if (dt > 0 && dt < 250) { b.frames++; b.activeMs += dt; } // 250ms以上の空き（裏に回った等）は数えない
+    }
+    b.last = ts;
+    if (b.activeMs < 8000) return;
+    b.done = true;
+    const fps = b.frames * 1000 / b.activeMs;
+    const best = perfSessionBestFps;
+    const slow = best > 0 && fps < best * 0.7 && fps < 48;
+    if (!slow) perfSessionBestFps = Math.max(best, fps);
+    let extra = '';
+    try {
+      extra = ` nodes=${document.getElementsByTagName('*').length} canvas=${document.getElementsByTagName('canvas').length}` +
+        ` img=${document.images.length} mode=${canvasSpriteMode}` +
+        (performance.memory ? ` heap=${Math.round(performance.memory.usedJSHeapSize / 1e6)}MB` : '');
+    } catch (_) {}
+    zsDiag(slow ? 'perf-slow' : 'perf', `fps=${fps.toFixed(1)} best=${best.toFixed(1)}${extra}`);
+    if (slow) perfSlowPending = true;
+  }
+  function schedulePerfReloadPrompt(tries = 0) {
+    setTimeout(() => {
+      const root = document.getElementById(ROOT_ID);
+      const busy = (root && root.classList.contains('open')) || document.getElementById('zs-perf-reload');
+      if (busy) { if (tries < 40) schedulePerfReloadPrompt(tries + 1); return; }
+      if (perfPromptShown) return;
+      perfPromptShown = true; perfSlowPending = false;
+      showPerfReloadPrompt();
+    }, tries ? 1500 : 900);
+  }
+  function showPerfReloadPrompt() {
+    const el = document.createElement('div');
+    el.id = 'zs-perf-reload';
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.62);font-family:inherit';
+    el.innerHTML = `<div style="width:min(84vw,330px);padding:20px 18px 16px;border-radius:16px;background:linear-gradient(180deg,#221a38,#140f22);border:1px solid rgba(200,180,255,.35);box-shadow:0 12px 40px rgba(0,0,0,.5);color:#f3eeff;text-align:center">
+      <div style="font-size:15px;font-weight:700;letter-spacing:.04em;margin-bottom:10px">動作が重くなっています</div>
+      <div style="font-size:12.5px;line-height:1.7;color:#d6cdee;margin-bottom:16px">端末のメモリが混み合っているようです。<br>アプリを読み込み直すと軽くなります。<br><span style="font-size:11px;color:#a99cc8">（ここまでの進行は保存されています）</span></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" data-a="later" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid rgba(200,180,255,.35);background:transparent;color:#d6cdee;font-size:13px">あとで</button>
+        <button type="button" data-a="reload" style="flex:1.4;padding:11px 0;border-radius:10px;border:0;background:linear-gradient(180deg,#b79cff,#7d5ee0);color:#fff;font-size:13px;font-weight:700">読み込み直す</button>
+      </div></div>`;
+    el.addEventListener('click', e => {
+      const a = e.target && e.target.getAttribute && e.target.getAttribute('data-a');
+      if (a === 'later') { zsDiag('perf-reload', 'later'); el.remove(); }
+      if (a === 'reload') { zsDiag('perf-reload', 'reload'); try { location.reload(); } catch (_) {} }
+    });
+    document.body.appendChild(el);
+  }
+
   function runStartCountdown() {
     // build1983: すべての戦闘開始でここを通る（build1981 の記録はリトライ時しか通らない場所にあった）
     try { zsDiagBattleSnapshot('battle-start'); decideCanvasSpriteMode(); resetSpriteHealth(performance.now()); } catch (_) {}
+    try { resetBattlePerfSample(performance.now()); } catch (_) {} // build2439
     // 中断復帰など、ボス登場演出を経由しない開始経路でもBGMを必ず同期。
     if (!shootingBattleBgmSessionActive) activateShootingBattleBgm(false);
     else window.syncShootingBattleBgm();
@@ -41598,6 +41667,7 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     if (isGachaTrialStage()) return; // 試遊ではRESULT・報酬・履歴処理に絶対に入らない
     if (!state || state.ended) return;
+    window.__zsBattleRunning = false; // build2439
     if (isRpgEncounterStage()) { finishRpgEncounterBattle(!!win); return; } // build2041: RESULTなしでRPGへ
 
     // build812: RESULT処理中にstage参照が変化してもDAILY判定を揺らさない。
@@ -41696,6 +41766,11 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
     }
     if (isMemoryBattleStage()) state.memoryResultRank = ''; // build2007: サーバーの判定が届くまでは A（勝利時）
     const rankLetter = getDisplayResultRank(state.score, win);
+    // build2440: クリスマスの射的券（勝利・レイドのRESULTで、サーバーが20%で抽選。30秒未満の戦闘は対象外）
+    try {
+      if ((win || isRaidStage()) && Number(state.clearTimeMs || 0) >= 30000 &&
+          window.XmasEvent && typeof window.XmasEvent.rollShootTicket === 'function') window.XmasEvent.rollShootTicket();
+    } catch (_) {}
 
     if (dailyQuestAtResult) {
       if (raidRow) raidRow.style.display = 'none';
@@ -44518,6 +44593,8 @@ html body #shooting-event-root[data-shooting-stage="shooting_event_origin"] #sho
 
   window.closeShootingEvent = async function () {
     if (rejectShootingBattleAbandon()) return;
+    window.__zsBattleRunning = false; // build2439
+    if (perfSlowPending && !perfPromptShown) schedulePerfReloadPrompt(); // build2439
     // build2238: 戦闘から戻る時に、サーバーで付与された結晶・コインをHUDへ反映
     try { if (typeof window.syncWalletFromServer === 'function') setTimeout(() => window.syncWalletFromServer(true), 300); } catch (_) {}
     phaseOdysseyBattleCommitted = false;
