@@ -12,6 +12,8 @@
 // ・「星明かり」ゲージ（上部に大きく）：30%から。PERFECT +2目盛り／GOOD +1／NICE そのまま／MISS -1。
 //   100%＝ノーツ総数の1/4目盛り（60〜200）。曲の終わりに70%以上でクリア。0%になったらその場でGAME OVER。
 //   ゲージが少ないほど、道・光の筋・ノーツが遠い方から夜に溶けて見えにくくなる。
+// ・build2460: 動いている時にノーツが2つに見える件の対策。時計は画面の時計でなめらかに進め、曲の位置とのずれは
+//   ゆっくり直す（戻る方向には動かさない）。光の粒・星の光は最初に作った絵を貼るだけにし、重いぼかし（shadowBlur）をやめた。
 // ・build2458: 消したノーツの演出。PERFECT＝手元ではじけ、大きな光の玉が小さな星を連れて尾を引きながらゲージへ吸い込まれる（届くとゲージが伸びて光る）。
 //   GOOD＝小さな光の玉がゲージへ。NICE＝手元ではじけるだけ。MISS＝何もなく消える。ゲージの見た目は光の玉が届いた時に伸びる。
 // ・曲と譜面は、ディスク・パッションと同じもの（window.ZeraphiaRhythmSong。disc_passion.js）。
@@ -73,7 +75,7 @@
 #${ROOT_ID} .nz-bar-ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(8,10,30,.55) calc(10% - 1px),rgba(8,10,30,.55) 10%)}
 #${ROOT_ID} .nz-bar-line{position:absolute;top:-5px;bottom:-5px;left:70%;width:1px;background:rgba(255,236,200,.9);box-shadow:0 0 6px rgba(255,225,170,.9)}
 #${ROOT_ID} .nz-bar-line::after{content:"CLEAR";position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.2em;color:rgba(255,236,200,.85);font-family:"Cormorant Garamond","Cinzel",serif}
-#${ROOT_ID} .nz-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(220,228,255,.35);background:rgba(255,255,255,.03);color:rgba(240,244,255,.8);font-size:14px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#${ROOT_ID} .nz-x{width:34px;height:34px;border-radius:50% !important;border:1px solid rgba(220,228,255,.35);background:rgba(255,255,255,.03);color:rgba(240,244,255,.8);font-size:14px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #${ROOT_ID} .nz-combo{position:absolute;left:0;right:0;top:31%;text-align:center;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
 #${ROOT_ID} .nz-combo.on{opacity:1}
 #${ROOT_ID} .nz-combo b{display:block;font-size:38px;font-weight:300;line-height:1;color:rgba(250,251,255,.85);text-shadow:0 0 18px rgba(170,190,255,.7)}
@@ -85,7 +87,7 @@
 #${ROOT_ID} .nz-jt.miss{color:rgba(170,176,200,.55);text-shadow:none}
 @keyframes nzJt{0%{transform:translate(-50%,6px);opacity:0;filter:blur(4px)}22%{transform:translate(-50%,0);opacity:1;filter:blur(0)}70%{opacity:1}100%{transform:translate(-50%,-16px);opacity:0;filter:blur(2px)}}
 #${ROOT_ID} .nz-pads{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;justify-content:center;gap:12px;z-index:6;touch-action:none}
-#${ROOT_ID} .nz-pad{width:74px;height:74px;border-radius:50%;padding:0;position:relative;border:1px solid rgba(var(--c),.55);
+#${ROOT_ID} .nz-pad{width:74px;height:74px;border-radius:50% !important;padding:0;position:relative;border:1px solid rgba(var(--c),.55);
   background:radial-gradient(circle at 50% 50%,rgba(var(--c),.16) 0,rgba(var(--c),.06) 55%,rgba(255,255,255,.02) 100%);
   box-shadow:0 0 18px rgba(var(--c),.18),inset 0 0 16px rgba(var(--c),.14);transition:box-shadow .12s,background .12s,transform .08s}
 #${ROOT_ID} .nz-pad::before{content:"";position:absolute;inset:14px;border-radius:50%;border:1px solid rgba(var(--c),.28)}
@@ -220,19 +222,28 @@
   function makeSong(){
     const el = new Audio(S().src);
     el.preload = 'auto'; el.volume = 0.9; el.setAttribute('playsinline', '');
-    const clk = { ms:0, lastPerf:0, started:false, failed:false };
+    const clk = { ms:0, started:false, failed:false, base:0, basePerf:0, last:0 };
     el.addEventListener('error', () => { clk.failed = true; });
     return {
       el, clk,
       play(){ const r = el.play(); if(r && r.catch) r.catch(() => { clk.failed = true; }); },
+      // build2460: 画面の時計（performance.now）でなめらかに進め、曲の再生位置とのずれは少しずつ直す。
+      //   Android では currentTime が飛び飛びに更新され、毎フレーム寄せるとノーツが前後に揺れて2つに見えていた
       now(){
-        const p = performance.now(), dt = clk.lastPerf ? Math.min(100, p - clk.lastPerf) : 0; clk.lastPerf = p;
-        if(!el.paused && el.readyState >= 2){
-          const raw = el.currentTime * 1000;
-          if(!clk.started){ clk.started = true; clk.ms = raw; }
-          else { const pred = clk.ms + dt; clk.ms = Math.abs(raw - pred) > 60 ? raw : pred + (raw - pred) * 0.15; }
+        const p = performance.now();
+        const playing = !el.paused && el.readyState >= 2;
+        if(!clk.started){
+          if(playing){ clk.started = true; clk.base = el.currentTime * 1000; clk.basePerf = p; clk.last = clk.base; }
+          return clk.last;
         }
-        return clk.ms;
+        if(!playing && el.paused) return clk.last;
+        let est = clk.base + (p - clk.basePerf);
+        const raw = el.currentTime * 1000, err = raw - est;
+        if(Math.abs(err) > 150){ clk.base = raw; clk.basePerf = p; est = raw; }   // 大きくずれた（止まった・飛んだ）時だけ合わせ直す
+        else { clk.base += err * 0.02; est = clk.base + (p - clk.basePerf); }   // 小さなずれは、ゆっくり
+        if(est < clk.last) est = clk.last;                                        // 戻る方向には動かさない
+        clk.last = est; clk.ms = est;
+        return est;
       },
       ended(){ return el.ended; },
       stop(){ try{ el.pause(); el.removeAttribute('src'); el.load(); }catch(_){} }
@@ -434,10 +445,26 @@
   let idleRaf = 0;
   function idleLoop(){ if(!root || game) return; draw(performance.now() * 0.6, null); idleRaf = requestAnimationFrame(idleLoop); }
 
+  // build2460: 光の絵は色ごとに1回だけ作って、毎フレームは貼るだけ（スマホで重くならないように）
+  const spriteCache = new Map();
+  function sprite(key, make){
+    let c = spriteCache.get(key);
+    if(!c){ c = document.createElement('canvas'); c.width = c.height = 64; make(c.getContext('2d')); spriteCache.set(key, c); }
+    return c;
+  }
+  function glowSprite(c){
+    return sprite('g' + c, x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  }
+  function orbSprite(c){
+    return sprite('o' + c, x => {
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.95)'); g.addColorStop(0.32, `rgba(${c},.9)`); g.addColorStop(0.62, `rgba(${c},.32)`); g.addColorStop(1, `rgba(${c},0)`);
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    });
+  }
   function glowDot(x, y, r, c, a){
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`);
-    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    if(a <= 0.003 || r <= 0.2) return;
+    ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(c), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
   }
 
   function draw(now, g){
@@ -475,7 +502,7 @@
     const slotAt = S().slotAt;
     const slotNow = g ? slotAt(now) : now / 300;
     const lookSlots = g ? slotAt(now + LOOKAHEAD_MS) - slotNow : LOOKAHEAD_MS / 300;
-    const N = 60, pts = [];
+    const N = 40, pts = [];
     for(let i = 0; i <= N; i++){
       const z = 1 - i / N * 1.08;
       const p = proj(z, G);
@@ -491,20 +518,19 @@
       ctx.beginPath(); ctx.moveTo(a.cx - a.hw, a.y); ctx.lineTo(a.cx + a.hw, a.y); ctx.lineTo(b.cx + b.hw, b.y); ctx.lineTo(b.cx - b.hw, b.y); ctx.closePath(); ctx.fill();
     }
     // 道の縁：やわらかく光る細い線（遠い所と、星明かりの届かない所は消える）
-    const strokeU = (u, alpha, width, blur) => {
-      ctx.save(); ctx.lineWidth = width; ctx.lineCap = 'round';
-      if(blur){ ctx.shadowColor = 'rgba(190,205,255,.9)'; ctx.shadowBlur = blur; }
+    const strokeU = (u, alpha, width) => {
+      ctx.lineCap = 'round';
       for(let i = 0; i < N; i++){
         const a = pts[i], b = pts[i + 1], zm = (a.z + b.z) / 2;
         let al = alpha * Math.min(1, (1.02 - zm) / 0.25);
         if(zm > vis) al *= Math.max(0, 1 - (zm - vis) / 0.12);
         if(al <= 0.01) continue;
-        ctx.strokeStyle = `rgba(225,232,255,${al.toFixed(3)})`;
-        ctx.beginPath(); ctx.moveTo(a.cx + u * a.hw, a.y); ctx.lineTo(b.cx + u * b.hw, b.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(a.cx + u * a.hw, a.y); ctx.lineTo(b.cx + u * b.hw, b.y);
+        ctx.lineWidth = width * 4; ctx.strokeStyle = `rgba(190,205,255,${(al * 0.12).toFixed(3)})`; ctx.stroke(); // やわらかい光
+        ctx.lineWidth = width; ctx.strokeStyle = `rgba(225,232,255,${al.toFixed(3)})`; ctx.stroke();
       }
-      ctx.restore();
     };
-    strokeU(-1, 0.55, 1.4, 8); strokeU(1, 0.55, 1.4, 8);
+    strokeU(-1, 0.55, 1.4); strokeU(1, 0.55, 1.4);
     // build2459: 拍の目印は、小節ごとに道を横切るごく淡い白い線だけ（色つきの粒はノーツと見間違えるのでやめた）
     for(let sl = Math.ceil(slotNow / 6) * 6; sl < slotNow + lookSlots; sl += 6){
       const z = (sl - slotNow) / lookSlots; if(z < 0.04 || z > vis + 0.05) continue;
@@ -520,14 +546,12 @@
     const jp = proj(0, G), jcx = centerX(0, cv), jhw = G.roadHalf * jp.s;
     const lg = ctx.createLinearGradient(jcx - jhw, 0, jcx + jhw, 0);
     lg.addColorStop(0, 'rgba(230,236,255,0)'); lg.addColorStop(0.15, 'rgba(230,236,255,.55)'); lg.addColorStop(0.85, 'rgba(230,236,255,.55)'); lg.addColorStop(1, 'rgba(230,236,255,0)');
-    ctx.save(); ctx.shadowColor = 'rgba(200,215,255,.9)'; ctx.shadowBlur = 10;
-    ctx.strokeStyle = lg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(jcx - jhw, jp.y); ctx.lineTo(jcx + jhw, jp.y); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = lg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(jcx - jhw, jp.y); ctx.lineTo(jcx + jhw, jp.y); ctx.stroke();
     const pulse = g ? g.lanePulse : [0, 0, 0, 0];
     for(let l = 0; l < 4; l++){
       const x = jcx + LANE_U[l] * jhw, rw = jhw * 0.17, c = COLORS[l];
-      ctx.save(); ctx.shadowColor = rgba(c, .9); ctx.shadowBlur = 8 + pulse[l] * 14;
       ctx.strokeStyle = rgba(c, (0.4 + pulse[l] * 0.5).toFixed(2)); ctx.lineWidth = 1 + pulse[l];
-      ctx.beginPath(); ctx.ellipse(x, jp.y, rw, rw * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(x, jp.y, rw, rw * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
       if(pulse[l] > 0.02) glowDot(x, jp.y, rw * 1.8, c.rgb.join(','), 0.25 * pulse[l]);
       if(g) pulse[l] *= 0.88;
     }
@@ -553,12 +577,9 @@
         if(alpha <= 0.01) continue;
         // build2459: ノーツは1つの光の粒だけ（白い芯＋その色のやわらかい光）。輪や浮かぶ粒を重ねると、近づいた時に2つ3つに見えていた
         const R = Math.max(3, 17 * p.s);
-        const col = c.rgb.join(',');
-        ctx.save(); ctx.globalAlpha = alpha;
-        const og = ctx.createRadialGradient(x, y, 0, x, y, R * 1.6);
-        og.addColorStop(0, 'rgba(255,255,255,1)'); og.addColorStop(0.18, 'rgba(255,255,255,.95)'); og.addColorStop(0.32, `rgba(${col},.9)`); og.addColorStop(0.62, `rgba(${col},.32)`); og.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = og; ctx.beginPath(); ctx.arc(x, y, R * 1.6, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(orbSprite(c.rgb.join(',')), x - R * 1.6, y - R * 1.6, R * 3.2, R * 3.2);
+        ctx.globalAlpha = 1;
       }
       // 触れた時：光の輪が広がり、星屑が舞い上がる
       g.fx = g.fx.filter(f => t - f.t < 600);
