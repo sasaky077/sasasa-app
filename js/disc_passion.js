@@ -1002,4 +1002,10 @@
 
   window.openDiscPassion = open;
   window.DiscPassion = Object.freeze({ open, close, BPM, WIN, _now: () => songNow(), _game: () => game, _ed: () => ed, _beats: SONG_BEATS_MS, _slots: SONG_SLOTS_MS });
+  // build2454: 曲と譜面のデータを、ほかのミニゲーム（ビーツ・オブ・ゼラフィア）でも使えるように
+  window.ZeraphiaRhythmSong = Object.freeze({
+    src: SONG_SRC, slotsMs: SONG_SLOTS_MS, beatsMs: SONG_BEATS_MS, slotDownbeat: SLOT_DOWNBEAT, slotsPerBar: SLOTS_PER_BAR,
+    levels: AUTO_LEVELS.map(l => l.name), autoNotes: (level) => autoSongNotes(level), slotLabel,
+    savedNotes: () => loadSavedChart(), slotAt: (ms) => songSlotAt(ms)
+  });
 })();

@@ -95,6 +95,7 @@
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-cosmos-test>テスト：星降ル夜</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-disc-passion>テスト：ディスク・パッション</button>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-noz>テスト：ノーツ・オブ・ゼラフィア</button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
           <button type="button" class="sasaphia-admin-close" data-admin-panel-close>閉じる</button>
         </div>`;
@@ -113,6 +114,12 @@
           closeAdminPanel();
           if(typeof window.openShootingEvent === 'function') window.openShootingEvent({ stageId: 'shooting_test_cosmos' });
           else showToast('戦闘の準備ができていません。少し待ってからもう一度お試しください');
+        }
+        // build2456: ミニゲーム「ノーツ・オブ・ゼラフィア」（テスト版。js/notes_of_zeraphia.js）
+        if(e.target.closest('[data-admin-noz]')) {
+          closeAdminPanel();
+          if(typeof window.openNotesOfZeraphia === 'function') window.openNotesOfZeraphia();
+          else showToast('ミニゲームの準備ができていません。少し待ってからもう一度お試しください');
         }
         // build2441: ミニゲーム「ディスク・パッション」（テスト版。js/disc_passion.js）
         if(e.target.closest('[data-admin-disc-passion]')) {
