@@ -710,7 +710,7 @@
         <button type="button" data-ed-import>読み込み</button>
         <button type="button" class="main" data-ed-test>この譜面で遊ぶ</button>
       </div>
-      <div class="ed-info"><span data-ed-pos>カーソル：—</span><span>行の左（小節-拍）をタップ＝そこから再生</span></div>
+      <div class="ed-info"><span data-ed-pos>カーソル：—</span><span>▶＝曲の頭から／行の左をタップ＝そこから</span></div>
       <div class="ed-list" data-ed-list></div>
       <div class="ed-pads off" data-ed-pads>${COLORS.map((c, i) => `<button type="button" class="ed-pad" data-ed-pad="${i}" style="--l:${c.light};--b:${c.base};--d:${c.dark}" aria-label="${c.name}"></button>`).join('')}</div>`;
     root.appendChild(el);
@@ -740,7 +740,7 @@
       if(cell){ const slot = Number(cell.closest('.ed-row').dataset.slot); toggleNote(slot, Number(cell.dataset.edCell)); return; }
       const seek = t.closest('[data-ed-seek]');
       if(seek){ const slot = Number(seek.closest('.ed-row').dataset.slot); setCursor(slot); if(!audio.paused) playFrom(slot); return; }
-      if(t.closest('[data-ed-play]')){ if(audio.paused) playFrom(ed.cursor); else pauseEd(); return; }
+      if(t.closest('[data-ed-play]')){ if(audio.paused) playFrom(null); else pauseEd(); return; } // build2451: ▶は いつも曲の頭から
       if(t.closest('[data-ed-rec]')){ ed.rec = !ed.rec; t.closest('button').classList.toggle('on', ed.rec); el.querySelector('[data-ed-pads]').classList.toggle('off', !ed.rec); edToast(ed.rec ? '録音：再生中に色ボタンを押すと、近い拍に置きます' : '録音オフ'); return; }
       if(t.closest('[data-ed-rate]')){ ed.rateIdx = (ed.rateIdx + 1) % ED_RATES.length; audio.playbackRate = ED_RATES[ed.rateIdx]; t.closest('button').textContent = '速さ ' + ED_RATES[ed.rateIdx].toFixed(2).replace(/0$/, ''); return; }
       if(t.closest('[data-ed-follow]')){ ed.follow = !ed.follow; const b = t.closest('button'); b.classList.toggle('on', ed.follow); b.textContent = '追従 ' + (ed.follow ? 'ON' : 'OFF'); return; }
@@ -763,7 +763,7 @@
     });
     ed.onKey = e => {
       if(e.repeat) return;
-      if(e.key === ' '){ e.preventDefault(); if(audio.paused) playFrom(ed.cursor); else pauseEd(); return; }
+      if(e.key === ' '){ e.preventDefault(); if(audio.paused) playFrom(null); else pauseEd(); return; }
       const i = COLORS.findIndex(c => c.key === String(e.key).toLowerCase());
       if(i >= 0) recPress(i);
     };
@@ -811,9 +811,11 @@
     const bar = Math.floor((slot - SONG_DOWNBEAT) / 3), k = (slot - SONG_DOWNBEAT) % 3;
     ed.el.querySelector('[data-ed-pos]').textContent = `カーソル：${bar + 1}小節 ${k + 1}拍目（${(SONG_BEATS_MS[slot] / 1000).toFixed(1)}秒）`;
   }
+  // slot が null なら曲の頭から（▶ボタン）。行の左をタップした時は、その1小節前から
   function playFrom(slot){
     const a = ed.audio;
-    const t = Math.max(0, SONG_BEATS_MS[Math.max(0, slot - 3)] / 1000); // 1小節前から
+    const t = slot == null ? 0 : Math.max(0, SONG_BEATS_MS[Math.max(0, slot - 3)] / 1000);
+    if(slot == null){ const list = ed.el.querySelector('[data-ed-list]'); if(list) list.scrollTop = 0; }
     try{ a.currentTime = t; }catch(_){}
     a.playbackRate = ED_RATES[ed.rateIdx];
     const r = a.play(); if(r && r.catch) r.catch(() => edToast('再生できませんでした'));
