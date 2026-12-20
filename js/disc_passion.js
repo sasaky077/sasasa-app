@@ -12,6 +12,7 @@
 //   曲の区切り（SONG_SECTIONS）でディスクの多さを変える。時計は曲の再生位置（なめらかに補正）。
 //   曲が読み込めない時だけ、WebAudio でテンポ128のビートをその場で鳴らす（前の方式）。
 // ・PCで試す時はキーボード D F J K でも押せる。
+// ・build2453: お任せ譜面（曲の分析から半拍マスに置く。やさしい／ふつう／むずかしい）。タイトルとエディタから。
 // ・build2450: 譜面エディタ（タイトルの「譜面エディタ」）。曲を聞きながら、
 //   録音（色ボタンを押すと近い拍にディスク）・一覧のマスをタップして置く／消す・保存・書き出し／読み込み・この譜面で遊ぶ。
 //   保存した譜面は端末（localStorage：zeraphia_disc_passion_chart_v1）。保存した譜面があれば START はその譜面で遊ぶ。
@@ -34,7 +35,8 @@
   ];
 
   let root = null, game = null;
-  let songChartOverride = null; // build2450: 今回遊ぶ譜面（保存した譜面／エディタの譜面）。null ならランダム
+  let songChartOverride = null; // build2450: 今回遊ぶ譜面（保存した譜面／エディタの譜面）。null ならお任せ譜面（build2453）
+  let songAutoLevel = 1;        // build2453: お任せ譜面のむずかしさ（0やさしい・1ふつう・2むずかしい）
 
   // ---------------------------------------------------------
   // build2445: 曲（bgm_rhythm_01）の拍と区切り
@@ -53,6 +55,13 @@
     return a;
   })());
   const SLOT_DOWNBEAT = SONG_DOWNBEAT * 2, SLOTS_PER_BAR = 6;
+  // build2453: お任せ譜面のための、曲の分析結果（半拍マスごと。0〜9）。
+  //   SONG_ONSET＝その瞬間の音の立ち上がりの強さ（ドラム・メロディのアタック。前後2小節の中での相対値）
+  //   SONG_LANE ＝メロディの高さ（前後1小節の中で 0低い〜3高い）→ ボタンの位置（黄＝低い … 緑＝高い）
+  //   SONG_ENERGY＝その辺りの音量
+  const SONG_ONSET = '9330308190603040608054823130102541997001034074369500503316201130647009290201010102525225426460568670979687102010403120213031952595900011214141509510302060343229904051603062679879300010716295902042207092225171225021403090206050419180708164301050719080308392604070405150306291903250430422400303908485300011120011902320216588501143505291228050409150407080503343209191238280247050706151103091209060719180604070405072408392912070704070415342333550200200910023900020946353410001903030602011403090301020901028905262410000510010502430912010700083812010903230910010916276500011511031901040900181802120503340608291955453300102900113900142918055400010001260207193909380303050518370504192719074304070303050906143809010606676623332409050905071912040401010401122111000925090715283200139857944504140800041505162705090800253923146200096701490321013820292006463700060502616904051607483915490402045204341306090906050817563947210300002609239965022510100900214223172909061508280102012704221608021803083601044901302517352427694210001221000516141800021900000940030522142839371905020707162836090524091508150404090757381835152100366900465901354605050303060922070931030214032503489702556503044900568906661607330508040909161518463906050801040314104019205200940012233710000968721412013202139093160101233710030109007056412432935720290112093121100200';
+  const SONG_LANE = '3312031100323021000123232012301122312100012301031233112113100002222120023332012211003022330221110003221001212222033022102032132011310002232001211133132022102132012012212003301132131012100101321110333120231020222300101021131212330300012120331302010303221113210312202100100213230100233213200010132330100133301112003322210000333121000210122323100311320213221200001112321002031323201000330213220001321112230001331203210112200203220012013211023303111133310001113323101010201232210033210121301230010322300230130121233010003222310012233201101230112231300022331020002111321221331000121121222333002220002012132303011012310332201113100332212013202012012001121211231233210003022100230203210322120020110202231203021303122020002322331110122200132131120002301311220012022311031312120332211021220100023323102012033102310001111321202331110313200003212300112332112310003220000233110102232103030202010323021103321103003122123011321001011323012200320313122000013312111203030312321110301200331320001102132233011132010101031223322121100001212133321011210002320212321003030213231001020311031202020213131302120223110121200210333010221000132100112230220311310200220312013332200012021223300021013133220211010302130301120323211012003031210020333012103213100211003130230011033321201200020313211331301002322110000221132201031322101231001132013010123';
+  const SONG_ENERGY = '1122212322223322222333234455433444689865444444445776666666655555545444433333332233222222222222223332222234555555555555565555799999987433333333433433454444444558988898888998777777776555544444787777887767777777888887877777777777787778877887777777887787887888888887877787777887788888877777776555688878876555655555677777666566776766667997777887777888877887887787777777887777788788788888887777887777787788788889987888888888888888888888888888888888887666787765797555798888886655687665777666787678887666787668988888887777898777787777787666887788887677788766787778998888877666777777887666787666777777777777887788888888876555776555786555788878877777777778877788788788877777787777887777778887788888888877778887888888888899888888887777777677886455676677776777777788788888899999976555666656888778888888888888788888888888998888888888898887788888899888999999989999998889999888999988898899888888899999999999998999888888889888876555555556555555555445786666666676898888888888987777888877887776787787777887888988888888888888888888777777777888777888888766788887888888788888888888899889988998899888888888888888888888888888997666887666787766888888897565798666577777778888899999999989999998998899889998999999999999999998899998978888876555555546636888777877667888689887898888988888888888888789988776666678888888987888777778888899753269852221110';
   function slotLabel(i){
     const bar = Math.floor((i - SLOT_DOWNBEAT) / SLOTS_PER_BAR), k = (i - SLOT_DOWNBEAT) % SLOTS_PER_BAR;
     return { bar, beat: Math.floor(k / 2), half: k % 2 === 1 };
@@ -99,8 +108,47 @@
   // ランダム譜面を [拍, 色] の並びで（エディタの「自動で置く」用）
   function randomSongNotes(){ return buildSongChart(true).map(n => [n.slot, n.color]); }
 
+  // ---------------------------------------------------------
+  // build2453: お任せ譜面。曲の分析（音の立ち上がり・メロディの高さ）から、半拍マスに置く
+  //   level 0＝やさしい / 1＝ふつう / 2＝むずかしい
+  //   ・曲の区切り（SONG_SECTIONS）で多さを変える。休みの所には置かない
+  //   ・拍ちょうどは音が少しでもあれば置き、裏は強い音がある所だけ
+  //   ・色はメロディの高さ（低い＝黄 … 高い＝緑）。同じ色が3回続かないように少しずらす
+  //   ・隙間なく続くのは最大 6／8／10 マスまで（息つぎ）
+  // ---------------------------------------------------------
+  const AUTO_LEVELS = Object.freeze([
+    { name:'やさしい',   on:{ walk:5, step:4, waltz:4, full:3 }, off:{ walk:99, step:7,  waltz:6,  full:5 }, maxRun:4 },
+    { name:'ふつう',     on:{ walk:4, step:3, waltz:2, full:2 }, off:{ walk:99, step:4,  waltz:3,  full:2 }, maxRun:6 },
+    { name:'むずかしい', on:{ walk:3, step:1, waltz:1, full:0 }, off:{ walk:5,  step:2,  waltz:2,  full:1 }, maxRun:10 }
+  ]);
+  function autoSongNotes(level, fromSlot, toSlot){
+    const L = AUTO_LEVELS[Math.max(0, Math.min(2, level | 0))];
+    const from = Math.max(SLOT_DOWNBEAT, fromSlot == null ? SLOT_DOWNBEAT : fromSlot);
+    const to = Math.min(SONG_SLOTS_MS.length, toSlot == null ? SONG_SLOTS_MS.length : toSlot);
+    const out = [];
+    let run = 0, lastSlot = -9, lastColor = -1, same = 0;
+    for(let i = from; i < to; i++){
+      const { bar, beat, half } = slotLabel(i);
+      const kind = songSection(bar);
+      if(kind === 'rest'){ run = 0; continue; }
+      const st = Number(SONG_ONSET[i]) || 0;
+      let place = half ? st >= L.off[kind] : st >= L.on[kind];
+      if(!half && beat === 0 && st >= 1 && kind !== 'walk') place = true; // 小節の頭は置く（拍子がわかりやすい）
+      if(kind === 'walk' && !half && beat !== 0 && L.on.walk > 3) place = false; // イントロは1拍目中心
+      if(place && i === lastSlot + 1 && run >= L.maxRun) place = false;     // 息つぎ
+      if(!place) continue;
+      run = i === lastSlot + 1 ? run + 1 : 1;
+      let c = Math.max(0, Math.min(3, Number(SONG_LANE[i]) || 0));
+      if(c === lastColor){ same++; if(same >= 2){ c = c >= 2 ? c - 1 : c + 1; same = 0; } } else same = 0;
+      out.push([i, c]);
+      lastSlot = i; lastColor = c;
+    }
+    return out;
+  }
+
   function buildSongChart(forceRandom){
     if(!forceRandom && songChartOverride) return chartFromNotes(songChartOverride);
+    if(!forceRandom) return chartFromNotes(autoSongNotes(songAutoLevel)); // build2453: 指定が無ければお任せ譜面
     const notes = [];
     let last = -1;
     const pick = () => { let c; do { c = Math.floor(Math.random() * 4); } while(c === last && Math.random() < 0.55); last = c; return c; };
@@ -363,6 +411,9 @@
 #${ROOT_ID} .dp-res .p{color:#ffbf3c}#${ROOT_ID} .dp-res .g{color:#7fd8ff}#${ROOT_ID} .dp-res .n{color:#7cf08a}#${ROOT_ID} .dp-res .m{color:#c7c9d6}
 #${ROOT_ID} .dp-loading{position:absolute;left:0;right:0;top:42%;text-align:center;z-index:9;font-size:16px;letter-spacing:.3em;color:#9fe4ff;text-shadow:0 0 10px #2f8cff;animation:dpBlink 1s ease-in-out infinite}
 @keyframes dpBlink{50%{opacity:.35}}
+#${ROOT_ID} .dp-auto-head{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:11px;color:#9fe4ff;margin:14px 0 2px;letter-spacing:.05em}
+#${ROOT_ID} .dp-auto-row{display:flex;gap:6px}
+#${ROOT_ID} .dp-auto-row .dp-btn{font-size:13px;letter-spacing:.05em;padding:11px 0}
 #${ROOT_ID} .dp-big{font-size:28px;color:#9fe4ff;text-shadow:0 0 10px #2f8cff;margin:4px 0}
 `;
     document.head.appendChild(st);
@@ -443,12 +494,15 @@
       ディスクの隙間は休み。タイミングで PERFECT / GOOD / NICE / MISS。<br>
       MISS するとトラッシュボックスにディスクがたまり、PERFECT で1枚消えます。<br>
       <span style="color:#9aa6d6">※ 曲が流れます（約3分20秒）。PCは D F J K キーでも遊べます。</span></p>
-      <button type="button" class="dp-btn" data-start>${saved ? 'START（保存した譜面）' : (OFFICIAL_CHART ? 'START' : 'START（ランダム譜面）')}</button>
-      ${saved || OFFICIAL_CHART ? '<button type="button" class="dp-btn sub" data-random>ランダム譜面で遊ぶ</button>' : ''}
+      ${saved || OFFICIAL_CHART ? `<button type="button" class="dp-btn" data-start>${saved ? 'START（保存した譜面）' : 'START'}</button>` : ''}
+      <div class="dp-auto-head">お任せ譜面（曲の音に合わせて自動で作る）</div>
+      <div class="dp-auto-row">${AUTO_LEVELS.map((lv, i) => `<button type="button" class="dp-btn${!(saved || OFFICIAL_CHART) && i === 1 ? '' : ' sub'}" data-auto="${i}">${lv.name}</button>`).join('')}</div>
       <button type="button" class="dp-btn sub" data-editor>譜面エディタ</button>`);
-    el.querySelector('[data-start]').addEventListener('click', () => { el.remove(); songChartOverride = saved || OFFICIAL_CHART || null; startGame(); });
-    const rnd = el.querySelector('[data-random]');
-    if(rnd) rnd.addEventListener('click', () => { el.remove(); songChartOverride = null; startGame(); });
+    const st = el.querySelector('[data-start]');
+    if(st) st.addEventListener('click', () => { el.remove(); songChartOverride = saved || OFFICIAL_CHART || null; startGame(); });
+    el.querySelectorAll('[data-auto]').forEach(b => b.addEventListener('click', () => {
+      el.remove(); songChartOverride = null; songAutoLevel = Number(b.dataset.auto); startGame();
+    }));
     el.querySelector('[data-editor]').addEventListener('click', () => { el.remove(); openEditor(); });
   }
 
@@ -723,7 +777,8 @@
         <button type="button" data-ed-follow class="on">追従 ON</button>
       </div>
       <div class="ed-tools">
-        <button type="button" data-ed-auto>自動で置く</button>
+        <button type="button" data-ed-autoall>お任せで全部作る</button>
+        <button type="button" data-ed-auto>8小節お任せ</button>
         <button type="button" data-ed-clear>ここから8小節消す</button>
         <button type="button" data-ed-undo>元に戻す</button>
       </div>
@@ -769,6 +824,7 @@
       if(t.closest('[data-ed-rate]')){ ed.rateIdx = (ed.rateIdx + 1) % ED_RATES.length; audio.playbackRate = ED_RATES[ed.rateIdx]; t.closest('button').textContent = '速さ ' + ED_RATES[ed.rateIdx].toFixed(2).replace(/0$/, ''); return; }
       if(t.closest('[data-ed-follow]')){ ed.follow = !ed.follow; const b = t.closest('button'); b.classList.toggle('on', ed.follow); b.textContent = '追従 ' + (ed.follow ? 'ON' : 'OFF'); return; }
       if(t.closest('[data-ed-auto]')){ autoFill(); return; }
+      if(t.closest('[data-ed-autoall]')){ autoAll(); return; }
       if(t.closest('[data-ed-clear]')){ clearBars(); return; }
       if(t.closest('[data-ed-undo]')){ undoEd(); return; }
       if(t.closest('[data-ed-save]')){ edToast(saveChart(Array.from(ed.notes.entries())) ? `保存しました（${ed.notes.size}枚）` : '保存できませんでした'); ed.dirty = false; return; }
@@ -886,13 +942,26 @@
     pushUndo(); ed.notes.set(slot, c); paintRow(slot); updateCount();
   }
   function autoFill(){
-    // カーソルの小節から8小節に、ランダム譜面と同じ決まりで置く（今あるディスクは置き換え）
+    // build2453: カーソルの小節から8小節に、お任せ譜面（前回選んだむずかしさ）を置く（今あるディスクは置き換え）
     const from = ed.cursor - ((ed.cursor - SLOT_DOWNBEAT) % SLOTS_PER_BAR), to = from + 8 * SLOTS_PER_BAR;
     pushUndo();
     for(let s = from; s < to; s++){ ed.notes.delete(s); }
-    randomSongNotes().forEach(([slot, c]) => { if(slot >= from && slot < to) ed.notes.set(slot, c); });
+    autoSongNotes(songAutoLevel, from, to).forEach(([slot, c]) => ed.notes.set(slot, c));
     for(let s = from; s < to; s++) paintRow(s);
-    updateCount(); edToast('8小節ぶん自動で置きました');
+    updateCount(); edToast(`8小節ぶんお任せで置きました（${AUTO_LEVELS[songAutoLevel].name}）`);
+  }
+  // build2453: 曲全部をお任せ譜面にする（むずかしさを選ぶ。元に戻すで戻せる）
+  function autoAll(){
+    const m = edModal(`<p>曲の音に合わせて、譜面を全部作り直します（今の譜面は置き換わります。元に戻すで戻せます）。</p>
+      <div class="row">${AUTO_LEVELS.map((lv, i) => `<button type="button" data-lv="${i}">${lv.name}</button>`).join('')}</div>
+      <div class="row"><button type="button" data-ok>やめる</button></div>`);
+    m.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => {
+      songAutoLevel = Number(b.dataset.lv);
+      pushUndo(); const before = ed.notes; ed.notes = new Map(autoSongNotes(songAutoLevel));
+      new Set([...before.keys(), ...ed.notes.keys()]).forEach(paintRow); updateCount();
+      m.remove(); edToast(`お任せ譜面（${AUTO_LEVELS[songAutoLevel].name}）を作りました：${ed.notes.size}枚`);
+    }));
+    m.querySelector('[data-ok]').addEventListener('click', () => m.remove());
   }
   function clearBars(){
     const from = ed.cursor - ((ed.cursor - SLOT_DOWNBEAT) % SLOTS_PER_BAR), to = from + 8 * SLOTS_PER_BAR;
