@@ -249,7 +249,7 @@
 #${ROOT_ID} .dp-disc::after,#${ROOT_ID} .dp-fly::after,#${ROOT_ID} .dp-tdisc::after{content:"";position:absolute;left:var(--mx,50%);top:0;width:17%;height:100%;transform:translateX(-50%);border-radius:3px;
   background:linear-gradient(180deg,#fff,rgba(255,255,255,.88));
   box-shadow:inset 0 -2px 0 rgba(150,160,190,.55),0 0 0 1px rgba(30,20,60,.3),0 0 8px 2px rgba(255,255,255,.6)}
-#${ROOT_ID} .dp-tdisc::after{box-shadow:none;width:17%}
+#${ROOT_ID} .dp-tdisc::after{display:none} /* build2449: トラッシュのディスクには、ボタン位置の白い帯を付けない */
 #${ROOT_ID} .dp-disc.rest{--l:#7d8496;--b:#4c5263;--d:#2c303b;opacity:.55;width:160px;margin-left:-80px;height:14px;margin-top:-7px;border-radius:4px}
 #${ROOT_ID} .dp-disc.rest::after{display:none}
 /* build2447: MISSしたディスク。色が抜けてグレーになり、そのまま下へ流れていく */
@@ -336,6 +336,7 @@
       <div class="dp-trash"><div class="dp-trash-label">TRASH<b data-trash-n>0</b></div><div class="dp-bin" data-bin></div></div>
       <div class="dp-pads">${COLORS.map((c, i) => `<button type="button" class="dp-pad" data-pad="${i}" style="--l:${c.light};--b:${c.base};--d:${c.dark}" aria-label="${c.name}"></button>`).join('')}</div>`;
     document.body.appendChild(root);
+    syncMainBgm(); // build2449: ホームのBGMを止める（index.html の shouldMainBgmPlay がこの画面を見て止める）
     root.querySelector('[data-close]').addEventListener('click', close);
     root.querySelectorAll('[data-pad]').forEach(b => {
       const i = Number(b.dataset.pad);
@@ -351,6 +352,14 @@
     stopGame();
     window.removeEventListener('keydown', onKey);
     root.remove(); root = null;
+    syncMainBgm(); // build2449: 閉じたらホームのBGMに戻す
+  }
+  function syncMainBgm(){
+    try{
+      if(typeof window.syncMainBgmToHome === 'function') window.syncMainBgmToHome();
+      else if(root && typeof window.stopBgm === 'function') window.stopBgm();
+      else if(!root && typeof window.playBgm === 'function') window.playBgm();
+    }catch(_){}
   }
   function onKey(e){
     if(!root || e.repeat) return;
