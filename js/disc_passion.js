@@ -22,7 +22,7 @@
   const SONG_BARS = 24;                // 譜面の長さ（小節）
   const WIN = { perfect:45, good:90, nice:140 };
   const SCORE = { perfect:1000, good:600, nice:300, miss:0 };
-  const PX_PER_BEAT = 26;              // 1拍ぶんの間隔（px）＝ディスク1枚の厚み。続く拍は隙間なく積み重なり、休みの拍はディスク1枚分あく（build2444）
+  const PX_PER_BEAT = 17;   // build2446: 26→17（65%）              // 1拍ぶんの間隔（px）＝ディスク1枚の厚み。続く拍は隙間なく積み重なり、休みの拍はディスク1枚分あく（build2444）
   const COLORS = [
     { id:'y', name:'黄', base:'#f4c21c', light:'#ffe680', dark:'#a87a00', key:'d' },
     { id:'r', name:'赤', base:'#e2343f', light:'#ff8b8b', dark:'#8f1220', key:'f' },
@@ -240,26 +240,32 @@
 #${ROOT_ID} .dp-combo small{font-size:11px;letter-spacing:.35em;color:#ffc4f0}
 /* 塔 */
 #${ROOT_ID} .dp-tower{position:absolute;left:6%;width:58%;top:12%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:3}
-#${ROOT_ID} .dp-lane{position:absolute;left:0;right:0;top:0;bottom:62px;overflow:hidden;
+#${ROOT_ID} .dp-lane{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;z-index:2;
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 16%);mask:linear-gradient(180deg,transparent 0,#000 16%)}
-#${ROOT_ID} .dp-pole{position:absolute;left:50%;top:0;bottom:0;width:22px;transform:translateX(-50%);background:linear-gradient(90deg,#1b2357,#4f5fae 50%,#1b2357);opacity:.75}
-#${ROOT_ID} .dp-disc{position:absolute;left:50%;top:0;width:176px;height:26px;margin-left:-88px;margin-top:-13px;border-radius:5px;will-change:transform;
+#${ROOT_ID} .dp-pole{position:absolute;left:50%;top:0;bottom:74px;width:22px;transform:translateX(-50%);background:linear-gradient(90deg,#1b2357,#4f5fae 50%,#1b2357);opacity:.75}
+#${ROOT_ID} .dp-disc{position:absolute;left:50%;top:0;width:176px;height:17px;margin-left:-88px;margin-top:-8.5px;border-radius:4px;will-change:transform;
   background:linear-gradient(180deg,var(--l) 0 38%,var(--b) 38% 76%,var(--d) 76% 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(0,0,0,.18),0 2px 0 rgba(0,0,0,.35)}
 /* build2441: ボタンの位置を示す印。黄＝左端／赤＝左から2番目／青＝3番目／緑＝右端（ディスクを4つに分けた真ん中） */
-#${ROOT_ID} .dp-disc::after,#${ROOT_ID} .dp-fly::after,#${ROOT_ID} .dp-tdisc::after{content:"";position:absolute;left:var(--mx,50%);top:16%;width:17%;height:50%;transform:translateX(-50%);border-radius:4px;
+#${ROOT_ID} .dp-disc::after,#${ROOT_ID} .dp-fly::after,#${ROOT_ID} .dp-tdisc::after{content:"";position:absolute;left:var(--mx,50%);top:0;width:17%;height:100%;transform:translateX(-50%);border-radius:3px;
   background:linear-gradient(180deg,#fff,rgba(255,255,255,.88));
-  box-shadow:0 0 0 1.5px rgba(30,20,60,.35),0 0 8px 2px rgba(255,255,255,.75)}
+  box-shadow:inset 0 -2px 0 rgba(150,160,190,.55),0 0 0 1px rgba(30,20,60,.3),0 0 8px 2px rgba(255,255,255,.6)}
 #${ROOT_ID} .dp-tdisc::after{box-shadow:none;width:17%}
 #${ROOT_ID} .dp-disc.rest{--l:#7d8496;--b:#4c5263;--d:#2c303b;opacity:.55;width:160px;margin-left:-80px;height:14px;margin-top:-7px;border-radius:4px}
 #${ROOT_ID} .dp-disc.rest::after{display:none}
+/* build2447: MISSしたディスク。色が抜けてグレーになり、そのまま下へ流れていく */
+#${ROOT_ID} .dp-disc.missed{--l:#8a8f9e !important;--b:#585d6b !important;--d:#343843 !important;opacity:.78;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(0,0,0,.3),0 2px 0 rgba(0,0,0,.35);animation:dpMissed .45s ease-out}
+#${ROOT_ID} .dp-disc.missed::after{background:linear-gradient(180deg,#b9bcc6,#9a9eaa)!important;box-shadow:none!important}
+@keyframes dpMissed{0%{filter:brightness(2.2) sepia(1) hue-rotate(-40deg) saturate(4)}35%{filter:brightness(1.3) sepia(1) hue-rotate(-40deg) saturate(3)}100%{filter:none}}
 #${ROOT_ID} .dp-judge-line{position:absolute;left:-4%;right:-4%;bottom:74px;height:4px;margin-bottom:-2px;border-radius:2px;background:linear-gradient(90deg,transparent,#fff 18%,#fff 82%,transparent);box-shadow:0 0 12px #7fd0ff,0 0 24px #3a8bff}
 #${ROOT_ID} .dp-base{position:absolute;left:50%;bottom:0;width:200px;height:56px;transform:translateX(-50%);border-radius:0 0 14px 14px;
   background:linear-gradient(180deg,#c7cfe6,#7d88aa 40%,#46507a);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.5)}
 #${ROOT_ID} .dp-base::before{content:"";position:absolute;left:8%;right:8%;top:-9px;height:18px;border-radius:50%;background:radial-gradient(#ffffff,#a9b6dc 60%,#6b78a6)}
+#${ROOT_ID} .dp-fx{position:absolute;inset:0;z-index:3;pointer-events:none}
 #${ROOT_ID} .dp-flash{position:absolute;left:50%;bottom:74px;width:190px;height:30px;margin-left:-95px;margin-bottom:-15px;border-radius:50%;pointer-events:none;
   background:radial-gradient(closest-side,#fff,var(--c) 45%,transparent);animation:dpFlash .32s ease-out forwards}
 @keyframes dpFlash{from{transform:scale(.7);opacity:1}to{transform:scale(1.6,2.2);opacity:0}}
-#${ROOT_ID} .dp-fly{position:absolute;left:50%;bottom:74px;width:176px;height:26px;margin-left:-88px;margin-bottom:-13px;border-radius:5px;pointer-events:none;
+#${ROOT_ID} .dp-fly{position:absolute;left:50%;bottom:74px;width:176px;height:17px;margin-left:-88px;margin-bottom:-8.5px;border-radius:4px;pointer-events:none;
   background:linear-gradient(180deg,var(--l) 0 42%,var(--b) 42% 78%,var(--d) 78% 100%);animation:dpFly .42s ease-out forwards}
 @keyframes dpFly{to{transform:translate(var(--fx),-70px) scale(.5) rotate(var(--fr));opacity:0}}
 #${ROOT_ID} .dp-jt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);font-size:34px;font-weight:900;font-style:italic;letter-spacing:.02em;white-space:nowrap;pointer-events:none;
@@ -326,7 +332,7 @@
       <div class="dp-stars"></div><div class="dp-spot" style="left:8%"></div><div class="dp-spot s2" style="right:8%"></div><div class="dp-city"></div>
       <div class="dp-hud"><div class="dp-score"><small>SCORE</small><span data-score>0000000</span></div><button type="button" class="dp-x" data-close aria-label="とじる">✕</button></div>
       <div class="dp-combo" data-combo><b data-combo-n>0</b><small>COMBO</small></div>
-      <div class="dp-tower"><div class="dp-lane" data-lane><div class="dp-pole"></div></div><div class="dp-judge-line"></div><div class="dp-base"></div><div data-fx></div></div>
+      <div class="dp-tower"><div class="dp-lane" data-lane><div class="dp-pole"></div></div><div class="dp-judge-line"></div><div class="dp-base"></div><div class="dp-fx" data-fx></div></div>
       <div class="dp-trash"><div class="dp-trash-label">TRASH<b data-trash-n>0</b></div><div class="dp-bin" data-bin></div></div>
       <div class="dp-pads">${COLORS.map((c, i) => `<button type="button" class="dp-pad" data-pad="${i}" style="--l:${c.light};--b:${c.base};--d:${c.dark}" aria-label="${c.name}"></button>`).join('')}</div>`;
     document.body.appendChild(root);
@@ -437,7 +443,7 @@
     const curSlot = slotNow(now);
     const lane = $('[data-lane]');
     const H = lane.clientHeight;
-    const judgeY = H - 12; // 判定ライン（レーンの下端より少し上。ライン上のディスクが台座に隠れないように）
+    const judgeY = H - 74; // 判定ライン（塔の下から74px）。ラインを過ぎたディスクは台座の裏へ沈む（build2447）
     const aheadSlots = H / PX_PER_BEAT + 1;
     // 見えるディスクを出して、位置を合わせる（拍の位置で積むので、続く拍は隙間なく重なる）
     const place = (n, cls) => {
@@ -450,9 +456,16 @@
         lane.appendChild(n.el);
       }
       n.el.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+      // build2447: MISSしたディスクは台座の上を沈みながら薄くなって消える
+      if(cls === 'missed') n.el.style.opacity = y > judgeY ? Math.max(0, 0.8 * (1 - (y - judgeY) / 52)).toFixed(3) : '';
     };
     for(const r of g.rests) place(r, 'rest');
-    for(const n of g.chart){ if(n.judged){ if(n.el){ n.el.remove(); n.el = null; } continue; } place(n, ''); }
+    for(const n of g.chart){
+      // build2447: 成功したディスクはその場で消える（はじけて飛ぶ）。MISSしたディスクは消さず、グレーのまま流れて台座に沈む
+      if(n.judged && n.judged !== 'miss'){ if(n.el){ n.el.remove(); n.el = null; } continue; }
+      if(n.judged === 'miss' && n.el && !n.el.classList.contains('missed')) n.el.classList.add('missed');
+      place(n, n.judged === 'miss' ? 'missed' : '');
+    }
     // 押し忘れ（NICEの外まで過ぎた）
     for(const n of g.chart){
       if(n.judged) continue;
