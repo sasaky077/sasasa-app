@@ -8,7 +8,12 @@
 //   道は4本の光の筋。手前の光の輪に来た瞬間に、その筋の色のボタン（月・薔薇・空・翠）をタップ。
 // ・指を離さずにボタンの上を滑らせると、指が入ったボタンがそのまま反応する（タップと同じ判定）。
 // ・判定：PERFECT ±45ms / GOOD ±90ms / NICE ±140ms / それより外・押し忘れは MISS。
-// ・「星明かり」：MISSすると星明かりが弱まり、道の先が夜に溶けて遠くのノーツが見えにくくなる。PERFECT・GOODで戻る。
+// ・build2457: ノーツは、ボタンの真ん中に重なった瞬間がベストタイミング（道の手前の端＝ボタンの位置）。
+// ・「星明かり」ゲージ（上部に大きく）：30%から。PERFECT +2目盛り／GOOD +1／NICE そのまま／MISS -1。
+//   100%＝ノーツ総数の1/4目盛り（60〜200）。曲の終わりに70%以上でクリア。0%になったらその場でGAME OVER。
+//   ゲージが少ないほど、道・光の筋・ノーツが遠い方から夜に溶けて見えにくくなる。
+// ・build2458: 消したノーツの演出。PERFECT＝手元ではじけ、大きな光の玉が小さな星を連れて尾を引きながらゲージへ吸い込まれる（届くとゲージが伸びて光る）。
+//   GOOD＝小さな光の玉がゲージへ。NICE＝手元ではじけるだけ。MISS＝何もなく消える。ゲージの見た目は光の玉が届いた時に伸びる。
 // ・曲と譜面は、ディスク・パッションと同じもの（window.ZeraphiaRhythmSong。disc_passion.js）。
 // ・描画は canvas（空・道・ノーツ・光）。ボタン・文字は HTML。PCはキーボード D F J K でも押せる。
 // =========================================================
@@ -19,7 +24,8 @@
   const SCORE = { perfect:1000, good:600, nice:300, miss:0 };
   const LOOKAHEAD_MS = 2100;
   const K_DEPTH = 7;
-  const LIGHT = { start:100, miss:-14, perfect:+5, good:+2, nice:0 };
+  const GAUGE_STEP = { perfect:2, good:1, nice:0, miss:-1 }; // 目盛り
+  const GAUGE_START = 0.3, GAUGE_CLEAR = 0.7;
   // 淡い4色（月の金・薔薇・夜明けの空・翠）
   const COLORS = [
     { name:'月',  rgb:[255,228,160], key:'d' },
@@ -51,11 +57,24 @@
 #${ROOT_ID} .nz-score small{display:block;font-size:9px;letter-spacing:.45em;color:rgba(220,228,255,.55)}
 #${ROOT_ID} .nz-score b{font-size:19px;letter-spacing:.18em;font-weight:400;color:rgba(248,250,255,.92);text-shadow:0 0 12px rgba(170,190,255,.45)}
 #${ROOT_ID} .nz-right{display:flex;align-items:center;gap:12px;pointer-events:auto}
-#${ROOT_ID} .nz-light{display:flex;align-items:center;gap:7px;font-family:"Noto Serif JP",serif;font-size:10px;color:rgba(230,236,255,.7);letter-spacing:.15em}
-#${ROOT_ID} .nz-light i{display:block;width:64px;height:2px;background:rgba(255,255,255,.12)}
-#${ROOT_ID} .nz-light i b{display:block;height:100%;width:100%;background:rgba(240,244,255,.9);box-shadow:0 0 8px rgba(200,215,255,.9);transition:width .3s}
+#${ROOT_ID} .nz-gauge{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:5;pointer-events:none}
+#${ROOT_ID} .nz-gauge-head{display:flex;justify-content:space-between;align-items:baseline;font-family:"Noto Serif JP",serif;font-size:11px;letter-spacing:.25em;color:rgba(230,236,255,.75);margin-bottom:6px}
+#${ROOT_ID} .nz-gauge-head b{font-family:"Cormorant Garamond","Cinzel",serif;font-size:22px;font-weight:300;letter-spacing:.05em;color:rgba(250,251,255,.95);text-shadow:0 0 12px rgba(180,195,255,.6)}
+#${ROOT_ID} .nz-gauge-head b small{font-size:12px;margin-left:2px}
+#${ROOT_ID} .nz-bar{position:relative;height:14px;border:1px solid rgba(220,228,255,.3);background:rgba(255,255,255,.04);box-shadow:inset 0 0 10px rgba(120,140,255,.15)}
+#${ROOT_ID} .nz-bar-fill{position:absolute;left:0;top:0;bottom:0;width:30%;background:linear-gradient(90deg,rgba(150,175,255,.35),rgba(200,215,255,.85));box-shadow:0 0 14px rgba(170,190,255,.7);transition:width .18s ease-out,background .3s}
+#${ROOT_ID} .nz-bar.clear .nz-bar-fill{background:linear-gradient(90deg,rgba(255,215,150,.4),rgba(255,240,205,.95));box-shadow:0 0 16px rgba(255,220,160,.8)}
+#${ROOT_ID} .nz-bar.danger .nz-bar-fill{background:linear-gradient(90deg,rgba(255,150,180,.35),rgba(255,190,210,.85));box-shadow:0 0 14px rgba(255,160,190,.8);animation:nzDanger .6s ease-in-out infinite}
+@keyframes nzDanger{50%{opacity:.45}}
+#${ROOT_ID} .nz-bar.flash .nz-bar-fill{animation:nzFlash .35s ease-out}
+#${ROOT_ID} .nz-bar.flash-big .nz-bar-fill{animation:nzFlashBig .5s ease-out}
+@keyframes nzFlash{0%{filter:brightness(1.6)}100%{filter:none}}
+@keyframes nzFlashBig{0%{filter:brightness(2.1);box-shadow:0 0 26px rgba(255,245,220,1)}100%{filter:none}}
+#${ROOT_ID} .nz-bar-ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(8,10,30,.55) calc(10% - 1px),rgba(8,10,30,.55) 10%)}
+#${ROOT_ID} .nz-bar-line{position:absolute;top:-5px;bottom:-5px;left:70%;width:1px;background:rgba(255,236,200,.9);box-shadow:0 0 6px rgba(255,225,170,.9)}
+#${ROOT_ID} .nz-bar-line::after{content:"CLEAR";position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.2em;color:rgba(255,236,200,.85);font-family:"Cormorant Garamond","Cinzel",serif}
 #${ROOT_ID} .nz-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(220,228,255,.35);background:rgba(255,255,255,.03);color:rgba(240,244,255,.8);font-size:14px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#${ROOT_ID} .nz-combo{position:absolute;left:0;right:0;top:26%;text-align:center;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
+#${ROOT_ID} .nz-combo{position:absolute;left:0;right:0;top:31%;text-align:center;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
 #${ROOT_ID} .nz-combo.on{opacity:1}
 #${ROOT_ID} .nz-combo b{display:block;font-size:38px;font-weight:300;line-height:1;color:rgba(250,251,255,.85);text-shadow:0 0 18px rgba(170,190,255,.7)}
 #${ROOT_ID} .nz-combo small{font-size:9px;letter-spacing:.5em;color:rgba(210,220,255,.55)}
@@ -68,7 +87,7 @@
 #${ROOT_ID} .nz-pads{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;justify-content:center;gap:12px;z-index:6;touch-action:none}
 #${ROOT_ID} .nz-pad{width:74px;height:74px;border-radius:50%;padding:0;position:relative;border:1px solid rgba(var(--c),.55);
   background:radial-gradient(circle at 50% 50%,rgba(var(--c),.16) 0,rgba(var(--c),.06) 55%,rgba(255,255,255,.02) 100%);
-  box-shadow:0 0 18px rgba(var(--c),.18),inset 0 0 16px rgba(var(--c),.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:box-shadow .12s,background .12s,transform .08s}
+  box-shadow:0 0 18px rgba(var(--c),.18),inset 0 0 16px rgba(var(--c),.14);transition:box-shadow .12s,background .12s,transform .08s}
 #${ROOT_ID} .nz-pad::before{content:"";position:absolute;inset:14px;border-radius:50%;border:1px solid rgba(var(--c),.28)}
 #${ROOT_ID} .nz-pad::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(var(--c),.95);box-shadow:0 0 10px 3px rgba(var(--c),.7)}
 #${ROOT_ID} .nz-pad.down{transform:scale(.95);background:radial-gradient(circle at 50% 50%,rgba(var(--c),.42) 0,rgba(var(--c),.14) 60%,rgba(255,255,255,.03) 100%);
@@ -89,6 +108,14 @@
 #${ROOT_ID} .nz-res{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:15px;margin:10px 0 16px;text-align:left;color:rgba(235,240,255,.85)}
 #${ROOT_ID} .nz-res span:nth-child(odd){letter-spacing:.15em;font-size:13px}
 #${ROOT_ID} .nz-big{font-size:28px;letter-spacing:.18em;font-weight:300;color:rgba(250,251,255,.95);text-shadow:0 0 16px rgba(180,195,255,.55);margin:6px 0}
+#${ROOT_ID} .nz-over{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,rgba(4,5,16,.25),rgba(4,5,16,.85));animation:nzOver 1.6s ease-out both}
+#${ROOT_ID} .nz-over b{font-size:30px;font-weight:300;letter-spacing:.35em;color:rgba(240,242,255,.9);text-shadow:0 0 18px rgba(170,180,230,.6)}
+#${ROOT_ID} .nz-over span{font-family:"Noto Serif JP",serif;font-size:12px;letter-spacing:.4em;color:rgba(210,215,240,.65)}
+@keyframes nzOver{from{opacity:0}to{opacity:1}}
+#${ROOT_ID} .nz-verdict{font-size:12px;letter-spacing:.5em;margin:4px 0 2px .5em}
+#${ROOT_ID} .nz-verdict.clear{color:rgba(255,236,200,.95);text-shadow:0 0 12px rgba(255,220,160,.8)}
+#${ROOT_ID} .nz-verdict.failed{color:rgba(200,206,235,.7)}
 #${ROOT_ID} .nz-loading{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:9;font-size:11px;letter-spacing:.7em;color:rgba(220,228,255,.6);animation:nzBlink 1.4s ease-in-out infinite}
 @keyframes nzBlink{50%{opacity:.3}}
 `;
@@ -105,7 +132,9 @@
     root = document.createElement('div'); root.id = ROOT_ID;
     root.innerHTML = `<canvas></canvas>
       <div class="nz-hud"><div class="nz-score"><small>SCORE</small><b data-score>0000000</b></div>
-        <div class="nz-right"><div class="nz-light">星明かり<i><b data-light></b></i></div><button type="button" class="nz-x" data-close aria-label="とじる">✕</button></div></div>
+        <div class="nz-right"><button type="button" class="nz-x" data-close aria-label="とじる">✕</button></div></div>
+      <div class="nz-gauge"><div class="nz-gauge-head"><span>星明かり</span><b data-gauge-pct>30<small>%</small></b></div>
+        <div class="nz-bar" data-bar><div class="nz-bar-fill" data-gauge></div><div class="nz-bar-ticks"></div><div class="nz-bar-line"></div></div></div>
       <div class="nz-combo" data-combo><b data-combo-n>0</b><small>COMBO</small></div>
       <div class="nz-pads">${COLORS.map((c, i) => `<button type="button" class="nz-pad" data-pad="${i}" style="--c:${c.rgb.join(',')}" aria-label="${c.name}"></button>`).join('')}</div>`;
     document.body.appendChild(root);
@@ -170,9 +199,9 @@
     const el = card(`
       <div class="nz-title">NOTES of<b>ZERAPHIA</b></div><div class="nz-sub">夜空に、音を灯す</div>
       <p class="nz-howto">星の海に浮かぶ道を、光の音が渡ってくる。<br>
-      手前の光の輪に届いた瞬間に、その色のボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）に触れて。<br>
+      光がボタン（${dot(0)}${dot(1)}${dot(2)}${dot(3)}）に重なった瞬間に、触れて。<br>
       指を離さずに滑らせれば、触れたボタンがそのまま応える。<br>
-      音を取りこぼすと<span style="color:#fff">星明かり</span>が弱まり、道の先が夜に溶けていく。</p>
+      <span style="color:#fff">星明かり</span>は30%から。曲の終わりに70%以上でクリア。消えてしまうと、そこでおしまい。</p>
       <div class="nz-lv">${S().levels.map((n, i) => `<button type="button" class="nz-btn${!useSaved && i === level ? ' on' : ''}" data-lv="${i}">${n}</button>`).join('')}</div>
       ${saved ? `<button type="button" class="nz-btn${useSaved ? ' on' : ''}" data-saved>譜面エディタで保存した譜面</button>` : ''}
       <button type="button" class="nz-btn main" data-start>START</button>`);
@@ -236,7 +265,10 @@
     const slots = S().slotsMs;
     const src = useSaved && S().savedNotes() ? S().savedNotes() : S().autoNotes(level);
     const chart = src.map(([slot, color]) => ({ slot, t: slots[slot], lane: color, judged:null, jAt:0 }));
-    game = { song, sfx, chart, raf:0, score:0, combo:0, maxCombo:0, light:LIGHT.start, lightShown:LIGHT.start,
+    const gaugeMax = Math.max(60, Math.min(200, Math.round(chart.length / 4)));
+    const g0 = Math.round(gaugeMax * GAUGE_START);
+    game = { song, sfx, chart, raf:0, score:0, combo:0, maxCombo:0, gaugeMax, gauge: g0, gaugeVisual: g0, pending: 0, flights: [], gameOver:false,
+      light:GAUGE_START * 100, lightShown:GAUGE_START * 100,
       count:{ perfect:0, good:0, nice:0, miss:0 }, ended:false, waitMs:0, lastPerf:performance.now(), fx:[], sparks:[], lanePulse:[0,0,0,0],
       endT: chart.length ? chart[chart.length - 1].t + 2500 : 3000 };
     if(sfx){ try{ sfx.ac.resume(); }catch(_){} }
@@ -270,14 +302,16 @@
     for(const n of g.chart){
       if(n.judged) continue;
       if(now - n.t > WIN.nice) judge(n, 'miss', now); else break;
+      if(g.gameOver) break;
     }
     g.lightShown += (g.light - g.lightShown) * 0.08;
     draw(now, g);
+    if(g.gameOver && !g.ended){ g.ended = true; gameOverFx(); setTimeout(showResult, 2200); }
     if(!g.ended && (now > g.endT || g.song.ended())){ g.ended = true; setTimeout(showResult, 900); }
     g.raf = requestAnimationFrame(loop);
   }
   function press(lane){
-    if(!game || game.ended || !game.song.clk.started) return;
+    if(!game || game.ended || game.gameOver || !game.song.clk.started) return;
     const now = game.song.now();
     game.lanePulse[lane] = 1;
     let best = null, bestD = Infinity;
@@ -299,13 +333,24 @@
     g.count[kind]++;
     g.score += SCORE[kind] + (kind === 'miss' ? 0 : Math.min(g.combo, 100) * 5);
     if(kind === 'miss') g.combo = 0; else { g.combo++; g.maxCombo = Math.max(g.maxCombo, g.combo); }
-    g.light = Math.max(0, Math.min(100, g.light + LIGHT[kind]));
+    g.gauge = Math.max(0, Math.min(g.gaugeMax, g.gauge + GAUGE_STEP[kind]));
+    g.light = g.gauge / g.gaugeMax * 100;
+    if(g.gauge <= 0) g.gameOver = true;
     if(kind !== 'miss'){
       const t = performance.now();
       g.fx.push({ lane: n.lane, t, kind });
-      const cnt = kind === 'perfect' ? 14 : 8;
-      for(let i = 0; i < cnt; i++) g.sparks.push({ lane: n.lane, t, dx: (Math.random() - .5) * 1.6, dy: -(0.6 + Math.random() * 1.4), r: 0.8 + Math.random() * 1.6, life: 600 + Math.random() * 600 });
+      const cnt = kind === 'perfect' ? 10 : kind === 'good' ? 5 : 8;
+      for(let i = 0; i < cnt; i++) g.sparks.push({ lane: n.lane, t, dx: (Math.random() - .5) * 1.6, dy: -(0.4 + Math.random() * (kind === 'nice' ? 0.9 : 1.2)), r: 0.8 + Math.random() * 1.6, life: 500 + Math.random() * 500 });
+      // PERFECT・GOOD：光の玉がゲージへ。ゲージの見た目は届いた時に伸びる
+      const add = GAUGE_STEP[kind];
+      if(add > 0){
+        const amt = Math.max(0, g.gauge - Math.max(0, g.gaugeVisual + g.pending)); // 上限で頭打ちの分は飛ばさない
+        const step = Math.min(add, amt);
+        g.pending += step;
+        g.flights.push({ lane: n.lane, t, kind, amt: step, dur: kind === 'perfect' ? 620 : 520, side: Math.random() < .5 ? -1 : 1, trail: [] });
+      }
     }
+    if(kind === 'miss' || kind === 'nice') g.gaugeVisual = Math.max(0, g.gauge - g.pending);
     const jt = document.createElement('div'); jt.className = 'nz-jt ' + kind; jt.textContent = kind;
     root.querySelectorAll('.nz-jt').forEach(e => e.remove());
     root.appendChild(jt); setTimeout(() => jt.remove(), 750);
@@ -316,7 +361,12 @@
     $('[data-score]').textContent = String(game.score).padStart(7, '0');
     $('[data-combo-n]').textContent = game.combo;
     $('[data-combo]').classList.toggle('on', game.combo >= 5);
-    $('[data-light]').style.width = game.light + '%';
+    const pct = Math.max(0, Math.min(game.gaugeMax, game.gaugeVisual)) / game.gaugeMax * 100;
+    $('[data-gauge]').style.width = pct.toFixed(1) + '%';
+    $('[data-gauge-pct]').innerHTML = `${Math.floor(pct)}<small>%</small>`;
+    const bar = $('[data-bar]');
+    bar.classList.toggle('clear', pct >= GAUGE_CLEAR * 100);
+    bar.classList.toggle('danger', pct > 0 && pct < 15);
   }
 
   // ---------------------------------------------------------
@@ -327,6 +377,7 @@
     DPR = Math.min(2, window.devicePixelRatio || 1);
     W = root.clientWidth; H = root.clientHeight;
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    padGeo = null; measurePads();
     buildSky();
   }
   // 動かない空（夜空のグラデーション・星雲・天の川）は一度だけ描いておく
@@ -357,9 +408,20 @@
     motes = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: Math.random() * H, vy: 0.05 + Math.random() * 0.12, r: Math.random() * 1.6 + 0.6, p: Math.random() * 6.28 }));
   }
   const S1 = 1 / (1 + K_DEPTH);
+  // build2457: 判定位置はボタンの真ん中。4本の筋がボタンの真ん中を通るように、道の幅と中心を合わせる
+  let padGeo = null;
+  function measurePads(){
+    if(!root) return;
+    const pads = [...root.querySelectorAll('[data-pad]')].map(b => b.getBoundingClientRect());
+    const rr = root.getBoundingClientRect();
+    if(pads.length !== 4 || !pads[0].width) return;
+    const cx = pads.map(r => r.left + r.width / 2 - rr.left), cy = pads[0].top + pads[0].height / 2 - rr.top;
+    padGeo = { judgeY: cy, center: (cx[0] + cx[3]) / 2, half: (cx[3] - cx[0]) / 1.5 };
+  }
   function geo(){
-    const horizonY = H * 0.27, judgeY = H - (Math.min(160, H * 0.2) + 26);
-    return { horizonY, judgeY, roadHalf: W * 0.44 };
+    if(!padGeo) measurePads();
+    const judgeY = padGeo ? padGeo.judgeY : H - 60;
+    return { horizonY: H * 0.24, judgeY, roadHalf: padGeo ? padGeo.half : W * 0.44, center: padGeo ? padGeo.center : W / 2 };
   }
   function proj(z, G){
     const s = 1 / (1 + K_DEPTH * Math.max(-0.12, z));
@@ -367,7 +429,7 @@
     return { y: G.horizonY + (G.judgeY - G.horizonY) * k, s: Math.max(0.015, k) };
   }
   function curveAt(now){ return 0.5 * Math.sin(now / 3400) + 0.25 * Math.sin(now / 1500 + 1.3); }
-  function centerX(z, cv){ return W / 2 + cv * W * 0.6 * z * z; }
+  function centerX(z, cv){ return (padGeo ? padGeo.center : W / 2) + cv * W * 0.6 * z * z; }
 
   let idleRaf = 0;
   function idleLoop(){ if(!root || game) return; draw(performance.now() * 0.6, null); idleRaf = requestAnimationFrame(idleLoop); }
@@ -484,7 +546,7 @@
       for(const n of g.chart){
         const z = (n.t - now) / LOOKAHEAD_MS;
         if(z > 1.02) break;
-        if(n.judged && n.judged !== 'miss') continue;
+        if(n.judged) continue; // build2458: 消したノーツも、MISSしたノーツも、その場で消える
         if(z < -0.12) continue;
         list.push([z, n]);
       }
@@ -518,10 +580,45 @@
       g.fx = g.fx.filter(f => t - f.t < 600);
       for(const f of g.fx){
         const k = (t - f.t) / 600, x = jcx + LANE_U[f.lane] * jhw, c = COLORS[f.lane];
-        const r = jhw * (0.16 + k * 0.42);
-        ctx.strokeStyle = rgba(c, ((1 - k) * 0.8).toFixed(2)); ctx.lineWidth = 1.2;
+        const big = f.kind === 'perfect' ? 1.35 : f.kind === 'good' ? 1 : 0.85;
+        const r = jhw * (0.16 + k * 0.42) * big;
+        ctx.strokeStyle = rgba(c, ((1 - k) * 0.8).toFixed(2)); ctx.lineWidth = f.kind === 'perfect' ? 1.8 : 1.2;
         ctx.beginPath(); ctx.ellipse(x, jp.y, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
-        glowDot(x, jp.y - 10, jhw * 0.3 * (1 - k * 0.5), c.rgb.join(','), 0.35 * (1 - k));
+        if(f.kind === 'perfect'){ ctx.beginPath(); ctx.ellipse(x, jp.y, r * 0.6, r * 0.18, 0, 0, Math.PI * 2); ctx.stroke(); }
+        glowDot(x, jp.y - 10, jhw * 0.3 * (1 - k * 0.5) * big, c.rgb.join(','), 0.35 * (1 - k));
+      }
+      // build2458: ゲージへ吸い込まれる光の玉
+      if(g.flights.length){
+        const tgt = gaugeTarget();
+        const arrived = [];
+        for(const f of g.flights){
+          const k = Math.min(1, (t - f.t) / f.dur);
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // ゆっくり→速く→ゆっくり
+          const x0 = jcx + LANE_U[f.lane] * jhw, y0 = jp.y - 14;
+          const cx1 = x0 + f.side * W * 0.22, cy1 = (y0 + tgt.y) * 0.55;
+          const u = 1 - e, x = u * u * x0 + 2 * u * e * cx1 + e * e * tgt.x, y = u * u * y0 + 2 * u * e * cy1 + e * e * tgt.y;
+          const c = COLORS[f.lane], col = c.rgb.join(','), per = f.kind === 'perfect';
+          f.trail.push([x, y]); if(f.trail.length > (per ? 14 : 8)) f.trail.shift();
+          f.trail.forEach(([tx, ty], i) => {
+            const a = (i + 1) / f.trail.length;
+            glowDot(tx, ty, (per ? 7 : 4.5) * a, col, (per ? 0.45 : 0.3) * a);
+          });
+          glowDot(x, y, per ? 22 : 13, col, per ? 0.55 : 0.4);
+          ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(x, y, per ? 2.6 : 1.7, 0, Math.PI * 2); ctx.fill();
+          if(per){ // 小さな星を連れて
+            for(let j = 0; j < 4; j++){
+              const ang = t / 140 + j * Math.PI / 2, rr = 9 + 3 * Math.sin(t / 90 + j);
+              const sx = x + Math.cos(ang) * rr, sy = y + Math.sin(ang) * rr * 0.7;
+              glowDot(sx, sy, 5, '255,245,220', 0.5); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(sx - 0.7, sy - 0.7, 1.4, 1.4);
+            }
+          }
+          if(k >= 1) arrived.push(f);
+        }
+        if(arrived.length){
+          g.flights = g.flights.filter(f => !arrived.includes(f));
+          arrived.forEach(f => { g.pending = Math.max(0, g.pending - f.amt); g.gaugeVisual = Math.min(g.gauge, g.gaugeVisual + f.amt); flashGauge(f.kind === 'perfect'); });
+          updateHud();
+        }
       }
       g.sparks = g.sparks.filter(sp => t - sp.t < sp.life);
       for(const sp of g.sparks){
@@ -531,6 +628,35 @@
       }
     }
     // 星明かりが届かない所は、道・光の筋・ノーツが遠くから淡く消える（上の各描画で vis を使う）
+  }
+
+  // ゲージの伸びている先（光の玉の行き先）
+  function gaugeTarget(){
+    const bar = root && root.querySelector('[data-bar]');
+    if(!bar || !game) return { x: W / 2, y: 70 };
+    const r = bar.getBoundingClientRect(), rr = root.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (game.gaugeVisual) / game.gaugeMax));
+    return { x: r.left - rr.left + r.width * pct, y: r.top - rr.top + r.height / 2 };
+  }
+  function flashGauge(big){
+    const bar = root && root.querySelector('[data-bar]'); if(!bar) return;
+    bar.classList.remove('flash', 'flash-big'); void bar.offsetWidth;
+    bar.classList.add(big ? 'flash-big' : 'flash');
+  }
+
+  // 星明かりが消えた：曲を静かに止め、画面に「GAME OVER」
+  function gameOverFx(){
+    const g = game; if(!g || !root) return;
+    const el = g.song.el, v0 = el.volume, t0 = performance.now();
+    const fade = () => {
+      const k = (performance.now() - t0) / 1400;
+      try{ el.volume = Math.max(0, v0 * (1 - k)); }catch(_){}
+      if(k < 1 && game === g) requestAnimationFrame(fade); else { try{ el.pause(); }catch(_){} }
+    };
+    fade();
+    const o = document.createElement('div'); o.className = 'nz-over';
+    o.innerHTML = '<b>GAME OVER</b><span>星明かりが、消えた</span>';
+    root.appendChild(o);
   }
 
   function showError(){
@@ -543,10 +669,14 @@
     const g = game, total = g.chart.length;
     const rate = total ? Math.round((g.count.perfect * 100 + g.count.good * 70 + g.count.nice * 40) / total) : 0;
     const rank = rate >= 95 ? 'S' : rate >= 85 ? 'A' : rate >= 70 ? 'B' : rate >= 50 ? 'C' : 'D';
-    const res = { score:g.score, count:Object.assign({}, g.count), maxCombo:g.maxCombo, light:Math.round(g.light) };
+    const pct = Math.floor(g.gauge / g.gaugeMax * 100);
+    const verdict = g.gameOver ? 'GAME OVER' : (pct >= GAUGE_CLEAR * 100 ? 'CLEAR' : 'FAILED');
+    const res = { score:g.score, count:Object.assign({}, g.count), maxCombo:g.maxCombo, light:pct };
     stopGame(); idleLoop();
+    root.querySelectorAll('.nz-over').forEach(e => e.remove());
     const el = card(`
-      <div class="nz-title">RESULT<b>RANK ${rank}</b></div>
+      <div class="nz-title">RESULT<b>${verdict}</b></div>
+      <div class="nz-verdict ${verdict === 'CLEAR' ? 'clear' : 'failed'}">${verdict === 'CLEAR' ? '夜空に、音が灯った' : (g.gameOver ? '星明かりが、消えた' : '星明かりが、足りなかった')}　RANK ${rank}</div>
       <div class="nz-big">${String(res.score).padStart(7, '0')}</div>
       <div class="nz-res">
         <span>PERFECT</span><span>${res.count.perfect}</span>
@@ -554,7 +684,7 @@
         <span>NICE</span><span>${res.count.nice}</span>
         <span>MISS</span><span>${res.count.miss}</span>
         <span>MAX COMBO</span><span>${res.maxCombo}</span>
-        <span>星明かり</span><span>${res.light}%</span>
+        <span>星明かり</span><span>${res.light}%（クリア 70%）</span>
       </div>
       <button type="button" class="nz-btn main" data-retry>もう一度</button>
       <button type="button" class="nz-btn" data-title>タイトルへ</button>
