@@ -280,6 +280,21 @@
         { type:'profileSet', field:'shienBleedSeconds', value:8 }
       ])
     }),
+    // build2468: ネリサ（ID60）— Lv.3 で濁流の威力、Lv.4 で水浸しの時間を伸ばす
+    60: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', 'ネリサの基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('渦流増幅', '通常射撃ダメージ +10%', '渦を巻く水弾の1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      3: bonus('激流', '濁流 合計ATK×3.5 → ×4.5', '「濁流」の合計ダメージをATK×4.5に強化する。', [
+        { type:'profileSet', field:'nerisaTorrentAtkMultiplier', value:4.5 }
+      ]),
+      4: bonus('深淵の雫', '水浸し 6秒 → 9秒', '「濁流」に当たった敵の水浸し（水属性から受けるダメージ+20%）を9秒に延ばす。', [
+        { type:'profileSet', field:'nerisaSoakMs', value:9000 }
+      ])
+    }),
     // build2283: レクシア（ID58）— コンボ最強をさらに伸ばす共鳴
     58: Object.freeze({
       1: bonus('紅晶の共鳴', 'HP・ATK +5%', 'レクシアの基礎HPとATKが5%上昇する。', [

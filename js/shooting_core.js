@@ -8035,7 +8035,7 @@
     clearNightshadeSpinRings();
     document.querySelectorAll('.shooting-wolf-berserk-aura').forEach(el => el.remove()); // build1860
     document.getElementById(PLAYER_ID)?.classList.remove('is-wolf-berserk', 'is-wolf-berserk-hurry');
-    arena.querySelectorAll('.shooting-bullet,.shooting-enemy-bullet,.shooting-hit,.shooting-eri-ult-mark,.shooting-eri-ult-slash,.shooting-eri-ult-ray,.shooting-arno-aura,.shooting-clarine-decoy,.shooting-clarine-decoy-burst,.shooting-gresha-burn-field,.shooting-ignis-laser,.shooting-ignis-fire-wheel,.shooting-ignis-burn,.shooting-rose-flower,.shooting-rose-fortress,.shooting-remna-trap-preview,.shooting-conjure-preview,.shooting-conjure-deploy-projectile,.shooting-conjure-turret,.shooting-conjure-ult-turret,.shooting-camilla-web-overlay,.shooting-camilla-web-burst,.shooting-camilla-bound-web-fx,.shooting-shien-ult-wave,.shooting-shien-bleed-drop,.shooting-ult-cutin,.shooting-testchan-blackship-beam,.shooting-jig-scramble-ray,.shooting-veronica-slash,.shooting-wolf-atk-field,.shooting-wolf-berserk-aura,.shooting-aina-shade,.shooting-aina-decoy,.haze-arm,.haze-arm-warn,.haze-ember,.haze-flame,.haze-flame-warn,.shooting-sui-time-domain,.shooting-noah-ult-bullet,.shooting-noah-lightning,.shooting-lightning-chain-effect,.shooting-nina-electric-network,.shooting-nina-ult-zone-warning,.shooting-nina-ult-lightning,.shooting-nina-ult-dust,.shooting-nina-paralyze-vfx,.shooting-toyfel-black-hole,.shooting-faceless-object,.shooting-faceless-object-hp,.shooting-faceless-battle-cut,.shooting-boss-danger-warning,.shooting-ch07-complete-shield,.shooting-ch07-torii,.eclipse-hand-band,.eclipse-float-num,.eclipse-dash-line,.eclipse-dark-veil,.eclipse-beacon,.eclipse-state-pill,.po-submission-chip,.po-variety-banner,.tb-fx,.shooting-v-laser-wrap,.ov-safe-spot,.ov-gaze-veil,.ov-gaze-caption,.ov-gaze-count').forEach(el => el.remove()); // build1982: 凝視の表示も
+    arena.querySelectorAll('.shooting-bullet,.shooting-enemy-bullet,.shooting-hit,.shooting-eri-ult-mark,.shooting-eri-ult-slash,.shooting-eri-ult-ray,.shooting-arno-aura,.shooting-clarine-decoy,.shooting-clarine-decoy-burst,.shooting-gresha-burn-field,.shooting-ignis-laser,.shooting-ignis-fire-wheel,.shooting-ignis-burn,.shooting-rose-flower,.shooting-rose-fortress,.shooting-remna-trap-preview,.shooting-conjure-preview,.shooting-conjure-deploy-projectile,.shooting-conjure-turret,.shooting-conjure-ult-turret,.shooting-camilla-web-overlay,.shooting-camilla-web-burst,.shooting-camilla-bound-web-fx,.shooting-shien-ult-wave,.shooting-shien-bleed-drop,.shooting-nerisa-torrent,.shooting-ult-cutin,.shooting-testchan-blackship-beam,.shooting-jig-scramble-ray,.shooting-veronica-slash,.shooting-wolf-atk-field,.shooting-wolf-berserk-aura,.shooting-aina-shade,.shooting-aina-decoy,.haze-arm,.haze-arm-warn,.haze-ember,.haze-flame,.haze-flame-warn,.shooting-sui-time-domain,.shooting-noah-ult-bullet,.shooting-noah-lightning,.shooting-lightning-chain-effect,.shooting-nina-electric-network,.shooting-nina-ult-zone-warning,.shooting-nina-ult-lightning,.shooting-nina-ult-dust,.shooting-nina-paralyze-vfx,.shooting-toyfel-black-hole,.shooting-faceless-object,.shooting-faceless-object-hp,.shooting-faceless-battle-cut,.shooting-boss-danger-warning,.shooting-ch07-complete-shield,.shooting-ch07-torii,.eclipse-hand-band,.eclipse-float-num,.eclipse-dash-line,.eclipse-dark-veil,.eclipse-beacon,.eclipse-state-pill,.po-submission-chip,.po-variety-banner,.tb-fx,.shooting-v-laser-wrap,.ov-safe-spot,.ov-gaze-veil,.ov-gaze-caption,.ov-gaze-count').forEach(el => el.remove()); // build1982: 凝視の表示も
     clearEnemyBulletCanvas();
     clearPlayerBulletCanvas(); // build1811
     if (state) {
@@ -8053,6 +8053,7 @@
       state.remnaTrapPlacementPreview = null;
       state.conjureUlt = null;
       state.camillaWebUlt?.overlay?.remove();state.camillaWebUlt=null;
+      state.nerisaTorrent=null;
       clearWisteriaField();
       state.wolfAtkField = null;
       state.suiTimeDomainEl = null;
@@ -13031,7 +13032,7 @@
 
   // build2361: アジュラの髑髏の盾の間は、ボスへの1回のダメージを「1HIT＝100」にそろえる
   function applyElementDamage(amount, attackElement, targetElement, options) {
-    const v = applyElementDamageBase(amount, attackElement, targetElement, options);
+    const v = applyElementDamageBase(amount, attackElement, targetElement, options) * getNerisaSoakMultiplier(attackElement, options); // build2468: ネリサの「水浸し」
     if (BOSS && BOSS.originMechanics) return capOriginBodyDamage(v, options); // build2373: オリジンはコア以外25%
     if (BOSS && BOSS.cosmosMechanics) return capCosmosArmorDamage(v, options); // build2420: 星降ル夜・星座の装甲
     return (BOSS && BOSS.azuraMechanics) ? capAzuraOrbDamage(v, options) : v;
@@ -27452,6 +27453,8 @@
       if (!p || !p.el) return false;
       // build2389: ウィステリアの紫紺の結界に入った敵弾は跳ね返す
       if (state.wisteriaField && tryWisteriaFieldReflect(p, now)) return false;
+      // build2468: ネリサのULT「濁流」の流れに入った敵弾は消える
+      if (state.nerisaTorrent && washNerisaTorrentBullet(p)) return false;
       // 1フレームで箱をすり抜ける高速弾も遮蔽するため始点を保存。
       const smileBulletStartX = Number(p.x || 0);
       const smileBulletStartY = Number(p.y || 0);
@@ -38097,6 +38100,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateSummonQueue(ts);
     updateCamillaCrimsonWeb(ts);
     updateShienUlt(ts); // build2267: シエンULT「紫煙」の衝撃波と出血
+    updateNerisaTorrent(dt, ts); // build2468: ネリサULT「濁流」と水浸し
     syncCamillaBoundWebVisual(ts);
     rearmConjurePlacementWhileHeld(ts);
     rearmRemnaTrapPlacementWhileHeld(ts);
@@ -50541,6 +50545,207 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     return mulOf(boss);
   }
 
+  // ============================================================
+  // build2468: ネリサ（ID60）ULT「濁流」
+  //  画面の下から上へ、横幅いっぱいの濁流が3秒間流れる（先頭は約0.9秒で上まで届き、最後の0.5秒で上へ抜ける）。
+  //   ・流れの中の敵弾は消える（敵弾の更新処理から washNerisaTorrentBullet を呼ぶ）
+  //   ・ザコは上へ押し流される。押し流されている間は行動できない。ボスは動かない
+  //   ・触れた敵に0.3秒ごとに最大7回、合計ATK×3.5
+  //   ・当たった敵（属性で無効にならなかった敵）は「水浸し」：6秒間、水属性から受けるダメージ×1.2（applyElementDamage）
+  //     濁流そのもののダメージには水浸しの倍率を掛けない（合計ATK×3.5のまま）
+  // ============================================================
+  const NERISA_TORRENT_RISE_MS = 900;
+  const NERISA_TORRENT_LEAVE_MS = 500;
+  const NERISA_TORRENT_TICK_MS = 300;
+  function ensureNerisaTorrentStyle() {
+    if (document.getElementById('shooting-nerisa-torrent-style-v1')) return;
+    const st = document.createElement('style');
+    st.id = 'shooting-nerisa-torrent-style-v1';
+    st.textContent = `
+      .shooting-nerisa-torrent{position:absolute;left:0;top:0;width:100%;z-index:6;pointer-events:none;overflow:hidden;will-change:transform}
+      .shooting-nerisa-torrent i{position:absolute;display:block;background-repeat:repeat;will-change:transform}
+      .shooting-nerisa-torrent .nt-clip{position:absolute;left:0;right:0;top:118px;bottom:0;overflow:hidden;
+        -webkit-mask-image:linear-gradient(180deg,transparent,#000 52px,#000 calc(100% - 150px),transparent);mask-image:linear-gradient(180deg,transparent,#000 52px,#000 calc(100% - 150px),transparent)}
+      .shooting-nerisa-torrent .nt-flow{left:0;right:0;top:0;bottom:-768px;background-image:url("images/nerisa_torrent_flow.webp");background-size:480px 768px;animation:nerisaTorrentFlow .85s linear infinite}
+      .shooting-nerisa-torrent .nt-surge{left:0;right:-480px;top:0;height:170px;opacity:.5;background-image:url("images/nerisa_torrent_crest.webp");background-size:480px 170px;animation:nerisaTorrentSurge 1.05s linear infinite}
+      .shooting-nerisa-torrent .nt-surge.is-late{left:-240px;animation-delay:-.52s;opacity:.38}
+      .shooting-nerisa-torrent .nt-crest{left:0;right:-480px;top:0;height:170px;background-image:url("images/nerisa_torrent_crest.webp");background-size:480px 170px;animation:nerisaTorrentCrest 1.5s linear infinite}
+      @keyframes nerisaTorrentFlow{to{transform:translate3d(0,-768px,0)}}
+      @keyframes nerisaTorrentSurge{from{transform:translate3d(0,1000px,0)}to{transform:translate3d(-60px,-180px,0)}}
+      @keyframes nerisaTorrentCrest{to{transform:translate3d(-480px,0,0)}}
+      #shooting-event-root .nerisa-soaked{filter:drop-shadow(0 0 4px rgba(96,120,255,.95)) drop-shadow(0 0 1px rgba(210,214,255,.95))}
+    `;
+    document.head.appendChild(st);
+  }
+  // 出撃中にネリサがいれば、濁流の絵を先に読み込んでおく（1回だけ）
+  let nerisaTorrentPreloaded = false;
+  function preloadNerisaTorrentImages() {
+    if (nerisaTorrentPreloaded || !(state?.party || []).some(m => Number(m && m.id) === Number(CHARACTER_ID.NERISA))) return;
+    nerisaTorrentPreloaded = true;
+    ['images/nerisa_torrent_flow.webp', 'images/nerisa_torrent_crest.webp'].forEach(src => { const i = new Image(); i.decoding = 'async'; i.src = src; });
+  }
+
+  function useNerisaTorrentUlt(c) {
+    if (!state || state.ended || state.finishing) return;
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const now = performance.now();
+    showUltCut(c.ultName || '濁流', c.effectKey, c);
+    ultScreenFlash('ult-flash-element', c);
+    ensureNerisaTorrentStyle();
+    state.nerisaTorrent?.el?.remove();
+    const h = arena.clientHeight || 700;
+    const height = h + 420;
+    const el = document.createElement('div');
+    el.className = 'shooting-nerisa-torrent';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.height = height + 'px';
+    el.innerHTML = '<div class="nt-clip"><i class="nt-flow"></i><i class="nt-surge"></i><i class="nt-surge is-late"></i></div><i class="nt-crest"></i>';
+    el.style.transform = `translate3d(0,${h + 40}px,0)`;
+    arena.appendChild(el);
+    const hits = Math.max(1, Math.floor(Number(c.nerisaTorrentHits || 7)));
+    state.nerisaTorrentSeq = Number(state.nerisaTorrentSeq || 0) + 1;
+    state.nerisaTorrent = {
+      seq: state.nerisaTorrentSeq, el, height, fromY: h + 40, topY: -180,
+      startAt: now, durationMs: Math.max(1600, Number(c.nerisaTorrentDurationMs || 3000)),
+      charId: c.id, element: getUltAttackElement(c), hits,
+      damage: Math.max(0, Number(c.atk || 0) * Number(c.nerisaTorrentAtkMultiplier || 3.5)) / hits,
+      soakMs: Math.max(0, Number(c.nerisaSoakMs || 6000)),
+      soakMul: Math.max(1, Number(c.nerisaSoakAquaMultiplier || 1.2)),
+      frontY: h + 40, tailY: h + 40 + height,
+    };
+    state.ultLockUntil = Math.max(Number(state.ultLockUntil || 0), now + 300);
+    renderHud();
+  }
+
+  // 敵弾が流れの中に入ったら消す（残留WARNINGなど、ほかの敵弾消去でも消えない弾は対象外）
+  function washNerisaTorrentBullet(p) {
+    const t = state && state.nerisaTorrent;
+    if (!t || !p) return false;
+    if ((isAmbushStage() || isNoahStage()) && p.ambushPersistent) return false;
+    const y = Number(p.y || 0);
+    if (y < t.frontY + 60 || y > t.tailY) return false;
+    try { p.el && p.el.remove(); } catch (_) {}
+    return true;
+  }
+
+  // 水浸しの敵が水属性から受けるダメージの倍率（applyElementDamage から。combatElementTarget＝いまダメージを計算している相手）
+  function getNerisaSoakMultiplier(attackElement, options) {
+    if (!state || !(Number(state.nerisaSoakAnyUntil || 0) > 0) || (options && (options.incoming || options.noSoak))) return 1;
+    const target = combatElementTarget;
+    if (!target || !(Number(target.nerisaSoakUntil || 0) > performance.now())) return 1;
+    return normalizeCombatElement(attackElement) === 'aqua' ? Math.max(1, Number(target.nerisaSoakMul || 1)) : 1;
+  }
+
+  function getNerisaSoakElement(target) {
+    return target === state.boss ? document.getElementById(BOSS_ID) : target.el;
+  }
+
+  function nerisaTorrentStrike(kind, target, now, t) {
+    const targetElement = getCombatTargetElement(target, state.boss?.element);
+    const reaction = getElementDamageReaction(t.element, targetElement);
+    const finalDamage = applyElementDamage(t.damage, t.element, targetElement, { noSoak: true });
+    let applied = 0;
+    if (kind === 'enemy') applied = damageNormalEnemy(target, finalDamage, now, false, reaction);
+    else if (kind === 'faceless') applied = damageFacelessObject(target, finalDamage, now, reaction);
+    else {
+      applied = Math.min(state.boss.hp, Math.max(0, Number(finalDamage || 0)));
+      state.boss.hp = Math.max(0, state.boss.hp - applied);
+      updateBossPhase();
+      createHit(Number(state.boss.x), Number(state.boss.y), false);
+      showBossDamageNumber(applied, false, reaction);
+      flashBossHit(false);
+      if (!addScoreAttackDamageScore(applied)) addLegacyCombatScore(Math.round(applied * 100));
+      if (state.boss.hp <= 0) beginBossDefeat();
+    }
+    state.shotsHit = Number(state.shotsHit || 0) + 1;
+    registerComboHit(t.charId, now, applied > 0 ? applied : 0);
+    // 属性で無効（0ダメージ）になった敵は水浸しにならない
+    if (Number(finalDamage) > 0 && kind !== 'faceless' && t.soakMs > 0 && Number(target.hp) > 0) {
+      target.nerisaSoakUntil = Math.max(Number(target.nerisaSoakUntil || 0), now + t.soakMs);
+      target.nerisaSoakMul = t.soakMul;
+      state.nerisaSoakAnyUntil = Math.max(Number(state.nerisaSoakAnyUntil || 0), target.nerisaSoakUntil);
+      getNerisaSoakElement(target)?.classList.add('nerisa-soaked');
+    }
+  }
+
+  // 触れてから0.3秒ごと。KO・PHASE移行などで当てられない間は回数を減らさず、次に当てられる時へ回す
+  function nerisaTorrentTickDue(target, now, t) {
+    if (target.nerisaTorrentSeq !== t.seq) {
+      target.nerisaTorrentSeq = t.seq;
+      target.nerisaTorrentHitCount = 0;
+      target.nerisaTorrentNextAt = now;
+    }
+    if (target.nerisaTorrentHitCount >= t.hits || now < Number(target.nerisaTorrentNextAt || 0)) return false;
+    target.nerisaTorrentHitCount++;
+    target.nerisaTorrentNextAt = Math.max(Number(target.nerisaTorrentNextAt) + NERISA_TORRENT_TICK_MS, now + NERISA_TORRENT_TICK_MS * .5);
+    return true;
+  }
+
+  // 自分の仕組みで位置が決まっている敵（分身・守護者・鳥居・天秤・成長の実など）は押し流さない
+  function canNerisaTorrentPush(enemy) {
+    if (enemy.dawnGuard || enemy.camSpider || enemy.memoryGuardian || enemy.hazeClone || enemy.nerisaClone ||
+        enemy.azuraPuppet || enemy.partyTarget || enemy.eclipseScale || enemy.deinovaUltCore || enemy.ch102TutorialLocked) return false;
+    return !/^(verdant_seed|deinova_core|deinova_ult_core|inori_torii|eclipse_scale)/.test(String(enemy.def?.behavior || ''));
+  }
+
+  function updateNerisaTorrent(dt, now) {
+    if (!state) return;
+    preloadNerisaTorrentImages();
+    const paused = state.ended || state.finishing || state.koTransition || state.phaseTransition;
+    const t = state.nerisaTorrent;
+    if (t) {
+      const age = now - t.startAt;
+      const rise = clamp(age / NERISA_TORRENT_RISE_MS, 0, 1);
+      const leave = clamp((age - (t.durationMs - NERISA_TORRENT_LEAVE_MS)) / NERISA_TORRENT_LEAVE_MS, 0, 1);
+      t.frontY = t.fromY + (t.topY - t.fromY) * (1 - Math.pow(1 - rise, 1.6)) - (t.height + t.topY) * leave * leave;
+      t.tailY = t.frontY + t.height;
+      if (t.el) t.el.style.transform = `translate3d(0,${t.frontY.toFixed(1)}px,0)`;
+      if (!paused) {
+        const inFlow = o => Number(o.y) >= t.frontY + 60 && Number(o.y) <= t.tailY;
+        const enemies = isNormalTargetMode() ? (state.normalEnemies || []) : getBossAddUltTargets();
+        let killed = false;
+        enemies.forEach(e => {
+          if (!e || !e.el || e.hp <= 0 || !inFlow(e)) return;
+          if (canNerisaTorrentPush(e)) {
+            e.gojoPurpleFreezeUntil = Math.max(Number(e.gojoPurpleFreezeUntil || 0), now + 90); // 個別の行動停止と同じ仕組み
+            const topY = 64;
+            if (Number(e.y) > topY) e.y = Math.max(topY, Number(e.y) - 420 * dt);
+          }
+          if (nerisaTorrentTickDue(e, now, t)) {
+            nerisaTorrentStrike('enemy', e, now, t);
+            if (e.hp <= 0) killed = true;
+          }
+        });
+        if (killed) { state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0); evaluateNormalMission(now); }
+        (state.facelessObjects || []).forEach(o => {
+          if (o && o.el && o.hp > 0 && inFlow(o) && nerisaTorrentTickDue(o, now, t)) nerisaTorrentStrike('faceless', o, now, t);
+        });
+        if (!isNormalTargetMode() && state.boss && state.boss.hp > 0 && inFlow(state.boss) && nerisaTorrentTickDue(state.boss, now, t)) {
+          damageInoriExecutionCore(t.damage, now); // 全体攻撃ULTは呪核にも命中
+          if (!isBossPassThrough()) nerisaTorrentStrike('boss', state.boss, now, t);
+        }
+      }
+      if (age >= t.durationMs || state.ended) { t.el?.remove(); state.nerisaTorrent = null; renderHud(); }
+    }
+    // 水浸しの残り時間（KO・PHASE移行などで止まっている間は時計も止める）
+    if (!(Number(state.nerisaSoakAnyUntil || 0) > 0)) return;
+    const held = paused ? Math.max(0, Math.min(200, now - Number(state.nerisaSoakLastTs || now))) : 0;
+    state.nerisaSoakLastTs = now;
+    if (held) state.nerisaSoakAnyUntil += held;
+    const tick = target => {
+      if (!target || !target.nerisaSoakUntil) return;
+      if (held && target.hp > 0) { target.nerisaSoakUntil += held; return; }
+      if (now >= target.nerisaSoakUntil || !(target.hp > 0)) {
+        target.nerisaSoakUntil = 0;
+        getNerisaSoakElement(target)?.classList.remove('nerisa-soaked');
+      }
+    };
+    (state.normalEnemies || []).forEach(tick);
+    tick(state.boss);
+    if (now >= state.nerisaSoakAnyUntil) state.nerisaSoakAnyUntil = 0;
+  }
+
   function updateCamillaCrimsonWeb(now) {
     const ult=state?.camillaWebUlt;
     if(!ult)return;
@@ -51276,6 +51481,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     else if (c.ultType === 'testchan_black_ship') useTestChanUlt(c);
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
+    else if (c.ultType === 'nerisa_torrent') useNerisaTorrentUlt(c); // build2468
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
     else if (c.ultType === 'wisteria_field') useWisteriaField(c);
     else if (c.ultType === 'lexia_full_burst') useLexiaFullBurstUlt(c); // build2283

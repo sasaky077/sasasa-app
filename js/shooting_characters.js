@@ -8,7 +8,7 @@
   'use strict';
 
   const CHARACTER_ID = Object.freeze({
-    CONJURER: 40, CAMILLA: 102, SHIEN: 55, // build2267: シエン（レイドボスのプレイアブル）
+    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
     NINA: 36,
     ERI: 1,
     NEM: 26,
@@ -110,6 +110,7 @@
     40: 'sr', // オリビア（限定ピックアップSR）
     102: 'sr', // カミラ
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
+    60: 'sr',  // ネリサ（build2468・レイド欠片で交換）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
     47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 59: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
@@ -1070,6 +1071,17 @@
     "homeOffsetX": 0,
     "homeOffsetY": -18,
     "hidden": false
+  },
+  // build2468: SR 水属性・ネリサ（ID60）。レイドボスのプレイアブル。
+  "60": {
+    "id": 60, "name": "ネリサ", "element": "aqua", "hp": 620, "atk": 280,
+    "image": "images/chara_60_battle_back.webp",
+    "panelImage": "images/chara_60_panel.webp",
+    "cutinImage": "images/chara_60_cutin.webp",
+    "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
+    "portraitImage": "images/chara_60.webp", "homeImage": "images/chara_60_cut.webp",
+    "upImage": "images/chara_60_up.webp", "homeScale": 0.86,
+    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false
   },
   "41": {
     "id": 41,
@@ -3359,6 +3371,29 @@
     shienBleedEnemyAtkMultiplier: 0.5,          // 出血中の敵の攻撃力
   });
 
+  // build2468: ネリサ（60）。レイドボス「ネリサ」のプレイアブル。水属性のメインアタッカー。
+  //  SHOT：ORBIT 5発。72度ずつずれた5発が1つの渦になって前進する。全弾命中で毎秒ATK×約1.42（約397）。
+  //  ULT「濁流」：画面の下から上へ、横幅いっぱいの濁流が3秒間流れる。流れの中の敵弾は消え、ザコは上へ押し流される
+  //   （押し流されている間は行動できない。ボスは動かない）。合計ATK×3.5。当たった敵は6秒間「水浸し」（水属性から受けるダメージ+20%）。
+  //  処理は shooting_core.js useNerisaTorrentUlt / updateNerisaTorrent。
+  SHOOTING_CHARACTERS[CHARACTER_ID.NERISA] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
+    id: CHARACTER_ID.NERISA,
+    effectKey: 'nerisa',
+    label: 'ORBIT / TORRENT',
+    description: '5発の水弾が渦を巻いて前進する。ULTは画面を下から上へ流れる濁流で敵弾を消し、敵を押し流して「水浸し」（水属性から受けるダメージ+20%）にする。',
+    shotType: 'orbit', shotCount: 5, shotSpacing: 0, fireRate: 300, bulletSpeed: 520, shotPowerRate: 0.085,
+    orbitRadius: 32, orbitAngularSpeed: 11.8, orbitForwardLoopRate: 0.42, orbitPhaseStep: Math.PI * 2 / 5,
+    burstNeed: 32, ultGainPerHit: 0.42,         // ULT回収の理論値 約9秒（レクシア並み）
+    ultName: '濁流',
+    ultBaseType: 'damage', ultAddons: ['damage', 'bullet_clear'], ultType: 'nerisa_torrent',
+    nerisaTorrentDurationMs: 3000,
+    nerisaTorrentAtkMultiplier: 3.5,            // 合計。nerisaTorrentHits 回に等分
+    nerisaTorrentHits: 7,
+    nerisaSoakMs: 6000,                         // 水浸し。共鳴Lv.4で9秒（js/shooting_resonance.js）
+    nerisaSoakAquaMultiplier: 1.2,
+  });
+
   // build1326: ULT説明の共通テンプレート。個別の固有名・他キャラへの参照を入れず、
   // 同じultTypeなら基本文言を同じにして性能パラメータだけを差し替える。
   // 戦闘処理・数値そのものは変更しない。
@@ -3460,6 +3495,8 @@
       // --- 行動妨害・防御 ---
       case 'shien_purple_smoke':
         return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
+      case 'nerisa_torrent':
+        return '画面の下から上へ、横幅いっぱいの濁流が' + sec(c.nerisaTorrentDurationMs, 3000) + '間流れる。流れに触れた敵弾は消え、敵を上へ押し流して合計' + atk(c.nerisaTorrentAtkMultiplier, 3.5) + 'のダメージ。当たった敵は水浸し：' + sec(c.nerisaSoakMs, 6000) + '間、水属性から受けるダメージが' + mul(c.nerisaSoakAquaMultiplier, 1.2) + '。' + note('ボスは押し流せない');
       case 'camilla_crimson_web':
         return '盤面全体に紅い蜘蛛の巣を展開し、' + MOVE_STOP + '：3〜7秒間（凸段階で変動）。射撃は継続。移動停止中の敵への与ダメージの2〜6%をHP吸収。';
       case 'deinova_raptoplasm': return '最も近い敵1体を赤いPLASMAで接続し、' + sec(c.deinovaBindDurationMs,3000) + '間、' + ACTION_STOP + '。' + note('ULT自体のダメージなし');
