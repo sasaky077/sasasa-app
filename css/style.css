@@ -20298,20 +20298,20 @@ body.login-bonus-open {
 
 /* 下ナビとのトーン差をやわらげる */
 #screen-friend ~ .bottom-nav,
-body:has(#screen-friend.active) .bottom-nav{
+body.zh-friend:not(#_) .bottom-nav{
   background:linear-gradient(180deg, rgba(246,240,232,.98) 0%, rgba(237,227,212,.98) 100%);
   border-top:1px solid rgba(186,151,89,.22);
 }
-body:has(#screen-friend.active) .bottom-nav .bottom-nav-label{
+body.zh-friend:not(#_) .bottom-nav .bottom-nav-label{
   color:rgba(126,104,68,.74);
 }
-body:has(#screen-friend.active) .bottom-nav .bottom-nav-item.active .bottom-nav-label{
+body.zh-friend:not(#_) .bottom-nav .bottom-nav-item.active .bottom-nav-label{
   color:#8e6c34;
 }
-body:has(#screen-friend.active) .bottom-nav .bottom-nav-item img{
+body.zh-friend:not(#_) .bottom-nav .bottom-nav-item img{
   filter:brightness(.66) sepia(.18) saturate(.55);
 }
-body:has(#screen-friend.active) .bottom-nav .bottom-nav-item.active img{
+body.zh-friend:not(#_) .bottom-nav .bottom-nav-item.active img{
   filter:brightness(.96) sepia(.36) saturate(.95);
 }
 
@@ -34599,7 +34599,7 @@ html body #bottom-nav-shared.bottom-nav .bottom-nav-item.active .bottom-nav-labe
 
 /* 初期状態～splashがdisplay:noneになるまでは非表示。
    #splash はボタンより前にあるため sibling selector だけで制御できる。 */
-#splash:not([style*="display: none"]) ~ .global-bgm-toggle{
+html.zs-splash-on .global-bgm-toggle{ /* build2469: style属性を見るセレクタをやめてクラスに（index.html） */
   display:none !important;
 }
 

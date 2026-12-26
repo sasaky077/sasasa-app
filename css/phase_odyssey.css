@@ -529,7 +529,7 @@ html body #screen-phase-odyssey .po-back:active{transform:translateY(1px);filter
   display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;opacity:.92;
 }
 #shooting-event-root:not(.battle-hud-visible) .po-battle-badge,
-#shooting-event-root:has(.shooting-result.show) .po-battle-badge{display:none;}
+#shooting-event-root.zh-result.zh-result .po-battle-badge{display:none;}
 #shooting-event-root .po-battle-badge span{
   padding:2px 8px;border-radius:999px;
   font:600 9px/1.4 'Cinzel','Noto Serif JP',serif;letter-spacing:.1em;color:#fff7e3;
@@ -693,10 +693,10 @@ html body #shooting-event-root #shooting-result.is-phase-odyssey #shooting-resul
 /* ============================================================
    上部HUD・下部ナビ：位相回遊の画面だけ白いぼかし帯を外し、文字を縁取りで読ませる
    ============================================================ */
-html body:not(.ui-immersive):has(#screen-phase-odyssey.active) #global-user-frame.global-user-frame::before,
-html body:not(.ui-immersive):has(#screen-phase-odyssey.active) #bottom-nav-shared.bottom-nav::before,
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-info::before,
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-resource::before{
+html body:not(.ui-immersive).zh-phase:not(#_) #global-user-frame.global-user-frame::before,
+html body:not(.ui-immersive).zh-phase:not(#_) #bottom-nav-shared.bottom-nav::before,
+html body.zh-phase:not(#_) #global-user-frame .hud-info::before,
+html body.zh-phase:not(#_) #global-user-frame .hud-resource::before{
   content:none !important;display:none !important;
 }
 /* HUDの裏（メインビジュアル上端）だけ、ごく薄く暗くして白文字の土台にする */
@@ -706,28 +706,28 @@ html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-resource::be
     linear-gradient(90deg,rgba(24,26,58,.93) 0%,rgba(30,32,68,.86) 34%,rgba(36,38,76,.55) 50%,rgba(40,40,80,0) 64%),
     linear-gradient(180deg,rgba(255,255,255,0) 82%,rgba(245,242,236,.55) 100%) !important;
 }
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-name{
+html body.zh-phase:not(#_) #global-user-frame .hud-name{
   color:#fff8ea !important;
   text-shadow:0 1px 2px rgba(10,10,30,.95),0 0 8px rgba(10,10,30,.75) !important;
 }
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-res-val,
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-gem-plus-btn{
+html body.zh-phase:not(#_) #global-user-frame .hud-res-val,
+html body.zh-phase:not(#_) #global-user-frame .hud-gem-plus-btn{
   color:#fff6e2 !important;
   text-shadow:0 1px 2px rgba(10,10,30,.95),0 0 7px rgba(10,10,30,.8) !important;
 }
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-resource{
+html body.zh-phase:not(#_) #global-user-frame .hud-resource{
   background:radial-gradient(ellipse 70% 90% at 50% 60%,rgba(14,14,36,.42),rgba(14,14,36,0) 100%) !important;
 }
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-res-icon{
+html body.zh-phase:not(#_) #global-user-frame .hud-res-icon{
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));
 }
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-lv-circle{
+html body.zh-phase:not(#_) #global-user-frame .hud-lv-circle{
   box-shadow:0 0 0 1px rgba(255,255,255,.35),0 2px 10px rgba(0,0,0,.45) !important;
 }
-html body:has(#screen-phase-odyssey.active) #bottom-nav-shared .bottom-nav-label{
+html body.zh-phase:not(#_) #bottom-nav-shared .bottom-nav-label{
   text-shadow:0 0 4px rgba(255,255,255,.95),0 0 9px rgba(255,255,255,.85) !important;
 }
-html body:has(#screen-phase-odyssey.active) #bottom-nav-shared .bottom-nav-item > img{
+html body.zh-phase:not(#_) #bottom-nav-shared .bottom-nav-item > img{
   filter:drop-shadow(0 1px 3px rgba(40,30,20,.35));
 }
 #screen-phase-odyssey .po-build-chip.is-more{cursor:pointer;color:#4b4357;background:linear-gradient(180deg,#fdfbf6,#eee6d6);border-color:rgba(176,138,73,.8);}
@@ -736,8 +736,8 @@ html body:has(#screen-phase-odyssey.active) #bottom-nav-shared .bottom-nav-item 
 #screen-phase-odyssey .po-floor-value strong[data-len="3"]{font-size:clamp(24px,7vw,31px);}
 #screen-phase-odyssey .po-floor-value strong[data-len="4"]{font-size:clamp(19px,5.6vw,25px);}
 /* 位相回遊ではRANKも白文字（濃い背景に飲まれないよう濃い縁取り） */
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-lv-label,
-html body:has(#screen-phase-odyssey.active) #global-user-frame .hud-lv-num{
+html body.zh-phase:not(#_) #global-user-frame .hud-lv-label,
+html body.zh-phase:not(#_) #global-user-frame .hud-lv-num{
   color:#fff8ea !important;
   -webkit-text-fill-color:#fff8ea !important;
   background:none !important;
@@ -1127,8 +1127,8 @@ html body #shooting-event-root .shooting-score.is-po-floor[data-po-len="11"] .sh
 #screen-phase-odyssey .po-next-reward i{flex:none;font-style:normal;color:#9e6c29;font-size:14px;line-height:1}
 
 /* 2026-11-14: 位相回遊の結晶・コイン数値をブラウンに統一 */
-html body:has(#screen-phase-odyssey.active) #global-user-frame #user-gem,
-html body:has(#screen-phase-odyssey.active) #global-user-frame #user-coin{
+html body.zh-phase:not(#_) #global-user-frame #user-gem,
+html body.zh-phase:not(#_) #global-user-frame #user-coin{
   color:#69472d !important;
   -webkit-text-fill-color:#69472d !important;
   text-shadow:0 1px 1px rgba(255,250,237,.8) !important;

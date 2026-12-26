@@ -143,7 +143,6 @@
 #ch10-party-root .shooting-character-start:not(:disabled):active{transform:translateY(1px);background:linear-gradient(180deg,#f7edd7,#efe1c2)}
 #ch10-party-root .shooting-character-start:disabled{border-color:rgba(148,132,108,.24);background:rgba(235,231,223,.88);color:#aaa08f;box-shadow:none}
 #ch10-party-root .shooting-character-start:disabled::before, #ch10-party-root .shooting-character-start:disabled::after{opacity:.28}
-#ch10-party-root:has(.shooting-character-select.show) .shooting-footer, #ch10-party-root:has(.shooting-character-select.show) .shooting-switch-rail{display:none !important;}
 #ch10-party-root .shooting-character-select{overflow:hidden;
   padding:12px 10px 76px;}
 #ch10-party-root .shooting-character-start{position:absolute;
@@ -262,7 +261,6 @@
 @media(max-width:420px){
 #ch10-party-root .shooting-character-select.show{bottom:-72px !important;}
 }
-#ch10-party-root .shooting-arena:has(.shooting-character-select.show){overflow:visible;}
 #ch10-party-root .shooting-character-select.show{top:0 !important;
   right:0 !important;
   bottom:-72px !important;
@@ -274,7 +272,6 @@
   background:#fffdf8 !important;
   backdrop-filter:none !important;
   -webkit-backdrop-filter:none !important;}
-#ch10-party-root:has(.shooting-character-select.show) .shooting-bg, #ch10-party-root:has(.shooting-character-select.show) .shooting-wash, #ch10-party-root:has(.shooting-character-select.show) .shooting-boss-hud, #ch10-party-root:has(.shooting-character-select.show) .shooting-mission-hud, #ch10-party-root:has(.shooting-character-select.show) .shooting-start-copy, #ch10-party-root:has(.shooting-character-select.show) .shooting-countdown, #ch10-party-root:has(.shooting-character-select.show) .shooting-player, #ch10-party-root:has(.shooting-character-select.show) .shooting-boss, #ch10-party-root:has(.shooting-character-select.show) .shooting-normal-enemy-layer, #ch10-party-root:has(.shooting-character-select.show) .shooting-collectible-layer, #ch10-party-root:has(.shooting-character-select.show) .shooting-combo{visibility:hidden !important;}
 #ch10-party-root .shooting-character-select.show .shooting-party-select-card{flex:1 1 auto !important;
   width:100% !important;
   height:100% !important;
@@ -332,7 +329,6 @@
   background:#f4f0e8 !important;
   border-color:rgba(147,129,99,.20) !important;
   color:#aaa08f !important;}
-#ch10-party-root:has(.shooting-character-select.show) .shooting-battle-timer{display:none!important}
 #ch10-party-root .shooting-party-roster .shooting-character-option-wrap{position:relative;
   min-width:0;}
 #ch10-party-root .shooting-party-roster .shooting-character-option-wrap .shooting-character-option{width:100%;
@@ -437,7 +433,6 @@
     0 0 0 1px rgba(255,255,255,.55) inset !important;
   pointer-events:none !important;
   filter:none !important;}
-html body #ch10-party-root:has(.shooting-character-select.show) .shooting-mission-hud{visibility:hidden !important;}
 #ch10-party-root[data-shooting-stage="shooting_event_bullet_hell_test"] .shooting-character-select.show .shooting-party-cancel, #ch10-party-root[data-shooting-stage="shooting_event_bullet_hell_test"] .shooting-character-select.show .shooting-character-start{border-radius:0 !important;}
 #ch10-party-root [data-shooting-stage="shooting_beginner_ch04_03"]
 ) .shooting-character-option:not(.locked){opacity:1!important;
@@ -456,7 +451,6 @@ html body #ch10-party-root:has(.shooting-character-select.show) .shooting-missio
   pointer-events:auto!important;}
 #ch10-party-root [data-shooting-stage^="shooting_beginner_ch04_"]) .shooting-party-roster::after{content:none!important;display:none!important;pointer-events:none!important}
 #ch10-party-root [data-shooting-stage^="shooting_beginner_ch04_"]) .shooting-character-option:not(.locked):not(:disabled){opacity:1!important;filter:none!important;pointer-events:auto!important}
-#ch10-party-root:has(.shooting-character-select.show) .shooting-hp-side{display:none !important;}
 html body #ch10-party-root .zpf-stage-subtitle{color:#5a4628 !important;
   opacity:1 !important;
   text-shadow:var(--hud-halo) !important;}

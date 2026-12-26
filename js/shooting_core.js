@@ -1336,7 +1336,8 @@
     const sl = state && state.sublab;
     const now = performance.now();
     if (sl && sl.arenaSize && now - sl.arenaSize.at < 500) return sl.arenaSize;
-    const size = { w: (arena && arena.clientWidth) || 390, h: (arena && arena.clientHeight) || 700, at: now };
+    const measured = arena ? getCachedArenaSize(arena) : null; // build2469: 直近のフレームで測った値を使う
+    const size = { w: (measured && measured.w) || 390, h: (measured && measured.h) || 700, at: now };
     if (sl) sl.arenaSize = size;
     return size;
   }
@@ -5885,6 +5886,7 @@
   let cachedArenaInputEl = null;
 
   function invalidateArenaInputRect() {
+    lastArenaSize.at = 0; // build2469: 画面サイズが変わったら測り直す
     cachedArenaInputRect = null;
     cachedArenaInputEl = null;
   }
@@ -12048,7 +12050,8 @@
     const sigTo = pattern === 'cross' ? 0 : 45;
     const fragDist = Math.round(430 * 0.56); // 小弾の速さ×演出時間（小弾と同じだけ進む）
     let html = '<i class="crb-flash"></i><i class="crb-ring"></i><i class="crb-ring r2"></i>' +
-      `<i class="crb-sigil" style="--sig-from:${sigTo - 90}deg;--sig-to:${sigTo}deg"><b></b><b></b><s></s></i>`;
+      `<i class="crb-sigil" style="--sig-from:${sigTo - 90}deg;--sig-to:${sigTo}deg"><b></b><b></b>${pattern === 'cross' ? '<s></s>' : ''}</i>` // build2469: Xでは中心の飾りが45°回って四角い枠に見えるため出さない
+     ;
     angles.forEach(a => {
       html += `<i class="crb-beam" style="--a:${a}deg"></i>`;
       html += `<i class="crb-comet" style="--a:${a}deg"><em style="--dist:${fragDist}px"></em></i>`;
@@ -12571,7 +12574,8 @@
     const ts = Number(now || performance.now());
     const elapsed = Math.max(0, ts - Number(preview.startedAt || ts));
     const secondsLeft = Math.max(1, 3 - Math.floor(elapsed / 1000));
-    if (preview.countdownEl) preview.countdownEl.textContent = String(secondsLeft);
+    // build2469: 秒数が変わった時だけ書く
+    if (preview.countdownEl && preview.shownSeconds !== secondsLeft) { preview.shownSeconds = secondsLeft; preview.countdownEl.textContent = String(secondsLeft); }
 
     if (elapsed >= 3000) {
       const placed = commitRemnaTrapPlacement(ts);
@@ -15031,11 +15035,7 @@
       /* build1659: 蜘蛛が張り付いた瞬間に広がる小さな巣 */
       .shooting-camilla-web-burst{position:absolute;left:0;top:0;z-index:12;width:78px;height:78px;pointer-events:none;
         will-change:transform}
-      .shooting-camilla-web-burst svg{width:100%;height:100%;display:block;transform-origin:50% 50%;animation:camillaWebBurst .6s ease-out forwards} /* build1665: 拡縮は中のSVGで（位置ずれ防止） */
-      .shooting-camilla-web-burst .cw-glow{stroke:rgba(255,50,75,.35);stroke-width:4px}
-      .shooting-camilla-web-burst .cw-spoke{stroke:#ff3049;stroke-width:1.5px}
-      .shooting-camilla-web-burst .cw-ring{stroke:#ff5168;stroke-width:1.3px}
-      .shooting-camilla-web-burst .cw-shine{stroke:rgba(255,230,235,.85);stroke-width:.55px}
+      .shooting-camilla-web-burst i{width:100%;height:100%;display:block;background:center/contain no-repeat;will-change:scale,opacity;transform-origin:50% 50%;animation:camillaWebBurst .6s ease-out forwards} /* build1665: 拡縮は中のSVGで（位置ずれ防止） */
       @keyframes camillaWebBurst{0%{scale:.25;opacity:1}55%{scale:1.05;opacity:1}100%{scale:1.15;opacity:0}}
       /* build1659: カミラの蜘蛛（カサカサ動く） */
       .shooting-conjure-turret.camilla-spider{width:40px;height:40px;opacity:1}
@@ -15073,11 +15073,39 @@
     document.head.appendChild(style);
   }
 
+  // build2469: 召喚物（蜘蛛・砲台など）は40〜65pxで表示するのに、出すたびに原寸の絵を展開していた。
+  //  最初に1回だけ小さい絵（長辺192px）を作り、次からはそれを使う。作れない時は原寸のまま。
+  const summonSpriteCache = new Map();
+  function getSummonSpriteSrc(src) {
+    const hit = summonSpriteCache.get(src);
+    if (hit) return hit;
+    if (hit === undefined) {
+      summonSpriteCache.set(src, ''); // 作成中・失敗
+      const full = new Image();
+      full.onload = () => {
+        try {
+          const nw = full.naturalWidth, nh = full.naturalHeight, k = 192 / Math.max(nw, nh);
+          if (!(k > 0)) return;
+          if (k >= 1) { summonSpriteCache.set(src, src); return; }
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(nw * k)); cv.height = Math.max(1, Math.round(nh * k));
+          const cx = cv.getContext('2d');
+          cx.imageSmoothingQuality = 'high';
+          cx.drawImage(full, 0, 0, cv.width, cv.height);
+          summonSpriteCache.set(src, cv.toDataURL('image/png'));
+          releaseCanvasNow(cv);
+        } catch (_) {}
+      };
+      full.src = src;
+    }
+    return src;
+  }
+
   function appendConjureObjectImage(container, src, alt) {
     if (!container) return null;
     const img = document.createElement('img');
     img.className = 'shooting-conjure-object-img';
-    img.src = src;
+    img.src = getSummonSpriteSrc(src);
     img.alt = alt || '';
     img.draggable = false;
     container.appendChild(img);
@@ -15255,7 +15283,8 @@
     const startedAt = Number(preview.startedAt || ts);
     const elapsed = Math.max(0, ts - startedAt);
     const secondsLeft = Math.max(1, 3 - Math.floor(elapsed / 1000));
-    if (preview.countdownEl) preview.countdownEl.textContent = String(secondsLeft);
+    // build2469: 秒数が変わった時だけ書く（毎フレーム書くと、そのたびに再計算が走る）
+    if (preview.countdownEl && preview.shownSeconds !== secondsLeft) { preview.shownSeconds = secondsLeft; preview.countdownEl.textContent = String(secondsLeft); }
 
     if (elapsed >= 3000) {
       const placed = commitConjurePlacement(ts);
@@ -15570,7 +15599,8 @@
     state.summonQueued = true;
     state.summonQueuedOwner = Number(c.id);
     const ring = document.getElementById('shooting-summon-gauge');
-    if (ring) { ring.classList.remove('is-queued-pop'); void ring.offsetWidth; ring.classList.add('is-queued-pop'); }
+    // build2469: タップのたびの強制レイアウト（offsetWidth）をやめる。動きは同じ
+    if (ring && ring.animate) ring.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
   }
   function ensureSummonGaugeStyle() {
     if (document.getElementById('summon-gauge-style-v1745')) return;
@@ -15654,7 +15684,7 @@
     const halfW = state.summonGaugeHalfW;
     // build1791: 盤面の幅も毎フレーム測らない（0.5秒ごとに測り直す）
     if (!(state.summonGaugeArenaW > 0) || now - Number(state.summonGaugeArenaWAt || 0) > 500) {
-      state.summonGaugeArenaW = Number(arena.clientWidth || 390);
+      state.summonGaugeArenaW = Number(getCachedArenaSize(arena).w || 390); // build2469
       state.summonGaugeArenaWAt = now;
     }
     const arenaW = state.summonGaugeArenaW;
@@ -15748,6 +15778,16 @@
       + `<path class="cw-shine" ${ve} d="${ringsD}"/>`
       + `</g></svg>`;
   }
+  function getCamillaWebBurstUri() {
+    if (getCamillaWebBurstUri.cache) return getCamillaWebBurstUri.cache;
+    const svg = getCamillaWebSvg(8, 4, false)
+      .replace('class="cw-glow"', 'stroke="rgba(255,50,75,.35)" stroke-width="4"')
+      .replace('class="cw-spoke"', 'stroke="#ff3049" stroke-width="1.5"')
+      .replace('class="cw-ring"', 'stroke="#ff5168" stroke-width="1.3"')
+      .replace('class="cw-shine"', 'stroke="rgba(255,230,235,.85)" stroke-width=".55"');
+    getCamillaWebBurstUri.cache = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return getCamillaWebBurstUri.cache;
+  }
   function getCamillaWebDataUri() {
     if (getCamillaWebDataUri.cache) return getCamillaWebDataUri.cache;
     const svg = getCamillaWebSvg(9, 4, false)
@@ -15770,7 +15810,9 @@
   function getBossHalfWidthFast(now) {
     const t = Number(now || performance.now());
     if (state && state._bossHalfW > 0 && t - Number(state._bossHalfWAt || 0) < 500) return state._bossHalfW;
-    const boss = document.getElementById(BOSS_ID);
+    return rememberBossHalfWidth(document.getElementById(BOSS_ID), t);
+  }
+  function rememberBossHalfWidth(boss, t) {
     const half = Math.max(30, Number(boss && boss.offsetWidth || 128) * Math.max(.1, Number(getResponsiveBossDisplayScale() || 1)) * 0.32);
     if (state) { state._bossHalfW = half; state._bossHalfWAt = t; }
     return half;
@@ -15786,11 +15828,17 @@
     return Math.max(20, Number(target._hw || 26));
   }
   // build1659: カミラのショット（蜘蛛）の巣は敵・BOSSより前面に描く（ULTの巣は背面のまま）
+  const camillaWebZCache = new WeakMap(); // build2469: 要素ごとに1回だけ調べる（命中のたびの getComputedStyle＝強制再計算をやめる）
   function getCamillaShotWebZ(holderEl) {
     let z = 12;
     try {
       const boss = document.getElementById(BOSS_ID);
-      [holderEl, boss].forEach(el => { if (el) { const v = parseInt(getComputedStyle(el).zIndex, 10); if (Number.isFinite(v)) z = Math.max(z, v + 1); } });
+      [holderEl, boss].forEach(el => {
+        if (!el) return;
+        if (!camillaWebZCache.has(el)) camillaWebZCache.set(el, parseInt(getComputedStyle(el).zIndex, 10));
+        const v = camillaWebZCache.get(el);
+        if (Number.isFinite(v)) z = Math.max(z, v + 1);
+      });
     } catch (_) {}
     return z;
   }
@@ -15800,7 +15848,10 @@
     const el = document.createElement('div');
     el.className = 'shooting-camilla-web-burst';
     el.style.zIndex = String(getCamillaShotWebZ(null));
-    el.innerHTML = getCamillaWebSvg(8, 4, false);
+    // build2469: 命中のたびに線画（SVG）を組み立てて毎フレーム描き直していたのを、1枚の絵を拡大するだけに
+    const web = document.createElement('i');
+    web.style.backgroundImage = `url("${getCamillaWebBurstUri()}")`;
+    el.appendChild(web);
     arena.appendChild(el);
     positionUnit(el, x, y);
     setTimeout(() => { try { el.remove(); } catch (_) {} }, 620);
@@ -21923,7 +21974,8 @@
 
   // build1666: アリーナの大きさは直近のフレームで測った値を使う（毎フレームの強制レイアウトを避ける）
   function getCachedArenaSize(arena) {
-    if (performance.now() - lastArenaSize.at < 120 && lastArenaSize.w > 0) return lastArenaSize;
+    // build2469: 120ms→1秒。処理落ちで1フレームが長くなると毎フレーム測り直しになり、さらに重くなっていた（値は当たり判定の計測で毎フレーム更新される）
+    if (performance.now() - lastArenaSize.at < 1000 && lastArenaSize.w > 0) return lastArenaSize;
     lastArenaSize.w = arena.clientWidth; lastArenaSize.h = arena.clientHeight; lastArenaSize.at = performance.now();
     return lastArenaSize;
   }
@@ -26970,6 +27022,8 @@
     lastArenaSize.w = arena.clientWidth; lastArenaSize.h = arena.clientHeight; lastArenaSize.at = performance.now(); // build1666
     const playerRect = player.getBoundingClientRect();
     const playerCoreRect = playerCore.getBoundingClientRect();
+    // build2469: ボスの幅もここで一緒に測る（getBossHalfWidthFast が別の所で測り直して、強制レイアウトを起こさないように）
+    if (boss && state && !isNormalBattle()) rememberBossHalfWidth(boss, performance.now());
     const bossRect = boss && !isNormalBattle() && !isTowaDawnPhantom() && !isSubShotLabBossHidden() ? boss.getBoundingClientRect() : null; // build1977: 透けたトワはすり抜ける / build2382: 双星律のPHASE 1・2
 
     return {

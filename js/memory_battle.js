@@ -301,6 +301,7 @@
     root = document.createElement('div');
     root.id = SCREEN_ID;
     root.className = 'screen app-page memory-battle-screen';
+    window.zsMirrorClass?.(root, 'active', document.body, 'zh-memory');
     root.setAttribute('aria-label', '記憶決戦');
     root.innerHTML = `
       <div class="mb-backdrop" aria-hidden="true"></div>

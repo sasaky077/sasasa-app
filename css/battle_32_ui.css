@@ -9873,8 +9873,7 @@
 }
 
 /* iPhone SE：9個表示対応の縦長フレームを縮小して盤面を圧迫しない */
-#battle32-root.b32-vp-se ~ #b32-link-bar,
-body:has(#battle32-root.b32-vp-se) #b32-link-bar {
+#battle32-root.b32-vp-se ~ #b32-link-bar{
   top: calc(env(safe-area-inset-top, 0px) + 126px) !important;
   transform: scale(.80) !important;
   transform-origin: top right !important;
@@ -9917,9 +9916,6 @@ body:has(#battle32-root.b32-vp-se) #b32-link-bar {
 }
 
 /* LINKは右端へのオーバーレイ。盤面自体は画面中央を維持する。 */
-body:has(#battle32-root.b32-vp-iphone14) #b32-link-bar {
-  right: 3px !important;
-}
 
 
 /* ============================================================

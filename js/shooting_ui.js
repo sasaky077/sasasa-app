@@ -239,6 +239,10 @@
         </div>
       </div>
     `;
+    // build2469: CSSの #shooting-event-root:has(...) の代わり（js/class_mirror.js）
+    root.classList.add('zh-footer');
+    window.zsMirrorClass?.(root.querySelector('#shooting-result'), 'show', root, 'zh-result');
+    window.zsMirrorClass?.(root.querySelector('#' + BOSS_ID), 'defeated', root, 'zh-boss-down');
     document.body.appendChild(root);
 
     const arena = root.querySelector('#shooting-arena');

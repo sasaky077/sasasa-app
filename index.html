@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="zs-splash-on">
 <head>
   <meta charset="UTF-8">
   <script id="zeraphia-release-coordinator-v1">
@@ -274,8 +274,10 @@
       background:#fff;opacity:1;
     }
     /* build2255: スプラッシュ表示中は、CSS読み込み前の一瞬も周りが黒く見えないよう地を白に */
-    html:has(#splash:not([style*="display: none"])),
-    html:has(#splash:not([style*="display: none"])) body{background:#fff}
+    /* build2469: html:has(#splash:not([style*="…"])) は、どの要素の style が変わってもページ全体の再計算を起こし、戦闘が重くなる原因だった。
+       スプラッシュを消す所（#splash の display:none）で外すクラス .zs-splash-on に変更 */
+    html.zs-splash-on,
+    html.zs-splash-on body{background:#fff}
     #splash img{display:block;width:72%;max-width:380px;height:auto}
     /* build2276: アニメーション（js/splash_anim.js）が動く間は静止画を出さない（静止画→消える→描き直し の点滅を防ぐ） */
     #splash.splash-anim-wait img{visibility:hidden!important;animation:none!important}
@@ -334,9 +336,9 @@
   <link id="sasaphia-main-style"
         rel="preload"
         as="style"
-        href="css/style.css?v=2265-splash-small"
+        href="css/style.css?v=2469-perf"
         onload="this.onload=null;this.rel='stylesheet';this.dataset.ready='1';window.dispatchEvent(new Event('sasaphia-main-style-ready'))">
-  <noscript><link rel="stylesheet" href="css/style.css?v=2265-splash-small"></noscript>
+  <noscript><link rel="stylesheet" href="css/style.css?v=2469-perf"></noscript>
   <script>
   window._sasaphiaMainStyleReady = new Promise(function(resolve){
     var done = false;
@@ -425,14 +427,14 @@
 #detail-modal.is-gacha-pickup-preview #detail-name{display:none!important}
 </style>
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
-  <link rel="stylesheet" href="css/phase_odyssey.css?v=2317-notice-center">
-  <link rel="stylesheet" href="css/memory_battle.css?v=2084-rank-pips">
+  <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
+  <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
   <link rel="stylesheet" href="css/sub_shot_lab.css?v=2430-subdetail">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2253-test-lethal-laser">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2469-perf">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
@@ -3592,8 +3594,9 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 @media(max-width:360px){#zs-player-profile .zpp-card{padding:26px 16px 18px}#zs-player-profile .zpp-avatar{width:62px;height:62px;flex-basis:62px}#zs-player-profile .zpp-name{font-size:22px}#zs-player-profile #zpp-heading{font-size:18px}}
 </style>
 
-<link rel="stylesheet" href="css/ch10_rpg_party.css?v=2048">
+<link rel="stylesheet" href="css/ch10_rpg_party.css?v=2469-perf">
 <link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2431">
+<script src="js/class_mirror.js?v=2469"></script>
 <script src="js/panel_thumbs.js?v=2468"></script>
 <script src="js/ch10_rpg_bridge.js?v=2335" defer></script>
 <style id="deinova-rank-criteria-build2105">
@@ -10542,6 +10545,7 @@ function selectChara(now, gacha) {
       sessionStorage.removeItem('sasaphia_return_to_title');
       splash.style.display = 'none';
       splash.style.opacity = '0';
+      document.documentElement.classList.remove('zs-splash-on'); // build2469
       setZeraphiaAppPhase('TITLE');
       resolve();
       return;
@@ -10568,6 +10572,7 @@ function selectChara(now, gacha) {
       splash.style.opacity = '0';
       setTimeout(function(){
         splash.style.display = 'none';
+        document.documentElement.classList.remove('zs-splash-on'); // build2469
         setZeraphiaAppPhase('TITLE');
         resolve();
       }, 560);
@@ -22024,7 +22029,7 @@ function fadeOutOpeningBgm(){
 </script>
 
 <!-- 32マス共有盤面バトル（新規追加） -->
-<link rel="stylesheet" href="css/battle_32_ui.css?v=593">
+<link rel="stylesheet" href="css/battle_32_ui.css?v=2469-perf">
   <link rel="stylesheet" href="css/score_attack_redesign.css?v=1577-sa-name">
   <link rel="stylesheet" href="css/home_menu_redesign.css?v=1951-music">
   <link rel="stylesheet" href="css/content_lock.css?v=1843-lock-tower">
@@ -22155,7 +22160,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2468-nerisa"></script>
+<script src="js/shooting_event.js?v=2469-perf"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
@@ -22195,7 +22200,7 @@ window.returnToTitleScreen = function(){
 <script src="js/score_attack.js?v=2382-other-sub"></script>
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
-<script src="js/memory_battle.js?v=2383-azura-panel"></script>
+<script src="js/memory_battle.js?v=2469-perf"></script>
 <script src="js/sub_shot_lab.js?v=2430-subdetail"></script>
 <script src="js/towa_encounter.js?v=1748-towa-flash"></script>
 <script src="js/towa_dawn.js?v=1981-ios-canvas-guard"></script>
@@ -23735,7 +23740,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <!-- build1448: ホーム左右メニュー（アイコン＋文字＋金線） -->
 <script src="js/home_menu_redesign.js?v=1951-music"></script>
 <link rel="stylesheet" href="css/home_v2.css?v=2187-talk-size">
-<link rel="stylesheet" href="css/global_user_frame_shared.css?v=2382-res-top">
+<link rel="stylesheet" href="css/global_user_frame_shared.css?v=2469-perf">
 <link rel="stylesheet" href="css/chara_favorites.css?v=1914-fav">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
 <script src="js/home_lines.js?v=2468-nerisa"></script>

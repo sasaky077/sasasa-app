@@ -427,7 +427,7 @@ html.hv2-home body:not(.ui-immersive) #global-user-frame.global-user-frame .hud-
 /* PHASE ODYSSEY: remove the oval behind RANK only.
    phase_odyssey.css adds a box-shadow to .hud-lv-circle, which is now
    a horizontal 118px-wide shared HUD region instead of a round badge. */
-html body:not(.ui-immersive):has(#screen-phase-odyssey.active) #global-user-frame.global-user-frame .hud-lv-circle{
+html body:not(.ui-immersive).zh-phase:not(#_) #global-user-frame.global-user-frame .hud-lv-circle{
   box-shadow:none!important;
   border:none!important;
   outline:none!important;

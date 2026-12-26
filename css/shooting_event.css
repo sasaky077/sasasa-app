@@ -1100,10 +1100,8 @@
    ============================================================ */
 #shooting-event-root:not(.battle-hud-visible) .shooting-footer,
 #shooting-event-root:not(.battle-hud-visible) .shooting-switch-rail,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-footer,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-switch-rail,
-#shooting-event-root:has(.shooting-result.show) .shooting-footer,
-#shooting-event-root:has(.shooting-result.show) .shooting-switch-rail {
+#shooting-event-root.zh-result.zh-result .shooting-footer,
+#shooting-event-root.zh-result.zh-result .shooting-switch-rail {
   display:none !important;
 }
 
@@ -1618,11 +1616,11 @@
 }
 
 /* RESULT is a separate state: hide every battle-only overlay explicitly. */
-#shooting-event-root:has(.shooting-result.show) .shooting-mission-hud,
-#shooting-event-root:has(.shooting-result.show) .shooting-combo{
+#shooting-event-root.zh-result.zh-result .shooting-mission-hud,
+#shooting-event-root.zh-result.zh-result .shooting-combo{
   display:none !important;
 }
-#shooting-event-root:has(.shooting-result.show) .shooting-arena::after{
+#shooting-event-root.zh-result.zh-result .shooting-arena::after{
   content:none !important;
   display:none !important;
 }
@@ -1644,9 +1642,6 @@
    ============================================================ */
 
 /* Party select occupies every pixel below the 72px special-event header. */
-#shooting-event-root .shooting-arena:has(.shooting-character-select.show){
-  overflow:visible;
-}
 
 #shooting-event-root .shooting-character-select.show{
   top:0 !important;
@@ -1663,19 +1658,6 @@
 }
 
 /* Never let the stage artwork show through the party screen. */
-#shooting-event-root:has(.shooting-character-select.show) .shooting-bg,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-wash,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-boss-hud,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-mission-hud,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-start-copy,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-countdown,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-player,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-boss,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-normal-enemy-layer,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-collectible-layer,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-combo{
-  visibility:hidden !important;
-}
 
 /* The previous calc(100% + 72px) made the card taller than its selector and
    could push the action buttons below the viewport. */
@@ -5782,7 +5764,6 @@
 .shooting-battle-timer.is-danger{border-right-color:rgba(163,50,43,.88);animation:shootingTimerDangerPulse .62s ease-in-out infinite alternate}
 .shooting-battle-timer.is-danger strong{color:#a23f37}
 @keyframes shootingTimerDangerPulse{from{opacity:.62;transform:scale(1)}to{opacity:1;transform:scale(1.045)}}
-#shooting-event-root:has(.shooting-character-select.show) .shooting-battle-timer,
 #shooting-event-root:not(.battle-hud-visible) .shooting-battle-timer{display:none!important}
 
 
@@ -9920,11 +9901,8 @@ html body #shooting-event-root:is(
 }
 
 /* Keep non-battle states clean even though the battle shell is now universal. */
-html body #shooting-event-root:has(.shooting-result.show) .shooting-mission-hud{
+html body #shooting-event-root.zh-result.zh-result .shooting-mission-hud{
   display:none !important;
-}
-html body #shooting-event-root:has(.shooting-character-select.show) .shooting-mission-hud{
-  visibility:hidden !important;
 }
 
 @media(max-width:420px){
@@ -10774,7 +10752,7 @@ html body #shooting-result .shooting-result-time-row > strong{
 #shooting-event-root .shooting-boss-weakness-barrier.element-light{--weak-shield-rgb:220,186,70}
 #shooting-event-root .shooting-boss-weakness-barrier.element-dark{--weak-shield-rgb:128,84,174}
 #shooting-event-root .shooting-boss-weakness-barrier.element-neutral{--weak-shield-rgb:176,180,192} /* build1871: クロエの無色塗り */
-#shooting-event-root:has(#shooting-boss.defeated) .shooting-boss-weakness-barrier{
+#shooting-event-root.zh-boss-down:not(#_) .shooting-boss-weakness-barrier{
   opacity:0;
   transition:opacity .20s ease;
 }
@@ -12901,8 +12879,7 @@ html body #shooting-event-root .shooting-footer-v1436 .shooting-switch-btn img{
 
 /* パーティ選択 / RESULT / 非戦闘時は縦HPも隠す */
 #shooting-event-root:not(.battle-hud-visible) .shooting-hp-side,
-#shooting-event-root:has(.shooting-character-select.show) .shooting-hp-side,
-#shooting-event-root:has(.shooting-result.show) .shooting-hp-side{
+#shooting-event-root.zh-result.zh-result .shooting-hp-side{
   display:none !important;
 }
 
@@ -12917,7 +12894,7 @@ html body #shooting-event-root .shooting-footer-v1436 .shooting-switch-btn img{
 #shooting-event-root .shooting-footer.shooting-footer-v1436{
   height:calc(86px + env(safe-area-inset-bottom, 0px)) !important;
 }
-#shooting-event-root:has(.shooting-footer-v1436) .shooting-arena{
+#shooting-event-root.zh-footer .shooting-arena{
   bottom:calc(86px + env(safe-area-inset-bottom, 0px)) !important;
 }
 #shooting-event-root .shooting-footer-v1436 .shooting-switch-rail{
@@ -13479,7 +13456,7 @@ html body #shooting-event-root .shooting-footer.shooting-footer-v1436::before{
   background:linear-gradient(180deg,transparent 0 45%,rgba(255,253,247,.96) 45%);
   pointer-events:none;
 }
-html body #shooting-event-root:has(.shooting-footer-v1436) .shooting-arena{
+html body #shooting-event-root.zh-footer .shooting-arena{
   bottom:calc(96px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -13672,7 +13649,7 @@ html body #shooting-event-root .shooting-footer.shooting-footer-v1436{
   height:calc(84px + env(safe-area-inset-bottom, 0px)) !important;
   padding-top:8px !important;
 }
-html body #shooting-event-root:has(.shooting-footer-v1436) .shooting-arena{
+html body #shooting-event-root.zh-footer .shooting-arena{
   bottom:calc(84px + env(safe-area-inset-bottom, 0px)) !important;
 }
 html body #shooting-event-root .shooting-footer-v1436 .shooting-switch-rail{
@@ -14482,7 +14459,7 @@ html body #shooting-event-root .shooting-footer.shooting-footer-v1436{
   overflow:visible !important;
   z-index:26 !important;
 }
-html body #shooting-event-root:has(.shooting-footer-v1436) .shooting-arena{
+html body #shooting-event-root.zh-footer .shooting-arena{
   bottom:calc(52px + env(safe-area-inset-bottom, 0px)) !important;
 }
 /* 丸：中心をバー上端の少し下に置く（上半分＋αが盤面側に出る） */
