@@ -41621,6 +41621,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       clearProjectiles();
       clearNormalBattleObjects();
       resetState();
+      setupFriendSupport(); // build2471: 乱入戦ではフレンドスキルを回復（もう一度使える）
       // EMERGENCY ambush is a different stage_id, so it needs its own secure run token.
       void beginSecureShootingRun();
 
@@ -44627,6 +44628,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // さらにclearProjectiles自体もDOM直指定で消すため、画像だけ残るゴーストを防ぐ。
     clearProjectiles();
     resetState();
+    setupFriendSupport(); // build2470: RETRYでもフレンドスキルを未使用に戻す（出撃時と同じ準備）
     // RETRY is a fresh client battle state; obtain a valid server run token again.
     void beginSecureShootingRun();
 
