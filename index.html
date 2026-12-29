@@ -8003,7 +8003,7 @@ document.addEventListener('touchend', function (e) {
   const GACHA_PICKUP_MATERIAL_RATE = GACHA_MATERIAL_RATE;
 
   // 限定ピックアップ邂逅（オリビア） build973
-  // オリビア(40) 1.2%、恒常SR5体 各1.2%。限定邂逅はSR計6%。
+  // オリビア(40) 1.2%、恒常SR5体 各0.96%。限定邂逅はSR計6%。
   const GACHA_PICKUP_OLIVIA_ID = 40;
   const GACHA_PICKUP_OLIVIA_SR_RATE_MAP = {
     40: GACHA_PICKUP_INDIVIDUAL_RATE, // オリビア 1.2%
@@ -8202,32 +8202,32 @@ document.addEventListener('touchend', function (e) {
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
       itemMixed: true
     },
+    // build2473: オリビアPU（gacha_05）を再開。スマイルPU（gacha_08）と差し替え
     {
-      id: 'gacha_08',
+      id: 'gacha_05',
       category: 'normal',
       poolType: 'pickup',
       title: '限定邂逅',
-      detailTitle: 'SMILE PICKUP ENCOUNTER',
-      desc: 'SR6% / R64% / 進化素材30%。スマイル1.2%・恒常SR各0.96%。',
-      thumbTitle: 'スマイルPU',
-      img: 'images/gacha_banner_05.webp',
+      detailTitle: 'OLIVIA PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。オリビア1.2%・恒常SR各0.96%。',
+      thumbTitle: 'オリビアPU',
+      img: 'images/gacha_banner_04.webp',
       cost: 5,
-      srRate: GACHA_PICKUP_SMILE_SR_TOTAL_RATE,
+      srRate: GACHA_PICKUP_OLIVIA_SR_TOTAL_RATE,
       rRate: GACHA_R_RATE,
       materialRate: GACHA_MATERIAL_RATE,
-      characterRateMap: GACHA_PICKUP_SMILE_SR_RATE_MAP,
-      pickupCharaId: GACHA_PICKUP_SMILE_ID,
-      limitedCharacterIds: [GACHA_PICKUP_SMILE_ID],
+      characterRateMap: GACHA_PICKUP_OLIVIA_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_OLIVIA_ID,
+      limitedCharacterIds: [GACHA_PICKUP_OLIVIA_ID],
       limitedRCharacterIds: [],
-      srCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      srCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
       rCharacterIds: GACHA_R_IDS,
-      pityCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      pityCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
       disablePity: false,
       disableTenGuarantee: true,
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
       itemMixed: true
     },
-  
     {
       id: 'gacha_04',
       category: 'normal',
@@ -8287,6 +8287,35 @@ document.addEventListener('touchend', function (e) {
 
   var visibleGachaBanners = [];
   var summonPagerTouchStartX = null;
+
+  // build2473: スマイルのピックアップ（gacha_08）は一旦終了（オリビアPUと差し替え）。
+  //  復刻するときは GACHA_BANNERS へ戻す（確率表 GACHA_PICKUP_SMILE_* は残してある）。サーバー側も再開が必要。
+  const GACHA_BANNER_SMILE_PICKUP_PAUSED =
+    {
+      id: 'gacha_08',
+      category: 'normal',
+      poolType: 'pickup',
+      title: '限定邂逅',
+      detailTitle: 'SMILE PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。スマイル1.2%・恒常SR各0.96%。',
+      thumbTitle: 'スマイルPU',
+      img: 'images/gacha_banner_05.webp',
+      cost: 5,
+      srRate: GACHA_PICKUP_SMILE_SR_TOTAL_RATE,
+      rRate: GACHA_R_RATE,
+      materialRate: GACHA_MATERIAL_RATE,
+      characterRateMap: GACHA_PICKUP_SMILE_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_SMILE_ID,
+      limitedCharacterIds: [GACHA_PICKUP_SMILE_ID],
+      limitedRCharacterIds: [],
+      srCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      rCharacterIds: GACHA_R_IDS,
+      pityCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      disablePity: false,
+      disableTenGuarantee: true,
+      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
+      itemMixed: true
+    };
 
   // build2388: ナイトシェードのピックアップ（gacha_09）は一旦終了（ウィステリアPUと差し替え）。
   //  復刻するときは GACHA_BANNERS へ戻す（確率表 GACHA_PICKUP_NIGHTSHADE_* は残してある）。サーバーの draw_gacha も再開が必要。
@@ -22191,7 +22220,7 @@ window.returnToTitleScreen = function(){
 <script src="js/title_system.js?v=2435-stellar"></script>
 <script src="js/item_tickets.js?v=1963-phase-run-guard"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2406-raidticket"></script>
+<script src="js/item_management.js?v=2473-olivia"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
