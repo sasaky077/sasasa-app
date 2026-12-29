@@ -3411,7 +3411,7 @@ html body[data-ui-immersive-reason="raid"] #bottom-nav-shared.bottom-nav .bottom
   <link rel="stylesheet" href="css/gacha_swipe_nav.css?v=1392">
   <link rel="stylesheet" href="css/summon_tabs.css?v=2392">
   <!-- build1393: settings artwork + item-card design, placed last to override legacy styling -->
-  <link rel="stylesheet" href="css/setting_redesign.css?v=1844-title-return">
+  <link rel="stylesheet" href="css/setting_redesign.css?v=2472-lite">
   <link rel="stylesheet" href="css/bonus_redesign.css?v=1400-bonus-visual-correct">
   <!-- build1413: preserve original bottom-nav icon colors and enlarge all five icons. -->
   <link rel="stylesheet" href="css/bottom_nav_original_colors.css?v=2182-nav-halo">
@@ -4660,12 +4660,19 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
         <span class="setting-row-arrow" aria-hidden="true">›</span>
       </div>
     </section>
-    <section class="setting-section setting-premium-section">
-      <div class="setting-section-title setting-premium-section-title"><span class="setting-title-emblem" aria-hidden="true">✧</span><strong>サウンド</strong><small>SOUND</small></div>
+    <section class="setting-section setting-premium-section setting-premium-sound">
+      <div class="setting-section-title setting-premium-section-title"><span class="setting-title-emblem" aria-hidden="true">✧</span><strong>サウンド・バトル</strong><small>SOUND / BATTLE</small></div>
       <div class="setting-row setting-audio-row setting-premium-row" onclick="toggleAudioSetting('main_bgm')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAudioSetting('main_bgm')}" role="button" tabindex="0" aria-label="BGM設定を切り替える">
         <span class="setting-premium-icon"><img src="images/icon_setting_sound.webp" alt=""></span>
         <span class="setting-row-label">BGM</span>
         <span class="setting-audio-control setting-premium-value"><span class="setting-audio-status" id="main-bgm-status">ON</span></span>
+        <span class="setting-row-arrow" aria-hidden="true">›</span>
+      </div>
+      <!-- build2472: 軽量モード -->
+      <div class="setting-row setting-premium-row" onclick="cycleLiteMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cycleLiteMode()}" role="button" tabindex="0" aria-label="軽量モードを切り替える">
+        <span class="setting-premium-icon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M13.2 2.5 5 13.6h5.6L9.4 21.5 19 9.9h-6.1z" fill="none" stroke="#a98245" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+        <span class="setting-row-label">軽量モード</span>
+        <span class="setting-premium-value"><span class="setting-row-sub" id="setting-lite-mode">自動</span></span>
         <span class="setting-row-arrow" aria-hidden="true">›</span>
       </div>
     </section>
@@ -20832,6 +20839,19 @@ function toggleGlobalBgm(event){
   setGlobalBgmEnabled(!isAudioEnabled('main_bgm'));
 }
 
+// build2472: 軽量モード（自動 → オン → オフ）。次の戦闘から反映
+function syncLiteModeLabel() {
+  let v = 'auto'; try { v = localStorage.getItem('zs_lite_mode') || 'auto'; } catch (_) {}
+  const el = document.getElementById('setting-lite-mode');
+  if (el) el.textContent = v === 'on' ? 'オン' : v === 'off' ? 'オフ' : '自動';
+  return v;
+}
+function cycleLiteMode() {
+  const next = { auto: 'on', on: 'off', off: 'auto' }[syncLiteModeLabel()] || 'auto';
+  try { localStorage.setItem('zs_lite_mode', next); } catch (_) {}
+  syncLiteModeLabel();
+}
+syncLiteModeLabel();
 function toggleAudioSetting(key) {
   if(key === 'title_bgm' || key === 'main_bgm'){
     setGlobalBgmEnabled(!isAudioEnabled('main_bgm'));
@@ -22160,7 +22180,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2471-friend-ambush"></script>
+<script src="js/shooting_event.js?v=2472-lite"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>

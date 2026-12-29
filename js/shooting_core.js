@@ -1453,18 +1453,12 @@
       }
       m.el.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px) rotate(${m.ang}rad)`;
       // 煌めき（後ろに光の粒を少し撒く）
-      if (arena && !paused && now >= m.sparkAt && Number(sl.sparkCount || 0) < 18) { // build2383: 画面の光の粒は最大18個
+      if (!paused && now >= m.sparkAt && !isLiteMode()) { // build2472: 部品を足し引きせず、演出用Canvasに描く
         m.sparkAt = now + m.sparkEvery;
-        sl.sparkCount = Number(sl.sparkCount || 0) + 1;
-        const sp = document.createElement('i');
-        sp.className = 'sl-meteor-spark';
-        sp.style.setProperty('--mc', m.color);
-        sp.style.setProperty('--dx', ((Math.random() - 0.5) * 22).toFixed(0) + 'px');
-        sp.style.setProperty('--dy', ((Math.random() - 0.5) * 22).toFixed(0) + 'px');
-        sp.style.left = (m.x - Math.cos(m.ang) * 30).toFixed(1) + 'px';
-        sp.style.top = (m.y - Math.sin(m.ang) * 30).toFixed(1) + 'px';
-        arena.appendChild(sp);
-        setTimeout(() => { sp.remove(); if (state && state.sublab) state.sublab.sparkCount = Math.max(0, Number(state.sublab.sparkCount || 0) - 1); }, 470);
+        const sparks = state.fxSparks || (state.fxSparks = []);
+        if (sparks.length < 18) sparks.push({
+          x: m.x - Math.cos(m.ang) * 30, y: m.y - Math.sin(m.ang) * 30,
+          dx: (Math.random() - 0.5) * 22, dy: (Math.random() - 0.5) * 22, color: m.color, at: performance.now() });
       }
       // 当たり判定：流星の頭から尾の手前（40px）までの線と、自機の中心の距離
       if (!m.hit && now >= Number(state.player.invulnUntil || 0)) {
@@ -7343,7 +7337,7 @@
     const fresh = performance.now() - lastArenaSize.at < 120 && lastArenaSize.w > 0;
     const cssW = Math.max(1, fresh ? lastArenaSize.w : arena.clientWidth);
     const cssH = Math.max(1, fresh ? lastArenaSize.h : arena.clientHeight);
-    const dpr = Math.min(1.5, Math.max(1, Number(window.devicePixelRatio || 1)));
+    const dpr = isLiteMode() ? 1 : Math.min(1.5, Math.max(1, Number(window.devicePixelRatio || 1)));
     const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; canvas.__pbDpr = dpr; }
     return canvas;
@@ -8040,6 +8034,8 @@
     arena.querySelectorAll('.shooting-bullet,.shooting-enemy-bullet,.shooting-hit,.shooting-eri-ult-mark,.shooting-eri-ult-slash,.shooting-eri-ult-ray,.shooting-arno-aura,.shooting-clarine-decoy,.shooting-clarine-decoy-burst,.shooting-gresha-burn-field,.shooting-ignis-laser,.shooting-ignis-fire-wheel,.shooting-ignis-burn,.shooting-rose-flower,.shooting-rose-fortress,.shooting-remna-trap-preview,.shooting-conjure-preview,.shooting-conjure-deploy-projectile,.shooting-conjure-turret,.shooting-conjure-ult-turret,.shooting-camilla-web-overlay,.shooting-camilla-web-burst,.shooting-camilla-bound-web-fx,.shooting-shien-ult-wave,.shooting-shien-bleed-drop,.shooting-nerisa-torrent,.shooting-ult-cutin,.shooting-testchan-blackship-beam,.shooting-jig-scramble-ray,.shooting-veronica-slash,.shooting-wolf-atk-field,.shooting-wolf-berserk-aura,.shooting-aina-shade,.shooting-aina-decoy,.haze-arm,.haze-arm-warn,.haze-ember,.haze-flame,.haze-flame-warn,.shooting-sui-time-domain,.shooting-noah-ult-bullet,.shooting-noah-lightning,.shooting-lightning-chain-effect,.shooting-nina-electric-network,.shooting-nina-ult-zone-warning,.shooting-nina-ult-lightning,.shooting-nina-ult-dust,.shooting-nina-paralyze-vfx,.shooting-toyfel-black-hole,.shooting-faceless-object,.shooting-faceless-object-hp,.shooting-faceless-battle-cut,.shooting-boss-danger-warning,.shooting-ch07-complete-shield,.shooting-ch07-torii,.eclipse-hand-band,.eclipse-float-num,.eclipse-dash-line,.eclipse-dark-veil,.eclipse-beacon,.eclipse-state-pill,.po-submission-chip,.po-variety-banner,.tb-fx,.shooting-v-laser-wrap,.ov-safe-spot,.ov-gaze-veil,.ov-gaze-caption,.ov-gaze-count').forEach(el => el.remove()); // build1982: 凝視の表示も
     clearEnemyBulletCanvas();
     clearPlayerBulletCanvas(); // build1811
+    if (state) { state.camWebBursts = []; state.fxSparks = []; state.camWebBound = []; } // build2472
+    clearFxCanvas();
     if (state) {
       state.bullets = [];
       state.enemyBullets = [];
@@ -12056,7 +12052,7 @@
       html += `<i class="crb-beam" style="--a:${a}deg"></i>`;
       html += `<i class="crb-comet" style="--a:${a}deg"><em style="--dist:${fragDist}px"></em></i>`;
     });
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (isLiteMode() ? 0 : 8); i++) {
       const ang = Math.random() * Math.PI * 2, d = 18 + Math.random() * 30;
       html += `<i class="crb-spark" style="--sx:${(Math.cos(ang) * d).toFixed(1)}px;--sy:${(Math.sin(ang) * d).toFixed(1)}px;animation-delay:${(Math.random() * .08).toFixed(2)}s"></i>`;
     }
@@ -15501,8 +15497,10 @@
     if (!arena) return false;
     const el = document.createElement('div');
     el.className = 'shooting-conjure-turret';
-    appendConjureObjectImage(el, c.conjureObjectImage || 'images/chara_40_battle_object.webp', '');
-    arena.appendChild(el);
+    if (!c.camillaSpiderAi) { // build2472: 蜘蛛は画面に部品を置かず、演出用Canvasに描く（el は状態の入れ物としてだけ使う）
+      appendConjureObjectImage(el, c.conjureObjectImage || 'images/chara_40_battle_object.webp', '');
+      arena.appendChild(el);
+    } else prepareCamillaFxImages(c);
     // build1659: カミラの蜘蛛は弾を撃たず、カサカサ動いて一番近い敵に張り付き、捕縛＆ダメージを与えて消える。
     if (c.camillaSpiderAi) {
       el.classList.add('camilla-spider');
@@ -15513,7 +15511,6 @@
         skitterSeed: Math.random() * Math.PI * 2, pauseUntil: 0, nextPauseAt: now + 260 + Math.random() * 220,
         latchTarget: null, latchUntil: 0, done: false,
       };
-      positionUnit(el, spider.x, spider.y);
       state.conjureTurrets.push(spider);
       return true;
     }
@@ -15843,18 +15840,155 @@
     return z;
   }
   function spawnCamillaWebBurst(x, y) {
+    if (!state) return;
+    (state.camWebBursts || (state.camWebBursts = [])).push({ x, y, at: performance.now() });
+  }
+
+  // ============================================================
+  // build2472: 演出用Canvas（カミラの蜘蛛・命中の巣・捕縛の巣・流星の火花）
+  //  以前は1つずつ画面の部品（DOM）として置いていて、出入りや移動のたびにブラウザの再計算が走っていた。
+  //  1枚のCanvasへまとめて描く。当たり判定・ダメージ・捕縛時間には関わらない（表示だけ）。
+  //  絵は一度だけ小さなPNGに焼いて <img> として使い回す（SVGを毎フレーム描かない）。
+  // ============================================================
+  const FX_CANVAS_ID = 'shooting-summon-fx-canvas';
+  const fxImageCache = new Map();
+  function getFxImage(key, src, cssSize) {
+    const hit = fxImageCache.get(key);
+    if (hit) return hit.ready ? hit.img : null;
+    const rec = { ready: false, img: null };
+    fxImageCache.set(key, rec);
+    const full = new Image();
+    full.onload = () => {
+      try {
+        const box = Math.round(cssSize * 2), k = Math.min(box / full.naturalWidth, box / full.naturalHeight); // object-fit:contain と同じ収め方
+        const cv = document.createElement('canvas');
+        cv.width = box; cv.height = box;
+        const cx = cv.getContext('2d');
+        cx.imageSmoothingQuality = 'high';
+        const dw = full.naturalWidth * k, dh = full.naturalHeight * k;
+        cx.drawImage(full, (box - dw) / 2, (box - dh) / 2, dw, dh);
+        const img = new Image();
+        img.onload = () => { rec.img = img; rec.ready = true; };
+        img.src = cv.toDataURL('image/png');
+        releaseCanvasNow(cv);
+      } catch (err) { zsDiag('fx-image-error', err && err.message || err); }
+    };
+    full.onerror = () => { setTimeout(() => fxImageCache.delete(key), 3000); }; // 通信の失敗なら、あとで取り直す
+    full.src = src;
+    return null;
+  }
+  // 線の太さは画面上の太さで決めているので（non-scaling-stroke）、表示する大きさに合わせて焼く
+  function getCamillaWebImage(kind, cssSize) {
+    const size = kind === 'burst' ? 78 : Math.max(48, Math.round(cssSize / 12) * 12);
+    const key = kind + size;
+    if (fxImageCache.has(key)) return getFxImage(key);
+    const uri = kind === 'burst' ? getCamillaWebBurstUri() : getCamillaWebDataUri();
+    const svg = decodeURIComponent(uri.slice(uri.indexOf(',') + 1))
+      .replace(/ vector-effect="[^"]*"/g, '')
+      .replace(/stroke-width="([\d.]+)"/g, (_, v) => `stroke-width="${(Number(v) * 100 / size).toFixed(3)}"`)
+      .replace('<svg ', `<svg width="${size * 2}" height="${size * 2}" `);
+    return getFxImage(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), size);
+  }
+  function getCamillaSpiderImage(c) {
+    const src = c.conjureObjectImage || 'images/chara_40_battle_object.webp';
+    return getFxImage('spider|' + src, src, 48);
+  }
+  function prepareCamillaFxImages(c) {
+    try { getCamillaSpiderImage(c); getCamillaWebImage('burst', 78); getCamillaWebImage('bound', 72); } catch (_) {}
+  }
+  function ensureFxCanvas() {
     const arena = document.getElementById('shooting-arena');
-    if (!arena) return;
-    const el = document.createElement('div');
-    el.className = 'shooting-camilla-web-burst';
-    el.style.zIndex = String(getCamillaShotWebZ(null));
-    // build2469: 命中のたびに線画（SVG）を組み立てて毎フレーム描き直していたのを、1枚の絵を拡大するだけに
-    const web = document.createElement('i');
-    web.style.backgroundImage = `url("${getCamillaWebBurstUri()}")`;
-    el.appendChild(web);
-    arena.appendChild(el);
-    positionUnit(el, x, y);
-    setTimeout(() => { try { el.remove(); } catch (_) {} }, 620);
+    if (!arena) return null;
+    let cv = document.getElementById(FX_CANVAS_ID);
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.id = FX_CANVAS_ID;
+      cv.setAttribute('aria-hidden', 'true');
+      const z = Math.max(41, getCamillaShotWebZ(null)); // 敵・ボスのすぐ上
+const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のCSSが canvas を隠すため、自機弾のCanvasと同じく !important で
+      f('position', 'absolute'); f('inset', '0'); f('width', '100%'); f('height', '100%');
+      f('z-index', String(z)); f('display', 'block'); f('pointer-events', 'none'); f('background', 'transparent');
+      f('filter', 'none'); f('transform', 'none'); f('opacity', '1'); f('visibility', 'visible');
+      arena.appendChild(cv);
+    }
+    const size = getCachedArenaSize(arena);
+    const dpr = isLiteMode() ? 1 : Math.min(1.5, Math.max(1, Number(window.devicePixelRatio || 1)));
+    const pw = Math.round(Math.max(1, size.w) * dpr), ph = Math.round(Math.max(1, size.h) * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    cv.__dpr = dpr;
+    return cv;
+  }
+  function clearFxCanvas() {
+    const cv = document.getElementById(FX_CANVAS_ID);
+    if (!cv || !cv.__drawn) return;
+    const ctx = cv.getContext('2d');
+    if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
+    cv.__drawn = false;
+  }
+  let fxSettleTimer = 0;
+  function renderSummonFxCanvas() {
+    if (!state) { clearFxCanvas(); return; }
+    const now = performance.now();
+    const spiders = (state.conjureTurrets || []).filter(t => t && t.camillaSpider && now < Number(t.expireAt || 0));
+    const bursts = state.camWebBursts = (state.camWebBursts || []).filter(b => now - b.at < 600);
+    const sparks = state.fxSparks = (state.fxSparks || []).filter(p => now - p.at < 450);
+    const webs = state.camWebBound || [];
+    if (!spiders.length && !bursts.length && !sparks.length && !webs.length) { clearFxCanvas(); return; }
+    const cv = ensureFxCanvas(), ctx = cv && cv.getContext('2d');
+    if (!ctx) return;
+    const d = cv.__dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    cv.__drawn = true;
+    // 流星の火花
+    for (const p of sparks) {
+      const k = (now - p.at) / 450, e = 1 - (1 - k) * (1 - k), r = 2 * (1 - .7 * e);
+      ctx.setTransform(d, 0, 0, d, (p.x + p.dx * e) * d, (p.y + p.dy * e) * d);
+      ctx.globalAlpha = (1 - e) * .55;
+      ctx.fillStyle = `rgb(${p.color})`;
+      ctx.beginPath(); ctx.arc(0, 0, r + 2.4, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1 - e;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.fill();
+    }
+    // 蜘蛛（カサカサ：0.09秒で1pxほど震える。張り付き中は少し大きく、最後の0.14秒で消える）
+    for (const t of spiders) {
+      const c = getBattleCharacter(t.ownerId) || SHOOTING_CHARACTERS?.[t.ownerId];
+      const img = c && getCamillaSpiderImage(c);
+      if (!img) continue;
+      const step = !t.latchTarget && !t.paused ? Math.floor(now / 45) % 2 : -1;
+      const ox = step === 0 ? -1 : 0, oy = step === 1 ? .5 : 0;
+      ctx.setTransform(d, 0, 0, d, (t.x + ox) * d, (t.y + oy) * d);
+      ctx.rotate(Number(t.heading || 0) + Math.PI / 2);
+      ctx.globalAlpha = t.done ? clamp((t.expireAt - now) / 140, 0, 1) : 1;
+      const s = 40 * (t.latchTarget ? 1.18 : 1);
+      ctx.drawImage(img, -s / 2, -s / 2, s, s);
+    }
+    // 捕縛中の巣
+    for (const w of webs) {
+      const img = getCamillaWebImage('bound', w.size);
+      if (!img) continue;
+      ctx.setTransform(d, 0, 0, d, w.x * d, w.y * d);
+      ctx.globalAlpha = .95 * clamp((now - w.at) / 220, 0, 1);
+      ctx.drawImage(img, -w.size / 2, -w.size / 2, w.size, w.size);
+    }
+    // 命中した瞬間に広がる巣
+    if (bursts.length) {
+      const img = getCamillaWebImage('burst', 78);
+      if (img) for (const b of bursts) {
+        const k = (now - b.at) / 600, out = v => 1 - (1 - v) * (1 - v);
+        const q = k < .55 ? out(k / .55) : out((k - .55) / .45);
+        const s = 78 * (k < .55 ? .25 + .8 * q : 1.05 + .1 * q);
+        ctx.setTransform(d, 0, 0, d, b.x * d, b.y * d);
+        ctx.globalAlpha = k < .55 ? 1 : 1 - q;
+        ctx.drawImage(img, -s / 2, -s / 2, s, s);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // 戦闘終了・PAUSEで毎フレームの更新が止まっても、途中の絵が貼り付いたままにならないように
+    if ((bursts.length || sparks.length) && !fxSettleTimer) {
+      fxSettleTimer = setTimeout(() => { fxSettleTimer = 0; try { renderSummonFxCanvas(); } catch (_) {} }, 650);
+    }
   }
   // 張り付いた蜘蛛の一撃：従来の蜘蛛糸弾を標的の中心で即着弾させ、捕縛・属性・コンボ・ULT回収を共通処理に任せる
   function strikeCamillaSpider(spider, c, target) {
@@ -15881,12 +16015,10 @@
       const t = spider.latchTarget;
       if (!(Number(t.hp) > 0)) { spider.expireAt = now; return; }
       spider.x = Number(t.x || spider.x); spider.y = Number(t.y || spider.y) - 6;
-      positionUnit(spider.el, spider.x, spider.y);
       if (now >= spider.latchUntil && !spider.done) {
         spider.done = true;
         strikeCamillaSpider(spider, c, t);
         spider.expireAt = now + 140; // 一瞬残して消える
-        spider.el?.classList.add('is-vanishing');
       }
       return;
     }
@@ -15920,20 +16052,12 @@
     const moveAngle = spider.heading + wobble;
     spider.x = clamp(spider.x + Math.cos(moveAngle) * speed * dt, 16, Math.max(16, w - 16));
     spider.y = clamp(spider.y + Math.sin(moveAngle) * speed * dt, 16, Math.max(16, h - 16));
-    positionUnit(spider.el, spider.x, spider.y);
-    if (spider.el) {
-      // build1797: 向きは画像に直接（CSS変数だと子孫まで再計算が走る）。0.06rad刻みで変わった時だけ書く。
-      const img = spider.imgEl || (spider.imgEl = spider.el.querySelector('.shooting-conjure-object-img'));
-      const face = Math.round((spider.heading + Math.PI / 2) / 0.06) * 0.06;
-      if (img && spider.faceShown !== face) { spider.faceShown = face; img.style.rotate = face.toFixed(2) + 'rad'; }
-      if (spider.pausedShown !== paused) { spider.pausedShown = paused; spider.el.classList.toggle('is-paused', paused); }
-    }
+    spider.paused = paused; // build2472: 表示は renderSummonFxCanvas
 
     // 標的に触れたら張り付く
     if (target && best <= getCamillaSpiderReach(target)) {
       spider.latchTarget = target;
       spider.latchUntil = now + Math.max(80, Number(c.camillaSpiderLatchMs || 260));
-      spider.el?.classList.add('is-latched');
     }
   }
 
@@ -21668,50 +21792,27 @@
 
   // 捕縛中の敵本体に蜘蛛糸を表示。終了・撃破後は必ず解除する。
   // build1659: 敵画像（<img>）には疑似要素が描けないため、捕縛中の敵ごとに蜘蛛の巣の表示要素を重ねて追従させる。
+  // build2472: 位置と大きさを集めるだけにし、表示は renderSummonFxCanvas がまとめて描く。
   function syncCamillaBoundWebVisual(now) {
     if (!state) return;
-    // build1666: 誰も捕縛されておらず、表示中の巣もなければ何もしない（毎フレームのDOM走査・計測を避ける）
-    const anyBound = (state.normalEnemies || []).some(e => e && now < Number(e.camillaWebRootUntil || 0)) ||
-      !!(state.boss && now < Number(state.boss.camillaWebRootUntil || 0));
-    if (!anyBound && !state.camillaWebFxActive) return;
-    state.camillaWebFxActive = anyBound;
-    const arena = document.getElementById('shooting-arena');
-    if (!arena) return;
-    const sync = (holder, x, y, size, bound) => {
-      let fx = holder.camWebFx;
-      if (!bound) { if (fx) { fx.remove(); holder.camWebFx = null; } return; }
-      if (!fx || !fx.isConnected) {
-        ensureConjureVisualStyles();
-        fx = document.createElement('div');
-        fx.className = 'shooting-camilla-bound-web-fx';
-        fx.style.backgroundImage = `url("${getCamillaWebDataUri()}")`;
-        fx.style.zIndex = String(getCamillaShotWebZ(holder.el || (holder === state.boss ? document.getElementById(BOSS_ID) : null)));
-        arena.appendChild(fx);
-        holder.camWebFx = fx;
-      }
-      const px = Math.round(size); // build1797: 大きさは変わった時だけ書く
-      if (fx._sizePx !== px) { fx._sizePx = px; fx.style.width = fx.style.height = `${px}px`; }
-      positionUnit(fx, x, y);
+    const list = [];
+    const add = (holder, size) => {
+      if (!holder.camWebAt) holder.camWebAt = performance.now();
+      list.push({ x: Number(holder.x || 0), y: Number(holder.y || 0), size: Math.round(size), at: holder.camWebAt });
     };
     for (const e of (state.normalEnemies || [])) {
       if (!e) continue;
-      const bound = !!e.el && Number(e.hp) > 0 && now < Number(e.camillaWebRootUntil || 0);
-      const size = Math.max(52, Math.max(Number(e._hw || 0), Number(e._hh || 0)) * 2 * 1.25 || 72);
-      sync(e, Number(e.x || 0), Number(e.y || 0), size, bound);
+      if (e.el && Number(e.hp) > 0 && now < Number(e.camillaWebRootUntil || 0)) {
+        add(e, Math.max(52, Math.max(Number(e._hw || 0), Number(e._hh || 0)) * 2 * 1.25 || 72));
+      } else if (e.camWebAt) e.camWebAt = 0;
     }
-    if (state.boss) {
-      const bound = !isNormalBattle() && Number(state.boss.hp) > 0 && now < Number(state.boss.camillaWebRootUntil || 0);
-      // build1797: ボスの幅は毎フレーム測らない（getBossHalfWidthFast は幅×倍率×0.32 を0.5秒キャッシュ）
-      const size = Math.max(90, getBossHalfWidthFast(now) / 0.32 * 0.95);
-      sync(state.boss, Number(state.boss.x || 0), Number(state.boss.y || 0), size, bound);
+    const boss = state.boss;
+    if (boss) {
+      if (!isNormalBattle() && Number(boss.hp) > 0 && now < Number(boss.camillaWebRootUntil || 0)) {
+        add(boss, Math.max(90, getBossHalfWidthFast(now) / 0.32 * 0.95));
+      } else if (boss.camWebAt) boss.camWebAt = 0;
     }
-    // 撃破されて一覧から外れた敵の表示も残さない（build1797: 掃除は0.5秒ごと）
-    if (now - Number(state.camWebSweepAt || 0) < 500 && anyBound) return;
-    state.camWebSweepAt = now;
-    arena.querySelectorAll('.shooting-camilla-bound-web-fx').forEach(fx => {
-      const owned = (state.normalEnemies || []).some(e => e && e.camWebFx === fx) || (state.boss && state.boss.camWebFx === fx);
-      if (!owned) fx.remove();
-    });
+    state.camWebBound = list;
   }
 
   // カミラの蜘蛛糸: 移動位置だけ固定し、敵の射撃AIは実行させる。
@@ -26510,6 +26611,11 @@
       return;
     }
 
+    if (isLiteMode() && !big) { // build2472
+      const t = performance.now();
+      if (t - liteLastHitAt < 120) return;
+      liteLastHitAt = t;
+    }
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
     const el = document.createElement('i');
@@ -38292,6 +38398,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     try { checkSpriteHealth(performance.now()); } catch (_) {} // build1993
     // build1811: 自機弾（Canvas対象のもの）を一枚へ描画
     try { renderPlayerBulletCanvas(); } catch (err) { console.warn('[shooting] player bullet canvas skipped:', err); }
+    try { renderSummonFxCanvas(); } catch (err) { console.warn('[shooting] fx canvas skipped:', err); } // build2472
 
     // SCORE ATTACKでは無関係なイベント/CH04系の更新を毎フレーム呼ばない。
     // キャラクター固有処理（Arno/Mimosa等）はゲーム性に関わるので維持。
@@ -39461,6 +39568,29 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   //    かつ48fps未満なら「重くなった」と判断。戦闘を閉じた後に、読み込み直す案内を1回だけ出す。
   //  ・計測値は診断画面の記録（zs_diag）にも残す（設定の見出し「設定」を3秒長押しで見られる）。
   // ============================================================
+  // build2472: 軽量モード（設定 auto/on/off。localStorage: zs_lite_mode）
+  //  auto … 戦闘が重いと測れたら、次の戦闘から飾りだけを減らす（アプリを開き直すまで続く）
+  //  減らすもの：火花・破裂の飛び散り・命中の光の一部・Canvasの細かさ。弾・当たり判定・ダメージは変えない。
+  //  戦闘の途中では切り替えない（liteActive は戦闘開始時に決める）
+  let liteAuto = false, liteActive = false, liteLastHitAt = 0;
+  function isLiteMode() { return liteActive; }
+  function decideLiteMode() {
+    let v = 'auto';
+    try { v = localStorage.getItem('zs_lite_mode') || 'auto'; } catch (_) {}
+    liteActive = v === 'on' || (v !== 'off' && liteAuto);
+    const root = document.getElementById(ROOT_ID);
+    if (root) root.classList.toggle('zs-lite', liteActive);
+  }
+  // 端末そのものの速さ（同じ計算にかかる時間。発熱で性能が落ちると増える）。数ミリ秒で終わる
+  function measureCpuMs() {
+    let best = Infinity, x = 1;
+    for (let r = 0; r < 3; r++) {
+      const t0 = performance.now();
+      for (let i = 0; i < 300000; i++) x = (x * 1103515245 + 12345) & 0x7fffffff;
+      best = Math.min(best, performance.now() - t0);
+    }
+    return x < 0 ? 0 : best;
+  }
   let battlePerf = null, perfSessionBestFps = 0, perfSlowPending = false, perfPromptShown = false;
   function resetBattlePerfSample(now) {
     window.__zsBattleRunning = true;
@@ -39485,10 +39615,16 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     try {
       extra = ` nodes=${document.getElementsByTagName('*').length} canvas=${document.getElementsByTagName('canvas').length}` +
         ` img=${document.images.length} mode=${canvasSpriteMode}` +
+        ` lite=${liteActive ? 1 : 0} cpu=${measureCpuMs().toFixed(2)}ms` +
         (performance.memory ? ` heap=${Math.round(performance.memory.usedJSHeapSize / 1e6)}MB` : '');
     } catch (_) {}
     zsDiag(slow ? 'perf-slow' : 'perf', `fps=${fps.toFixed(1)} best=${best.toFixed(1)}${extra}`);
-    if (slow) perfSlowPending = true;
+    if (slow) {
+      let v = 'auto';
+      try { v = localStorage.getItem('zs_lite_mode') || 'auto'; } catch (_) {}
+      if (v === 'auto' && !liteAuto) { liteAuto = true; zsDiag('lite-auto', 'on'); } // まず軽量モードで様子を見る
+      else perfSlowPending = true; // 軽量にしても重い（または設定で固定）なら、読み込み直しを案内
+    }
   }
   function schedulePerfReloadPrompt(tries = 0) {
     setTimeout(() => {
@@ -39522,6 +39658,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   function runStartCountdown() {
     // build1983: すべての戦闘開始でここを通る（build1981 の記録はリトライ時しか通らない場所にあった）
     try { zsDiagBattleSnapshot('battle-start'); decideCanvasSpriteMode(); resetSpriteHealth(performance.now()); } catch (_) {}
+    try { decideLiteMode(); } catch (_) {} // build2472
     try { resetBattlePerfSample(performance.now()); } catch (_) {} // build2439
     // 中断復帰など、ボス登場演出を経由しない開始経路でもBGMを必ず同期。
     if (!shootingBattleBgmSessionActive) activateShootingBattleBgm(false);
@@ -41888,6 +42025,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     } else if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isSubShotLabStage()) { // build2382: 双星律もRESULTから再挑戦しない
       if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.display = 'none';
+      // build2472: RETRYのCSSが display:flex !important で、双星律では表示されたままだった（抽選せずに再挑戦できてしまう）
+      if (retryBtn && isSubShotLabStage()) retryBtn.style.setProperty('display', 'none', 'important');
     } else if (isCosmosStage() && window.CosmosZodiac && typeof window.CosmosZodiac.finishRun === 'function') {
       // build2435: 星降ル夜：クリアで星座をひとつ（サーバーが抽選・結晶を付与）。RESULTの1行に表示
       const czLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label');
@@ -41961,7 +42100,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (retryBtn && retryBtn.parentElement) retryBtn.parentElement.classList.toggle('no-retry', retryBtn.style.display === 'none');
     // build2382: 双星律は、勝ったら「抽選」（押すと抽選結果へ）、負けたら「戻る」。ほかのステージは常に「戻る」
     { const backBtn = result && result.querySelector('.shooting-result-actions button.sub');
-      if (backBtn) backBtn.textContent = (isSubShotLabStage() && win) ? '抽選' : '戻る'; }
+      if (backBtn) backBtn.textContent = (isSubShotLabStage() && win) ? '新たな力を解放する' : '戻る'; }
 
     // ステージ別最高スコアをローカルへ即時反映し、Supabaseへ非同期保存。
     // v172: score/result is accepted only against this battle's server run token.
