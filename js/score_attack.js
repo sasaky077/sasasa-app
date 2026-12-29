@@ -174,7 +174,54 @@ async function fetchRanking(scope){
      rows.forEach(row=>{const entry=details.data[row.user_id];if(Array.isArray(entry))row.party_details=entry;});
    }
  }catch(err){console.warn('[ScoreAttack] party details unavailable',err);}
+ // build2475: 自己ベストを出した時のリザルト（コンボ・被弾など）。サーバー未対応の間は何も付かない
+ try{
+   const results=await sb.rpc('get_score_attack_result_details',{p_user_id:userId,p_difficulty:currentDifficulty,p_scope:scope});
+   if(!results.error&&results.data){
+     rows.forEach(row=>{const entry=results.data[row.user_id];if(entry&&typeof entry==='object'&&Number(entry.score)===Number(row.best_score))row.result_details=entry;});
+   }
+ }catch(err){console.warn('[ScoreAttack] result details unavailable',err);}
  return rows;
+}
+// build2475: ランキングの行をタップすると、その人のベスト記録のリザルトを表示する
+function openRankingRecord(row,rankNo){
+ const d=row.result_details||null;
+ const ids=normalizePartyIds(row.party_ids);
+ const master=(window.ShootingCharacters&&window.ShootingCharacters.SHOOTING_CHARACTER_MASTER)||{};
+ const members=(d&&Array.isArray(d.members)?d.members:[]).slice(0,3);
+ const num=(v,max)=>Math.min(max,Math.max(0,Math.floor(Number(v)||0)));
+ // ランクはスコアだけで決まる（js/shooting_core.js の SCORE_ATTACK_RANK_THRESHOLDS と同じ値にすること）
+ const best=Number(row.best_score)||0;
+ const rank=best>=1500000?'S':best>=1000000?'A':best>=700000?'B':best>=200000?'C':'E';
+ const memberList=fn=>'<div class="sa-record-members">'+members.map(m=>{
+   const id=num(m&&m.id,9999),c=master[id]||{};
+   return '<span class="'+(m.alive===false&&fn==='alive'?'down':'')+'"><img src="'+esc(panelSrc(id))+'" alt="'+esc(c.name||'')+'"><b>'+(fn==='alive'?(m.alive===false?'LOST':'生存'):num(m.hits,99999)+'回')+'</b></span>';
+ }).join('')+'</div>';
+ const when=d&&d.recorded_at&&Number.isFinite(Date.parse(d.recorded_at))?new Date(d.recorded_at).toLocaleDateString('ja-JP'):'';
+ document.getElementById('sa-record-overlay')?.remove();
+ const overlay=document.createElement('div');overlay.id='sa-record-overlay';
+ overlay.innerHTML='<div class="sa-record-shade"></div><section class="sa-record-card" role="dialog" aria-modal="true" aria-label="ベスト記録のリザルト">'+
+  '<button type="button" class="sa-record-close" aria-label="閉じる"><img src="images/button_close.webp" alt=""></button>'+
+  '<small class="sa-record-kicker">BEST RECORD ｜ '+(currentDifficulty==='hard'?'HARD':'NORMAL')+'</small>'+
+  '<strong class="sa-record-name">'+esc(row.display_name||row.user_id||'Player')+'</strong>'+
+  '<div class="sa-record-no">'+num(rankNo,999999)+'位</div>'+
+  (rank?'<img class="sa-record-rank" src="images/rank_emblem_'+rank.toLowerCase()+'.webp" alt="ランク '+rank+'">':'')+
+  '<div class="sa-record-stats"><div><span>SCORE</span><b>'+String(num(row.best_score,99999999)).padStart(6,'0')+'</b></div>'+
+  '<div><span>MAX COMBO</span><b>'+(d?num(d.max_combo,99999):'—')+'</b></div></div>'+
+  (d?'<div class="sa-record-rows">'+
+    '<div><span>総被弾回数</span>'+memberList('hits')+'<strong>'+members.reduce((t,m)=>t+num(m&&m.hits,99999),0)+'回</strong></div>'+
+    '<div><span>生存キャラ</span>'+memberList('alive')+'<strong>'+members.filter(m=>m&&m.alive!==false).length+'/'+members.length+'</strong></div>'+
+    '<div><span>クリアタイム</span><i></i><strong>'+(num(d.clear_time_ms,3600000)/1000).toFixed(2)+'秒</strong></div>'+
+   '</div>'+(when?'<p class="sa-record-note">'+esc(when)+' の記録</p>':'')
+   :partyHtml(ids,true)+'<p class="sa-record-note">コンボや被弾の記録は、まだありません。<br>次に自己ベストを更新すると表示されます。</p>')+
+  '</section>';
+ const onKey=ev=>{if(ev.key==='Escape')close();};
+ const close=()=>{document.removeEventListener('keydown',onKey);overlay.remove();};
+ overlay.querySelector('.sa-record-shade').addEventListener('click',close);
+ overlay.querySelector('.sa-record-close').addEventListener('click',close);
+ document.addEventListener('keydown',onKey);
+ document.body.appendChild(overlay);
+ overlay.querySelector('.sa-record-close').focus({preventScroll:true});
 }
 function updateRankingScopeUi(){
  const r=ensureRoot();
@@ -259,7 +306,7 @@ function renderRows(rows,scope){
    const rank=Number(row.rank_no||i+1);
    const extra=(!isNational&&i>=TOP_COUNT)?' score-attack-row-extra':'';
    const rankCls=rank===1?' rank-1':rank===2?' rank-2':rank===3?' rank-3':'';
-   return '<div class="score-attack-row'+(me?' is-me':'')+extra+rankCls+'">'+
+   return '<div class="score-attack-row'+(me?' is-me':'')+extra+rankCls+'" data-score-row="'+i+'" role="button" tabindex="0" aria-label="リザルトを表示">'+
      '<span class="score-attack-rank-no'+rankCls+'"><i class="score-attack-crown" aria-hidden="true"></i><span>'+rank+'</span></span>'+
      '<div class="score-attack-row-main">'+
        '<b title="'+esc(row.display_name||row.user_id||'Player')+'"><span class="score-attack-player-name">'+esc(playerName7(row.display_name||row.user_id||'Player'))+'</span>'+(me?'<em>自分</em>':'')+'</b>'+
@@ -268,7 +315,7 @@ function renderRows(rows,scope){
        partyHtml(row.party_ids,false).replace('<div class="score-attack-party"','<div class="score-attack-party" data-score-party="'+i+'"')+
        (Array.isArray(row.party_details)&&row.party_details.length?'<div class="score-attack-party-levels">'+row.party_details.map(d=> d&&d.level!=null&&d.limitBreak!=null?'<span>Lv.'+Number(d.level)+' <em>凸'+Number(d.limitBreak)+'</em></span>':'<span>—</span>').join('')+'</div>':'')+
      '</div>'+
-     '<div class="score-attack-score"><small class="score-attack-best-label">'+(me?'自己ベスト':'ベスト')+'</small><strong>'+Number(row.best_score||0).toLocaleString('ja-JP')+'</strong></div>'+
+     '<div class="score-attack-score"><small class="score-attack-best-label">'+(me?'自己ベスト':'ベスト')+'</small><strong>'+Number(row.best_score||0).toLocaleString('ja-JP')+'</strong><small class="score-attack-row-more" aria-hidden="true">詳細 ›</small></div>'+
    '</div>';
  }).join('');
 
@@ -280,6 +327,12 @@ function renderRows(rows,scope){
    : '';
 
  list.innerHTML=html+toggleHtml;
+ list.querySelectorAll('[data-score-row]').forEach(el=>{
+   const i=Number(el.getAttribute('data-score-row')),row=rows[i];if(!row)return;
+   const open=()=>openRankingRecord(row,Number(row.rank_no||i+1));
+   el.addEventListener('click',open);
+   el.addEventListener('keydown',ev=>{if(ev.target===el&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();open();}});
+ });
  list.querySelectorAll('[data-score-party]').forEach(el=>{
    const i=Number(el.getAttribute('data-score-party'));
    const row=rows[i];if(!row)return;
@@ -459,6 +512,15 @@ window.ScoreAttack={
       if(res&&res.error)throw res.error;
 
       console.log('[ScoreAttack] attempt finished:',attemptId,'party=',resultPartyIds,res&&res.data);
+      // build2475: リザルトの中身を保存（サーバーが、この挑戦が自己ベストの時だけ残す）。失敗してもスコアの記録には影響しない
+      try{
+        const saved=await sb.rpc('save_score_attack_result_details',{p_attempt_id:attemptId,p_result:{
+          max_combo:Math.max(0,Math.floor(Number(detail.maxCombo)||0)),
+          clear_time_ms:Math.max(0,Math.floor(Number(detail.clearTimeMs)||0)),
+          members:(Array.isArray(detail.members)?detail.members:[]).slice(0,3).map(m=>({id:Number(m.id)||0,hits:Math.max(0,Math.floor(Number(m.hits)||0)),alive:m.alive!==false}))
+        }});
+        if(saved&&saved.error)throw saved.error;
+      }catch(err){console.warn('[ScoreAttack] result details not saved',err);}
       currentAttemptId=null;
       currentAttemptPartyIds=[];
       currentAttemptStartedAt='';

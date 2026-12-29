@@ -670,3 +670,39 @@ html body:not(.ui-immersive) #score-attack-root.score-attack-app-page .score-att
   html body:not(.ui-immersive) #score-attack-root.score-attack-app-page .score-attack-row-main > b{font-size:12px !important;}
   html body:not(.ui-immersive) #score-attack-root.score-attack-app-page .score-attack-row-main .score-attack-party span{flex-basis:28px !important;width:28px !important;height:28px !important;}
 }
+
+/* ============================================================
+   build2475: ランキングの行をタップ → ベスト記録のリザルト
+   ============================================================ */
+#score-attack-root .score-attack-row{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#score-attack-root .score-attack-row:active{filter:brightness(.97)}
+#score-attack-root .score-attack-row-more{display:block;margin-top:2px;font:500 10px/1 "Noto Serif JP",serif;letter-spacing:.06em;color:#a07c42}
+#sa-record-overlay{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#sa-record-overlay .sa-record-shade{position:absolute;inset:0;background:rgba(38,28,16,.55)}
+#sa-record-overlay .sa-record-card{position:relative;box-sizing:border-box;width:min(100%,370px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;
+  padding:26px 18px 20px;border:1px solid #c9a35f;border-radius:4px;text-align:center;color:#3d2f1e;font-family:"Noto Serif JP","Yu Mincho",serif;
+  background:linear-gradient(180deg,#fffdf7,#f7efdf);box-shadow:inset 0 0 0 4px #fffdf8,inset 0 0 0 5px rgba(201,163,95,.55),0 14px 40px rgba(30,20,8,.4)}
+#sa-record-overlay .sa-record-close{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;border:0;background:none;cursor:pointer}
+#sa-record-overlay .sa-record-close img{display:block;width:100%;height:100%;object-fit:contain}
+#sa-record-overlay .sa-record-kicker{display:block;font:500 11px/1.2 "Cinzel","Noto Serif JP",serif;letter-spacing:.12em;color:#9a7539}
+#sa-record-overlay .sa-record-name{display:block;margin:8px 34px 0;font-size:20px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+#sa-record-overlay .sa-record-no{margin-top:2px;font-size:13px;color:#7c6240}
+#sa-record-overlay .sa-record-rank{display:block;width:96px;height:96px;margin:8px auto 0;object-fit:contain}
+#sa-record-overlay .sa-record-stats{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;padding:10px 0;border:1px solid rgba(201,163,95,.7);background:rgba(255,255,255,.6)}
+#sa-record-overlay .sa-record-stats>div+div{border-left:1px solid rgba(201,163,95,.5)}
+#sa-record-overlay .sa-record-stats span{display:block;font:500 10.5px/1 "Cinzel",serif;letter-spacing:.1em;color:#8b6b3a}
+#sa-record-overlay .sa-record-stats b{display:block;margin-top:6px;font:500 24px/1 "Cinzel","Noto Serif JP",serif;font-variant-numeric:tabular-nums}
+#sa-record-overlay .sa-record-rows{margin-top:10px;border:1px solid rgba(201,163,95,.7);background:rgba(255,255,255,.6)}
+#sa-record-overlay .sa-record-rows>div{display:grid;grid-template-columns:74px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:52px;padding:6px 10px;text-align:left}
+#sa-record-overlay .sa-record-rows>div+div{border-top:1px solid rgba(201,163,95,.4)}
+#sa-record-overlay .sa-record-rows>div>span{font-size:12px;white-space:nowrap}
+#sa-record-overlay .sa-record-rows strong{font-size:16px;font-weight:600;color:#6f4f20;white-space:nowrap}
+#sa-record-overlay .sa-record-members{display:flex;justify-content:center;gap:8px}
+#sa-record-overlay .sa-record-members span{display:flex;flex-direction:column;align-items:center;gap:2px}
+#sa-record-overlay .sa-record-members img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid #c9a35f;box-sizing:border-box}
+#sa-record-overlay .sa-record-members b{font-size:10.5px;line-height:1.2;font-weight:500}
+#sa-record-overlay .sa-record-members .down img{filter:grayscale(1);opacity:.55}
+#sa-record-overlay .sa-record-note{margin:12px 0 0;font-size:12px;line-height:1.7;color:#7c6240}
+#sa-record-overlay .score-attack-party{display:flex;justify-content:center;gap:8px;margin-top:14px}
+#sa-record-overlay .score-attack-party span{flex:0 0 58px!important;width:58px!important;height:58px!important;overflow:hidden;border:1px solid #c9a35f;background:#efe5d0}
+#sa-record-overlay .score-attack-party img{display:block;width:100%;height:100%;object-fit:cover}

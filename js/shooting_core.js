@@ -16432,16 +16432,15 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:30px!important;height:30px!important}
       #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:0}
       #shooting-arena .shooting-ignis-laser.sub-shot-laser.active{opacity:.8}
-      /* build2436: MAINと同じ属性のレーザーの上に重なる時は、白い光が上へ流れる縞＋黒い縁取りにして見分けやすくする */
-      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el.active{opacity:1}
-      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el i{
-        background:repeating-linear-gradient(to top,rgba(255,255,255,.98) 0 9px,var(--sub-laser-color,#fff) 9px 20px)!important;
-        background-size:100% 20px!important;
-        animation:subLaserFlow .22s linear infinite;
-        box-shadow:0 0 0 1.5px rgba(12,6,22,.82),0 0 8px rgba(255,255,255,.85)!important;
-      }
-      #shooting-arena .shooting-ignis-laser.sub-shot-laser.sub-same-el b{display:none!important}
-      @keyframes subLaserFlow{from{background-position:0 0}to{background-position:0 -20px}}
+      /* build2478: サブのレーザーは、まっすぐな光の帯。線や模様は入れず、中心から外へなめらかに薄くして主レーザーに溶け込ませる。
+         帯の色（--sl-band）は getSubLaserBand が作る */
+      #shooting-event-root #shooting-arena .shooting-ignis-laser.sub-shot-laser{background:none!important;box-shadow:none!important;filter:none!important}
+      #shooting-event-root #shooting-arena .shooting-ignis-laser.sub-shot-laser.active{opacity:1}
+      #shooting-event-root #shooting-arena .shooting-ignis-laser.sub-shot-laser b{display:none!important}
+      #shooting-event-root #shooting-arena .shooting-ignis-laser.sub-shot-laser i{
+        width:60px!important;border-radius:0!important;filter:none!important;box-shadow:none!important;opacity:1!important;
+        -webkit-mask-image:linear-gradient(to top,transparent 0,#000 56px);mask-image:linear-gradient(to top,transparent 0,#000 56px);
+        background:var(--sl-band,none)!important}
       #shooting-arena .sub-shot-zap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:22;overflow:visible}
       #shooting-arena .sub-shot-zap polyline{fill:none;stroke-linecap:round;stroke-linejoin:round;animation:subShotZapFade .18s ease-out forwards}
       @keyframes subShotZapFade{from{opacity:1}to{opacity:0}}
@@ -16452,6 +16451,28 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   const SUB_SHOT_ZAP_COLOR = Object.freeze({
     fire: '#ff7a45', aqua: '#4fb6ff', wood: '#5fd46f', dark: '#b07cff', light: '#ffd34d', neutral: '#e8e8f0',
   });
+
+  // build2476: サブのレーザーの色 [外側, 内側]。same＝主と同じ属性（同じ系統の深い色）／diff＝違う属性
+  const SUB_LASER_PALETTE = Object.freeze({
+    fire:  { same: ['206,40,30', '158,10,20'],  diff: ['255,104,64', '226,52,34'] },
+    aqua:  { same: ['24,98,196', '8,54,150'],  diff: ['64,164,255', '20,112,226'] },
+    wood:  { same: ['34,130,62', '10,86,42'],  diff: ['84,204,100', '30,150,64'] },
+    dark:  { same: ['98,40,176', '58,14,124'],  diff: ['162,94,240', '106,44,196'] },
+    light: { same: ['214,138,18', '176,98,6'], diff: ['255,200,60', '232,158,20'] },
+    neutral: { same: ['110,110,126', '78,78,96'], diff: ['196,196,214', '150,150,172'] },
+  });
+
+  // build2478: 横方向のグラデーション。濃さも色も、中心から外へ段差なく変わるように細かく刻む
+  function getSubLaserBand(colors) {
+    const [edge, core] = colors.map(v => v.split(',').map(Number));
+    const f = x => Math.exp(-Math.pow(x / .36, 1.45)), end = f(1), stops = [];
+    for (let k = 0; k <= 40; k++) {
+      const g = Math.max(0, (f(Math.abs(k - 20) / 20) - end) / (1 - end));
+      const rgb = edge.map((v, n) => Math.round(v + (core[n] - v) * g));
+      stops.push(`rgba(${rgb.join(',')},${(g * .66).toFixed(3)}) ${k * 2.5}%`);
+    }
+    return `linear-gradient(90deg,${stops.join(',')})`;
+  }
 
   function fireCharacterSubShot(c, now, powerMultiplier, itemAtkBuffMultiplier, wolfFieldAtkMultiplier) {
     if (!state || !c || !c.subShot || !state.player) return;
@@ -16669,12 +16690,18 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const mainLaserEls = [state.ignisLaserEl].concat((state.vLaserEls || []).map(v => v && v.wrap));
     if (mainLaserEls.some(m => m && m.isConnected && m.parentNode === el.parentNode &&
         (el.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING))) arena.appendChild(el);
-    // build2436: MAINもレーザーで同じ属性なら、サブだけ縞模様にして見分けやすくする
+    // build2476: MAINもレーザーで同じ属性なら、同じ系統の深い色で重ねる
     const mainIsLaser = String((c && c.mainShot && c.mainShot.type) || (c && c.shotType) || '').toLowerCase() === 'laser';
     const mainLaserElement = normalizeCombatElement((c && c.laserElement) || (c && c.element));
     const subLaserElement = normalizeCombatElement(cfg.element);
-    el.classList.toggle('sub-same-el', mainIsLaser && !!subLaserElement && mainLaserElement === subLaserElement);
-    el.style.setProperty('--sub-laser-color', SUB_SHOT_ZAP_COLOR[subLaserElement] || '#e8e8f0');
+    const sameElement = mainIsLaser && !!subLaserElement && mainLaserElement === subLaserElement;
+    const paletteKey = (subLaserElement === 'water' ? 'aqua' : subLaserElement) + (sameElement ? ':same' : ':diff');
+    if (el.__slPalette !== paletteKey) {
+      el.__slPalette = paletteKey;
+      const [key, mode] = paletteKey.split(':');
+      const colors = (SUB_LASER_PALETTE[key] || SUB_LASER_PALETTE.neutral)[mode];
+      el.style.setProperty('--sl-band', getSubLaserBand(colors));
+    }
     el.style.setProperty('--ignis-laser-width', `${width}px`);
     el.style.left = `${x0}px`;
     el.style.top = `${startY}px`;
@@ -42153,6 +42180,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           clearTimeMs: Number(state.clearTimeMs || 0),
           hitsTaken: Number(state.totalHitsTaken || 0),
           collectedItems: Number(state.collectedItems || 0),
+          // build2475: スコアアタックのランキングで、記録した時のリザルトを見せるため
+          members: Array.isArray(state.party) ? state.party.map(m => ({ id: Number(m.id), hits: Number(m.hitCount || 0), alive: Number(m.hp || 0) > 0 })) : [],
           partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : []
         }
       }));

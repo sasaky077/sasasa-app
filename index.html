@@ -7986,7 +7986,7 @@ document.addEventListener('touchend', function (e) {
   };
 
   // 限定ピックアップ邂逅（ニーナ）
-  // ニーナ(36) 1.2%、恒常SR5体 各1.2%。限定邂逅はSR計6%。
+  // ニーナ(36) 1.2%、恒常SR5体 各0.96%。限定邂逅はSR計6%。
   const GACHA_PICKUP_NINA_ID = 36;
   const GACHA_PICKUP_SR_RATE_MAP = {
     36: GACHA_PICKUP_INDIVIDUAL_RATE, // ニーナ 1.2%
@@ -8150,7 +8150,82 @@ document.addEventListener('touchend', function (e) {
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
       itemMixed: true
     },
-    // build2388: ウィステリアPU。ナイトシェードPU（gacha_09）と差し替え。新キャラなので一番上に表示
+    // build2474: 限定邂逅は5体（オリビア・ニーナ・ナイトシェード・ウィステリア・レクシア）。この順で並ぶ
+    {
+      id: 'gacha_05',
+      category: 'normal',
+      poolType: 'pickup',
+      title: '限定邂逅',
+      detailTitle: 'OLIVIA PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。オリビア1.2%・恒常SR各0.96%。',
+      thumbTitle: 'オリビアPU',
+      img: 'images/gacha_banner_04.webp',
+      cost: 5,
+      srRate: GACHA_PICKUP_OLIVIA_SR_TOTAL_RATE,
+      rRate: GACHA_R_RATE,
+      materialRate: GACHA_MATERIAL_RATE,
+      characterRateMap: GACHA_PICKUP_OLIVIA_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_OLIVIA_ID,
+      limitedCharacterIds: [GACHA_PICKUP_OLIVIA_ID],
+      limitedRCharacterIds: [],
+      srCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
+      rCharacterIds: GACHA_R_IDS,
+      pityCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
+      disablePity: false,
+      disableTenGuarantee: true,
+      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
+      itemMixed: true
+    },
+    {
+      id: 'gacha_03',
+      category: 'normal',
+      poolType: 'pickup',
+      title: '限定邂逅',
+      detailTitle: 'NINA PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。ニーナ1.2%・恒常SR各0.96%。',
+      thumbTitle: 'ニーナPU',
+      img: 'images/gacha_banner_03.webp',
+      cost: 5,
+      srRate: GACHA_PICKUP_SR_TOTAL_RATE,
+      rRate: GACHA_R_RATE,
+      materialRate: GACHA_MATERIAL_RATE,
+      characterRateMap: GACHA_PICKUP_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_NINA_ID,
+      limitedCharacterIds: [GACHA_PICKUP_NINA_ID],
+      limitedRCharacterIds: [],
+      srCharacterIds: [GACHA_PICKUP_NINA_ID].concat(GACHA_PERMANENT_SR_IDS),
+      rCharacterIds: GACHA_R_IDS,
+      pityCharacterIds: [GACHA_PICKUP_NINA_ID].concat(GACHA_PERMANENT_SR_IDS),
+      disablePity: false,
+      disableTenGuarantee: true,
+      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
+      itemMixed: true
+    },
+    {
+      id: 'gacha_09',
+      category: 'normal',
+      poolType: 'pickup',
+      title: '限定邂逅',
+      detailTitle: 'NIGHTSHADE PICKUP ENCOUNTER',
+      desc: 'SR6% / R64% / 進化素材30%。ナイトシェード1.2%・恒常SR各0.96%。',
+      thumbTitle: 'ナイトシェードPU',
+      img: 'images/gacha_banner_06.webp',
+      cost: 5,
+      srRate: GACHA_PICKUP_NIGHTSHADE_SR_TOTAL_RATE,
+      rRate: GACHA_R_RATE,
+      materialRate: GACHA_MATERIAL_RATE,
+      characterRateMap: GACHA_PICKUP_NIGHTSHADE_SR_RATE_MAP,
+      pickupCharaId: GACHA_PICKUP_NIGHTSHADE_ID,
+      limitedCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID],
+      limitedRCharacterIds: [],
+      srCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      rCharacterIds: GACHA_R_IDS,
+      pityCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID].concat(GACHA_PERMANENT_SR_IDS),
+      disablePity: false,
+      disableTenGuarantee: true,
+      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
+      itemMixed: true
+    },
     {
       id: 'gacha_11',
       category: 'normal',
@@ -8176,7 +8251,6 @@ document.addEventListener('touchend', function (e) {
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
       itemMixed: true
     },
-    // build2283: レクシアPU（12月限定）
     {
       id: 'gacha_10',
       category: 'normal',
@@ -8197,32 +8271,6 @@ document.addEventListener('touchend', function (e) {
       srCharacterIds: [GACHA_PICKUP_LEXIA_ID].concat(GACHA_PERMANENT_SR_IDS),
       rCharacterIds: GACHA_R_IDS,
       pityCharacterIds: [GACHA_PICKUP_LEXIA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      disablePity: false,
-      disableTenGuarantee: true,
-      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
-      itemMixed: true
-    },
-    // build2473: オリビアPU（gacha_05）を再開。スマイルPU（gacha_08）と差し替え
-    {
-      id: 'gacha_05',
-      category: 'normal',
-      poolType: 'pickup',
-      title: '限定邂逅',
-      detailTitle: 'OLIVIA PICKUP ENCOUNTER',
-      desc: 'SR6% / R64% / 進化素材30%。オリビア1.2%・恒常SR各0.96%。',
-      thumbTitle: 'オリビアPU',
-      img: 'images/gacha_banner_04.webp',
-      cost: 5,
-      srRate: GACHA_PICKUP_OLIVIA_SR_TOTAL_RATE,
-      rRate: GACHA_R_RATE,
-      materialRate: GACHA_MATERIAL_RATE,
-      characterRateMap: GACHA_PICKUP_OLIVIA_SR_RATE_MAP,
-      pickupCharaId: GACHA_PICKUP_OLIVIA_ID,
-      limitedCharacterIds: [GACHA_PICKUP_OLIVIA_ID],
-      limitedRCharacterIds: [],
-      srCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
-      rCharacterIds: GACHA_R_IDS,
-      pityCharacterIds: [GACHA_PICKUP_OLIVIA_ID].concat(GACHA_PERMANENT_SR_IDS),
       disablePity: false,
       disableTenGuarantee: true,
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
@@ -8311,35 +8359,6 @@ document.addEventListener('touchend', function (e) {
       srCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
       rCharacterIds: GACHA_R_IDS,
       pityCharacterIds: [GACHA_PICKUP_SMILE_ID].concat(GACHA_PERMANENT_SR_IDS),
-      disablePity: false,
-      disableTenGuarantee: true,
-      commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
-      itemMixed: true
-    };
-
-  // build2388: ナイトシェードのピックアップ（gacha_09）は一旦終了（ウィステリアPUと差し替え）。
-  //  復刻するときは GACHA_BANNERS へ戻す（確率表 GACHA_PICKUP_NIGHTSHADE_* は残してある）。サーバーの draw_gacha も再開が必要。
-  const GACHA_BANNER_NIGHTSHADE_PICKUP_PAUSED =
-    {
-      id: 'gacha_09',
-      category: 'normal',
-      poolType: 'pickup',
-      title: '限定邂逅',
-      detailTitle: 'NIGHTSHADE PICKUP ENCOUNTER',
-      desc: 'SR6% / R64% / 進化素材30%。ナイトシェード1.2%・恒常SR各0.96%。',
-      thumbTitle: 'ナイトシェードPU',
-      img: 'images/gacha_banner_06.webp',
-      cost: 5,
-      srRate: GACHA_PICKUP_NIGHTSHADE_SR_TOTAL_RATE,
-      rRate: GACHA_R_RATE,
-      materialRate: GACHA_MATERIAL_RATE,
-      characterRateMap: GACHA_PICKUP_NIGHTSHADE_SR_RATE_MAP,
-      pickupCharaId: GACHA_PICKUP_NIGHTSHADE_ID,
-      limitedCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID],
-      limitedRCharacterIds: [],
-      srCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID].concat(GACHA_PERMANENT_SR_IDS),
-      rCharacterIds: GACHA_R_IDS,
-      pityCharacterIds: [GACHA_PICKUP_NIGHTSHADE_ID].concat(GACHA_PERMANENT_SR_IDS),
       disablePity: false,
       disableTenGuarantee: true,
       commonMaterialIds: GACHA_EVOLUTION_MATERIAL_IDS,
@@ -8967,7 +8986,7 @@ document.addEventListener('touchend', function (e) {
   async function refreshTowerLimitedTicketButton(){
     const btns=document.getElementById('summon-detail-btns');
     const currentId=currentGachaId;
-    if(!btns || !['gacha_03','gacha_05','gacha_08','gacha_11'].includes(currentId))return;
+    if(!btns || !['gacha_03','gacha_05','gacha_08','gacha_09','gacha_11'].includes(currentId))return;
     try{
       const response=await sb.rpc('get_tower_limited_ticket_balance');
       if(response.error)throw response.error;
@@ -13358,7 +13377,7 @@ function goHome(){
 
    function summonAction(count,useTowerTicket){
   currentSummonCount = count || 1;
-  towerLimitedTicketDraw=useTowerTicket===true && currentSummonCount===10 && ['gacha_03','gacha_05','gacha_08','gacha_11'].includes(currentGachaId);
+  towerLimitedTicketDraw=useTowerTicket===true && currentSummonCount===10 && ['gacha_03','gacha_05','gacha_08','gacha_09','gacha_11'].includes(currentGachaId);
 
   userProfile.used_gachas = userProfile.used_gachas || [];
 
@@ -22079,7 +22098,7 @@ function fadeOutOpeningBgm(){
 
 <!-- 32マス共有盤面バトル（新規追加） -->
 <link rel="stylesheet" href="css/battle_32_ui.css?v=2469-perf">
-  <link rel="stylesheet" href="css/score_attack_redesign.css?v=1577-sa-name">
+  <link rel="stylesheet" href="css/score_attack_redesign.css?v=2475-record">
   <link rel="stylesheet" href="css/home_menu_redesign.css?v=1951-music">
   <link rel="stylesheet" href="css/content_lock.css?v=1843-lock-tower">
   <link rel="stylesheet" href="css/notice_redesign.css?v=1453-notice-mock">
@@ -22209,7 +22228,7 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2472-lite"></script>
+<script src="js/shooting_event.js?v=2478-softlaser"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
@@ -22220,7 +22239,7 @@ window.returnToTitleScreen = function(){
 <script src="js/title_system.js?v=2435-stellar"></script>
 <script src="js/item_tickets.js?v=1963-phase-run-guard"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2473-olivia"></script>
+<script src="js/item_management.js?v=2474-pu5"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
@@ -22246,7 +22265,7 @@ window.returnToTitleScreen = function(){
 })();
 </script>
 
-<script src="js/score_attack.js?v=2382-other-sub"></script>
+<script src="js/score_attack.js?v=2475-record"></script>
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
