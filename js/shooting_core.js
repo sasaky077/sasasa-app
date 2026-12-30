@@ -3039,6 +3039,11 @@
     const limit = getBattleTimeLimitSeconds();
     if (!limit || !state || state.ended || state.finishing || state.countdown) return false;
     if (state.chapter4ItemPhase) return false;
+    if (isNewYearStage() && window.NewYearBattle && window.NewYearBattle.bossDown()) { // build2518: マグダレーナを倒した時点でクリア
+      state.missionComplete = true;
+      beginSurvivalStageClear(now);
+      return true;
+    }
     if (getBattleTimeLeft(now) > 0) return false;
     const mission = state.mission || {};
     if (mission.type === SHOOTING_MISSION_TYPE.SURVIVE_TIME) {

@@ -1,8 +1,8 @@
 // =========================================================
 // ZERAPHIA build2480 — 正月バトル「百八ノ鐘」のステージ本体
 // ---------------------------------------------------------
-// 60秒のうちにマグダレーナを倒し、最後まで生き残ればクリア（倒せなければ0pt）。
-//  ・マグダレーナを倒すと、弾と格子レーザーが止まる。残り時間は光を集めるだけの時間になる。
+// 60秒のうちにマグダレーナを倒せばクリア（倒せなければ0pt）。
+//  ・マグダレーナを倒した時点で戦闘は終わり。ptは、それまでに集めた光の分だけ。
 // 盤面に出る光（小1 / 大5）に触れて集める。
 //  ・小さい光は growMs で大きくなり、大きい光は bigLifeMs で消える。
 //  ・成長は「戦闘が動いている時間」だけ進む。時間停止ULT（アルノ等）の間は gameLoop が update を呼ばないので育たない。
@@ -289,11 +289,10 @@
       e.nyEnemy = 'magdalena'; e.x = w / 2; e.y = h * .26; e.el.classList.add('ny-boss'); api.place(e); G.boss = e;
     }
     const e = G.boss; if(!e) return;
-    if(e.hp <= 0){ // 撃破：攻撃を全部止めて、残り時間は光を集めるだけにする
+    if(e.hp <= 0){ // 撃破：攻撃を全部止める。戦闘は本体（checkBattleTimeLimit）がここで終わらせる
       clearReap(); unlock(); G.boss = null; G.bossDown = true; G.gridAt = [];
       if(G.grid){ G.grid.el.remove(); G.grid = null; }
       api.clearBullets();
-      const c = document.createElement('div'); c.className = 'ny-call'; c.innerHTML = '<small>残り時間で光を集めよう</small>'; api.arena()?.appendChild(c); setTimeout(() => c.remove(), 2250);
       return;
     }
     if(frozen || api.shotLocked(e, now)){ api.place(e); G.nextVolley = Math.max(G.nextVolley, G.t + 300); return; } // 行動を止めている間は、刈られない

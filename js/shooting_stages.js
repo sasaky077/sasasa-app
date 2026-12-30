@@ -2044,7 +2044,7 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       playable: true,
     }),
 
-    // build2480: 正月バトル「百八ノ鐘」。60秒のうちにマグダレーナを倒し、最後まで生き残ればクリア。光・敵・格子レーザーは js/newyear_battle.js
+    // build2480: 正月バトル「百八ノ鐘」。60秒のうちにマグダレーナを倒せば、その時点でクリア。光・敵・格子レーザーは js/newyear_battle.js
     [SHOOTING_STAGE_ID.NEWYEAR_EVENT]: Object.freeze({
       id: SHOOTING_STAGE_ID.NEWYEAR_EVENT,
       chapter: 0,
