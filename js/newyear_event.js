@@ -24,7 +24,7 @@
     { id:5, cond:'一度のバトルで\n500pt以上\n獲得',   op:'獲得pt\n+20%' },
     { id:6, cond:'誰も\n倒れずに\nクリア',        op:'5秒ごとに\n光の発生数\n+2個' },
     { id:7, cond:'100pt\nちょうどで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
-    { id:8, cond:'20回\nクリアする',             op:'最大HP\n+20%', count:p => p.clears, need:20 },
+    { id:8, cond:'30回\nクリアする',             op:'最大HP\n+20%', count:p => p.clears, need:30 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
   ]);
   const LINES = Object.freeze([
@@ -119,7 +119,7 @@
       const np = [], nb = [];
       if(s.win){
         p.clears++;
-        const ok = { 1:p.clears >= 10, 2:s.big >= 10, 3:p.pt_total >= 10000, 4:s.hits === 0, 5:gained >= 500, 6:s.deaths === 0, 7:base === 100, 8:p.clears >= 20, 9:s.ults === 0 };
+        const ok = { 1:p.clears >= 10, 2:s.big >= 10, 3:p.pt_total >= 10000, 4:s.hits === 0, 5:gained >= 500, 6:s.deaths === 0, 7:base === 100, 8:p.clears >= 30, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
         if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
