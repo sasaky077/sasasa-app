@@ -44,9 +44,10 @@
     skin_28_limited_01:'限定衣装 ミモザ（晴れの日）', flower_sr:'聖霊花(SR)', flower_r:'聖霊花(R)', gem:'結晶', special_stage_ticket:'TICKET ノア', noah_ticket:'TICKET ノア', inori_challenge_ticket:'TICKET イノリ',
     genesis_roulette_ticket_silver:'創世ptルーレット券（銀）', raid_reset_ticket:'レイドリセット券', exp_gold:'強化素材・金'
   };
-  // 箱の中身（どの箱も50本）。3箱目だけ特賞（ミモザの衣装）が1本入り、引くまで次へ進めない
-  const EX_LINES = 6, TOKUSHO_BOX = 3;
-  const FULL = no => no === TOKUSHO_BOX ? { tokusho:1, daikichi:1, chukichi:4, shokichi:10, suekichi:34 } : no > 3 ? { tokusho:0, daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : { tokusho:0, daikichi:1, chukichi:4, shokichi:10, suekichi:35 };
+  // 箱の中身（どの箱も50本）。4箱目だけ特賞（ミモザの衣装）が1本入る。次の箱へは、特賞と大吉をすべて引くか、箱を空にすると進める
+  //  衣装までの回数：平均119回（25.5+34+34+25.5）、最悪200回。1周200ptなら平均30周・最悪50周
+  const EX_LINES = 6, TOKUSHO_BOX = 4;
+  const FULL = no => no === TOKUSHO_BOX ? { tokusho:1, daikichi:1, chukichi:4, shokichi:10, suekichi:34 } : no > TOKUSHO_BOX ? { tokusho:0, daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : no === 1 ? { tokusho:0, daikichi:1, chukichi:4, shokichi:10, suekichi:35 } : { tokusho:0, daikichi:2, chukichi:4, shokichi:10, suekichi:34 };
   const omikujiOpen = () => isAdmin() || Date.now() >= Date.parse(window.NEWYEAR_OMIKUJI_START || 0);
 
   let run = null, busy = false, view = 'bingo', popup = null;
@@ -126,9 +127,9 @@
         for(const k of Object.keys(b.remaining)){ r -= b.remaining[k]; if(r < 0){ g = k; break; } }
         b.remaining[g]--;
         if(g === 'daikichi') b.daikichi_drawn = true;
-        res.push({ grade:g, item_id:g === 'tokusho' ? 'skin_28_limited_01' : g === 'daikichi' ? 'flower_sr' : g === 'chukichi' ? chu[b.remaining[g] % 4] : g === 'shokichi' ? 'gem' : 'exp_gold', qty:g === 'daikichi' ? (b.no === 3 ? 2 : 1) : g === 'shokichi' ? 3 : g === 'suekichi' ? 2 : 1 });
+        res.push({ grade:g, item_id:g === 'tokusho' ? 'skin_28_limited_01' : g === 'daikichi' ? 'flower_sr' : g === 'chukichi' ? chu[b.remaining[g] % 4] : g === 'shokichi' ? 'gem' : 'exp_gold', qty:g === 'shokichi' ? 3 : g === 'suekichi' ? 2 : 1 });
       }
-      v.progress.pt -= n * COST; b.can_next = total() === 0 || (b.daikichi_drawn && !b.remaining.tokusho);
+      v.progress.pt -= n * COST; b.can_next = total() === 0 || (b.daikichi_drawn && !b.remaining.daikichi && !b.remaining.tokusho);
       this.save(v); return { ok:true, results:res, pt:v.progress.pt, box:b };
     },
     fudaDraw(){ let r = Math.random() * 99.8; for(const [n, w] of [[5,25],[10,25],[20,20],[30,15],[50,10],[100,4.8]]){ r -= w; if(r < 0) return n; } return 100; },
@@ -324,7 +325,7 @@
   function omikujiHTML(){
     if(!omikujiOpen()) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">1月1日 0:00 から引けます。<br>集めたptは、それまで貯めておけます。</p></section>';
     const b = st.box, p = st.progress, n = left(), full = FULL(b.no);
-    const desc = { tokusho:'限定衣装 ミモザ（晴れの日）', daikichi:'聖霊花(SR) ×' + (b.no === 3 ? 2 : 1), chukichi:'TICKET・ルーレット券・レイドリセット券', shokichi:'結晶 ×3', suekichi:'強化素材・金 ×2' };
+    const desc = { tokusho:'限定衣装 ミモザ（晴れの日）', daikichi:'聖霊花(SR) ×1', chukichi:'TICKET・ルーレット券・レイドリセット券', shokichi:'結晶 ×3', suekichi:'強化素材・金 ×2' };
     const ten = Math.min(10, n);
     return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>' + b.no + '箱目</h3>' +
       '<div class="ny-pt"><span>所持pt</span><b>' + p.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div>' +
@@ -332,7 +333,7 @@
       '<ul class="ny-grades">' + Object.keys(GRADES).filter(k => full[k]).map(k => '<li class="g-' + k + (b.remaining[k] ? '' : ' is-out') + '"><b>' + GRADES[k] + '</b><span>' + desc[k] + '</span><em>' + b.remaining[k] + ' / ' + full[k] + '</em></li>').join('') + '</ul>' +
       (n ? '<div class="ny-draw"><button type="button" data-ny-draw="1"' + (p.pt < COST || busy ? ' disabled' : '') + '><b>1回引く</b><small>' + COST + 'pt</small></button>' +
         '<button type="button" data-ny-draw="' + ten + '"' + (p.pt < COST * ten || ten < 2 || busy ? ' disabled' : '') + '><b>' + ten + '回引く</b><small>' + COST * ten + 'pt</small></button></div>' : '<p class="pe-lead">この箱は空になりました。</p>') +
-      (b.no < TOKUSHO_BOX ? '<p class="ny-tease"><img src="images/chara_28_b_panel.webp" alt=""><span>' + TOKUSHO_BOX + '箱目の特賞<b>限定衣装 ミモザ（晴れの日）</b></span></p>' : '') + (b.can_next ? '<button type="button" class="ny-next" data-ny-next>' + (n ? '残りを捨てて次の箱へ' : '次の箱へ') + '</button>' : '<p class="pe-lead">' + (b.no === TOKUSHO_BOX ? '特賞と大吉の両方を引く' : '大吉を引く') + 'か、箱を空にすると次の箱へ進めます。</p>') + '</section>';
+      (b.no < TOKUSHO_BOX ? '<p class="ny-tease"><img src="images/chara_28_b_panel.webp" alt=""><span>' + TOKUSHO_BOX + '箱目の特賞<b>限定衣装 ミモザ（晴れの日）</b></span></p>' : '') + (b.can_next ? '<button type="button" class="ny-next" data-ny-next>' + (n ? '残りを捨てて次の箱へ' : '次の箱へ') + '</button>' : '<p class="pe-lead">' + (b.no > TOKUSHO_BOX ? '' : b.no === TOKUSHO_BOX ? '特賞と大吉の両方を引くか、' : b.no === 1 ? '大吉を引くか、' : '大吉を2本とも引くか、') + '箱を空にすると次の箱へ進めます。</p>') + '</section>';
   }
   function render(){
     const r = ensure();
