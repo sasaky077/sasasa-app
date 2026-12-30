@@ -21,7 +21,7 @@
     { id:2, cond:'1回で大きい\n光を10個取って\nクリア', op:'光の成長\n3秒→2.5秒' },
     { id:3, cond:'光を累計\n10000pt\n集める',      op:'大きい光が\n残る時間延長\n5秒→7秒', count:p => p.pt_total, need:10000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
-    { id:5, cond:'一度のバトルで\n500pt以上\n獲得',   op:'獲得pt\n+20%' },
+    { id:5, cond:'一度のバトルで\n360pt以上\n獲得',   op:'獲得pt\n+20%' },
     { id:6, cond:'誰も\n倒れずに\nクリア',        op:'5秒ごとに\n光の発生数\n+2個' },
     { id:7, cond:'100pt\nちょうどで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
     { id:8, cond:'30回\nクリアする',             op:'最大HP\n+20%', count:p => p.clears, need:30 },
@@ -94,7 +94,7 @@
     read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:(b => b.old ? normBox(null) : b)(normBox(v.box)), fuda:v.fuda || null }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
     save(v){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); }catch(_){} },
     get_newyear_event_state(){ return Object.assign({ ok:true, open:isOpen() }, this.read()); },
-    begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 15000 + Math.floor(Math.random() * 25000) }; },
+    begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:false, bell_at_ms:0 }; },
     dev(k){ // DEVのお試しボタン
       const v = this.read(), p = v.progress;
       if(k === 'pt') p.pt += 5000;
@@ -117,7 +117,7 @@
       const np = [], nb = [];
       if(s.win){
         p.clears++;
-        const ok = { 1:p.clears >= 10, 2:s.big >= 10, 3:p.pt_total >= 10000, 4:s.hits === 0, 5:gained >= 500, 6:s.deaths === 0, 7:base === 100, 8:p.clears >= 30, 9:s.ults === 0 };
+        const ok = { 1:p.clears >= 10, 2:s.big >= 10, 3:p.pt_total >= 10000, 4:s.hits === 0, 5:base >= 360, 6:s.deaths === 0, 7:base === 100, 8:p.clears >= 30, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
         if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
@@ -144,7 +144,6 @@
     redraw_newyear_fuda({ p_positions, p_turn }){ const v = this.read(); if(v.fuda){ window.NewYearFuda.rules.redraw(v.fuda, p_positions, p_turn); this.save(v); } return this.get_newyear_fuda(); },
     claim_newyear_fuda(){ const v = this.read(); if(v.fuda){ v.fuda.done = true; this.save(v); } return this.get_newyear_fuda(); }
   };
-  let devBell = false;
   const DEV_SERVER_KEY = 'zeraphia_newyear_dev_server_v1';
   const devServer = () => { try{ return localStorage.getItem(DEV_SERVER_KEY) === '1'; }catch(_){ return false; } };
   const useLocal = () => isAdmin() && !isOpen() && !devServer(); // 公開前・期間外のDEVは端末の中で遊ぶ（「本番のサーバー」をONにすると、本物の記録と報酬で試せる）
@@ -199,7 +198,8 @@
     try{
       const d = await call('begin_newyear_run', { p_mode:mode, p_party_ids:partyIds.map(Number) });
       if(!d || d.ok === false || !d.run_token){ toast(d && d.error === 'not_open' ? '開催期間外です' : '出撃を開始できませんでした'); return false; }
-      run = { token:String(d.run_token), bell:!!d.bell, bell_at_ms:Number(d.bell_at_ms || 0), mode, local:st.mode === 'local', done:false };
+      // 招福の鈴は廃止（build2526）。サーバーが古い設定で bell:true を返しても、出さない・2倍にしない
+      run = { token:String(d.run_token), bell:false, bell_at_ms:0, mode, local:st.mode === 'local', done:false };
       return true;
     }catch(e){ console.warn('[newyear] begin failed', e); toast('出撃を開始できませんでした。通信状態を確認してください'); return false; }
   }
@@ -304,14 +304,13 @@
     const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', on2 = window.CharacterSkins?.getEquippedSkinId?.(28) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
     const server = b('server', '本番のサーバーで試す：' + (devServer() ? 'ON' : 'OFF'), devServer());
     if(devServer()) return '<b>DEVモード（本番のサーバー）</b>' + (st.mode === 'server' ? '本物の記録が残り、報酬も付きます' : 'サーバーがまだできていません') + '<span class="ny-dev">' + server + '</span>';
-    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + server + b('fuda', 'お年玉チャレンジ') + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('lucky', '次で超大吉') + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + server + b('fuda', 'お年玉チャレンジ') + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('lucky', '次で超大吉') + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
   }
   function onDev(k){
     if(k === 'server'){ try{ localStorage.setItem(DEV_SERVER_KEY, devServer() ? '0' : '1'); }catch(_){} st.mode = ''; void load(true).then(render); return; }
     if(st.mode !== 'local') return;
     if(k === 'fuda'){ local.dev('fuda'); render(); openFuda(); return; }
-    if(k === 'bell') devBell = !devBell;
-    else if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
+    if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
     else if(k === 'skin2') window.CharacterSkins?.devTry?.(28, 'limited_01');
     else { if(k === 'reset' && !window.confirm('お試しの記録を最初に戻しますか？')) return; local.dev(k); }
@@ -447,8 +446,7 @@
       li('l1', '光に触れて集める。', '小さい光は1pt。3秒で大きくなり、5ptに') +
       li('en', '鎌が光を刈り取る。', '赤い円が光ったら、すぐ刈られる合図。鎌に触れると、3秒動けない。時間を止めると、光も育ちません') +
       li('gr', '格子レーザーは即死。', '15秒と45秒の2回。予告線が出たら、マスの中へ') +
-      li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
-      '</ul><p class="prg-rank">60秒以内にマグダレーナを止めよう<small>倒せないと、集めたptは持ち帰れません。<br>倒した時点で終わります。ptは、それまでに集めた光の分です</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
+      '</ul><p class="prg-rank">60秒以内にマグダレーナを止めよう<small>倒せないと、集めたptは持ち帰れません。<br>倒した瞬間に終わります。ぎりぎりまで光を集めてから倒そう</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
   }
   function sortie(ex){
     if(!canEnter()){ toast('開催期間外です'); return; }
