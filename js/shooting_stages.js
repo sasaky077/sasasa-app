@@ -2081,7 +2081,7 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       bossElement: 'dark',
       enemyElement: 'dark',
       bossGauges: 3,
-      bossGaugeHps: Object.freeze([28000, 30000, 32000]),
+      bossGaugeHps: Object.freeze([20000, 25000, 30000]),
       timeLimitSeconds: 180,
       mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '弾は即死。鎌に触れるな' }),
       playable: true,

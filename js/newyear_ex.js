@@ -15,11 +15,12 @@
   let G = null, api = null;
   // rate：1秒に出す花びらの数　burst：散らし撃ちの間隔と数
   const PHASE = {
-    1: { gap: 2100, rate: 20, burstMs: 1150, burst: 7,  loops: ['fast', 'curve', 'fast', 'swing'] },
-    2: { gap: 1500, rate: 29, burstMs: 1000, burst: 9,  loops: ['fast2', 'curve2', 'swing', 'curveFast'] },
-    3: { gap: 1000, rate: 37, burstMs: 850,  burst: 11, loops: ['fast3', 'curve2', 'swing2', 'curveFast', 'fast2'] }
+    // build2528: 投げる鎌の回数を半分に（1分あたり 約11→6 / 24→12 / 31→15本。刈り払いの回数は前と同じ）。弾は前の80% / 90% / 100%
+    1: { gap: 4100, rate: 16,   burstMs: 1440, burst: 7,  loops: ['curve', 'swing', 'fast', 'swing', 'fast'] },
+    2: { gap: 3450, rate: 26.1, burstMs: 1110, burst: 9,  loops: ['fast2', 'swing', 'curve2', 'swing', 'curveFast'] },
+    3: { gap: 2800, rate: 37,   burstMs: 850,  burst: 11, loops: ['fast3', 'swing2', 'curve2', 'curveFast', 'swing2', 'fast2'] }
   };
-  const LOCK_MS = 3000, HIT_R = 34, FAST = 980;
+  const LOCK_MS = 3000, HIT_R = 34, FAST = 686; // 投げる鎌は30%遅く（980→686）
   const A0 = -24 * Math.PI / 180, A1 = 204 * Math.PI / 180; // 振り子：右上 → 下 → 左上
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -83,7 +84,7 @@
     s.el.classList.remove('is-ready');
     if(s.kind === 'fast'){ s.dur = 1500 / FAST * 1000; s.pos = u => ({ x: b.x + ux * 1500 * u, y: b.y + uy * 1500 * u }); }
     else{ // 弧の大きさは毎回変わる
-      const L = Math.max(230, d + rnd(20, 110)), W = Math.min(w * .42, rnd(90, 170)) * s.side; s.dur = G.phase === 1 ? 1750 : 1500;
+      const L = Math.max(230, d + rnd(20, 110)), W = Math.min(w * .42, rnd(90, 170)) * s.side; s.dur = G.phase === 1 ? 2500 : 2140; // 30%遅く（1750 / 1500 から）
       s.pos = u => { const t = u * Math.PI * 2, a = L * (1 - Math.cos(t)) / 2, o = W * Math.sin(t); return { x: b.x + ux * a - uy * o, y: b.y + uy * a + ux * o }; };
     }
   }
