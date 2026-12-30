@@ -11,6 +11,7 @@
 (function(){
   'use strict';
   const ORDER = { suekichi:0, shokichi:1, chukichi:2, daikichi:3, tokusho:4 };
+  const qn = v => Number(v || 1).toLocaleString('ja-JP');
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // 音：ゲーム共通の playSE は現在すべて無音なので、ここだけ自前で鳴らす。BGMをOFFにしている人には鳴らさない
   const SOUNDS = {}, soundOn = () => { try{ return localStorage.getItem('zeraphia_bgm_enabled') !== 'false'; }catch(_){ return true; } };
@@ -124,8 +125,8 @@ unlock();
     const note = o.note ? '<p class="note">' + esc(o.note) + '</p>' : '';
     const top = list[list.length - 1], win = top.grade === 'tokusho', fake = { grade:'suekichi', item_id:'level_exp_small', qty:5 };
     const tally = {}; list.slice().reverse().forEach(x => { tally[x.item_id] = tally[x.item_id] || { x, q:0 }; tally[x.item_id].q += Number(x.qty || 1); });
-    const got = list.length > 1 ? '<div class="got">' + Object.values(tally).map(v => '<span>' + esc(name(v.x)) + ' ×' + v.q + '</span>').join('') + '</div>' : '';
-    const prize = x => { const u = icon(x); return '<div class="pr">' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '<b>' + esc(name(x)) + '<br>×' + Number(x.qty || 1) + '</b></div>'; };
+    const got = list.length > 1 ? '<div class="got">' + Object.values(tally).map(v => '<span>' + esc(name(v.x)) + ' ×' + qn(v.q) + '</span>').join('') + '</div>' : '';
+    const prize = x => { const u = icon(x); return '<div class="pr">' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '<b>' + esc(name(x)) + '<br>×' + qn(x.qty) + '</b></div>'; };
     const slip = (x, cls) => '<div class="slip g-' + x.grade + (cls || '') + '"><span class="hd">御神籤</span><div class="gr">' + big(x.grade) + '</div>' + prize(x) + '</div>';
     const finishBar = () => { skip.hidden = true; const s = document.createElement('div'); s.className = 'sum'; s.innerHTML = got + note + '<button type="button" class="ok">OK</button>'; root.appendChild(s); me.step = null; me.done = true; };
 
@@ -138,7 +139,7 @@ unlock();
     // ---- 10本 ----
     const ten = () => go(() => {
       wrap.innerHTML = ''; const g = document.createElement('div'); g.className = 'ten';
-      g.innerHTML = list.map((x, i) => { const v = x.grade === 'tokusho' ? fake : x, u = icon(v); return '<div class="mini g-' + v.grade + '" style="animation-delay:' + i * 40 + 'ms"><span class="bk">吉</span><span class="fr"><em>' + big(v.grade) + '</em>' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '<small>×' + Number(v.qty || 1) + '</small></span></div>'; }).join('');
+      g.innerHTML = list.map((x, i) => { const v = x.grade === 'tokusho' ? fake : x, u = icon(v); return '<div class="mini g-' + v.grade + '" style="animation-delay:' + i * 40 + 'ms"><span class="bk">吉</span><span class="fr"><em>' + big(v.grade) + '</em>' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '<small>×' + qn(v.qty) + '</small></span></div>'; }).join('');
       root.appendChild(g); const cards = [...g.children];
       let t = 620; cards.forEach((c, i) => { const last = i === cards.length - 1; if(last) t += 420; later(t, () => { c.classList.add('is-up'); se('newyear_paper', .6); }); t += 170; });
       later(t + 420, () => endTen(cards));

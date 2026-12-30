@@ -2,7 +2,7 @@
 // ZERAPHIA build2480 — 正月イベント「百八ノ鐘」（イベント画面・ビンゴ・おみくじ・出撃の記録）
 // ---------------------------------------------------------
 // ・正月バトル（60秒）で光を集める → pt。ミッション達成で3×3のパネルが開き、効果が付く。ライン数ごとに報酬。
-// ・おみくじは別コンテンツ。ptで引く、1人1箱・181本の箱。引き切ったら終わり。演出は js/newyear_omikuji.js。
+// ・おみくじは別コンテンツ。ptで引く、1人1箱・250本の箱。引き切ったら終わり。演出は js/newyear_omikuji.js。
 // ・pt・パネル・報酬・くじはすべてサーバーで決める（仕様は newyear_event_server_v2.txt）
 //     get_newyear_event_state() / begin_newyear_run(p_mode, p_party_ids) / finish_newyear_run(p_run_token, p_stats)
 //     draw_newyear_omikuji(p_count, p_request_id)
@@ -42,9 +42,9 @@
   const GRADES = { tokusho:'超大吉', daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
   const ITEM_NAMES = {
     skin_28_limited_01:'限定衣装 ミモザ（晴れの日）', flower_sr:'聖霊花(SR)', flower_r:'聖霊花(R)', gem:'結晶', special_stage_ticket:'TICKET ノア', noah_ticket:'TICKET ノア', inori_challenge_ticket:'TICKET イノリ',
-    genesis_roulette_ticket_silver:'創世ptルーレット券（銀）', raid_reset_ticket:'レイドリセット券', level_exp_small:'強化素材・銅', level_exp_medium:'強化素材・銀', level_exp_large:'強化素材・金'
+    genesis_roulette_ticket_silver:'創世ptルーレット券（銀）', raid_reset_ticket:'レイドリセット券', coin:'コイン', level_exp_small:'強化素材・銅', level_exp_medium:'強化素材・銀', level_exp_large:'強化素材・金'
   };
-  // おみくじの中身（1人1箱・合計181本）。超大吉までの回数は 平均91回・最悪181回
+  // おみくじの中身（1人1箱・合計250本）。超大吉までの回数は 平均125.5回・最悪250回
   const EX_LINES = 6;
   const LOTS = Object.freeze([
     { key:'outfit',     grade:'tokusho',  n:1,  item:'skin_28_limited_01',     qty:1,  img:'images/chara_28_b_panel.webp' },
@@ -54,7 +54,8 @@
     { key:'flower_r',   grade:'shokichi', n:20, item:'flower_r',               qty:1,  img:'images/item_flower_r.webp' },
     { key:'exp_large',  grade:'suekichi', n:40, item:'level_exp_large',        qty:2,  img:'images/item_exp_gold.webp' },
     { key:'exp_medium', grade:'suekichi', n:40, item:'level_exp_medium',       qty:3,  img:'images/item_exp_silver.webp' },
-    { key:'exp_small',  grade:'suekichi', n:50, item:'level_exp_small',        qty:5,  img:'images/item_exp_bronze.webp' }
+    { key:'exp_small',  grade:'suekichi', n:50, item:'level_exp_small',        qty:5,  img:'images/item_exp_bronze.webp' },
+    { key:'coin',       grade:'suekichi', n:69, item:'coin',                   qty:1000, img:'images/icon_coin.webp' }
   ]);
   const TOTAL = LOTS.reduce((a, x) => a + x.n, 0);
   const omikujiOpen = () => isAdmin() || Date.now() >= Date.parse(window.NEWYEAR_OMIKUJI_START || 0);
@@ -80,7 +81,7 @@
       bingo:(Array.isArray(p.bingo) ? p.bingo : []).map(String), ex_unlocked:!!p.ex_unlocked, ex_clears:int(p.ex_clears), fuda_ticket:int(p.fuda_ticket) };
   }
   function normBox(b){
-    const r = b && typeof b === 'object' ? b.remaining : null, old = !!(r && r.outfit === undefined); // old＝サーバーがまだ前の仕様（4箱方式）
+    const r = b && typeof b === 'object' ? b.remaining : null, old = !!(r && (r.outfit === undefined || r.coin === undefined)); // old＝サーバーがまだ前の仕様（4箱方式）
     const m = {}; LOTS.forEach(x => { m[x.key] = r && !old ? Math.min(x.n, int(r[x.key])) : x.n; });
     return { remaining:m, old };
   }
@@ -92,7 +93,7 @@
 
   // ---------- 端末モード（管理者だけ。サーバーと同じ規則を端末の中で再現。報酬は付かない） ----------
   const local = {
-    read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:normBox(v.box), fuda:v.fuda || null }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
+    read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:(b => b.old ? normBox(null) : b)(normBox(v.box)), fuda:v.fuda || null }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
     save(v){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); }catch(_){} },
     get_newyear_event_state(){ return Object.assign({ ok:true, open:isOpen() }, this.read()); },
     begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 15000 + Math.floor(Math.random() * 25000) }; },
@@ -335,7 +336,7 @@
       '<div class="ny-left"><span>残り</span><b>' + n + '</b><span>本 / ' + TOTAL + '本</span></div><div class="ny-gauge"><i style="width:' + (n / TOTAL * 100).toFixed(1) + '%"></i></div>' +
       (n ? '<div class="ny-draw"><button type="button" data-ny-draw="1"' + (p.pt < COST || busy ? ' disabled' : '') + '><b>1回引く</b><small>' + COST + 'pt</small></button>' +
         '<button type="button" data-ny-draw="' + ten + '"' + (p.pt < COST * ten || ten < 2 || busy ? ' disabled' : '') + '><b>' + ten + '回引く</b><small>' + COST * ten + 'pt</small></button></div>' : '<p class="pe-lead">すべて引き終わりました。</p>') +
-      '<ul class="ny-grades">' + Object.keys(GRADES).map(k => { const m = sum(k, x => b.remaining[x.key]); return '<li class="g-' + k + (m ? '' : ' is-out') + '"><b>' + GRADES[k] + '</b><span>' + LOTS.filter(x => x.grade === k).map((x, i, a) => '<u><img src="' + x.img + '" alt="" loading="lazy">' + esc(ITEM_NAMES[x.item]) + (k === 'tokusho' ? '' : ' ×' + x.qty) + (a.length > 1 ? '<q>' + b.remaining[x.key] + '</q>' : '') + '</u>').join('') + '</span><em>' + m + ' / ' + sum(k, x => x.n) + '</em></li>'; }).join('') + '</ul>' +
+      '<ul class="ny-grades">' + Object.keys(GRADES).map(k => { const m = sum(k, x => b.remaining[x.key]); return '<li class="g-' + k + (m ? '' : ' is-out') + '"><b>' + GRADES[k] + '</b><span>' + LOTS.filter(x => x.grade === k).map((x, i, a) => '<u><img src="' + x.img + '" alt="" loading="lazy">' + esc(ITEM_NAMES[x.item]) + (k === 'tokusho' ? '' : ' ×' + x.qty.toLocaleString('ja-JP')) + (a.length > 1 ? '<q>' + b.remaining[x.key] + '</q>' : '') + '</u>').join('') + '</span><em>' + m + ' / ' + sum(k, x => x.n) + '</em></li>'; }).join('') + '</ul>' +
       '<p class="ny-omi-note">引いたくじは、箱に戻りません。</p></section>';
   }
   function render(){
@@ -385,7 +386,7 @@
     const opt = { names:ITEM_NAMES, grades:GRADES, icon:x => (LOTS.find(l => l.item === x.item_id) || {}).img, note:st.mode === 'local' ? '端末モードのため付与されません' : '' };
     if(window.NewYearOmikuji){ try{ window.NewYearOmikuji.play(list, opt); return; }catch(e){ console.warn('[newyear] omikuji play failed', e); window.NewYearOmikuji.close(); } }
     // 演出のファイルが読めていない時も、結果だけは必ず見せる
-    overlay('newyear-event-result', '<div class="per-card ny-drawn"><small class="per-kicker">OMIKUJI</small><h3>おみくじの結果</h3><ul class="per-list">' + list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_id) + ' ×' + int(x.qty) + '</span></li>').join('') + '</ul>' +
+    overlay('newyear-event-result', '<div class="per-card ny-drawn"><small class="per-kicker">OMIKUJI</small><h3>おみくじの結果</h3><ul class="per-list">' + list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_id) + ' ×' + int(x.qty).toLocaleString('ja-JP') + '</span></li>').join('') + '</ul>' +
       (isAdmin() ? '<p class="per-note">DEV：js/newyear_omikuji.js が読み込めていません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
   }
   // ---------- 物語（はじめて開いた時と、EXを初めてクリアした時。あとから読み直せる） ----------
