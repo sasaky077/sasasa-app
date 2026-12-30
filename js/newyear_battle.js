@@ -30,16 +30,13 @@
         background:linear-gradient(180deg,rgba(240,244,240,.30) 0,rgba(240,244,240,.06) 15%,rgba(240,244,240,0) 26%,rgba(240,244,240,0) 82%,rgba(240,244,240,.14) 100%) !important}
       .shooting-mini-enemy.ny-boss:not(.defeated){filter:drop-shadow(0 0 12px rgba(255,236,190,.6))}
       .shooting-mini-enemy.ny-boss.is-cast:not(.defeated){filter:drop-shadow(0 0 16px rgba(255,70,90,.95)) brightness(1.12)}
-      .ny-say{position:absolute;left:50%;top:32%;z-index:31;transform:translateX(-50%);padding:7px 14px;border-radius:4px;pointer-events:none;white-space:nowrap;background:rgba(38,10,20,.86);box-shadow:inset 0 0 0 1px rgba(224,150,140,.7);color:#ffeadf;font:700 13px/1.4 "Noto Serif JP",serif;animation:nySay 3s ease-out both}
-      @keyframes nySay{0%{opacity:0;margin-top:6px}8%,82%{opacity:1;margin-top:0}100%{opacity:0}}
       #shooting-arena .ny-call{position:absolute;left:0;right:0;top:34%;z-index:32;pointer-events:none;text-align:center;color:#fff3c6;font:900 25px/1.4 "Noto Serif JP",serif;text-shadow:0 0 10px #c98a1c,0 2px 3px #2a1a02;animation:nyCall 2.2s ease-out both}
       #shooting-arena .ny-call small{display:block;font-size:14px;color:#fff}
       @keyframes nyCall{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
-      #shooting-event-root .ny-hud .in{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:4px;background:rgba(10,24,32,.72);color:#fff0c2;font-size:11px;font-weight:700}
-      #shooting-event-root .ny-hud .in i{display:block;width:74px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
-      #shooting-event-root .ny-hud .in u{display:block;width:100%;height:100%;border-radius:4px;background:linear-gradient(90deg,#c0503c,#ffd98a);transform-origin:left}
-      #shooting-event-root .ny-hud .in.is-down{color:#ffe39a}
-      #shooting-event-root .ny-hud .in.is-down i{display:none}
+      #shooting-event-root[data-shooting-stage="shooting_event_newyear"] .shooting-boss-hud{top:90px!important;width:min(70vw,410px)!important;z-index:27!important;pointer-events:none!important}
+      #shooting-event-root[data-shooting-stage="shooting_event_newyear"] .shooting-normal-enemy-layer :is(.shooting-mini-enemy-hp,.shooting-mini-enemy-element-icon){display:none!important}
+      #shooting-arena .ny-stitch{position:absolute;left:0;top:0;width:90px;height:90px;margin:-45px 0 0 -45px;z-index:17;pointer-events:none;border-radius:50%;border:2px solid #ff5670;box-sizing:border-box;background:repeating-conic-gradient(from 0deg,rgba(20,4,12,.95) 0 3deg,transparent 3deg 45deg)}
+      #shooting-arena .ny-stitch b{position:absolute;left:50%;top:-20px;transform:translateX(-50%);padding:2px 9px;border-radius:3px;background:rgba(120,8,34,.94);color:#fff;font:700 12px/1.3 "Noto Serif JP",serif;white-space:nowrap}
       #shooting-arena .ny-light{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none;will-change:transform}
       #shooting-arena .ny-light i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
         background:radial-gradient(circle,#fff 0 22%,#ffeeb4 42%,rgba(255,214,110,.55) 62%,rgba(255,214,110,0) 74%)}
@@ -56,22 +53,20 @@
         background:url(images/newyear_bell.webp) center/contain no-repeat;filter:drop-shadow(0 0 10px rgba(255,120,90,.95))}
       #shooting-arena .ny-bell::after{content:"×2";position:absolute;left:50%;top:100%;transform:translateX(-50%);font:900 15px/1 "Cinzel",serif;color:#fff2d0;text-shadow:0 0 6px #d2402f,0 1px 2px #401008}
       #shooting-arena .ny-bell.is-fading{animation:nyBlink .2s steps(2) infinite}
-      #shooting-arena .ny-line{position:absolute;z-index:14;pointer-events:none;animation:zsLaserWarn var(--lw,2.5s) linear both}
-      #shooting-arena .ny-line.v{top:0;bottom:0;width:20px;margin-left:-10px;background:linear-gradient(90deg,rgba(255,60,95,0),rgba(255,70,105,.36) 38%,rgba(255,240,244,.95) 50%,rgba(255,70,105,.36) 62%,rgba(255,60,95,0))}
-      #shooting-arena .ny-line.h{left:0;right:0;height:20px;margin-top:-10px;background:linear-gradient(180deg,rgba(255,60,95,0),rgba(255,70,105,.36) 38%,rgba(255,240,244,.95) 50%,rgba(255,70,105,.36) 62%,rgba(255,60,95,0))}
-      #shooting-arena .ny-grid.is-fire .ny-line{border-radius:6px;background:#fff;box-shadow:0 0 10px 3px rgba(255,50,90,1),0 0 30px 9px rgba(220,20,70,.75)}
-      #shooting-arena .ny-grid.is-fire .ny-line.v{width:12px;margin-left:-6px;animation:nyBangV .42s ease-out both}
-      #shooting-arena .ny-grid.is-fire .ny-line.h{height:12px;margin-top:-6px;animation:nyBangH .42s ease-out both}
-      @keyframes nyBangV{0%{transform:scaleX(4.2)}22%{transform:scaleX(1)}78%{opacity:1}100%{transform:scaleX(.1);opacity:0}}
-      @keyframes nyBangH{0%{transform:scaleY(4.2)}22%{transform:scaleY(1)}78%{opacity:1}100%{transform:scaleY(.1);opacity:0}}
-      #shooting-arena .ny-bang{position:absolute;inset:0;z-index:13;pointer-events:none;background:rgba(255,120,140,.34);animation:nyBang .3s ease-out both}
-      @keyframes nyBang{to{opacity:0}}
+      #shooting-arena .ny-grid{position:absolute;inset:0;z-index:14;pointer-events:none}
+      #shooting-arena .ny-grid canvas{display:block!important;position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;will-change:opacity;opacity:.001}
+      #shooting-arena .ny-grid .gw{animation:zsLaserWarn var(--lw,2.5s) linear both}
+      #shooting-arena .ny-grid.is-fire .gw{animation:none;opacity:.001}
+      #shooting-arena .ny-grid.is-fire .gf{animation:nyGridFire .42s linear both}
+      #shooting-arena .ny-grid.is-fire .gb{animation:nyGridBang .2s ease-out both}
+      @keyframes nyGridFire{0%,72%{opacity:1}100%{opacity:.001}}
+      @keyframes nyGridBang{0%{opacity:1}100%{opacity:.001}}
       #shooting-arena .ny-pop{position:absolute;left:0;top:0;z-index:30;pointer-events:none;font:900 16px/1 "Cinzel",serif;color:#fff3c6;white-space:nowrap;
         text-shadow:0 0 6px #e09a1c,0 1px 2px rgba(60,36,0,.95);animation:nyPop .8s ease-out forwards}
       #shooting-arena .ny-pop.big{font-size:22px}
       #shooting-arena .ny-pop.lost{color:#e2d6ff;font:700 12px/1 "Noto Serif JP",serif;text-shadow:0 0 6px #6a3fb0,0 1px 2px #1a0b30}
       @keyframes nyPop{0%{opacity:0;margin-top:0}15%{opacity:1}100%{opacity:0;margin-top:-34px}}
-      #shooting-event-root .ny-hud{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 118px);z-index:31;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-family:"Noto Serif JP",serif}
+      #shooting-event-root .ny-hud{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 168px);z-index:31;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-family:"Noto Serif JP",serif}
       #shooting-event-root .ny-hud .pt{display:flex;align-items:baseline;gap:5px;padding:5px 11px;border-radius:4px;background:rgba(10,24,32,.72);box-shadow:inset 0 0 0 1px rgba(230,200,130,.7);color:#fff0c2}
       #shooting-event-root .ny-hud .pt b{font:900 21px/1 "Cinzel",serif;font-variant-numeric:tabular-nums}
       #shooting-event-root .ny-hud .pt small{font-size:10px;color:#e6cf98}
@@ -79,16 +74,16 @@
       #shooting-arena .ny-reap{position:absolute;left:0;top:0;width:0;height:0;z-index:16;pointer-events:none;will-change:transform}
       #shooting-arena .ny-reap u{position:absolute;border-radius:50%;left:calc(var(--r) * -1);top:calc(var(--r) * -1);width:calc(var(--r) * 2);height:calc(var(--r) * 2);background:radial-gradient(circle,rgba(255,60,90,0) 55%,rgba(255,60,90,.2) 86%,rgba(255,150,165,.5) 97%,rgba(255,60,90,0) 100%);animation:nyReapWarn var(--w) linear both}
       #shooting-arena .ny-reap b{position:absolute;left:0;top:0;width:0;height:0;transform:rotate(var(--a,-120deg))}
-      #shooting-arena .ny-reap img{position:absolute;height:calc(var(--r) * 1.12);width:calc(var(--r) * 1.12);left:calc(var(--r) * -.56);top:calc(var(--r) * -1.12);filter:drop-shadow(0 0 9px rgba(255,40,70,1))}
+      #shooting-arena .ny-reap img{position:absolute;height:calc(var(--r) * 1.12);width:calc(var(--r) * 1.12);left:calc(var(--r) * -.56);top:calc(var(--r) * -1.12)}
       #shooting-arena .ny-reap i{position:absolute;border-radius:50%;left:calc(var(--r) * -1);top:calc(var(--r) * -1);width:calc(var(--r) * 2);height:calc(var(--r) * 2);opacity:0;background:conic-gradient(from 0deg,rgba(255,50,90,0) 0deg,rgba(255,60,100,.35) 160deg,#ff5a80 300deg,#fff 352deg,rgba(255,255,255,0) 360deg);-webkit-mask:radial-gradient(circle,transparent 52%,#000 66%,#000 98%,transparent 100%);mask:radial-gradient(circle,transparent 52%,#000 66%,#000 98%,transparent 100%)}
       #shooting-arena .ny-reap.is-cut u{display:none}
-      #shooting-arena .ny-reap.is-cut b{animation:nyReapSpin .34s cubic-bezier(.3,.1,.3,1) both}
-      #shooting-arena .ny-reap.is-cut i{animation:nyReapArc .42s ease-out both}
+      #shooting-arena .ny-reap.is-cut b{animation:nyReapSpin .23s cubic-bezier(.3,.1,.3,1) both}
+      #shooting-arena .ny-reap.is-cut i{animation:nyReapArc .28s ease-out both}
       @keyframes nyReapWarn{0%{opacity:0}20%,58%{opacity:.6}64%{opacity:1}72%{opacity:.2}80%{opacity:1}88%{opacity:.2}96%,100%{opacity:1}}
       @keyframes nyReapSpin{to{transform:rotate(calc(var(--a,-120deg) + 390deg))}}
       @keyframes nyReapArc{0%{opacity:0;transform:rotate(-120deg)}30%{opacity:1}100%{opacity:0;transform:rotate(200deg)}}
-      #shooting-arena .ny-thrown{position:absolute;left:0;top:0;width:118px;height:118px;margin:-59px 0 0 -59px;z-index:16;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 9px rgba(255,40,70,1))}
-      #shooting-arena .ny-thrown img{width:100%;height:100%;animation:nyThrown .36s linear infinite}
+      #shooting-arena .ny-thrown{position:absolute;left:0;top:0;width:118px;height:118px;margin:-59px 0 0 -59px;z-index:16;pointer-events:none;will-change:transform;border-radius:50%;background:radial-gradient(circle,rgba(255,40,75,.42) 0,rgba(255,40,75,.2) 45%,rgba(255,40,75,0) 70%)}
+      #shooting-arena .ny-thrown img{width:100%;height:100%;animation:nyThrown .24s linear infinite}
       @keyframes nyThrown{to{transform:rotate(-360deg)}}
     `;
     document.head.appendChild(st);
@@ -102,18 +97,19 @@
       cfg, op, t: 0, lights: [], spawned: 0, nextLight: 700, nextEnemy: 900, enemyN: 0,
       small: 0, big: 0, stolen: 0,
       bellAt: run.bell ? Number(run.bell_at_ms || 0) : 0, bell: null, bellTaken: false,
-      boss: null, bossDown: false, sayN: 0, sayEl: null, grid: null, gridAt: (cfg.gridAtMs || [15000, 45000]).map(v => v - Number(cfg.gridWarnMs || 2500)), nextVolley: 3600, volleyN: 0, els: []
+      boss: null, bossDown: false, grid: null, gridAt: (cfg.gridAtMs || [15000, 45000]).map(v => v - Number(cfg.gridWarnMs || 2500)), nextVolley: 3600, volleyN: 0, els: []
     };
     const root = api.root();
     if(root){
       const hud = document.createElement('div');
       hud.className = 'ny-hud'; hud.setAttribute('aria-hidden', 'true');
-      hud.innerHTML = '<div class="pt"><b>0</b><small>pt</small><em></em></div><div class="in"><span>マグダレーナ</span><i><u></u></i></div>';
+      hud.innerHTML = '<div class="pt"><b>0</b><small>pt</small><em></em></div>';
       root.appendChild(hud); G.hud = hud; G.els.push(hud);
     }
   }
   function stop(){
     if(!G) return;
+    unlock();
     G.lights.forEach(l => l.el.remove());
     if(G.bell) G.bell.el.remove();
     if(G.grid) G.grid.el.remove();
@@ -135,11 +131,6 @@
   }
 
   // マグダレーナのひとこと（なんだか様子がおかしい）
-  function say(text){
-    G.sayEl?.remove(); const e = document.createElement('div'); e.className = 'ny-say'; e.textContent = text; api.arena()?.appendChild(e); G.sayEl = e; G.els.push(e);
-    setTimeout(() => e.remove(), 3000);
-  }
-  const SAY = [[1200, '煩悩を、狩ってあげますから……'], [13000, 'そこに……いますね、煩悩が'], [28000, 'ふふ……鐘の音が、ふたつ聞こえます'], [42500, '動かないで……揺れているのは、あなた？']];
   // ---------------- 光 ----------------
   function spawnLight(w, h){
     const arena = api.arena(); if(!arena) return;
@@ -219,21 +210,41 @@
   }
   // 鎌で光を刈り取る。近くの光は体のまわりを薙いで刈り、3回に1回は遠くの光へ鎌を投げる（弧を描いて戻る）
   //  光を追って歩く → 構える（円がぼんやり光って点滅）→ 刈る → 少し休む
-  const REAP = { r: 118, speed: 92, chaseMs: 1700, warnMs: 720, cutMs: 420, restMs: 620, damage: 240, firstMs: 3000, throwWarnMs: 520, throwMs: 1500, throwR: 44, throwDamage: 180 };
+  const REAP = { r: 118, speed: 92, chaseMs: 1700, warnMs: 720, cutMs: 280, restMs: 620, damage: 240, firstMs: 3000, throwWarnMs: 520, throwMs: 1000, throwR: 44, throwDamage: 180 };
   const reapR = () => REAP.r * Number(G.op.reapMul || 1);
   const ripe = () => G.lights.filter(l => l.age >= NOTICE_MS);
   function reaped(l){ if(l === G.bell){ pop(l.x, l.y, '刈られた', 'lost'); l.el.remove(); G.bell = null; } else if(G.lights.includes(l)){ pop(l.x, l.y, '刈られた', 'lost'); removeLight(l); G.stolen++; } }
+  // 格子レーザー（即死）の予告と、3秒ロックが重ならないようにする：直前と予告中は、鎌を振らない
+  const gridSoon = ms => (G.grid && !G.grid.fired) || (G.gridAt.length > 0 && G.t > G.gridAt[0] - ms);
   function clearReap(){ if(!G.reap) return; G.reap.el?.remove(); if(G.reap.thrown) G.reap.thrown.el.remove(); G.reap.el = null; G.reap.thrown = null; G.reap.mode = 'rest'; G.reap.t = 0; }
+  // 鎌に触れた：ダメージ＋3秒動けない。動けない間は、鎌に重ねて当たらず、次の弾も撃たれない
+  const LOCK_MS = 3000;
+  function caught(now, dmg){
+    if(G.lockLeft > 0 || G.t < (G.lockSafe || 0) || !api.canTouch() || api.isInvincible()) return;
+    api.reap(now, dmg);
+    if(!api.canTouch()) return; // この一撃で倒れた時は、交代の動きを止めない
+    G.lockLeft = LOCK_MS; api.lock();
+    const p = api.player(), el = document.createElement('div'); el.className = 'ny-stitch'; el.innerHTML = '<b></b>'; el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`;
+    api.arena()?.appendChild(el); G.els.push(el); G.stitch = el;
+  }
+  function unlock(){ if(!G || !(G.lockLeft > 0)) return; G.lockLeft = 0; G.lockSafe = G.t + 900; api.unlock(); G.stitch?.remove(); G.stitch = null; }
+  function updateLock(dt){
+    if(!(G.lockLeft > 0)) return;
+    const left = G.lockLeft - dt * 1000;
+    if(left <= 0 || !api.isLocked()){ unlock(); return; }
+    G.lockLeft = left; const b = G.stitch && G.stitch.firstChild, t = '影縫い ' + Math.max(.1, left / 1000).toFixed(1); if(b && b.textContent !== t) b.textContent = t;
+  }
   function updateReap(dt, now, e, w, h){
     const m = G.reap || (G.reap = { mode: 'rest', t: REAP.restMs - REAP.firstMs, n: 0, el: null, thrown: null }), p = api.player(), R = reapR();
     m.t += dt * 1000;
     const mode = v => { m.mode = v; m.t = 0; };
     const walk = (tx, ty, sp) => { if(api.moveLocked(e, now)) return; const d = Math.hypot(tx - e.x, ty - e.y); if(d < 2) return; const s = Math.min(d, sp * dt); e.x += (tx - e.x) / d * s; e.y += (ty - e.y) / d * s; };
-    const box = (x, y) => [Math.max(62, Math.min(w - 62, x)), Math.max(h * .17, Math.min(h * .5, y))];
+    const box = (x, y) => [Math.max(62, Math.min(w - 62, x)), Math.max(h * .25, Math.min(h * .52, y))];
     if(m.mode === 'rest'){
-      walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .22, 34);
-      if(m.t >= REAP.restMs){ m.n++; mode(m.n % 3 === 0 ? 'throwReady' : 'chase'); }
+      walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .26, 34);
+      if(m.t >= REAP.restMs && !gridSoon(2600)){ m.n++; mode(m.n % 3 === 0 ? 'throwReady' : 'chase'); }
     }else if(m.mode === 'chase'){ // まわりに光がいちばん集まる所へ
+      if(gridSoon(1700)){ mode('rest'); return; }
       let best = null, score = -1;
       for(const l of ripe()){ const [x, y] = box(l.x, l.y); if(Math.hypot(x - l.x, y - l.y) > R * .8) continue; const near = G.lights.reduce((n, k) => n + (Math.hypot(k.x - x, k.y - y) < R * .85 ? (k.big ? 2 : 1) : 0), 0) - Math.hypot(x - e.x, y - e.y) / 90; if(near > score){ score = near; best = [x, y]; } }
       if(best) walk(best[0], best[1], REAP.speed);
@@ -245,9 +256,9 @@
     }else if(m.mode === 'ready'){
       if(m.t >= REAP.warnMs){ m.el?.classList.add('is-cut'); m.hit = false; mode('cut'); }
     }else if(m.mode === 'cut'){
-      if(m.t > 60 && m.t < 300){
+      if(m.t > 40 && m.t < 200){
         G.lights.filter(l => Math.hypot(l.x - e.x, l.y - e.y) < R).forEach(reaped); if(G.bell && Math.hypot(G.bell.x - e.x, G.bell.y - e.y) < R) reaped(G.bell);
-        if(!m.hit && api.canTouch() && Math.hypot(p.x - e.x, p.y - e.y) < R - 4){ m.hit = true; api.hurt(now, REAP.damage); }
+        if(!m.hit && api.canTouch() && Math.hypot(p.x - e.x, p.y - e.y) < R - 4){ m.hit = true; caught(now, REAP.damage); }
       }
       if(m.t >= REAP.cutMs){ m.el?.remove(); m.el = null; mode('rest'); }
     }else if(m.mode === 'throwReady'){
@@ -263,8 +274,8 @@
       T.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       const tr = REAP.throwR * Number(G.op.reapMul || 1);
       G.lights.filter(l => Math.hypot(l.x - x, l.y - y) < tr).forEach(reaped); if(G.bell && Math.hypot(G.bell.x - x, G.bell.y - y) < tr) reaped(G.bell);
-      if(!T.hit && u > .05 && api.canTouch() && Math.hypot(p.x - x, p.y - y) < 36){ T.hit = true; api.hurt(now, REAP.throwDamage); }
-      walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .22, 40);
+      if(!T.hit && u > .05 && api.canTouch() && Math.hypot(p.x - x, p.y - y) < 36){ T.hit = true; caught(now, REAP.throwDamage); }
+      walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .26, 40);
       if(u >= 1){ T.el.remove(); m.thrown = null; mode('rest'); }
     }
     if(m.el) m.el.style.transform = `translate3d(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px,0)`;
@@ -272,22 +283,19 @@
   function updateBoss(dt, now, w, h, frozen){
     if(!G.boss && !G.bossDown){
       const e = api.spawnEnemy('magdalena', now, Number(G.op.enemyHpMul || 1)); if(!e) return;
-      e.nyEnemy = 'magdalena'; e.x = w / 2; e.y = h * .19; e.el.classList.add('ny-boss'); api.place(e); G.boss = e;
+      e.nyEnemy = 'magdalena'; e.x = w / 2; e.y = h * .26; e.el.classList.add('ny-boss'); api.place(e); G.boss = e;
     }
     const e = G.boss; if(!e) return;
-    if(G.sayN < SAY.length && G.t >= SAY[G.sayN][0]) say(SAY[G.sayN++][1]);
-    const bar = G.hud && G.hud.querySelector('.in'), rate = Math.max(0, e.hp / Math.max(1, e.hpMax));
-    if(rate !== G.bossRate){ G.bossRate = rate; if(bar) bar.querySelector('u').style.transform = `scaleX(${rate.toFixed(3)})`; }
     if(e.hp <= 0){ // 撃破：攻撃を全部止めて、残り時間は光を集めるだけにする
-      clearReap(); G.boss = null; G.bossDown = true; G.gridAt = [];
+      clearReap(); unlock(); G.boss = null; G.bossDown = true; G.gridAt = [];
       if(G.grid){ G.grid.el.remove(); G.grid = null; }
       api.clearBullets();
-      if(bar){ bar.classList.add('is-down'); bar.querySelector('span').textContent = 'マグダレーナ 休憩中'; }
-      const c = document.createElement('div'); c.className = 'ny-call'; c.innerHTML = '「……すこし、休みます」<small>残り時間で光を集めよう</small>'; api.arena()?.appendChild(c); setTimeout(() => c.remove(), 2250);
+      const c = document.createElement('div'); c.className = 'ny-call'; c.innerHTML = '<small>残り時間で光を集めよう</small>'; api.arena()?.appendChild(c); setTimeout(() => c.remove(), 2250);
       return;
     }
     if(frozen || api.shotLocked(e, now)){ api.place(e); G.nextVolley = Math.max(G.nextVolley, G.t + 300); return; } // 行動を止めている間は、刈られない
     updateReap(dt, now, e, w, h); api.place(e);
+    if(G.lockLeft > 0) G.nextVolley = Math.max(G.nextVolley, G.t + 500);
     if(G.t < G.nextVolley) return;
     G.nextVolley = G.t + (G.t < 20000 ? 3800 : G.t < 40000 ? 3300 : 2800);
     const n = G.t < 30000 ? 6 : 8;
@@ -301,7 +309,12 @@
     for(let x = rnd(14, cell); x < w; x += cell) xs.push(x);
     for(let y = rnd(14, cell); y < h; y += cell) ys.push(y);
     const el = document.createElement('div'); el.className = 'ny-grid'; el.style.setProperty('--lw', Number(G.cfg.gridWarnMs || 2500) + 'ms');
-    el.innerHTML = xs.map(x => `<i class="ny-line v" style="left:${x.toFixed(1)}px"></i>`).join('') + ys.map(y => `<i class="ny-line h" style="top:${y.toFixed(1)}px"></i>`).join('');
+    // build2496: 線を1本ずつ光らせると、発射の瞬間に影の描き直しが重なって止まる。予告・本番・ドンの3枚を先に描いておき、発射時は透明度を切り替えるだけにする
+    const band = (c, k, pos, half, stops) => { const g = k === 'v' ? c.createLinearGradient(pos - half, 0, pos + half, 0) : c.createLinearGradient(0, pos - half, 0, pos + half); stops.forEach(v => g.addColorStop(v[0], v[1])); c.fillStyle = g; if(k === 'v') c.fillRect(pos - half, 0, half * 2, h); else c.fillRect(0, pos - half, w, half * 2); };
+    const sheet = (cls, scale, half, stops) => { const cv = document.createElement('canvas'); cv.className = cls; cv.width = Math.ceil(w * scale); cv.height = Math.ceil(h * scale); const c = cv.getContext('2d'); if(c){ c.scale(scale, scale); if(cls !== 'gw') c.globalCompositeOperation = 'lighter'; xs.forEach(x => band(c, 'v', x, half, stops)); ys.forEach(y => band(c, 'h', y, half, stops)); } el.appendChild(cv); };
+    sheet('gw', 1, 10, [[0,'rgba(255,60,95,0)'],[.38,'rgba(255,70,105,.36)'],[.5,'rgba(255,240,244,.95)'],[.62,'rgba(255,70,105,.36)'],[1,'rgba(255,60,95,0)']]);
+    sheet('gf', 1, 24, [[0,'rgba(220,20,70,0)'],[.25,'rgba(230,25,75,.4)'],[.37,'rgba(255,60,100,.95)'],[.4,'#fff'],[.6,'#fff'],[.63,'rgba(255,60,100,.95)'],[.75,'rgba(230,25,75,.4)'],[1,'rgba(220,20,70,0)']]);
+    sheet('gb', .5, 40, [[0,'rgba(255,60,100,0)'],[.3,'rgba(255,110,140,.6)'],[.42,'#fff'],[.58,'#fff'],[.7,'rgba(255,110,140,.6)'],[1,'rgba(255,60,100,0)']]);
     arena.appendChild(el);
     G.grid = { xs, ys, el, age: 0, fired: false, done: false };
     if(G.boss && G.boss.el) G.boss.el.classList.add('is-cast');
@@ -315,7 +328,7 @@
     const g = G.grid;
     if(frozen && !g.fired) return; // 敵の行動停止中は発射も止まる
     g.age += dt * 1000;
-    if(!g.fired && g.age >= warn){ g.fired = true; g.el.classList.add('is-fire'); const f = document.createElement('div'); f.className = 'ny-bang'; api.arena()?.appendChild(f); setTimeout(() => f.remove(), 320); }
+    if(!g.fired && g.age >= warn){ g.fired = true; g.el.classList.add('is-fire'); }
     if(g.fired && !g.done && g.age < warn + 340){
       const p = api.player();
       if(api.canTouch() && (g.xs.some(x => Math.abs(x - p.x) < 9) || g.ys.some(y => Math.abs(y - p.y) < 9))){ g.done = true; api.killPlayer(now); }
@@ -330,6 +343,7 @@
     const frozen = api.allFrozen(now);
     updateLights(dt, s.w, s.h);
     updateBell(dt, s.w, s.h);
+    updateLock(dt);
     updateBoss(dt, now, s.w, s.h, frozen);
     updateGrid(dt, now, s.w, s.h, frozen);
   }

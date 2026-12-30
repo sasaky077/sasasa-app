@@ -17461,7 +17461,6 @@ html body #shooting-event-root #shooting-result .shooting-result-rank.memory-ran
    --lw＝予告の長さ（作る側が渡す）　--lc＝光の色
    ========================================================= */
 @keyframes zsLaserWarn{0%{opacity:0}16%{opacity:.5}60%{opacity:.5}63%{opacity:1}69%{opacity:.12}75%{opacity:1}81%{opacity:.12}87%{opacity:1}93%{opacity:.12}97%,100%{opacity:1}}
-@keyframes zsLaserBang{0%{filter:brightness(2.4)}100%{filter:brightness(1)}}
 #shooting-event-root .camilla-web-line:not(.active),
 #shooting-event-root .tb-line:not(.fire),
 #shooting-event-root .deinova-charge-line,
@@ -17497,5 +17496,4 @@ html body #shooting-event-root #shooting-result .shooting-result-rank.memory-ran
 #shooting-event-root #azura-layer .eh-warp-mark{border:0!important}
 /* ドン */
 #shooting-event-root .camilla-web-line.active,#shooting-event-root .inori-torii-laser.is-fire,#shooting-event-root #azura-layer .is-fire{will-change:opacity}
-#shooting-event-root .inori-torii-laser.is-fire,#shooting-event-root .tb-line.fire{animation:zsLaserBang .22s ease-out both}
 #shooting-event-root .deinova-core-aura{border-style:solid;border-color:rgba(255,60,80,.45)}

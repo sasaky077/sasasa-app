@@ -21,8 +21,8 @@
     { id:2, cond:'1回で大きい\n光を10個取って\nクリア', op:'光の成長\n3秒→2.5秒' },
     { id:3, cond:'光を累計\n3000pt\n集める',      op:'大きい光が\n残る時間\n5秒→8秒', count:p => p.pt_total, need:3000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
-    { id:5, cond:'誰も\n倒れずに\nクリア',        op:'獲得pt\n+20%' },
-    { id:6, cond:'一度の\nバトルで\n150pt獲得',   op:'鎌の刈り取る\n範囲\n−25%' },
+    { id:5, cond:'一度の\nバトルで\n300pt獲得',   op:'獲得pt\n+20%' },
+    { id:6, cond:'誰も\n倒れずに\nクリア',        op:'鎌の刈り取る\n範囲\n−25%' },
     { id:7, cond:'0ptで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
     { id:8, cond:'5回\nクリアする',              op:'最大HP\n+20%', count:p => p.clears, need:5 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
@@ -108,7 +108,7 @@
       const np = [], nb = [];
       if(s.win){
         p.clears++;
-        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:s.deaths === 0, 6:base >= 150, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
+        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:base >= 300, 6:s.deaths === 0, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
         if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
@@ -484,7 +484,7 @@
   function showRule(){
     overlay('newyear-event-rule-guide', '<div class="prg-card"><small class="prg-kicker">HOW TO PLAY</small><h3>正月バトルの遊び方</h3><ul class="prg-list">' +
       li('l1', '光に触れて集める。', '小さい光は1pt。3秒で大きくなり、5ptに') +
-      li('en', '鎌が光を刈り取る。', '赤い円が光ったら、すぐ刈られる合図。先に取って離れよう。時間を止めると、光も育ちません') +
+      li('en', '鎌が光を刈り取る。', '赤い円が光ったら、すぐ刈られる合図。鎌に触れると、3秒動けない。時間を止めると、光も育ちません') +
       li('gr', '格子レーザーは即死。', '15秒と45秒の2回。予告線が出たら、マスの中へ') +
       li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
       '</ul><p class="prg-rank">60秒以内にマグダレーナを止めよう<small>倒せないと、集めたptは持ち帰れません。<br>早く倒すと攻撃が止まり、残り時間は光を集め放題です</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');

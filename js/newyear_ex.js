@@ -41,8 +41,6 @@
         background:repeating-conic-gradient(from 0deg,rgba(20,4,12,.95) 0 3deg,transparent 3deg 45deg);animation:nxStitch .2s ease-out both}
       #shooting-arena .nx-stitch b{position:absolute;left:50%;top:-20px;transform:translateX(-50%);padding:2px 9px;border-radius:3px;background:rgba(120,8,34,.94);color:#fff;font:700 12px/1.3 "Noto Serif JP",serif;white-space:nowrap}
       #shooting-arena .nx-call{position:absolute;left:0;right:0;top:35%;z-index:32;pointer-events:none;text-align:center;color:#fff;font:900 25px/1.2 "Noto Serif JP",serif;letter-spacing:.14em;text-shadow:0 0 10px #d3102f,0 2px 3px #22030c;animation:nxCall 1.1s ease-out both}
-      #shooting-arena .nx-say{position:absolute;left:50%;top:43%;z-index:31;transform:translateX(-50%);max-width:92%;padding:7px 14px;border-radius:4px;pointer-events:none;white-space:nowrap;background:rgba(38,6,16,.86);box-shadow:inset 0 0 0 1px rgba(224,130,130,.7);color:#ffeadf;font:700 13px/1.4 "Noto Serif JP",serif;animation:nxSay 3.2s ease-out both}
-      @keyframes nxSay{0%{opacity:0}8%,82%{opacity:1}100%{opacity:0}}
       @keyframes nxSpin{to{transform:rotate(-360deg)}}
       @keyframes nxReady{from{opacity:0;filter:brightness(4)}to{opacity:1}}
       @keyframes nxGiant{from{opacity:0}to{opacity:1}}
@@ -59,7 +57,6 @@
   function add(cls){ const e = document.createElement('div'); e.className = cls; api.arena()?.appendChild(e); G.el.add(e); return e; }
   function del(e){ if(e){ e.remove(); G.el.delete(e); } }
   function call(t){ const e = add('nx-call'); e.textContent = t; setTimeout(() => { e.remove(); if(G) G.el.delete(e); }, 1150); }
-  function say(t){ const e = add('nx-say'); e.textContent = t; setTimeout(() => { e.remove(); if(G) G.el.delete(e); }, 3200); }
   const later = (ms, f) => G.late.push({ at: G.T + ms, f });
 
   // ---------------- 鎌に当たった：3秒動けない ----------------
@@ -191,9 +188,8 @@
     if(api.frozen(now)) return;
     G.T += ms;
     const ph = Math.max(1, Math.min(3, api.phase()));
-    if(ph !== G.phase){ clearActs(); G.phase = ph; G.step = 0; G.next = G.T + 1600; G.hold = G.T + 700; say(ph === 2 ? 'おかしいですね……鎌が、三本に見えます' : 'ふふ……ひっく。もう一杯……いえ、もう一刈り'); }
+    if(ph !== G.phase){ clearActs(); G.phase = ph; G.step = 0; G.next = G.T + 1600; G.hold = G.T + 700; }
     if(!G.swing && !api.bossRooted(now)) api.moveBoss(s.w * (.5 + .22 * Math.sin(G.T / 2300)), s.h * (.245 + .02 * Math.sin(G.T / 900)));
-    if(!G.hello && G.T > 900){ G.hello = true; say('まだ、残っていますよ……煩悩が'); }
     G.late.filter(l => G.T >= l.at).forEach(l => { G.late = G.late.filter(v => v !== l); l.f(); });
     updateSwing(); updateScythes(); updateBullets(dt, ms);
     if(G.T >= G.next && !G.swing){ const c = PHASE[G.phase]; G.next = G.T + act(c.loops[G.step++ % c.loops.length]) + c.gap; }

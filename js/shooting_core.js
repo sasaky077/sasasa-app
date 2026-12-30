@@ -8222,6 +8222,13 @@
   // build1521: CH07-02の三頭狼は通常敵エンジンで動く単体ボス。
   // 画面外へ押し出される個別HPではなく、既存の固定BOSS HUDに実HPを表示する。
   function getCh702FixedBossStatus() {
+    if (state && isNewYearStage()) { // build2496: 正月の通常ステージのマグダレーナも、上部のBOSS HUDに出す
+      const mag = (state.normalEnemies || []).find(e => e && e.nyEnemy === 'magdalena');
+      const down = !!(window.NewYearBattle && window.NewYearBattle.bossDown());
+      const magDef = getShootingEnemy(selectedStage?.enemyIds?.[0]);
+      const magMax = state.newYearBossMax = Math.max(1, Number(mag?.hpMax || state.newYearBossMax || magDef?.hp || 1));
+      return { name: 'マグダレーナ', hp: down ? 0 : Math.max(0, Number(mag?.hp ?? magMax)), max: magMax, element: mag?.element || magDef?.element || 'neutral', label: down ? '休憩中' : 'BOSS' };
+    }
     if (!state || !isNormalBattle() || !isSelectedBaseStage(SHOOTING_STAGE_ID.CH07_02)) return null;
     const def = getShootingEnemy(selectedStage?.enemyIds?.[0]);
     const enemy = (state.normalEnemies || []).find(e => e && e.def?.id === def?.id);
@@ -8289,7 +8296,7 @@
     }
     if (bossPhase) {
       const phaseLabel = ch702Boss
-        ? 'BOSS'
+        ? (ch702Boss.label || 'BOSS')
         : isOriginStage() ? `PHASE ${Math.max(0, Number(state.origin && state.origin.stage || 0)) + 1} / 4` // build2373
         : (isScoreAttackStage()
           ? 'SCORE ATTACK'
@@ -28262,7 +28269,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (phaseOdyssey && typeof phaseOdyssey.onDamageTaken === 'function') phaseOdyssey.onDamageTaken(member, appliedDamage, now);
     showDamageNumber(state.player.x, state.player.y, appliedDamage, 'player', false, elementReaction);
     if (isNormalBattle()) evaluateNormalMission(now);
-    state.player.invulnUntil = now + 1150;
+    state.player.invulnUntil = state.player.hitInvulnUntil = now + 1150;
     const player = document.getElementById(PLAYER_ID);
     if (player) {
       player.classList.remove('damaged');
@@ -37513,6 +37520,12 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         if (lethal) { b.canvasRadius = b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = 8; }
         appendEnemyProjectile(b);
       },
+      isLocked: () => state.camillaBindUntil === Infinity,
+      // 鎌は、ほかの攻撃を受けた直後の無敵（1.15秒）では防げない。交代やULTなどの無敵は有効
+      isInvincible: () => { const m = getActiveMember(), n = performance.now(), v = Number(state.player.invulnUntil || 0); return !m || n < Number(m.invincibleUntil || 0) || (n < v && v > Number(state.player.hitInvulnUntil || 0)); },
+      reap: (now, dmg) => damagePlayer(now, dmg, 'raw', 'neutral', 'boss-slash'),
+      lock: () => { state.camillaBindUntil = Infinity; state.camillaBindPos = { x: state.player.x, y: state.player.y }; },
+      unlock: () => { if (state && state.camillaBindUntil === Infinity) { state.camillaBindUntil = 0; state.camillaBindPos = null; } },
       hurt: (now, dmg) => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, dmg, 'raw', 'neutral', 'boss-slash'); },
       killPlayer: now => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, ENEMY_FIXED_DAMAGE.LETHAL, 'lethal', 'neutral', 'newyear-grid'); }
     });
