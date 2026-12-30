@@ -139,7 +139,7 @@
       x = rnd(34, w - 34); y = rnd(h * .24, h * .74);
       if(Math.hypot(x - p.x, y - p.y) > 96 && !G.lights.some(l => Math.hypot(x - l.x, y - l.y) < 54)) break;
     }
-    if(Math.hypot(x - p.x, y - p.y) < 60) return; // 何もしなくても入る場所には出さない（0ptクリアのため）
+    if(Math.hypot(x - p.x, y - p.y) < 60) return; // 何もしなくても入る場所には出さない（狙ったptで止められるように）
     const el = document.createElement('div');
     el.className = 'ny-light'; el.innerHTML = '<b></b><i></i>';
     arena.appendChild(el);

@@ -953,7 +953,7 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_
     }),
     [SHOOTING_ENEMY_ID.NEWYEAR_MAG]: Object.freeze({ // build2489: 正月バトルのマグダレーナ。倒すとクリア条件を満たす（攻撃は newyear_battle.js）
       id: SHOOTING_ENEMY_ID.NEWYEAR_MAG, kind: 'normal', implemented: true, name: 'マグダレーナ', displayName: 'マグダレーナ', element: 'neutral', attackType: 'none',
-      image: 'images/newyear_ex_magdalena_battle.webp', hp: 22000, contactDamage: 110, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 2.1,
+      image: 'images/newyear_ex_magdalena_battle.webp', hp: 40000, contactDamage: 110, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 2.1,
     }),
     [SHOOTING_ENEMY_ID.PARTY_DISH]: Object.freeze({
       id: SHOOTING_ENEMY_ID.PARTY_DISH, kind: 'normal', implemented: true,

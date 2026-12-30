@@ -17,14 +17,14 @@
   const COST = 70;
 
   const PANELS = Object.freeze([
-    { id:1, cond:'1回\nクリアする',              op:'射速\n+20%' },
+    { id:1, cond:'10回\nクリアする',             op:'射速\n+20%', count:p => p.clears, need:10 },
     { id:2, cond:'1回で大きい\n光を10個取って\nクリア', op:'光の成長\n3秒→2.5秒' },
     { id:3, cond:'光を累計\n3000pt\n集める',      op:'大きい光が\n残る時間延長\n5秒→7秒', count:p => p.pt_total, need:3000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
     { id:5, cond:'一度のバトルで\n300pt以上\n獲得',   op:'獲得pt\n+20%' },
     { id:6, cond:'誰も\n倒れずに\nクリア',        op:'5秒ごとに\n光の発生数\n+2個' },
-    { id:7, cond:'0ptで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
-    { id:8, cond:'10回\nクリアする',             op:'最大HP\n+20%', count:p => p.clears, need:10 },
+    { id:7, cond:'100pt\nちょうどで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
+    { id:8, cond:'20回\nクリアする',             op:'最大HP\n+20%', count:p => p.clears, need:20 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
   ]);
   const LINES = Object.freeze([
@@ -119,7 +119,7 @@
       const np = [], nb = [];
       if(s.win){
         p.clears++;
-        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:base >= 300, 6:s.deaths === 0, 7:base === 0, 8:p.clears >= 10, 9:s.ults === 0 };
+        const ok = { 1:p.clears >= 10, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:base >= 300, 6:s.deaths === 0, 7:base === 100, 8:p.clears >= 20, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
         if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
