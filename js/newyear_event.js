@@ -37,7 +37,7 @@
     { lines:4, name:'ショット確定券 ×2', img:'images/item_sub_shot_ticket.webp' },
     { lines:5, name:'創世ptルーレット券（金）×2', img:'images/item_genesis_roulette_ticket_gold.webp' },
     { lines:6, name:'キャラ厳選ガチャ券 ×1 ＋ EX解放', img:'images/gacha_ticket_10.webp' }, // ちょうど7LINEは作れない（8枚で最大6、9枚で8）
-    { lines:8, name:'お年玉チャレンジ 最大2027個', img:'images/icon_gem.webp', max:true }
+    { lines:8, name:'お年玉チャレンジ\n最大2027個の結晶をGET', img:'images/icon_gem.webp', max:true }
   ]);
   const GRADES = { tokusho:'超大吉', daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
   const ITEM_NAMES = {
@@ -296,7 +296,7 @@
         return '<div class="pe-cell' + (o ? ' is-open' : '') + (lit.has(x.id) ? ' is-bingo' : '') + '" data-ny-cell="' + x.id + '"><span class="pe-cell-no">' + x.id + '</span>' +
           (o ? '<b class="pe-cell-op">' + br(x.op) + '</b><small class="pe-cell-done">OPEN</small>' : '<small class="pe-cell-cond">' + br(x.cond) + '</small>' + (x.count ? '<em class="pe-cell-prog">' + Math.min(x.need, x.count(p)) + ' / ' + x.need + '</em>' : '')) + '</div>'; }).join('') +
       '</div></section><section class="pe-section"><h3 class="pe-h"><small>BINGO REWARD</small>ビンゴ報酬</h3><p class="pe-lead"><b class="pe-bingo-count">' + n + ' / 8 LINE</b></p><ul class="pe-rewards">' +
-      REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? (r.max ? '挑戦' : '獲得') : '') + '</em></li>').join('') +
+      REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + br(r.name) + '</b><em class="pe-rw-state">' + (!r.max && n >= r.lines ? '獲得' : '') + '</em></li>').join('') +
       '</ul></section>' +
       exHTML(p, n) +
       '<div class="ny-story"><button type="button" data-ny-story="opening">物語：はじまり</button><button type="button" data-ny-story="ending"' + (p.ex_clears || useLocal() ? '' : ' disabled') + '>物語：おわり</button></div>' +
@@ -368,12 +368,13 @@
     finally{ busy = false; render(); }
   }
   // ---------- お年玉チャレンジ ----------
-  // 画面と演出は js/newyear_fuda.js。練習は誰でも、本番は8LINEで1回だけ
+  // 画面と演出は js/newyear_fuda.js。練習は誰でも、本番はチケットを持っている人だけ
   function openFuda(){
     if(!window.NewYearFuda){ toast('読み込み中です。少し待ってからもう一度押してください'); return; }
-    const local1 = st.mode === 'local', ready = local1 || (st.mode === 'server' && st.progress.bingo.length >= 8);
-    window.NewYearFuda.open({ call, local:local1, toast, canPlay:ready, lockText:'本番は 8 LINE で挑戦（いま ' + st.progress.bingo.length + ' LINE）',
-      onDone(){ if(st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){} } });
+    const local1 = st.mode === 'local';
+    // 本番はチケット（fuda_ticket）を持っている人だけ。始めた後の続き・結果は、チケットがなくても開ける。練習は誰でも
+    window.NewYearFuda.open({ call, local:local1, toast, canPlay:local1 || st.mode === 'server', ticket:() => st.progress.fuda_ticket,
+      onDone(){ void load(true).then(render); if(st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){} } });
   }
   function overlay(id, html){
     $id(id)?.remove();
@@ -439,7 +440,7 @@
       (d.outfit ? '<img class="ny-outfit" src="images/chara_08_b.webp" alt=""><h3>限定衣装を獲得</h3><p class="per-lines">マグダレーナ（黒椿）</p>' : '') +
       (ps.length ? '<h3>パネルが開きました</h3><ul class="per-list">' + ps.map(p => '<li><span class="per-no">' + p.id + '</span><b>' + esc(flat(p.op)) + '</b></li>').join('') + '</ul>' : '') +
       ((d.new_bingo || []).length ? '<h3 class="per-bingo">BINGO</h3><p class="per-lines">' + st.progress.bingo.length + ' LINE</p>' : '') +
-      (rs.length ? '<ul class="per-list">' + rs.map(r => '<li><img src="' + r.img + '" alt=""><b>' + esc(r.name) + '</b></li>').join('') + '</ul>' : '') +
+      (rs.length ? '<ul class="per-list">' + rs.map(r => '<li><img src="' + r.img + '" alt=""><b>' + br(r.name) + '</b></li>').join('') + '</ul>' : '') +
       (st.mode === 'local' && rs.length ? '<p class="per-note">端末モードのため報酬は付きません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
   }
   const li = (ic, b, s) => '<li><span class="prg-icon"><i class="ny-ic ' + ic + '"></i></span><p><b>' + b + '</b><small>' + s + '</small></p></li>';

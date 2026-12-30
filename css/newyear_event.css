@@ -434,3 +434,7 @@
 #newyear-event-screen .ny-grades q::after{content:"本"}
 #newyear-event-screen .ny-grades .g-tokusho{background:linear-gradient(90deg,rgba(196,132,36,.75),rgba(70,34,24,.6));box-shadow:inset 0 0 0 1px rgba(255,226,150,.9)}
 #newyear-event-screen .ny-omi-note{margin:10px 0 0;text-align:center;font-size:11px;color:#c9b792}
+/* build2514: お年玉チャレンジの欄は、必ず2行 */
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-name{display:block;white-space:nowrap;font-size:clamp(11px,3.25vw,14px);letter-spacing:0;line-height:1.6}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-img{width:46px;height:46px}
+@media (max-width:345px){#newyear-event-screen .pe-rw.is-outfit .pe-rw-name{font-size:10px}#newyear-event-screen .pe-rw.is-outfit .pe-rw-img{width:36px;height:36px}#newyear-event-screen .pe-rw.is-outfit{grid-template-columns:44px 38px minmax(0,1fr) 24px}}
