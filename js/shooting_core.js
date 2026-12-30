@@ -3046,7 +3046,7 @@
         spawnChapter4FinalItem(now);
         return false;
       }
-      if (isNewYearStage() && !(window.NewYearBattle && window.NewYearBattle.inoriDown())) { // build2489: イノリを倒していなければ失敗
+      if (isNewYearStage() && !(window.NewYearBattle && window.NewYearBattle.bossDown())) { // マグダレーナを倒していなければ失敗
         state.missionFailed = true;
         beginTimeOverSequence(now);
         return true;
@@ -19789,6 +19789,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       el.style.top = `${topY}px`;
       el.style.width = `${width}px`;
       el.innerHTML = '<i></i>';
+      el.style.setProperty('--lw', warnMs + 'ms');
       arena.appendChild(el);
       state.inori.beams.push({
         el, x: Number(torii.x || 0), topY, width,
@@ -28074,7 +28075,6 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         if (!enemy || !enemy.el || enemy.hp <= 0) return false;
         if (enemy.def?.behavior === 'verdant_seed_v1') return false; // build1663
         if (enemy.deinovaUltCore) return false; // build2060: ディノヴァULTの放電コア
-        if (enemy.nyEnemy) return false; // build2490: 正月バトルのイノリ・フェイスレスは触れてもダメージなし
         // Dedicated CHARGE zako only deals contact damage while actually dashing.
         if (
           enemy.def?.behavior === 'generic_element_charge_v1' &&
@@ -28137,7 +28137,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // シエンの接触は専用の一閃/三巴の軌跡判定のみ。通常移動では接触ダメージなし。
     if (isShienBattle()) return;
     if (isCamillaBattle()) return;
-    if (isNewYearExStage()) return; // build2490: 刈り払いの間、頭上へ回り込めるように
+    if (isNewYearExStage() && window.NewYearEx && window.NewYearEx.noContact()) return; // build2490: 刈り払いの間だけ、頭上へ回り込めるように接触なし
     // build1870: ヘイズのヘルフレイム中は、頭上へ回り込めるようボス本体の接触ダメージなし
     if (state.haze && (state.haze.flame || state.haze.flameReturn) && isHazeBattle()) return;
     // CH02-4 イリシュ(violence_v1)専用: 突進の当たり判定は画像の透明余白ぶんを
@@ -30949,7 +30949,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         tbShowName(arena, 'TRI-LASER');
         const a = tbAimAngle(state.boss.x, state.boss.y);
         tb.lines = [-0.3, 0, 0.3].map(off => {
-          const el = tbEl(arena, 'tb-line');
+          const el = tbEl(arena, 'tb-line'); el.style.setProperty('--lw', '650ms');
           return { el, a: a + off, x: state.boss.x, y: state.boss.y + 10 };
         });
         tb.lines.forEach(l => tbSetLine(l.el, l.x, l.y, l.a, tbRayLen(l.x, l.y, l.a, w, h)));
@@ -30962,7 +30962,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         const tx = cx > 0 ? (w - 40 - sx) / cx : cx < 0 ? (40 - sx) / cx : Infinity;
         const ty = cy > 0 ? (h - 60 - sy) / cy : cy < 0 ? (50 - sy) / cy : Infinity;
         const len = Math.max(120, Math.min(tx, ty));
-        const el = tbEl(arena, 'tb-line charge');
+        const el = tbEl(arena, 'tb-line charge'); el.style.setProperty('--lw', '720ms');
         tbSetLine(el, sx, sy, a, len);
         tb.charge = { el, sx, sy, ex: sx + cx * len, ey: sy + cy * len, a, len, travelled: 0, lastShard: 0, dashAt: mt + 720 };
       } else if (skill === 'missile') {
@@ -30972,7 +30972,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         tbShowName(arena, 'BLACK SHIP');
         const ship = tbEl(arena, 'tb-ship', 'img');
         ship.src = String(BOSS.image || '');
-        const col = tbEl(arena, 'tb-column');
+        const col = tbEl(arena, 'tb-column'); col.style.setProperty('--lw', '1300ms');
         tb.ship = { el: ship, col, x: -120, beamX: clamp(px, 40, w - 40), fireAt: mt + 1300, endAt: mt + 4400, outAt: mt + 5300, nextTickAt: 0 };
         ship.style.left = '-120px';
       }
@@ -31901,9 +31901,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         }
         const path = () => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
         if (dashed) {
-          ctx.setLineDash([6, 8]);
-          ctx.strokeStyle = 'rgba(255,90,110,.85)'; ctx.lineWidth = 2; path(); ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.strokeStyle = 'rgba(255,60,90,.14)'; ctx.lineWidth = 16; path(); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,90,115,.22)'; ctx.lineWidth = 7; path(); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,190,200,.55)'; ctx.lineWidth = 1.4; path(); ctx.stroke();
         } else {
           ctx.strokeStyle = 'rgba(255,20,50,.22)'; ctx.lineWidth = 14; path(); ctx.stroke();
           ctx.strokeStyle = 'rgba(255,40,70,.75)'; ctx.lineWidth = 5; path(); ctx.stroke();
@@ -31973,6 +31973,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
           if (dn.lineEl) dn.lineEl.remove();
           dn.lineEl = document.createElement('div');
           dn.lineEl.className = 'deinova-charge-line deinova-layer';
+          dn.lineEl.style.setProperty('--lw', teleMs + 'ms');
           dn.lineEl.style.left = `${from.x}px`; dn.lineEl.style.top = `${from.y}px`;
           dn.lineEl.style.width = `${Math.hypot(dn.chargeTo.x - from.x, dn.chargeTo.y - from.y)}px`;
           dn.lineEl.style.transform = `rotate(${Math.atan2(dn.chargeTo.y - from.y, dn.chargeTo.x - from.x)}rad)`;
@@ -32636,6 +32637,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     warn.style.width = `${Math.round(arm.len)}px`;
     warn.style.transform = `translate3d(${arm.ox}px,${arm.oy}px,0) rotate(${deg}deg)`;
     warn.innerHTML = '<i class="hw-line"></i><i class="hw-flow"></i><i class="hw-origin"></i>';
+    warn.style.setProperty('--lw', Math.max(200, Math.round(Number(arm.fireAt || 0) - performance.now())) + 'ms');
     arena.appendChild(warn);
     arm.warnEl = warn;
     const el = document.createElement('div');
@@ -33681,6 +33683,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         const el = document.createElement('div');
         el.className = lethal ? 'camilla-web-line lethal' : 'camilla-web-line';
         positionShienLine(el, a.x, a.y, b.x, b.y);
+        el.style.setProperty('--lw', (lethal ? CAMILLA_LETHAL_WEB_WARN_MS : cfg.webWarn) + 'ms');
         arena.appendChild(el); els.push(el);
       }
     }
@@ -35553,6 +35556,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       el.className = 'eh-laser is-warn' + (dir < 0 ? ' is-left' : '');
       el.style.top = (y - AZURA.laserBand / 2) + 'px';
       el.style.height = AZURA.laserBand + 'px';
+      el.style.setProperty('--lw', (AZURA.laserWarnMs + i * AZURA.laserGapMs) + 'ms');
       layer.appendChild(el);
       const fireAt = now + AZURA.laserWarnMs + i * AZURA.laserGapMs;
       state.azura.hLasers.push({ el, y, dir, fireAt, endAt: fireAt + AZURA.laserFireMs, firing: false, hit: false });
@@ -35619,7 +35623,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     layer.appendChild(el);
     const lw = AZURA.holeLaserWidth;
     const laser = document.createElement('div'); laser.className = 'eh-vlaser is-warn';
-    laser.style.left = (x - lw / 2) + 'px'; laser.style.width = lw + 'px';
+    laser.style.left = (x - lw / 2) + 'px'; laser.style.width = lw + 'px'; laser.style.setProperty('--lw', AZURA.holePullMs + 'ms');
     layer.appendChild(laser);
     state.azura.hole = { x, y, el, laser, startAt: now, pullUntil: now + AZURA.holePullMs, laserAt: now + AZURA.holePullMs,
       endAt: now + AZURA.holePullMs + AZURA.holeLaserMs, firing: false, hit: false };
@@ -35787,7 +35791,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!layer || !state.player) return;
     const aim = getEnemyAimPosition();
     const ang = Math.atan2(aim.y - puppet.y, aim.x - puppet.x);
-    const el = document.createElement('div'); el.className = 'eh-ilaser is-warn';
+    const el = document.createElement('div'); el.className = 'eh-ilaser is-warn'; el.style.setProperty('--lw', AZURA.puppetLaserWarnMs + 'ms');
     el.style.left = puppet.x + 'px'; el.style.top = puppet.y + 'px'; el.style.width = '1800px';
     el.style.transform = `rotate(${ang}rad)`;
     layer.appendChild(el);
@@ -37478,7 +37482,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const hpMul = getNewYearOption('hpMul', 1);
     if (hpMul !== 1) (state.party || []).forEach(m => { m.hpMax = Math.round(m.hpMax * hpMul); m.hp = Math.round(m.hp * hpMul); });
     const ids = window.ShootingEnemies?.SHOOTING_ENEMY_ID || {};
-    const defs = { faceless: ids.NEWYEAR_FACELESS, inori: ids.NEWYEAR_INORI };
+    const defs = { magdalena: ids.NEWYEAR_MAG };
     window.NewYearBattle.start({
       config: selectedStage.newyear || {}, options: state.newYearOptions, run: (ev && ev.getRun && ev.getRun()) || {},
       root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
@@ -37509,6 +37513,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         if (lethal) { b.canvasRadius = b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = 8; }
         appendEnemyProjectile(b);
       },
+      hurt: (now, dmg) => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, dmg, 'raw', 'neutral', 'boss-slash'); },
       killPlayer: now => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, ENEMY_FIXED_DAMAGE.LETHAL, 'lethal', 'neutral', 'newyear-grid'); }
     });
   }
@@ -38620,6 +38625,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   function getBossIntroMeta() {
+    // build2492: 正月イベントは通常・EXとも同じ開幕の絵
+    if (isNewYearAny()) return isNewYearExStage()
+      ? { kicker: '百八ノ鐘　EX【絶望】', title: 'マグダレーナ', sub: '煩悩を狩る黒き鎌', image: selectedStage.introImage }
+      : { kicker: '百八ノ鐘', title: 'マグダレーナ', sub: '……様子が、おかしい', image: selectedStage.introImage };
     if (!selectedStage || selectedStage.type !== 'boss' || !BOSS) return null;
 
     const battleImage = getSelectedBossImage();

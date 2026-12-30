@@ -22,8 +22,8 @@
     { id:3, cond:'光を累計\n3000pt\n集める',      op:'大きい光が\n残る時間\n5秒→8秒', count:p => p.pt_total, need:3000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
     { id:5, cond:'誰も\n倒れずに\nクリア',        op:'獲得pt\n+20%' },
-    { id:6, cond:'一度の\nバトルで\n150pt獲得',   op:'敵が光に\n気づくのが\n遅くなる' },
-    { id:7, cond:'0ptで\nクリアする',            op:'フェイスレス\nのHP\n−20%' },
+    { id:6, cond:'一度の\nバトルで\n150pt獲得',   op:'鎌の刈り取る\n範囲\n−25%' },
+    { id:7, cond:'0ptで\nクリアする',            op:'マグダレーナ\nのHP\n−20%' },
     { id:8, cond:'5回\nクリアする',              op:'最大HP\n+20%', count:p => p.clears, need:5 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
   ]);
@@ -91,7 +91,7 @@
       if(k === 'pt') p.pt += 5000;
       if(k === 'open'){ p.panels = PANELS.map(x => x.id); p.bingo = LINES.map(x => x[0]); p.ex_unlocked = true; }
       if(k === 'fuda'){ p.fuda_ticket = 1; v.fuda = null; }
-      if(k === 'reset'){ v.fuda = null; v.progress = norm(null); v.box = normBox(null); }
+      if(k === 'reset'){ try{ ['opening','ending'].forEach(x => localStorage.removeItem(storyKey(x))); }catch(_){} v.fuda = null; v.progress = norm(null); v.box = normBox(null); }
       this.save(v); st.progress = v.progress; st.box = v.box;
     },
     finish_newyear_run({ p_stats:s }, bell, mode){
@@ -261,7 +261,7 @@
   }
   function getBattleOptions(){
     const has = id => st.progress.panels.includes(id);
-    return { fireRateMul:has(1) ? 1.2 : 1, growMs:has(2) ? 2500 : 3000, bigLifeMs:has(3) ? 8000 : 5000, noticeMs:has(6) ? 2200 : 1200, atkMul:has(4) ? 1.2 : 1, enemyHpMul:has(7) ? .8 : 1, hpMul:has(8) ? 1.2 : 1, ultGainMul:has(9) ? 1.2 : 1 };
+    return { fireRateMul:has(1) ? 1.2 : 1, growMs:has(2) ? 2500 : 3000, bigLifeMs:has(3) ? 8000 : 5000, reapMul:has(6) ? .75 : 1, atkMul:has(4) ? 1.2 : 1, enemyHpMul:has(7) ? .8 : 1, hpMul:has(8) ? 1.2 : 1, ultGainMul:has(9) ? 1.2 : 1 };
   }
 
   // ---------- 画面 ----------
@@ -295,6 +295,7 @@
       REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? (r.max ? '挑戦' : '獲得') : '') + '</em></li>').join('') +
       '</ul></section>' +
       exHTML(p, n) +
+      '<div class="ny-story"><button type="button" data-ny-story="opening">物語：はじまり</button><button type="button" data-ny-story="ending"' + (p.ex_clears || useLocal() ? '' : ' disabled') + '>物語：おわり</button></div>' +
       '<button type="button" class="pe-rule-bar" data-ny-rule><span class="pe-rule-bar-k">RULE</span><span class="pe-rule-bar-t">正月バトルの遊び方</span><span style="margin-left:auto"></span><span class="pe-rule-bar-arrow" aria-hidden="true">›</span></button>';
   }
   function devHTML(){
@@ -343,11 +344,11 @@
     note.hidden = !(dev || st.mode === 'none');
     if(dev) note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
     const go = r.querySelector('.pe-go'), ok = canEnter() && st.mode !== 'none';
-    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒以内に イノリを倒せ';
+    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒以内に マグダレーナを止めろ';
   }
   function show(){ ensure().classList.add('is-open'); }
   function close(){ $id('newyear-event-screen')?.classList.remove('is-open'); }
-  async function open(){ if(!canEnter()){ toast('開催期間外です'); return; } show(); render(); await load(true); render(); }
+  async function open(){ if(!canEnter()){ toast('開催期間外です'); return; } show(); render(); await load(true); render(); if(isShown() && st.mode !== 'none' && !storySeen('opening')) playStory('opening'); }
 
   async function draw(n){
     if(busy) return; busy = true; render();
@@ -425,7 +426,50 @@
       list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_name || x.item_id) + ' ×' + int(x.qty) + '</span></li>').join('') + '</ul>' +
       (st.mode === 'local' ? '<p class="per-note">端末モードのため付与されません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
   }
+  // ---------- 物語（はじめて開いた時と、EXを初めてクリアした時。あとから読み直せる） ----------
+  const WHO = { eri:['エリ', 'images/chara_01_panel.webp'], mimosa:['ミモザ', 'images/chara_28_panel.webp'], mag:['マグダレーナ', 'images/chara_08_b_panel.webp'] };
+  const STORY = {
+    opening:[
+      ['eri', '除夜の鐘、もう鳴ってるよ。\nマグダレーナ、どこに行ったんだろう。'],
+      ['mag', '……見つけた。\n煩悩の匂いが、しますね。'],
+      ['eri', 'マグダレーナ！\nその着物、すごく似合って……'],
+      ['mag', '動かないで。\n百八つ、ぜんぶ。\n狩ってあげますから……'],
+      ['eri', 'え。\nなんで、私に鎌を向けてるの？'],
+      ['mimosa', '……様子がおかしいわね。\n彼女、あんな話し方をしたかしら。'],
+      ['mag', 'ふふ……。\n鐘は、あと何回でしたっけ。'],
+      ['mimosa', '来るわよ。\n話は、止めてから聞きましょう。']
+    ],
+    ending:[
+      ['mag', '……あれ。\n私、なにをしていたの。'],
+      ['eri', '覚えてないの！？\n煩悩を狩るって、ずっと追いかけてきたんだよ！'],
+      ['mag', '……甘い匂いのするものを、\nもらったところまでは。'],
+      ['mimosa', 'お屠蘇ね。\n空の瓶が、三本。'],
+      ['eri', '三本！？'],
+      ['mag', '……甘酒だと、思ったの。'],
+      ['mimosa', 'つまり、酔って暴れていただけ。\nふふ、煩悩まみれは誰だったのかしら。'],
+      ['mag', '……お願い。\n今日のことは、忘れて。'],
+      ['mimosa', '何のこと？\nふふ……もう、覚えていないわ。'],
+      ['eri', 'あけましておめでとう、マグダレーナ。\n……お水、飲む？']
+    ]
+  };
+  const storyKey = k => 'zeraphia_newyear_story_' + k + '_v1:' + uid();
+  const storySeen = k => { try{ return localStorage.getItem(storyKey(k)) === '1'; }catch(_){ return true; } };
+  function playStory(k, done){
+    try{ localStorage.setItem(storyKey(k), '1'); }catch(_){}
+    $id('newyear-story')?.remove();
+    const list = STORY[k], o = document.createElement('div'); let i = -1;
+    o.id = 'newyear-story'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', '百八ノ鐘 物語');
+    o.innerHTML = '<button type="button" class="nys-skip">とばす</button><img class="nys-face" alt=""><div class="nys-box"><b></b><p></p><i aria-hidden="true">▼</i></div>';
+    const finish = () => { o.remove(); if(done) done(); };
+    const next = () => { if(++i >= list.length){ finish(); return; } const [w, t] = list[i], [name, img] = WHO[w], f = o.querySelector('.nys-face');
+      if(o.dataset.who !== w){ o.dataset.who = w; f.src = img; f.classList.remove('in'); void f.offsetWidth; f.classList.add('in'); }
+      o.querySelector('b').textContent = name; o.querySelector('p').textContent = t; };
+    o.addEventListener('click', e => { e.stopPropagation(); if(e.target.closest('.nys-skip')) finish(); else next(); });
+    Object.values(WHO).forEach(v => { new Image().src = v[1]; });
+    document.body.appendChild(o); next();
+  }
   function showPopup(){
+    if(popup && popup.outfit && isShown() && !storySeen('ending')){ playStory('ending', showPopup); return; }
     const d = popup; popup = null; if(!d || !isShown()) return;
     const ps = (d.new_panels || []).map(id => PANELS.find(p => p.id === Number(id))).filter(Boolean), rs = (d.new_rewards || []).map(n => REWARDS.find(r => r.lines === Number(n))).filter(Boolean);
     overlay('newyear-event-result', '<div class="per-card"><small class="per-kicker">108 BELLS</small>' +
@@ -439,10 +483,10 @@
   function showRule(){
     overlay('newyear-event-rule-guide', '<div class="prg-card"><small class="prg-kicker">HOW TO PLAY</small><h3>正月バトルの遊び方</h3><ul class="prg-list">' +
       li('l1', '光に触れて集める。', '小さい光は1pt。3秒で大きくなり、5ptに') +
-      li('en', 'フェイスレスが光を奪いに来る。', '先に取るか、動きを止めるか、倒してそのすきに。時間を止めると、光も育ちません') +
+      li('en', '鎌が光を刈り取る。', '赤い円が光ったら、すぐ刈られる合図。先に取って離れよう。時間を止めると、光も育ちません') +
       li('gr', '格子レーザーは即死。', '15秒と45秒の2回。予告線が出たら、マスの中へ') +
       li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
-      '</ul><p class="prg-rank">60秒以内にイノリを倒そう<small>倒せないと、集めたptは持ち帰れません。<br>早く倒すと攻撃が止まり、残り時間は光を集め放題です</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
+      '</ul><p class="prg-rank">60秒以内にマグダレーナを止めよう<small>倒せないと、集めたptは持ち帰れません。<br>早く倒すと攻撃が止まり、残り時間は光を集め放題です</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
   }
   function sortie(ex){
     if(!canEnter()){ toast('開催期間外です'); return; }
@@ -458,6 +502,7 @@
     const dv = q('[data-ny-dev]'); if(dv){ onDev(dv.dataset.nyDev); return; }
     if(q('.pe-go')){ sortie(); return; }
     if(q('[data-ny-rule]')){ showRule(); return; }
+    const sb1 = q('[data-ny-story]'); if(sb1){ if(!sb1.disabled) playStory(sb1.dataset.nyStory); return; }
     const ex = q('[data-ny-ex]'); if(ex){ if(!ex.disabled) sortie(true); return; }
     if(q('.pe-rw.is-outfit')){ void openFuda(); return; }
     const tab = q('[data-ny-tab]'); if(tab){ view = tab.dataset.nyTab; render(); ensure().querySelector('.pe-scroll').scrollTop = 0; return; }
