@@ -4076,7 +4076,7 @@
       document.getElementById(PLAYER_ID)?.classList.add('aina-stealth-active');
       if (!isAinaStealthActive(now)) spawnAinaStealthVisuals(aim.x, aim.y);
     } else if (s.kind === 'field') {
-      // build2405: ウィステリアのフレンドスキル。発動位置に紫紺の結界（中は無敵・敵弾を跳ね返す）を s.ms 間設置
+      // build2405: ウィステリアのフレンドスキル。発動位置に紫紺の結界（通常弾だけを跳ね返す）を s.ms 間設置
       const w = SHOOTING_CHARACTERS[59] || {};
       useWisteriaField(w, { friend: true, ms: Math.min(5000, Math.max(500, Number(s.ms || 5000))) });
     } else if (s.kind === 'cleanse') {
@@ -13590,12 +13590,16 @@
     };
   }
 
-  function insideWisteriaField(now) {
-    const field = state?.wisteriaField;
-    return !!field && now < field.until &&
-      Math.hypot(state.player.x - field.x, state.player.y - field.y) <= field.radius;
+  // build2491: 紫紺の結界は、通常弾だけを跳ね返す。中にいても無敵ではない。
+  //  即死弾・WARNING・レーザー・斬撃・鎌・突進・接触・神罰などは、結界の中でもそのまま当たる。
+  function isWisteriaReflectable(p) {
+    if (p.wfOk === undefined) {
+      const cls = String(p.el && p.el.className || '');
+      p.wfOk = cls.indexOf('shooting-enemy-bullet') >= 0 && !/danger|warning|laser|rhythm|maga|ambush|rail|heavy/i.test(cls) &&
+        Number(p.damage || 0) < ENEMY_FIXED_DAMAGE.LETHAL && !isProtectedEnemyProjectile(p);
+    }
+    return p.wfOk && classifyIncomingAttack(p) !== 'lethal';
   }
-
   // build2389: 紫紺の結界の反射。結界に入った敵弾を、来た方向へ跳ね返す（ATK×0.5・闇属性）。
   //  跳ね返した弾ではULTゲージは溜まらない（noUltGain）。画面に出ている反射弾は最大40発。
   const WISTERIA_REFLECT_ATK_RATE = 0.5;
@@ -13605,6 +13609,7 @@
     if (!field || now >= field.until || !p) return false;
     const px = Number(p.x || 0), py = Number(p.y || 0);
     if (Math.hypot(px - field.x, py - field.y) > field.radius) return false;
+    if (!isWisteriaReflectable(p)) return false; // build2491: 通常弾だけ
     try { p.el && p.el.remove(); } catch (_) {}
     // build2405: キャラと反射弾の数はフレームごとに1回だけ求める（以前は弾1発ごとに全弾を数えていた）
     if (field._cntAt !== now) {
@@ -19852,7 +19857,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function applyInoriSlow(now) {
     if (!state || !state.inori) return;
     const member = getActiveMember();
-    if (!member || (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return;
+    if (!member || (now < Number(member.invincibleUntil || 0))) return;
     state.inori.slowMemberId = Number(state.activeCharacterId);
     // TICKET限定：8秒間の呪詛。通常版の旧仕様には影響させない。
     if (isInoriSpecialStage()) state.inori.slowUntil = now + 8000;
@@ -20159,7 +20164,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const inside=(f.side==='left' ? state.player.x < pw*.5 : state.player.x >= pw*.5);
     const delta=Math.max(0,Math.min(250, now-Number(f.lastDamageAt||now)));
     f.lastDamageAt=now;
-    if (!inside || (now < Number(member.invincibleUntil||0) || insideWisteriaField(now)) || now < Number(state.player.invulnUntil||0)) return;
+    if (!inside || (now < Number(member.invincibleUntil||0)) || now < Number(state.player.invulnUntil||0)) return;
     const maxHp=Math.max(1,Number(member.hpMax||member.maxHp||member.hp));
     const dmg=Math.min(member.hp,maxHp*.10*delta/1000);
     if(dmg<=0)return;
@@ -28213,7 +28218,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // ミモザの無敵アイテム効果中は被弾自体をなかったことにする
     // (コンボも被弾回数もダメージも一切発生させない)。
     // 効果は取得したmemberにのみ紐づくため、交代先には影響しない。
-    if ((now < (member.invincibleUntil || 0) || insideWisteriaField(now))) return;
+    if ((now < (member.invincibleUntil || 0))) return;
     // build2068: お助けフレンドの「1回被弾無効」
     if (consumeFriendSupportShield(now)) return;
     // build2202: 即死攻撃は称号「華麗なる一族」で確率無効（奇襲ステージのWARNINGは即死ではないので対象外）
@@ -31715,7 +31720,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
   function isDeinovaDischargeProtected(now) {
     const member = getActiveMember();
-    return !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now)));
+    return !!(member && (now < Number(member.invincibleUntil || 0)));
   }
 
   function updateDeinovaDischarge(dt, now) {
@@ -31865,7 +31870,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function hitPlayerByDeinovaRail(now, target, cfg) {
     const dn = state.deinova;
     const member = getActiveMember();
-    const invincible = !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now)));
+    const invincible = !!(member && (now < Number(member.invincibleUntil || 0)));
     dn.knock = { x: target.x, y: target.y, until: now + 220 };
     createHit(state.player.x, state.player.y, true);
     if (!invincible) {
@@ -32067,7 +32072,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       core.deinovaAura.classList.remove('is-zap'); void core.deinovaAura.offsetWidth; core.deinovaAura.classList.add('is-zap');
     }
     createHit(px, py, true);
-    if ((now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return; // 無敵なら弾かれるだけ
+    if ((now < Number(member.invincibleUntil || 0))) return; // 無敵なら弾かれるだけ
     triggerPlayerHitScreenShake();
     damagePlayer(now, Math.max(1, Number(cfg.coreShockDamage || 300)), 'raw', 'neutral', 'deinova-core-shock');
     state.player.invulnUntil = Math.max(Number(state.player.invulnUntil || 0), now + 800);
@@ -32095,7 +32100,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (getEnemyStopCapabilities(now).time) return true; // 時間停止だけが予約済み神罰の時計を止める
     if (now < Number(state.fullEnemyStopUntil || 0)) return true; // 既存の非TICKET記憶決戦互換
     const member = getActiveMember();
-    return !!(member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))); // 無敵
+    return !!(member && (now < Number(member.invincibleUntil || 0))); // 無敵
   }
   function ensureMemoryJudgmentStyle() {
     if (document.getElementById('memory-judgment-style-v1876')) return;
@@ -32278,7 +32283,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // キャラ交代で付く state.player.invulnUntil (260ms) は対象外。
     // また、交代前の無敵判定を mj.sealed にラッチしない（切替による回避を防止）。
     const protectedFromJudgment = (onToriiBreak || rule.invincibleOnly) // build2240: invincibleOnly＝出撃中キャラの無敵だけで防ぐ
-      ? (() => { const active = getActiveMember(); return !!(active && (now < Number(active.invincibleUntil || 0) || insideWisteriaField(now))); })()
+      ? (() => { const active = getActiveMember(); return !!(active && (now < Number(active.invincibleUntil || 0))); })()
       : isMemoryJudgmentProtected(now);
     if (onToriiBreak || rule.invincibleOnly) {
       mj.sealed = protectedFromJudgment;
@@ -32449,7 +32454,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (Math.hypot(px - ms.x, py - ms.y) > radius) return; // 照準の外：外れ
     // build1796: 狙撃は時間停止（アルノ等）・全体停止では防げない（ignoreTimeStop）。無敵だけが退ける。
     const sniperProtected = rule.ignoreTimeStop
-      ? (() => { const m = getActiveMember(); return !!(m && (now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))); })()
+      ? (() => { const m = getActiveMember(); return !!(m && (now < Number(m.invincibleUntil || 0))); })()
       : isMemoryJudgmentProtected(now);
     if (sniperProtected) { showMemoryGuardNotice('狙撃を退けた', true, 'SNIPE'); return; }
     const member = getActiveMember();
@@ -32526,7 +32531,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const m = getActiveMember();
     if (!m || m.hp <= 0) return false;
     if (now < Number(state.player.invulnUntil || 0)) return false;
-    if ((now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))) return false; // 無敵アイテム中は燃焼も付かない
+    if ((now < Number(m.invincibleUntil || 0))) return false; // 無敵アイテム中は燃焼も付かない
     damagePlayer(now, Math.max(1, Math.round(Number(m.hpMax || 0) * rate)), 'raw', 'dark', 'haze');
     hazeShake(rate >= 0.3 ? 'big' : '');
     if (burn && m.hp > 0) applyHazeBurn(m, now);
@@ -32539,7 +32544,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const m = getActiveMember();
     if (!m || m.hp <= 0) return false;
     if (now < Number(state.player.invulnUntil || 0)) return false;
-    if ((now < Number(m.invincibleUntil || 0) || insideWisteriaField(now))) return false;
+    if ((now < Number(m.invincibleUntil || 0))) return false;
     damagePlayer(now, 999999, 'raw', 'dark', 'haze');
     hazeShake('big');
     return true;
@@ -34248,7 +34253,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         arena.appendChild(hit);
         setTimeout(() => hit.remove(), 620);
       }
-      const protectedNow = (t < Number(member.invincibleUntil || 0) || insideWisteriaField(t));
+      const protectedNow = (t < Number(member.invincibleUntil || 0));
       if (protectedNow) { showMemoryGuardNotice('反撃を防いだ', true, 'COUNTER'); return; }
       const dmg = Math.max(1, Math.round(Number(member.hpMax || member.hp || 0) * Math.max(0, Number(rule.damageRate || 0.45))));
       triggerPlayerHitScreenShake();
@@ -35811,7 +35816,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function applyAzuraCurse(now) {
     if (!isAzuraBattle() || !state.azura) return;
     const member = getActiveMember();
-    if (member && (now < Number(member.invincibleUntil || 0) || insideWisteriaField(now))) return;
+    if (member && (now < Number(member.invincibleUntil || 0))) return;
     state.azura.curseUntil = now + AZURA.puppetCurseMs;
   }
   function syncAzuraCurseTag(now) {

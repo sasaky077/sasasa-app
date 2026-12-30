@@ -3314,9 +3314,9 @@
     wisteriaBeamCount: 3, wisteriaBeamSpacing: 10, wisteriaBeamTickMs: 150, wisteriaBeamHitWidth: 16,
     ultType: 'wisteria_field',
     ultBaseType: 'support',
-    ultAddons: ['invincible'],
+    ultAddons: ['damage'],
     ultName: '紫紺の結界',
-    ultDescription: '発動位置に大きな円形の結界を設置する。範囲内の操作キャラは無敵。結界に入った敵弾は跳ね返り、敵にATK×0.5のダメージ（反射ではULTゲージは溜まらない）。無凸・1凸で5秒、2凸・3凸で6秒、4凸で7秒。',
+    ultDescription: '発動位置に大きな円形の結界を設置する。結界に入った敵の通常弾を跳ね返し、敵にATK×0.5のダメージ。即死弾・レーザー・斬撃などの特殊な攻撃は防げない（反射ではULTゲージは溜まらない）。無凸・1凸で5秒、2凸・3凸で6秒、4凸で7秒。',
     // build2389: 結界を大きく（半径76→128）。結界に入った敵弾を跳ね返す（shooting_core.js tryWisteriaFieldReflect）
     ultFieldRadius: 128, ultFieldDurationMs: 5000,
   });

@@ -24,7 +24,7 @@
   //     cleanse … 操作中キャラの状態異常（燃焼・出血・捕縛・子蜘蛛・鈍化・操作反転・水牢）をすべて解除（build2245）
   //     stealth … ms のあいだ隠密（敵に狙われない。敵は発動した位置を狙い続ける。アイナULTの気配遮断と同じ仕組み）
   //     smilebox … スマイルのびっくり箱を設置。ms 後に爆発（操作中キャラのATK×mul の範囲ダメージ＋アイテム1個。箱は敵弾も防ぐ）
-  //     field … ウィステリアの紫紺の結界を ms のあいだ設置（中は無敵・入った敵弾を操作中キャラのATK×0.5で跳ね返す。build2405）
+  //     field … ウィステリアの紫紺の結界を ms のあいだ設置（入った通常弾だけを操作中キャラのATK×0.5で跳ね返す。無敵ではない。build2491）
   //   kind（PASSIVE）: すべて「属性限定」＝フレンドのキャラと同じ属性のキャラを操作している間だけ効く（全属性バフは無し）
   //     p_atk … ATK×mul
   //     p_cut … 被ダメージ×mul（即死は対象外）
@@ -128,7 +128,7 @@
       case 'clear':  return '敵弾を全て消し、' + sec(s.ms) + '間無敵';
       case 'cleanse': return '操作中キャラの状態異常をすべて解除';
       case 'stealth': return sec(s.ms) + '間、隠密状態（敵に狙われない）';
-      case 'field':  return '発動位置に' + sec(s.ms) + '間、結界を設置。中にいる間は無敵、入った敵弾を跳ね返す（ATK×0.5）';
+      case 'field':  return '発動位置に' + sec(s.ms) + '間、結界を設置。入った敵の通常弾を跳ね返す（ATK×0.5）。即死弾や特殊な攻撃は防げない';
       case 'smilebox': return 'びっくり箱を設置。' + sec(s.ms) + '後に爆発＋アイテム出現';
       case 'p_atk':  return scopeText(s) + 'ATK×' + s.mul;
       case 'p_cut':  return scopeText(s) + '被ダメージ' + pct(1 - s.mul) + '軽減（即死は対象外）';
