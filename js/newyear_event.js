@@ -1,7 +1,7 @@
 // =========================================================
 // ZERAPHIA build2480 — 正月イベント「百八ノ鐘」（イベント画面・ビンゴ・おみくじ・出撃の記録）
 // ---------------------------------------------------------
-// ・正月バトル（90秒）で光を集める → pt。ミッション達成で3×3のパネルが開き、効果が付く。ライン数ごとに報酬。
+// ・正月バトル（60秒）で光を集める → pt。ミッション達成で3×3のパネルが開き、効果が付く。ライン数ごとに報酬。
 // ・おみくじは別コンテンツ。ptで引く、底のある箱（50本）。
 // ・pt・パネル・報酬・くじはすべてサーバーで決める（仕様は newyear_event_server_v2.txt）
 //     get_newyear_event_state() / begin_newyear_run(p_mode, p_party_ids) / finish_newyear_run(p_run_token, p_stats)
@@ -22,8 +22,8 @@
     { id:3, cond:'光を累計\n3000pt\n集める',      op:'大きい光が\n残る時間\n5秒→8秒', count:p => p.pt_total, need:3000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
     { id:5, cond:'誰も\n倒れずに\nクリア',        op:'獲得pt\n+20%' },
-    { id:6, cond:'一度の\nバトルで\n200pt獲得',   op:'敵が光に\n気づくのが\n遅くなる' },
-    { id:7, cond:'0ptで\nクリアする',            op:'ザコのHP\n−20%' },
+    { id:6, cond:'一度の\nバトルで\n150pt獲得',   op:'敵が光に\n気づくのが\n遅くなる' },
+    { id:7, cond:'0ptで\nクリアする',            op:'フェイスレス\nのHP\n−20%' },
     { id:8, cond:'5回\nクリアする',              op:'最大HP\n+20%', count:p => p.clears, need:5 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
   ]);
@@ -32,11 +32,11 @@
   ]);
   const REWARDS = Object.freeze([
     { lines:1, name:'聖霊花(R) ×5', img:'images/item_flower_r.webp' },
-    { lines:2, name:'TICKET ノア ×5 ＋ イノリ ×5', img:'images/special_stage_ticket.webp' },
+    { lines:2, name:'レイドリセット券 ×3', img:'images/item_raid_reset_ticket.webp' },
     { lines:3, name:'属性確定券 ×1', img:'images/item_sub_element_ticket.webp' },
     { lines:4, name:'ショット確定券 ×1', img:'images/item_sub_shot_ticket.webp' },
     { lines:5, name:'創世ptルーレット券（金）×1 ＋ 位相回遊スキップ券（金）×1', img:'images/item_genesis_roulette_ticket_gold.webp' },
-    { lines:6, name:'聖霊花(SR) ×1 ＋ EX解放', img:'images/item_flower_sr.webp' }, // ちょうど7LINEは作れない（8枚で最大6、9枚で8）
+    { lines:6, name:'キャラ厳選ガチャ券 ×1 ＋ EX解放', img:'images/gacha_ticket_10.webp' }, // ちょうど7LINEは作れない（8枚で最大6、9枚で8）
     { lines:8, name:'お年玉チャレンジ 最大2027個', img:'images/icon_gem.webp', max:true }
   ]);
   const GRADES = { tokusho:'特賞', daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
@@ -82,7 +82,7 @@
     read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:normBox(v.box) }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
     save(v){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); }catch(_){} },
     get_newyear_event_state(){ return Object.assign({ ok:true, open:isOpen() }, this.read()); },
-    begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 30000 + Math.floor(Math.random() * 40000) }; },
+    begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 15000 + Math.floor(Math.random() * 25000) }; },
     dev(k){ // DEVのお試しボタン
       const v = this.read(), p = v.progress;
       if(k === 'pt') p.pt += 5000;
@@ -103,7 +103,7 @@
       const np = [], nb = [];
       if(s.win){
         p.clears++;
-        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:s.deaths === 0, 6:base >= 200, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
+        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:s.deaths === 0, 6:base >= 150, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
         if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
@@ -274,11 +274,12 @@
   }
   function devHTML(){
     const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', on2 = window.CharacterSkins?.getEquippedSkinId?.(28) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
-    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('reset', '最初から') + '</span>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
   }
   function onDev(k){
     if(st.mode !== 'local') return;
     if(k === 'bell') devBell = !devBell;
+    else if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
     else if(k === 'skin2') window.CharacterSkins?.devTry?.(28, 'limited_01');
     else { if(k === 'reset' && !window.confirm('お試しの記録を最初に戻しますか？')) return; local.dev(k); }
@@ -312,7 +313,7 @@
     note.hidden = !(st.mode === 'local' || st.mode === 'none');
     if(st.mode === 'local') note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
     const go = r.querySelector('.pe-go'), ok = canEnter() && st.mode !== 'none';
-    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '90秒間 生き残れ';
+    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒間 生き残れ';
   }
   function show(){ ensure().classList.add('is-open'); }
   function close(){ $id('newyear-event-screen')?.classList.remove('is-open'); }
@@ -365,10 +366,10 @@
   function showRule(){
     overlay('newyear-event-rule-guide', '<div class="prg-card"><small class="prg-kicker">HOW TO PLAY</small><h3>正月バトルの遊び方</h3><ul class="prg-list">' +
       li('l1', '光に触れて集める。', '小さい光は1pt。3秒で大きくなり、5ptに') +
-      li('en', '敵も光を奪いに来る。', '敵の動きを止めて、先に取ろう。時間を止めると、光も育ちません') +
-      li('gr', '格子レーザーは即死。', '予告線が出たら、マスの中へ。光を5個奪われるごとに1回増えます') +
+      li('en', 'フェイスレスが光を奪いに来る。', '先に取るか、動きを止めるか、倒してそのすきに。時間を止めると、光も育ちません') +
+      li('gr', '格子レーザーは即死。', '15秒と45秒の2回。予告線が出たら、マスの中へ') +
       li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
-      '</ul><p class="prg-rank">90秒生き残ればクリア<small>集めたptは、クリアした時だけ持ち帰れます</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
+      '</ul><p class="prg-rank">60秒生き残ればクリア<small>集めたptは、クリアした時だけ持ち帰れます</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
   }
   function sortie(ex){
     if(!canEnter()){ toast('開催期間外です'); return; }

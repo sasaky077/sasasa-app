@@ -37462,7 +37462,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const hpMul = getNewYearOption('hpMul', 1);
     if (hpMul !== 1) (state.party || []).forEach(m => { m.hpMax = Math.round(m.hpMax * hpMul); m.hp = Math.round(m.hp * hpMul); });
     const ids = window.ShootingEnemies?.SHOOTING_ENEMY_ID || {};
-    const defs = { onibi: ids.NEWYEAR_ONIBI, men: ids.NEWYEAR_MEN, shiki: ids.NEWYEAR_SHIKI };
+    const defs = { faceless: ids.NEWYEAR_FACELESS };
     window.NewYearBattle.start({
       config: selectedStage.newyear || {}, options: state.newYearOptions, run: (ev && ev.getRun && ev.getRun()) || {},
       root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
@@ -40953,7 +40953,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // build2150: イベント「パラレル・ソワレ」専用ランク（討伐必須。S/Aはステージ設定 party.rankS/rankA）
     if (isPartyEventStage()) return getPartyResultRank(value, win);
     if (isNewYearExStage()) return win ? 'S' : 'E'; // build2480: 黒き鎌はクリアでS
-    if (isNewYearStage()) return !win ? 'E' : value >= 200 ? 'S' : value >= 100 ? 'A' : 'B'; // build2480: 集めたpt
+    if (isNewYearStage()) return !win ? 'E' : value >= 150 ? 'S' : value >= 75 ? 'A' : 'B'; // build2480: 集めたpt
 
     // build2063: 特別巡行「最恐 -デイノヴァ-」専用ランク判定。
     // サーバー claim_deinova_special_drop と S/A の閾値を一致させる（S 130万 / A 100万 / B クリア / E 敗北）。

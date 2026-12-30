@@ -2044,7 +2044,7 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       playable: true,
     }),
 
-    // build2480: 正月バトル「百八ノ鐘」。90秒生き残ればクリア。光・敵・格子レーザーは js/newyear_battle.js
+    // build2480: 正月バトル「百八ノ鐘」。60秒生き残ればクリア。光・敵・格子レーザーは js/newyear_battle.js
     [SHOOTING_STAGE_ID.NEWYEAR_EVENT]: Object.freeze({
       id: SHOOTING_STAGE_ID.NEWYEAR_EVENT,
       chapter: 0,
@@ -2056,10 +2056,10 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       difficultyLabel: '',
       type: 'normal',
       background: 'images/event_newyear_bg.webp',
-      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_ONIBI, SHOOTING_ENEMY_ID.NEWYEAR_MEN, SHOOTING_ENEMY_ID.NEWYEAR_SHIKI]),
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_FACELESS]),
       normalBattle: Object.freeze({ totalEnemies: 0, infiniteEnemies: true, maxActive: 8, spawnIntervalMs: 999999 }),
-      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 120, gridFirstMs: 14000, gridWarnMs: 2500 }),
-      mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.SURVIVE_TIME, targetSeconds: 90, text: '90秒間 生き残れ' }),
+      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 90, gridAtMs: Object.freeze([15000, 45000]), gridWarnMs: 2500 }),
+      mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.SURVIVE_TIME, targetSeconds: 60, text: '60秒間 生き残れ' }),
       playable: true,
     }),
 

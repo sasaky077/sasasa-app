@@ -429,7 +429,7 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
   <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2482-newyear">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2487-newyear">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
@@ -441,7 +441,7 @@
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
   <link rel="stylesheet" href="css/raid_theme.css?v=2364">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2482-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2487-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -5093,7 +5093,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2482-newyear"></script>
+<script src="js/home_banners.js?v=2487-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -8119,7 +8119,25 @@ document.addEventListener('touchend', function (e) {
     if(document.getElementById('screen-summon')?.classList.contains('active'))refreshPremiumSRTicketCount();
   });
 
+  // build2483: キャラ厳選ガチャ券。選べるのは、ガチャで出るSR（超特別13体＋ナイトシェード・ウィステリア・レクシア）。サーバーの一覧とそろえること
+  const SELECT_GACHA_ID = 'gacha_select5';
+  window.SELECT_GACHA_IDS = PREMIUM_SR_IDS.concat([GACHA_PICKUP_NIGHTSHADE_ID, GACHA_PICKUP_WISTERIA_ID, GACHA_PICKUP_LEXIA_ID]);
+  var selectGachaDraw = null; // { ids:[5体], requestId, prevGachaId }
+  window.startSelectGachaDraw = function(ids, requestId){
+    if(isSummoning) return false;
+    selectGachaDraw = { ids:ids.map(Number), requestId:requestId };
+    showMainTab('summon');
+    currentSummonCount = 1; towerLimitedTicketDraw = false;
+    confirmSummonYes();
+    return true;
+  };
+
   const GACHA_BANNERS = [
+    {
+      id:SELECT_GACHA_ID,hidden:true,category:'premium',poolType:'premium',title:'キャラ厳選ガチャ',detailTitle:'SELECT ENCOUNTER',desc:'',thumbTitle:'厳選',
+      img:'images/gacha_banner_premium_01.webp',cost:0,srRate:1,rRate:0,materialRate:0,srCharacterIds:window.SELECT_GACHA_IDS,rCharacterIds:[],limitedCharacterIds:[],limitedRCharacterIds:[],
+      pityCharacterIds:[],disablePity:true,disableTenGuarantee:true,commonMaterialIds:[],itemMixed:false
+    },
     {
       id:'gacha_sr_ticket',category:'premium',poolType:'premium',title:'超特別邂逅',
       detailTitle:'SR GUARANTEED ENCOUNTER',
@@ -8882,7 +8900,7 @@ document.addEventListener('touchend', function (e) {
       var note=document.getElementById('gacha-pool-detail-note');
       if(note && towaPoolOriginalNoteHTML!==null)note.innerHTML=towaPoolOriginalNoteHTML;
     }
-    var gacha = GACHA_BANNERS.find(function(item){ return item.id === currentGachaId; }) || GACHA_BANNERS[0];
+    var gacha = GACHA_BANNERS.find(function(item){ return item.id === currentGachaId; }) || GACHA_BANNERS[1];
     var modal = document.getElementById('gacha-pool-detail-modal');
     var content = document.getElementById('gacha-pool-detail-content');
     var subtitle = document.getElementById('gacha-pool-detail-subtitle');
@@ -13380,6 +13398,7 @@ function goHome(){
 
    function summonAction(count,useTowerTicket){
   currentSummonCount = count || 1;
+  selectGachaDraw = null;
   towerLimitedTicketDraw=useTowerTicket===true && currentSummonCount===10 && ['gacha_03','gacha_05','gacha_08','gacha_09','gacha_11'].includes(currentGachaId);
 
   userProfile.used_gachas = userProfile.used_gachas || [];
@@ -13481,6 +13500,7 @@ var isSummoning = false;
 
 function recoverSummonUI(message){
   towerLimitedTicketDraw=false;
+  selectGachaDraw=null;
   hideGachaRuntimeLoadingOverlay(true);
   fadeOutTenResultWhiteoutOverlay(0);
   isSummoning = false;
@@ -13783,8 +13803,9 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
   async function normalSummon(count){
   count = count || 1;
 
+  // build2483: 厳選ガチャ券の抽選中は、邂逅で選択中のガチャを使わない（結晶を消費しない）
   var currentGacha = GACHA_BANNERS.find(function(g){
-    return g.id === currentGachaId;
+    return g.id === (selectGachaDraw ? SELECT_GACHA_ID : currentGachaId);
   });
 
   if(!currentGacha){
@@ -13797,7 +13818,7 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
     isGachaTutorialFreeDraw(currentGacha, count)
   );
 
-  if(!tutorialFreeDraw && !towerLimitedTicketDraw && currentGacha.id!==PREMIUM_SR_GACHA_ID && userProfile.gem < cost){
+  if(!tutorialFreeDraw && !towerLimitedTicketDraw && currentGacha.id!==PREMIUM_SR_GACHA_ID && currentGacha.id!==SELECT_GACHA_ID && userProfile.gem < cost){
     recoverSummonUI();
     document.getElementById('paywall-modal').classList.add('active');
     return;
@@ -13805,7 +13826,11 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
 
   // 通常邂逅チュートリアルの初回10連だけ、専用SECURITY DEFINER RPCで無料化。
   // 無料判定・CH03-04クリア確認・一度きり制御はサーバー側を正とする。
-  var drawResult = currentGacha.id===PREMIUM_SR_GACHA_ID
+  var selectDraw = currentGacha.id===SELECT_GACHA_ID ? selectGachaDraw : null;
+  selectGachaDraw = null;
+  var drawResult = selectDraw
+    ? await sb.rpc('draw_select_gacha_ticket',{p_character_ids:selectDraw.ids,p_request_id:selectDraw.requestId})
+    : currentGacha.id===PREMIUM_SR_GACHA_ID
     ? await sb.rpc('draw_sr_guaranteed_ticket')
     : tutorialFreeDraw
     ? await sb.rpc('draw_gacha_tutorial_free')
@@ -13818,6 +13843,11 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
   if(!drawResult?.error){towerLimitedTicketDraw=false;
     if(currentGacha.id===PREMIUM_SR_GACHA_ID){window.__premiumSRTicketCount=Math.max(0,premiumSRTicketCount()-1);}}
 
+  // build2483: サーバーがはっきり断った時だけ、送り直しの記録を消す（通信切れの時は残す）
+  if(selectDraw && window.SelectGacha){
+    if(drawResult && drawResult.error){ if(drawResult.error.code) window.SelectGacha.done(); }
+    else if(drawResult && drawResult.data && drawResult.data.ok === false){ window.SelectGacha.done(); throw new Error('キャラ厳選ガチャを引けませんでした：' + (drawResult.data.message || drawResult.data.error || '')); }
+  }
   if(drawResult && drawResult.error){
     var drawMessage = String(drawResult.error.message || '');
     if(drawMessage.indexOf('not enough gems') >= 0){
@@ -13846,6 +13876,8 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
   if(!drawData || drawData.ok !== true || !Number.isFinite(Number(drawData.gem))){
     throw new Error('ガチャ開始結果を確認できませんでした');
   }
+
+  if(selectDraw && window.SelectGacha) window.SelectGacha.done();
 
   // DB側で確定した残高だけをローカル表示へ反映する。
   userProfile.gem = Number(drawData.gem);
@@ -22231,22 +22263,23 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2482-newyear"></script>
+<script src="js/shooting_event.js?v=2487-newyear"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
 <script src="js/admin_mode.js?v=2456-noz"></script>
 <script src="js/raid_event.js?v=2430-subdetail"></script>
-<script src="js/skin_system.js?v=2482-newyear"></script>
+<script src="js/skin_system.js?v=2487-newyear"></script>
 <script src="js/skin_everywhere.js?v=2234-allowlist"></script>
-<script src="js/title_system.js?v=2482-newyear"></script>
+<script src="js/title_system.js?v=2487-newyear"></script>
 <script src="js/item_tickets.js?v=1963-phase-run-guard"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2482-newyear"></script>
+<script src="js/item_management.js?v=2487-newyear"></script>
 <script src="js/party_event.js?v=2252-noble-guard"></script>
-<script src="js/newyear_battle.js?v=2482-newyear"></script>
-<script src="js/newyear_ex.js?v=2482-newyear"></script>
-<script src="js/newyear_event.js?v=2482-newyear"></script>
+<script src="js/newyear_battle.js?v=2487-newyear"></script>
+<script src="js/newyear_ex.js?v=2487-newyear"></script>
+<script src="js/select_gacha.js?v=2487-newyear"></script>
+<script src="js/newyear_event.js?v=2487-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
@@ -22275,7 +22308,7 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2482-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2487-newyear"></script>
 <script src="js/towa_encounter.js?v=1748-towa-flash"></script>
 <script src="js/towa_dawn.js?v=2479-dawnreward"></script>
 <script src="js/towa_notice.js?v=1554"></script>

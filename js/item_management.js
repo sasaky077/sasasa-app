@@ -95,9 +95,13 @@
   // build2480: 双星律の確定券（使う時は双星律のトップで選ぶ。消費と抽選はサーバー）
   OTHER_ITEMS.push(
     {id:'sub_element_ticket',source:'inventory',name:'属性確定券',img:'images/item_sub_element_ticket.webp',kicker:'DUAL STAR',
-      desc:'双星律の次の抽選で、サブショットの属性を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true},
+      desc:'双星律の次の抽選で、サブショットの属性を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true,hideZero:true},
     {id:'sub_shot_ticket',source:'inventory',name:'ショット確定券',img:'images/item_sub_shot_ticket.webp',kicker:'DUAL STAR',
-      desc:'双星律の次の抽選で、サブショットのショット種を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true});
+      desc:'双星律の次の抽選で、サブショットのショット種を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true,hideZero:true});
+
+  // build2483: キャラ厳選ガチャ券。5体を選び、そのうち1体が必ず出る（js/select_gacha.js。抽選はサーバー）
+  OTHER_ITEMS.push({id:'select_gacha_ticket',source:'inventory',name:'キャラ厳選ガチャ券',img:'images/gacha_ticket_10.webp',kicker:'SELECT ENCOUNTER',
+    desc:'好きなSRキャラを5体選ぶ。そのうちの1体が必ず出る。',tag:'ガチャ',hideZero:true});
 
   // build1813: 使用型チケット（レイドリセット券・位相回遊スキップ券・創世ptルーレット券）。定義は item_tickets.js
   if(window.ItemTickets && Array.isArray(window.ItemTickets.ORDER)){
@@ -464,7 +468,7 @@
       if(kicker) kicker.textContent='OTHER ITEM';
       if(title) title.textContent='その他';
 
-      list.innerHTML=OTHER_ITEMS.map(meta=>{
+      list.innerHTML=OTHER_ITEMS.filter(meta=>!meta.hideZero||Number(state.items[meta.id]||0)>0).map(meta=>{
         if(meta.raidPiece) return '';
         const qty=meta.source==='profile'
           ? state.specialStageTicket
@@ -478,7 +482,7 @@
           ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-exchange>交換</button></div>'
           : (isFlowerSR
               ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-sr-exchange>交換</button></div>'
-              : ((meta.useTicket || meta.openDualStar || meta.id==='special_stage_ticket' || meta.id==='tower_limited_ten_ticket' || meta.id==='sr_guaranteed_ticket')
+              : ((meta.useTicket || meta.openDualStar || meta.id==='special_stage_ticket' || meta.id==='tower_limited_ten_ticket' || meta.id==='sr_guaranteed_ticket' || meta.id==='select_gacha_ticket')
                   ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-use-other-ticket="'+escapeHtml(meta.id)+'" '+(qty>0?'':'disabled')+'>使用</button>'+exchange+'</div>'
                   : ''));
 
@@ -1533,6 +1537,7 @@
           // build2480: 確定券は双星律のトップで選んで使う
           if(id==='sub_element_ticket'||id==='sub_shot_ticket'){ if(typeof window.openSubShotLab==='function') window.openSubShotLab(); return; }
           if(id==='sr_guaranteed_ticket'){useSRTicket();return;}
+          if(id==='select_gacha_ticket'){window.SelectGacha?.open();return;}
           if(id==='special_stage_ticket'){
             if(typeof window.openNoahPiecePanel==='function') window.openNoahPiecePanel();
             else toast('特別巡行「楽園 -ノア-」から使用できます');

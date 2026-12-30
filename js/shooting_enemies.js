@@ -64,7 +64,7 @@
     ORIGIN: 'event_origin_boss',                   // build2373: 期間限定イベント「オリジン」
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
-NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_ONIBI: 'shooting_newyear_onibi', NEWYEAR_MEN: 'shooting_newyear_men', NEWYEAR_SHIKI: 'shooting_newyear_shiki', // build2480
+NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_FACELESS: 'shooting_newyear_faceless', // build2480
     PARTY_DISH: 'event_party_dish',
     PARTY_TOWER: 'event_party_tower',
     PARTY_WAITER: 'event_party_waiter',
@@ -949,19 +949,11 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_ONIBI: 'shooting_newyea
       name: 'マグダレーナ（黒椿）', displayName: 'MAGDALENA　マグダレーナ（黒椿）',
       image: 'images/newyear_ex_magdalena_battle.webp', element: 'dark',
       gaugeHp: 30000, gauges: 3, bulletSpeed: 200, fireRate: 99999, bulletDamage: 0, contactDamage: 0,
-      behavior: 'newyear_ex_v1', newyearExMechanics: true, uiScale: 1.45,
+      behavior: 'newyear_ex_v1', newyearExMechanics: true, uiScale: 1.75,
     }),
-    [SHOOTING_ENEMY_ID.NEWYEAR_ONIBI]: Object.freeze({ // build2480: 正月バトル（動き・攻撃は newyear_battle.js）
-      id: SHOOTING_ENEMY_ID.NEWYEAR_ONIBI, kind: 'normal', implemented: true, name: '煩悩の鬼火', displayName: '煩悩の鬼火', element: 'neutral', attackType: 'none',
-      image: 'images/newyear_enemy_onibi.webp', hp: 500, contactDamage: 0, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 0.72,
-    }),
-    [SHOOTING_ENEMY_ID.NEWYEAR_MEN]: Object.freeze({ // build2480: 正月バトル（動き・攻撃は newyear_battle.js）
-      id: SHOOTING_ENEMY_ID.NEWYEAR_MEN, kind: 'normal', implemented: true, name: '面の従者', displayName: '面の従者', element: 'neutral', attackType: 'none',
-      image: 'images/newyear_enemy_men.webp', hp: 1700, contactDamage: 0, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1.0,
-    }),
-    [SHOOTING_ENEMY_ID.NEWYEAR_SHIKI]: Object.freeze({ // build2480: 正月バトル（動き・攻撃は newyear_battle.js）
-      id: SHOOTING_ENEMY_ID.NEWYEAR_SHIKI, kind: 'normal', implemented: true, name: '式神', displayName: '式神', element: 'neutral', attackType: 'none',
-      image: 'images/newyear_enemy_shiki.webp', hp: 5200, contactDamage: 0, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1.35,
+    [SHOOTING_ENEMY_ID.NEWYEAR_FACELESS]: Object.freeze({ // build2485: 正月バトルで光を奪いに来るフェイスレス（動き・攻撃は newyear_battle.js）
+      id: SHOOTING_ENEMY_ID.NEWYEAR_FACELESS, kind: 'normal', implemented: true, name: 'フェイスレス', displayName: 'フェイスレス', element: 'neutral', attackType: 'none',
+      image: 'images/enemy_faceless_battle.webp', hp: 1300, contactDamage: 0, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1.2,
     }),
     [SHOOTING_ENEMY_ID.PARTY_DISH]: Object.freeze({
       id: SHOOTING_ENEMY_ID.PARTY_DISH, kind: 'normal', implemented: true,
