@@ -258,7 +258,7 @@
     }else if(m.mode === 'cut'){
       if(m.t > 40 && m.t < 200){
         G.lights.filter(l => Math.hypot(l.x - e.x, l.y - e.y) < R).forEach(reaped); if(G.bell && Math.hypot(G.bell.x - e.x, G.bell.y - e.y) < R) reaped(G.bell);
-        if(!m.hit && api.canTouch() && Math.hypot(p.x - e.x, p.y - e.y) < R - 4){ m.hit = true; caught(now, REAP.damage); }
+        if(!m.hit && api.canTouch() && Math.hypot(p.x - e.x, api.coreY() - e.y) < R - 4){ m.hit = true; caught(now, REAP.damage); }
       }
       if(m.t >= REAP.cutMs){ m.el?.remove(); m.el = null; mode('rest'); }
     }else if(m.mode === 'throwReady'){
@@ -274,7 +274,7 @@
       T.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       const tr = REAP.throwR * Number(G.op.reapMul || 1);
       G.lights.filter(l => Math.hypot(l.x - x, l.y - y) < tr).forEach(reaped); if(G.bell && Math.hypot(G.bell.x - x, G.bell.y - y) < tr) reaped(G.bell);
-      if(!T.hit && u > .05 && api.canTouch() && Math.hypot(p.x - x, p.y - y) < 36){ T.hit = true; caught(now, REAP.throwDamage); }
+      if(!T.hit && u > .05 && api.canTouch() && Math.hypot(p.x - x, api.coreY() - y) < 36){ T.hit = true; caught(now, REAP.throwDamage); }
       walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .26, 40);
       if(u >= 1){ T.el.remove(); m.thrown = null; mode('rest'); }
     }
@@ -331,7 +331,7 @@
     if(!g.fired && g.age >= warn){ g.fired = true; g.el.classList.add('is-fire'); }
     if(g.fired && !g.done && g.age < warn + 340){
       const p = api.player();
-      if(api.canTouch() && (g.xs.some(x => Math.abs(x - p.x) < 9) || g.ys.some(y => Math.abs(y - p.y) < 9))){ g.done = true; api.killPlayer(now); }
+      if(api.canTouch() && (g.xs.some(x => Math.abs(x - p.x) < 9) || g.ys.some(y => Math.abs(y - api.coreY()) < 9))){ g.done = true; api.killPlayer(now); }
     }
     if(g.age >= warn + 420){ g.el.remove(); G.grid = null; if(G.boss && G.boss.el) G.boss.el.classList.remove('is-cast'); }
   }

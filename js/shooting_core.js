@@ -5912,6 +5912,10 @@
     return cachedArenaInputRect;
   }
 
+  // build2498: 自機の「当たり判定の中心」＝画面に見えている赤い点。state.player は絵の中心で、赤い点はそこより約15px上にある。
+  //  範囲攻撃・レーザーは必ずこちらで判定する（絵の中心で判定すると、予告の外にいるのに当たる／中にいるのに外れる）
+  let playerCoreDy = -15;
+  function getPlayerCoreY() { return Number(state?.player?.y || 0) + playerCoreDy; }
   function getArenaInputRect() {
     return (cachedArenaInputRect && cachedArenaInputEl === document.getElementById('shooting-arena'))
       ? cachedArenaInputRect
@@ -27179,6 +27183,10 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     lastArenaSize.w = arena.clientWidth; lastArenaSize.h = arena.clientHeight; lastArenaSize.at = performance.now(); // build1666
     const playerRect = player.getBoundingClientRect();
     const playerCoreRect = playerCore.getBoundingClientRect();
+    if (playerRect.height > 0 && playerCoreRect.height > 0) {
+      const coreDy = (playerCoreRect.top + playerCoreRect.bottom - playerRect.top - playerRect.bottom) / 2;
+      if (Number.isFinite(coreDy) && Math.abs(coreDy) < 60) playerCoreDy = coreDy;
+    }
     // build2469: ボスの幅もここで一緒に測る（getBossHalfWidthFast が別の所で測り直して、強制レイアウトを起こさないように）
     if (boss && state && !isNormalBattle()) rememberBossHalfWidth(boss, performance.now());
     const bossRect = boss && !isNormalBattle() && !isTowaDawnPhantom() && !isSubShotLabBossHidden() ? boss.getBoundingClientRect() : null; // build1977: 透けたトワはすり抜ける / build2382: 双星律のPHASE 1・2
@@ -30466,7 +30474,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   // 波濤斬り: 衝撃波の帯が通過した範囲（前フレーム〜今フレーム）に自機がいれば命中。左右端の安置は対象外。
   function hitShienWave(now, sh, prevY, curY, w) {
     if (sh.hit || state.koTransition || now < Number(state.player.invulnUntil||0)) return;
-    const px=Number(state.player.x), py=Number(state.player.y);
+    const px=Number(state.player.x), py=getPlayerCoreY();
     if (px < SHIEN_WAVE_GAP || px > w - SHIEN_WAVE_GAP) return;
     const top=Math.min(prevY,curY)-SHIEN_WAVE_HALF, bottom=Math.max(prevY,curY)+SHIEN_WAVE_HALF;
     if (py < top || py > bottom) return;
@@ -30590,13 +30598,20 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<=r;
   }
 
+  // build2498: 命中範囲＝予告の見た目そのもの。半月は、角が丸い形（横55%・縦50%の楕円の角）のとおりに判定する（以前は四角で判定していて、丸い角の外でも当たっていた）
+  function isInsideShienZone(idx, x, y, w, h) {
+    if (idx===0) { const r=getShienFullRadius(w,h); return (x-w*.5)**2+(y-h*.5)**2<=r*r; }
+    const z=getShienHalfRect(idx,w,h);
+    if (x<z.left||x>z.left+z.width||y<z.top||y>z.top+z.height) return false;
+    const rx=z.width*.55, ry=z.height*.5;
+    const over=idx===1 ? z.left+rx-x : x-(z.left+z.width-rx); // 丸い側（1=左、2=右）へどれだけ入っているか
+    return over<=0 || (over/rx)**2+((y-z.top-ry)/ry)**2<=1;
+  }
+
   function hitShienBlade(now, sh, idx, w, h) {
     if (!state?.player || !state?.boss) return;
-    const x=Number(state.player.x),y=Number(state.player.y);
-    const r=getShienFullRadius(w,h);
-    const z=idx===0?null:getShienHalfRect(idx,w,h);
-    const inside=idx===0?(x-w*.5)**2+(y-h*.5)**2<=r*r:
-      x>=z.left&&x<=z.left+z.width&&y>=z.top&&y<=z.top+z.height;
+    const x=Number(state.player.x),y=getPlayerCoreY();
+    const inside=isInsideShienZone(idx,x,y,w,h);
     if (!inside || now < Number(state.player.invulnUntil||0)) return;
     const member=getActiveMember();
     if (!member || member.hp<=0) return;
@@ -30635,7 +30650,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!sh.hit && !state.koTransition && now >= Number(state.player.invulnUntil||0)) {
       const member=getActiveMember();
       if (member && member.hp>0) {
-        const pos={x:Number(state.player.x),y:Number(state.player.y)};
+        const pos={x:Number(state.player.x),y:getPlayerCoreY()};
         for (const pt of points) {
           const prev=sh.prevPoints?.find(v=>v.side===pt.side)||pt;
           if (!shienSegmentHit(pos,prev,pt,SHIEN_DASH_HIT_R)) continue;
@@ -30922,7 +30937,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!tb) tb = startTestBody(mt, arena);
     if (frozen) return;
 
-    const px = Number(state.player.x), py = Number(state.player.y);
+    const px = Number(state.player.x), py = getPlayerCoreY();
 
     // ---- 移動（enter / idle / ship 中）----
     if (tb.mode !== 'tri' && tb.mode !== 'charge') { // missile / ship 中も動き回る
@@ -33408,7 +33423,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if(local>=frame.strikeAt&&sh.safe){sh.safe.remove();sh.safe=null;}
     }else{
       if(local>=frame.warnAt&&!sh.target){
-        sh.target={x:Number(state.player.x),y:Number(state.player.y)};
+        sh.target={x:Number(state.player.x),y:getPlayerCoreY()};
         if(arena)makeShienPaths(sh,idx,w,h,arena);
       }
       // 各軌跡は自分の突進開始で発光
@@ -33716,7 +33731,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     }
     if (web.fired && !web.hit && age < web.warn + CAMILLA_WEB_ACTIVE_MS * .7 &&
         !state.koTransition && now >= Number(state.player.invulnUntil || 0)) {
-      const pos = { x:Number(state.player.x), y:Number(state.player.y) };
+      const pos = { x:Number(state.player.x), y:getPlayerCoreY() };
       if (web.segs.some(([a, b]) => shienSegmentHit(pos, a, b, CAMILLA_WEB_HIT_R))) {
         const member = getActiveMember();
         if (member && member.hp > 0) {
@@ -33762,7 +33777,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const age = elapsed - t.born;
       if (age >= CAMILLA_TRAP_LIFE_MS) { t.el.remove(); return false; }
       if (!t.armed && age >= CAMILLA_TRAP_ARM_MS) { t.armed = true; t.el.classList.add('armed'); }
-      if (t.armed && !bound && !state.koTransition && Math.hypot(px - t.x, py - t.y) <= CAMILLA_TRAP_R) {
+      if (t.armed && !bound && !state.koTransition && Math.hypot(px - t.x, getPlayerCoreY() - t.y) <= CAMILLA_TRAP_R) {
         state.camillaBindUntil = now + cfg.bindMs;
         state.camillaBindPos = { x:px, y:py };
         const p = document.getElementById(PLAYER_ID);
@@ -35577,7 +35592,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (!L.firing && now >= L.fireAt) {
         L.firing = true; L.el.classList.remove('is-warn'); L.el.classList.add('is-fire');
       }
-      if (L.firing && !L.hit && state.player && Math.abs(Number(state.player.y || 0) - L.y) <= AZURA.laserBand / 2 + 8 &&
+      if (L.firing && !L.hit && state.player && Math.abs(getPlayerCoreY() - L.y) <= AZURA.laserBand / 2 + 8 &&
           now >= Number(state.player.invulnUntil || 0)) {
         L.hit = true;
         damagePlayer(now, AZURA.laserDamage, 'boss-heavy', 'light', 'enemy-bullet');
@@ -35797,7 +35812,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const layer = getAzuraLayer();
     if (!layer || !state.player) return;
     const aim = getEnemyAimPosition();
-    const ang = Math.atan2(aim.y - puppet.y, aim.x - puppet.x);
+    const ang = Math.atan2(aim.y + playerCoreDy - puppet.y, aim.x - puppet.x);
     const el = document.createElement('div'); el.className = 'eh-ilaser is-warn'; el.style.setProperty('--lw', AZURA.puppetLaserWarnMs + 'ms');
     el.style.left = puppet.x + 'px'; el.style.top = puppet.y + 'px'; el.style.width = '1800px';
     el.style.transform = `rotate(${ang}rad)`;
@@ -35812,7 +35827,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (now >= B.endAt) { B.el.remove(); return false; }
       if (!B.firing && now >= B.fireAt) { B.firing = true; B.el.classList.remove('is-warn'); B.el.classList.add('is-fire'); }
       if (B.firing && !B.hit && state.player && now >= Number(state.player.invulnUntil || 0)) {
-        const dx = Number(state.player.x) - B.x, dy = Number(state.player.y) - B.y;
+        const dx = Number(state.player.x) - B.x, dy = getPlayerCoreY() - B.y;
         const along = dx * Math.cos(B.ang) + dy * Math.sin(B.ang);
         const perp = Math.abs(-dx * Math.sin(B.ang) + dy * Math.cos(B.ang));
         if (along > 0 && perp <= AZURA.puppetLaserHalf + 6) {
@@ -37455,7 +37470,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     window.NewYearEx.start({
       arena: () => document.getElementById('shooting-arena'),
       size: () => getCachedArenaSize(document.getElementById('shooting-arena')),
-      player: () => ({ x: Number(state.player.x || 0), y: Number(state.player.y || 0) }),
+      player: () => ({ x: Number(state.player.x || 0), y: getPlayerCoreY() }),
       boss: () => ({ x: Number(state.boss.x || 0), y: Number(state.boss.y || 0) }),
       phase: () => Number(state.boss.phase || 1),
       canTouch: () => !!(state && !state.koTransition && !state.finishing && !state.ended),
@@ -37495,6 +37510,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
       size: () => getCachedArenaSize(document.getElementById('shooting-arena')),
       player: () => ({ x: Number(state.player.x || 0), y: Number(state.player.y || 0) }),
+      coreY: getPlayerCoreY,
       canTouch: () => !!(state && !state.koTransition && !state.finishing && !state.ended),
       elapsedMs: now => Math.max(0, getBattleTimeLimitSeconds() - getBattleTimeLeft(now)) * 1000,
       holes: () => (isToyfelBlackHoleFieldActive() ? state.toyfelBlackHoleField.holes : []),
@@ -40380,7 +40396,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           } else {
             // 突進：自機の位置へ予告線 → 一気に駆け抜けて戻る
             sh.mode = 'dash';
-            const px = Number(state.player.x), py = Number(state.player.y);
+            const px = Number(state.player.x), py = getPlayerCoreY();
             const dx = px - g.x, dy = py - g.y, d = Math.hypot(dx, dy) || 1;
             const over = 70;
             sh.from = { x: g.x, y: g.y };
@@ -40418,7 +40434,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           g.y = sh.from.y + (sh.to.y - sh.from.y) * p;
           if (!sh.hit && !state.koTransition && now >= Number(state.player.invulnUntil || 0)) {
             const member = getActiveMember();
-            if (member && member.hp > 0 && shienSegmentHit({ x:Number(state.player.x), y:Number(state.player.y) }, prev, { x:g.x, y:g.y }, SHIEN_DASH_HIT_R)) {
+            if (member && member.hp > 0 && shienSegmentHit({ x:Number(state.player.x), y:getPlayerCoreY() }, prev, { x:g.x, y:g.y }, SHIEN_DASH_HIT_R)) {
               const hp0 = member.hp;
               damagePlayer(now, SHIEN_DASH_DAMAGE, 'boss-heavy', 'dark', 'boss-charge');
               if (member.hp < hp0) { sh.hit = true; triggerPlayerHitScreenShake(); flashShienHit(arena); }
