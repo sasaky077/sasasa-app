@@ -29,13 +29,13 @@ window.NEWYEAR_EVENT_PERIOD = Object.freeze({
   start: '2026-12-30T00:00:00+09:00',
   end:   '2027-01-06T23:59:59+09:00'
 });
-// build2480: 一般公開のスイッチ。false の間は、開催期間に入っても DEV（管理者）だけが端末モードで遊べる。
-//  サーバーと素材がそろったら true にして公開する。
-window.NEWYEAR_EVENT_PUBLIC = false;
+// build2488: 一般公開のスイッチはサーバーが持つ（設定値 public_open → get_newyear_event_state の open）。
+//  js/newyear_event.js が起動時に確かめて、開いていれば true にする。それまでは DEV（管理者）だけに出る。
+window.NEWYEAR_SERVER_OPEN = false;
 window.NEWYEAR_OMIKUJI_START = '2027-01-01T00:00:00+09:00'; // おみくじの解放
 window.isNewYearEventOpenNow = function(){
   try{
-    if(!window.NEWYEAR_EVENT_PUBLIC) return false;
+    if(window.NEWYEAR_SERVER_OPEN !== true) return false;
     const p = window.NEWYEAR_EVENT_PERIOD, t = Date.now();
     return t >= Date.parse(p.start) && t < Date.parse(p.end);
   }catch(_){ return false; }

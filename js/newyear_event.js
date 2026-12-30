@@ -47,7 +47,7 @@
   // 箱の中身（どの箱も50本）。3箱目だけ特賞（ミモザの衣装）が1本入り、引くまで次へ進めない
   const EX_LINES = 6, TOKUSHO_BOX = 3;
   const FULL = no => no === TOKUSHO_BOX ? { tokusho:1, daikichi:1, chukichi:4, shokichi:10, suekichi:34 } : no > 3 ? { tokusho:0, daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : { tokusho:0, daikichi:1, chukichi:4, shokichi:10, suekichi:35 };
-  const omikujiOpen = () => useLocal() || Date.now() >= Date.parse(window.NEWYEAR_OMIKUJI_START || 0);
+  const omikujiOpen = () => isAdmin() || Date.now() >= Date.parse(window.NEWYEAR_OMIKUJI_START || 0);
 
   let run = null, busy = false, view = 'bingo', popup = null;
 
@@ -77,9 +77,12 @@
   const st = { mode:'', loaded:false, loading:null, progress:norm(null), box:normBox(null), phase2:false, serverOpen:null };
   const left = () => Object.values(st.box.remaining).reduce((a, b) => a + b, 0);
 
+  // お年玉チャレンジ：同じ札が n 枚なら、札の数 × n × n。上限2027
+  const fudaScore = c => { const m = {}; (c || []).forEach(v => { m[v] = (m[v] || 0) + 1; }); return Math.min(2027, Object.keys(m).reduce((a, k) => a + Number(k) * m[k] * m[k], 0)); };
+
   // ---------- 端末モード（管理者だけ。サーバーと同じ規則を端末の中で再現。報酬は付かない） ----------
   const local = {
-    read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:normBox(v.box) }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
+    read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:normBox(v.box), fuda:v.fuda || null }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
     save(v){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); }catch(_){} },
     get_newyear_event_state(){ return Object.assign({ ok:true, open:isOpen() }, this.read()); },
     begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 15000 + Math.floor(Math.random() * 25000) }; },
@@ -87,7 +90,8 @@
       const v = this.read(), p = v.progress;
       if(k === 'pt') p.pt += 5000;
       if(k === 'open'){ p.panels = PANELS.map(x => x.id); p.bingo = LINES.map(x => x[0]); p.ex_unlocked = true; }
-      if(k === 'reset'){ v.progress = norm(null); v.box = normBox(null); }
+      if(k === 'fuda'){ p.fuda_ticket = 1; v.fuda = null; }
+      if(k === 'reset'){ v.fuda = null; v.progress = norm(null); v.box = normBox(null); }
       this.save(v); st.progress = v.progress; st.box = v.box;
     },
     finish_newyear_run({ p_stats:s }, bell, mode){
@@ -127,6 +131,11 @@
       v.progress.pt -= n * COST; b.can_next = total() === 0 || (b.daikichi_drawn && !b.remaining.tokusho);
       this.save(v); return { ok:true, results:res, pt:v.progress.pt, box:b };
     },
+    fudaDraw(){ let r = Math.random() * 99.8; for(const [n, w] of [[5,25],[10,25],[20,20],[30,15],[50,10],[100,4.8]]){ r -= w; if(r < 0) return n; } return 100; },
+    get_newyear_fuda(){ const f = this.read().fuda; return f ? { ok:true, status:f.done ? 'done' : 'playing', cards:f.cards, redraws_left:f.left, score:fudaScore(f.cards), reward:f.done ? fudaScore(f.cards) : 0 } : { ok:true, status:'none', cards:[], redraws_left:3, score:0, reward:0 }; },
+    start_newyear_fuda(){ const v = this.read(); if(!v.fuda){ if(!v.progress.fuda_ticket) return { ok:false, error:'no_ticket' }; v.progress.fuda_ticket = 0; v.fuda = { cards:[1,2,3,4,5].map(() => this.fudaDraw()), left:3, done:false }; this.save(v); } return this.get_newyear_fuda(); },
+    redraw_newyear_fuda({ p_positions, p_turn }){ const v = this.read(), f = v.fuda; if(f && !f.done && f.left > 0 && f.left === p_turn){ p_positions.forEach(i => { f.cards[i - 1] = this.fudaDraw(); }); f.left--; this.save(v); } return this.get_newyear_fuda(); },
+    claim_newyear_fuda(){ const v = this.read(); if(v.fuda){ v.fuda.done = true; this.save(v); } return this.get_newyear_fuda(); },
     next_newyear_box(){
       const v = this.read(); if(!v.box.can_next) return { ok:false, error:'box_not_finished' };
       const no = v.box.no + 1; v.box = normBox({ no, remaining:FULL(no) });
@@ -134,7 +143,23 @@
     }
   };
   let devBell = false;
-  const useLocal = () => isAdmin() && !isOpen(); // 一般公開前・期間外のDEVは、サーバーを使わず端末の中で遊ぶ
+  const DEV_SERVER_KEY = 'zeraphia_newyear_dev_server_v1';
+  const devServer = () => { try{ return localStorage.getItem(DEV_SERVER_KEY) === '1'; }catch(_){ return false; } };
+  const useLocal = () => isAdmin() && !isOpen() && !devServer(); // 公開前・期間外のDEVは端末の中で遊ぶ（「本番のサーバー」をONにすると、本物の記録と報酬で試せる）
+  // 公開されているかは、サーバーに聞く。開いたらホームのバナーを描き直す
+  let probedAt = 0;
+  async function probe(){
+    if(window.NEWYEAR_SERVER_OPEN === true || !uid() || Date.now() - probedAt < 60000) return;
+    const p = window.NEWYEAR_EVENT_PERIOD || {}; if(Date.now() < Date.parse(p.start) || Date.now() >= Date.parse(p.end)) return;
+    const c = sb(); if(!c || typeof c.rpc !== 'function') return;
+    probedAt = Date.now();
+    try{ const r = await c.rpc('get_newyear_event_state', {}), d = parse(r && r.data); if(r && !r.error && d && d.ok) setServerOpen(d.open === true); }catch(_){}
+  }
+  function setServerOpen(v){
+    if((window.NEWYEAR_SERVER_OPEN === true) === v) return;
+    window.NEWYEAR_SERVER_OPEN = v;
+    try{ if(typeof window.renderHomeEventBanners === 'function'){ window.renderHomeEventBanners(); if(typeof window.initHomeBannerSwipe === 'function') window.initHomeBannerSwipe(); } }catch(e){ console.warn('[newyear] banner refresh failed', e); }
+  }
   async function call(fn, args, extra){
     if(st.mode === 'local') return local[fn](args || {}, extra);
     const c = sb(); if(!c || typeof c.rpc !== 'function') throw new Error('サーバーへ接続できません');
@@ -151,7 +176,7 @@
         if(st.mode === 'local') st.mode = '';
         const d = await call('get_newyear_event_state');
         if(!d || d.ok === false) throw new Error(d && d.error || 'state');
-        st.mode = 'server'; st.progress = norm(d.progress); st.box = normBox(d.box); st.phase2 = !!d.phase2_open; st.loaded = true; return true;
+        st.mode = 'server'; st.progress = norm(d.progress); st.box = normBox(d.box); st.phase2 = !!d.phase2_open; st.loaded = true; setServerOpen(d.open === true); return true;
       }catch(e){
         if(missing(e)){
           st.mode = isAdmin() ? 'local' : 'none'; st.loaded = true;
@@ -267,17 +292,21 @@
         return '<div class="pe-cell' + (o ? ' is-open' : '') + (lit.has(x.id) ? ' is-bingo' : '') + '" data-ny-cell="' + x.id + '"><span class="pe-cell-no">' + x.id + '</span>' +
           (o ? '<b class="pe-cell-op">' + br(x.op) + '</b><small class="pe-cell-done">OPEN</small>' : '<small class="pe-cell-cond">' + br(x.cond) + '</small>' + (x.count ? '<em class="pe-cell-prog">' + Math.min(x.need, x.count(p)) + ' / ' + x.need + '</em>' : '')) + '</div>'; }).join('') +
       '</div></section><section class="pe-section"><h3 class="pe-h"><small>BINGO REWARD</small>ビンゴ報酬</h3><p class="pe-lead"><b class="pe-bingo-count">' + n + ' / 8 LINE</b></p><ul class="pe-rewards">' +
-      REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? '獲得' : '') + '</em></li>').join('') +
+      REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? (r.max ? '挑戦' : '獲得') : '') + '</em></li>').join('') +
       '</ul></section>' +
       exHTML(p, n) +
       '<button type="button" class="pe-rule-bar" data-ny-rule><span class="pe-rule-bar-k">RULE</span><span class="pe-rule-bar-t">正月バトルの遊び方</span><span style="margin-left:auto"></span><span class="pe-rule-bar-arrow" aria-hidden="true">›</span></button>';
   }
   function devHTML(){
     const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', on2 = window.CharacterSkins?.getEquippedSkinId?.(28) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
-    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
+    const server = b('server', '本番のサーバーで試す：' + (devServer() ? 'ON' : 'OFF'), devServer());
+    if(devServer()) return '<b>DEVモード（本番のサーバー）</b>' + (st.mode === 'server' ? '本物の記録が残り、報酬も付きます' : 'サーバーがまだできていません') + '<span class="ny-dev">' + server + '</span>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + server + b('fuda', 'お年玉チャレンジ') + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
   }
   function onDev(k){
+    if(k === 'server'){ try{ localStorage.setItem(DEV_SERVER_KEY, devServer() ? '0' : '1'); }catch(_){} st.mode = ''; void load(true).then(render); return; }
     if(st.mode !== 'local') return;
+    if(k === 'fuda'){ local.dev('fuda'); render(); void openFuda(); return; }
     if(k === 'bell') devBell = !devBell;
     else if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
@@ -310,8 +339,9 @@
     r.querySelectorAll('[data-ny-tab]').forEach(b => { const on = b.dataset.nyTab === view; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     r.querySelector('.ny-body').innerHTML = view === 'omikuji' ? omikujiHTML() : bingoHTML();
     const note = r.querySelector('.pe-note');
-    note.hidden = !(st.mode === 'local' || st.mode === 'none');
-    if(st.mode === 'local') note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
+    const dev = isAdmin() && !isOpen();
+    note.hidden = !(dev || st.mode === 'none');
+    if(dev) note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
     const go = r.querySelector('.pe-go'), ok = canEnter() && st.mode !== 'none';
     go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒間 生き残れ';
   }
@@ -331,6 +361,49 @@
     }catch(e){ console.warn('[newyear] draw failed', e); toast('通信に失敗しました。所持ptを確認してください'); await load(true); }
     finally{ busy = false; render(); }
   }
+  // ---------- お年玉チャレンジ ----------
+  let fuda = null, fudaPick = new Set(), fudaBusy = false;
+  async function openFuda(){
+    if(st.mode !== 'server' && st.mode !== 'local') return;
+    if(st.progress.bingo.length < 8 && st.mode === 'server'){ toast('8LINE（MAX BINGO）で挑戦できます'); return; }
+    fuda = null; fudaPick.clear(); fudaRender();
+    try{ const d = await call('get_newyear_fuda'); if(!d || d.ok === false){ toast(d && d.error === 'not_open' ? 'お年玉チャレンジは準備中です' : 'お年玉チャレンジを開けませんでした'); $id('newyear-event-result')?.remove(); return; } fuda = d; }
+    catch(e){ console.warn('[newyear] fuda failed', e); toast(missing(e) ? 'お年玉チャレンジは準備中です' : '通信に失敗しました'); $id('newyear-event-result')?.remove(); return; }
+    fudaRender();
+  }
+  async function fudaCall(fn, args){
+    if(fudaBusy) return; fudaBusy = true; fudaRender();
+    try{ let d = await call(fn, args); if(!d || d.ok === false){ toast(d && d.error === 'no_ticket' ? '挑戦権がありません' : 'うまくいきませんでした。もう一度お試しください'); d = await call('get_newyear_fuda'); } if(d && d.ok) fuda = d; }
+    catch(e){ console.warn('[newyear] fuda failed', e); toast('通信に失敗しました。もう一度お試しください'); try{ const d = await call('get_newyear_fuda'); if(d && d.ok) fuda = d; }catch(_){} }
+    finally{
+      fudaBusy = false; fudaPick.clear(); fudaRender();
+      if(fuda && fuda.status === 'done' && st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){}
+    }
+  }
+  function fudaRender(){
+    const o = $id('newyear-event-result')?.querySelector('.ny-fuda') ? $id('newyear-event-result') : overlay('newyear-event-result', '<div class="per-card ny-fuda"></div>');
+    const f = fuda, c = o.querySelector('.ny-fuda'), head = '<small class="per-kicker">NEW YEAR GIFT</small><h3>お年玉チャレンジ</h3>', dis = fudaBusy ? ' disabled' : '';
+    if(!f){ c.innerHTML = head + '<p class="ny-fuda-t">読み込み中…</p>'; return; }
+    if(f.status === 'none'){
+      c.innerHTML = head + '<p class="ny-fuda-t">5枚の福札を引きます。<br>気に入らない札は、3回まで引き直せます。<br>同じ札をそろえるほど、結晶が増えます。</p><p class="ny-fuda-ex">例：<b>50</b> が3枚 → 50×3×3 ＝ <b>450個</b><br>上限は 2027個</p><button type="button" class="per-go" data-fuda="start"' + dis + '>福札を引く</button><button type="button" class="per-ok ny-sub">あとで</button>';
+    }else{
+      const done = f.status === 'done', m = {}; f.cards.forEach(v => { m[v] = (m[v] || 0) + 1; });
+      const keys = Object.keys(m).map(Number).sort((a, b) => b * m[b] * m[b] - a * m[a] * m[a]);
+      c.innerHTML = head + '<div class="ny-cards">' + f.cards.map((v, i) => '<button type="button" class="ny-fd' + (m[v] > 1 ? ' is-pair' : '') + (v >= 50 ? ' is-high' : '') + (fudaPick.has(i + 1) ? ' is-pick' : '') + '" data-fuda-card="' + (i + 1) + '"' + (done || !f.redraws_left || fudaBusy ? ' disabled' : '') + ' aria-pressed="' + fudaPick.has(i + 1) + '"><small>福</small><b>' + v + '</b></button>').join('') + '</div>' +
+        '<p class="ny-fuda-calc">' + keys.map(k => k + (m[k] > 1 ? '×' + m[k] + '×' + m[k] : '')).join(' ＋ ') + '</p><p class="ny-fuda-score"><b>' + int(done ? f.reward : f.score).toLocaleString('ja-JP') + '</b>個</p>' +
+        (done ? '<p class="ny-fuda-t">' + (st.mode === 'local' ? 'DEVのお試しです。結晶は付きません' : '結晶を受け取りました') + '</p><button type="button" class="per-ok">OK</button>'
+          : (f.redraws_left ? '<p class="ny-fuda-t">' + (fudaPick.size ? fudaPick.size + '枚を引き直します' : '引き直す札を選んでください') + '（あと' + f.redraws_left + '回）</p><button type="button" class="per-go" data-fuda="redraw"' + (fudaPick.size ? dis : ' disabled') + '>選んだ札を引き直す</button>' : '') +
+            '<button type="button" class="' + (f.redraws_left ? 'per-sub' : 'per-go') + '" data-fuda="claim"' + dis + '>この札で受け取る</button>');
+    }
+  }
+  document.addEventListener('click', e => {
+    const o = $id('newyear-event-result'); if(!o || !o.contains(e.target) || !fuda) return;
+    const k = e.target.closest('[data-fuda-card]'); if(k && !k.disabled){ const i = Number(k.dataset.fudaCard); fudaPick.has(i) ? fudaPick.delete(i) : fudaPick.add(i); fudaRender(); return; }
+    const b = e.target.closest('[data-fuda]'); if(!b || b.disabled) return;
+    if(b.dataset.fuda === 'start') void fudaCall('start_newyear_fuda');
+    if(b.dataset.fuda === 'redraw') void fudaCall('redraw_newyear_fuda', { p_positions:[...fudaPick].sort(), p_turn:int(fuda.redraws_left) });
+    if(b.dataset.fuda === 'claim' && (!fuda.redraws_left || window.confirm('引き直しが あと' + fuda.redraws_left + '回 残っています。\nこの札で受け取りますか？'))) void fudaCall('claim_newyear_fuda');
+  });
   async function nextBox(){
     if(busy) return;
     if(left() && !window.confirm('残り' + left() + '本を捨てて、次の箱へ進みますか？')) return;
@@ -386,6 +459,7 @@
     if(q('.pe-go')){ sortie(); return; }
     if(q('[data-ny-rule]')){ showRule(); return; }
     const ex = q('[data-ny-ex]'); if(ex){ if(!ex.disabled) sortie(true); return; }
+    if(q('.pe-rw.is-outfit')){ void openFuda(); return; }
     const tab = q('[data-ny-tab]'); if(tab){ view = tab.dataset.nyTab; render(); ensure().querySelector('.pe-scroll').scrollTop = 0; return; }
     const d = q('[data-ny-draw]'); if(d && !d.disabled){ void draw(Number(d.dataset.nyDraw)); return; }
     if(q('[data-ny-next]')){ void nextBox(); return; }
@@ -395,4 +469,6 @@
   window.openNewYearEventFromHome = () => { void open(); return true; };
   window.NewYearEvent = Object.freeze({ STAGE_ID, open, close, load, beginRun, finishRun, resultText, returnFromBattle, getBattleOptions, getRun:() => run ? { bell:run.bell, bell_at_ms:run.bell_at_ms } : {}, isOpen, getProgress:() => norm(st.progress) });
   scheduleRetry(8000);
+  setTimeout(probe, 3000); setInterval(probe, 180000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) void probe(); });
 })();
