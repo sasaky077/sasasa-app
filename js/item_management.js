@@ -92,6 +92,13 @@
     img:'images/gacha_ticket_10.webp',kicker:'SR GUARANTEED',
     desc:'指定SR13体から1体確定。邂逅の「超特別邂逅」から使用。',tag:'ガチャ'});
 
+  // build2480: 双星律の確定券（使う時は双星律のトップで選ぶ。消費と抽選はサーバー）
+  OTHER_ITEMS.push(
+    {id:'sub_element_ticket',source:'inventory',name:'属性確定券',img:'images/item_sub_element_ticket.webp',kicker:'DUAL STAR',
+      desc:'双星律の次の抽選で、サブショットの属性を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true},
+    {id:'sub_shot_ticket',source:'inventory',name:'ショット確定券',img:'images/item_sub_shot_ticket.webp',kicker:'DUAL STAR',
+      desc:'双星律の次の抽選で、サブショットのショット種を指定できる。1回の抽選で使える確定券は1枚だけ。',tag:'双星律',openDualStar:true});
+
   // build1813: 使用型チケット（レイドリセット券・位相回遊スキップ券・創世ptルーレット券）。定義は item_tickets.js
   if(window.ItemTickets && Array.isArray(window.ItemTickets.ORDER)){
     window.ItemTickets.ORDER.forEach(id=>{
@@ -100,7 +107,10 @@
     });
   }
 
+  // build2480: until（期間限定）が付いた品は、正月イベントの期間中だけ並べる（期間の判定はサーバーでも行う）
+  const newYearOpen=()=>typeof window.isNewYearEventOpenNow==='function' && window.isNewYearEventOpenNow();
   const FLOWER_SR_EXCHANGES = [
+    {id:'skin_8_limited_01',cost:5,characterId:8,name:'マグダレーナ 黒椿',img:'images/chara_08_b_panel.webp',desc:'【期間限定 1/11 12:00まで】限定衣装を解放',available:newYearOpen},
     {id:'skin_112_limited_01',cost:3,characterId:112,name:'トワ（光の姿） 雪桜',img:'images/chara_112_b_panel.webp',desc:'限定衣装を解放'},
     {id:'noah_ticket_1',cost:1,name:'ノア挑戦チケット ×1',img:'images/special_stage_ticket.webp',desc:'SPECIAL STAGE「理想郷 -ノア-」へ挑戦'},
     {id:'flower_r_3',cost:1,name:'聖霊花(R) ×3',img:'images/item_flower_r.webp',desc:'聖霊花(R)を3個獲得'},
@@ -471,7 +481,7 @@
           ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-exchange>交換</button></div>'
           : (isFlowerSR
               ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-open-flower-sr-exchange>交換</button></div>'
-              : ((meta.useTicket || meta.id==='special_stage_ticket' || meta.id==='tower_limited_ten_ticket' || meta.id==='sr_guaranteed_ticket')
+              : ((meta.useTicket || meta.openDualStar || meta.id==='special_stage_ticket' || meta.id==='tower_limited_ten_ticket' || meta.id==='sr_guaranteed_ticket')
                   ? '<div class="item-row-actions item-row-actions-other"><button class="item-exchange-open-btn" type="button" data-use-other-ticket="'+escapeHtml(meta.id)+'" '+(qty>0?'':'disabled')+'>使用</button>'+exchange+'</div>'
                   : ''));
 
@@ -1164,7 +1174,7 @@
     const owned=Math.max(0,Math.floor(Number(state.items.flower_sr||0)));
     const count=document.getElementById('flower-sr-exchange-owned');
     if(count)count.textContent=fmt(owned);
-    list.innerHTML=FLOWER_SR_EXCHANGES.map(item=>
+    list.innerHTML=FLOWER_SR_EXCHANGES.filter(item=>!item.available||item.available()).map(item=>
       '<article class="item-exchange-row">'+
        '<div class="item-exchange-reward-icon"'+(item.characterId?' data-sr-skin-preview="'+item.characterId+'"':'')+'><img src="'+escapeHtml(item.img)+'" alt=""></div>'+
        '<div class="item-exchange-copy"><strong>'+escapeHtml(item.name)+'</strong><span>'+escapeHtml(item.desc)+'</span></div>'+
@@ -1182,6 +1192,7 @@
     if(state.exchanging)return;
     const def=FLOWER_SR_EXCHANGES.find(x=>x.id===exchangeId);
     if(!def||srSkinOwned(def))return;
+    if(def.available&&!def.available()){toast('交換期間が終了しました');renderFlowerSRExchange();return;}
     const ownedSr=Math.floor(Number(state.items.flower_sr||0));
     const qty=def.characterId?1:Math.max(1,Math.min(Math.floor(ownedSr/def.cost),Math.floor(Number(quantity)||1)));
     if(ownedSr<def.cost*qty){toast('聖霊花(SR)が不足しています');return;}
@@ -1523,6 +1534,8 @@
         const ticketBtn=e.target.closest('[data-use-other-ticket]');
         if(ticketBtn && !ticketBtn.disabled){
           const id=ticketBtn.dataset.useOtherTicket;
+          // build2480: 確定券は双星律のトップで選んで使う
+          if(id==='sub_element_ticket'||id==='sub_shot_ticket'){ if(typeof window.openSubShotLab==='function') window.openSubShotLab(); return; }
           if(id==='sr_guaranteed_ticket'){useSRTicket();return;}
           if(id==='special_stage_ticket'){
             if(typeof window.openNoahPiecePanel==='function') window.openNoahPiecePanel();
@@ -1664,6 +1677,14 @@
     };
   }
 
+  // build2480: イベント画面から、聖霊花(SR)の交換をそのまま開く（イベント画面より手前に出す）
+  window.openFlowerSRExchangeFromEvent=async function(){
+    try{await fetchSnapshot()}catch(_){}
+    openFlowerSRExchange();
+    // アイテム画面の中にあると、画面ごと隠れていて出てこないため、body直下へ移してイベント画面の手前に出す
+    const m=document.getElementById('spirit-flower-sr-exchange-modal');
+    if(m){ if(m.parentElement!==document.body) document.body.appendChild(m); m.style.setProperty('z-index','9500','important'); }
+  };
   window.ItemManagement={
     refresh,
     getCount:function(itemId){

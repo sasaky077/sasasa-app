@@ -110,7 +110,8 @@
     COSMOS_GATE: 'shooting_cosmos_gate', // build2435: 隠しステージ「黄道の門」（星降ル夜で12星座をそろえると開く）
     COSMOS_TEST: 'shooting_test_cosmos', // build2409: テスト「星図の創造主」（図形が積もるボス戦。管理者モードから出撃）
     ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
-    PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
+NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
+        PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
     DEINOVA_SPECIAL: 'shooting_special_deinova', // build2057: 特別巡行「最恐 -デイノヴァ-」（挑戦無制限・S確定/A50%でデイノヴァ）
     TOWA_DAWN: 'shooting_towa_dawn',                    // build1877: 隠しステージ「夜明け」（残響の塔20Fクリア後 1/30）          // build1819: 特別巡行「境界者 -イノリ-」（欠片9つでイノリ解放）
     SCORE_ATTACK_NORMAL: 'shooting_score_attack_normal',
@@ -2039,6 +2040,25 @@
         type: SHOOTING_MISSION_TYPE.BOSS_CLEAR,
         text: '星図の創造主、その真の姿。',
       }),
+      playable: true,
+    }),
+
+    // build2480: 正月バトル「百八ノ鐘」。90秒生き残ればクリア。光・敵・格子レーザーは js/newyear_battle.js
+    [SHOOTING_STAGE_ID.NEWYEAR_EVENT]: Object.freeze({
+      id: SHOOTING_STAGE_ID.NEWYEAR_EVENT,
+      chapter: 0,
+      stageNo: 10,
+      eventId: 'newyear_event',
+      eventTitle: '百八ノ鐘',
+      name: '百八ノ鐘',
+      stageInfoName: '百八ノ鐘',
+      difficultyLabel: '',
+      type: 'normal',
+      background: 'images/event_newyear_bg.webp',
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_ONIBI, SHOOTING_ENEMY_ID.NEWYEAR_MEN, SHOOTING_ENEMY_ID.NEWYEAR_SHIKI]),
+      normalBattle: Object.freeze({ totalEnemies: 0, infiniteEnemies: true, maxActive: 8, spawnIntervalMs: 999999 }),
+      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 120, gridFirstMs: 11000, gridWarnMs: 2000 }),
+      mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.SURVIVE_TIME, targetSeconds: 90, text: '90秒間 生き残れ' }),
       playable: true,
     }),
 

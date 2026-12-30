@@ -1,0 +1,380 @@
+// =========================================================
+// ZERAPHIA build2480 — 正月イベント「百八ノ鐘」（イベント画面・ビンゴ・おみくじ・出撃の記録）
+// ---------------------------------------------------------
+// ・正月バトル（90秒）で光を集める → pt。ミッション達成で3×3のパネルが開き、効果が付く。ライン数ごとに報酬。
+// ・おみくじは別コンテンツ。ptで引く、底のある箱（50本）。
+// ・pt・パネル・報酬・くじはすべてサーバーで決める（仕様は newyear_event_server_v2.txt）
+//     get_newyear_event_state() / begin_newyear_run(p_mode, p_party_ids) / finish_newyear_run(p_run_token, p_stats)
+//     draw_newyear_omikuji(p_count, p_request_id) / next_newyear_box()
+// ・結果は送る前に端末へ残し、失敗したら自動で送り直す（同じ run_token はサーバーで1回分として扱う）。
+// ・サーバー未作成の間：一般ユーザーは「準備中」。管理者は端末モード（報酬なし）で試せる。
+// ・開催期間は js/home_banners.js の NEWYEAR_EVENT_PERIOD。盤面は js/newyear_battle.js。
+// =========================================================
+(function(){
+  'use strict';
+  const STAGE_ID = 'shooting_event_newyear';
+  const LOCAL_KEY = 'zeraphia_newyear_local_v2', RETRY_KEY = 'zeraphia_newyear_unsent_v2';
+  const COST = 50;
+
+  const PANELS = Object.freeze([
+    { id:1, cond:'1回\nクリアする',              op:'射速\n+20%' },
+    { id:2, cond:'1回で大きい\n光を10個取って\nクリア', op:'光の成長\n3秒→2.5秒' },
+    { id:3, cond:'光を累計\n3000pt\n集める',      op:'イノリへの\nダメージ+20%', count:p => p.pt_total, need:3000 },
+    { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
+    { id:5, cond:'誰も\n倒れずに\nクリア',        op:'獲得pt\n+20%' },
+    { id:6, cond:'一度の\nバトルで\n200pt獲得',   op:'イノリへの\nダメージ+30%' },
+    { id:7, cond:'0ptで\nクリアする',            op:'ザコのHP\n−20%' },
+    { id:8, cond:'5回\nクリアする',              op:'最大HP\n+20%', count:p => p.clears, need:5 },
+    { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
+  ]);
+  const LINES = Object.freeze([
+    ['row1',1,2,3],['row2',4,5,6],['row3',7,8,9],['col1',1,4,7],['col2',2,5,8],['col3',3,6,9],['diag1',1,5,9],['diag2',3,5,7]
+  ]);
+  const REWARDS = Object.freeze([
+    { lines:1, name:'聖霊花(R) ×5', img:'images/item_flower_r.webp' },
+    { lines:2, name:'TICKET ノア ×5 ＋ イノリ ×5', img:'images/special_stage_ticket.webp' },
+    { lines:3, name:'属性確定券 ×1 ＋ EXの挑戦権', img:'images/item_sub_element_ticket.webp' },
+    { lines:4, name:'お年玉：結晶 ×100', img:'images/icon_gem.webp' },
+    { lines:5, name:'創世ptルーレット券（金）×1 ＋ 位相回遊スキップ券（金）×1', img:'images/item_genesis_roulette_ticket_gold.webp' },
+    { lines:6, name:'聖霊花(SR) ×1', img:'images/item_flower_sr.webp' },
+    { lines:7, name:'ショット確定券 ×1', img:'images/item_sub_shot_ticket.webp' },
+    { lines:8, name:'お年玉チャレンジ 最大2027個', img:'images/icon_gem.webp', max:true }
+  ]);
+  const GRADES = { daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
+  const ITEM_NAMES = {
+    flower_sr:'聖霊花(SR)', flower_r:'聖霊花(R)', gem:'結晶', special_stage_ticket:'TICKET ノア', noah_ticket:'TICKET ノア', inori_challenge_ticket:'TICKET イノリ',
+    genesis_roulette_ticket_silver:'創世ptルーレット券（銀）', raid_reset_ticket:'レイドリセット券', exp_gold:'強化素材・金'
+  };
+  const FULL = () => ({ daikichi:1, chukichi:4, shokichi:10, suekichi:35 });
+
+  let run = null, busy = false, view = 'bingo', popup = null;
+
+  // ---------- 小物 ----------
+  const $id = id => document.getElementById(id);
+  const sb = () => window.zsSupabase || null;
+  const uid = () => { try{ return String(localStorage.getItem('zukan_user_id') || '').trim().toLowerCase(); }catch(_){ return ''; } };
+  const toast = m => { if(typeof window.showToast === 'function') window.showToast(m); };
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const br = t => esc(t).replace(/\n/g, '<br>'), flat = t => String(t).replace(/\n/g, '');
+  const int = v => Math.max(0, Math.floor(Number(v) || 0));
+  const parse = d => { if(typeof d === 'string'){ try{ return JSON.parse(d); }catch(_){ return null; } } return Array.isArray(d) ? d[0] || null : d; };
+  const isAdmin = () => !!(window.SasaphiaAdmin?.isEnabled?.()) || (() => { try{ return localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){ return false; } })();
+  const isOpen = () => typeof window.isNewYearEventOpenNow === 'function' && window.isNewYearEventOpenNow();
+  const canEnter = () => isOpen() || isAdmin();
+  const missing = e => ['PGRST202','42883'].includes(String(e && e.code || '')) || /Could not find the function|does not exist/i.test(String(e && (e.message || e) || ''));
+  function norm(p){
+    p = p && typeof p === 'object' ? p : {};
+    return { clears:int(p.clears), pt:int(p.pt), pt_total:int(p.pt_total), panels:(Array.isArray(p.panels) ? p.panels : []).map(Number).filter(n => n >= 1 && n <= 9),
+      bingo:(Array.isArray(p.bingo) ? p.bingo : []).map(String), ex_unlocked:!!p.ex_unlocked, ex_clears:int(p.ex_clears), fuda_ticket:int(p.fuda_ticket) };
+  }
+  function normBox(b){
+    b = b && typeof b === 'object' ? b : {};
+    const r = b.remaining || FULL();
+    return { no:Math.max(1, int(b.no)), remaining:{ daikichi:int(r.daikichi), chukichi:int(r.chukichi), shokichi:int(r.shokichi), suekichi:int(r.suekichi) }, daikichi_drawn:!!b.daikichi_drawn, can_next:!!b.can_next };
+  }
+  const st = { mode:'', loaded:false, loading:null, progress:norm(null), box:normBox(null), phase2:false, serverOpen:null };
+  const left = () => Object.values(st.box.remaining).reduce((a, b) => a + b, 0);
+
+  // ---------- 端末モード（管理者だけ。サーバーと同じ規則を端末の中で再現。報酬は付かない） ----------
+  const local = {
+    read(){ try{ const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') || {}; return { progress:norm(v.progress), box:normBox(v.box) }; }catch(_){ return { progress:norm(null), box:normBox(null) }; } },
+    save(v){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); }catch(_){} },
+    get_newyear_event_state(){ return Object.assign({ ok:true, open:isOpen() }, this.read()); },
+    begin_newyear_run(){ return { ok:true, run_token:'local-' + Date.now(), bell:devBell || Math.random() < .2, bell_at_ms:devBell ? 12000 : 30000 + Math.floor(Math.random() * 40000) }; },
+    dev(k){ // DEVのお試しボタン
+      const v = this.read(), p = v.progress;
+      if(k === 'pt') p.pt += 5000;
+      if(k === 'open'){ p.panels = PANELS.map(x => x.id); p.bingo = LINES.map(x => x[0]); p.ex_unlocked = true; }
+      if(k === 'reset'){ v.progress = norm(null); v.box = normBox(null); }
+      this.save(v); st.progress = v.progress; st.box = v.box;
+    },
+    finish_newyear_run({ p_stats:s }, bell){
+      const v = this.read(), p = v.progress, had = p.bingo.length;
+      const base = s.win ? int(s.small) + int(s.big) * 5 : 0;
+      let gained = p.panels.includes(5) ? Math.floor(base * 1.2) : base;
+      const bellOn = !!(s.win && s.bell && bell); if(bellOn) gained *= 2;
+      p.pt += gained; p.pt_total += gained;
+      const np = [], nb = [];
+      if(s.win){
+        p.clears++;
+        const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:s.deaths === 0, 6:base >= 200, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
+        PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
+        LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
+        if(p.bingo.length >= 3) p.ex_unlocked = true;
+      }
+      this.save(v);
+      return { ok:true, win:!!s.win, base_pt:base, gained_pt:gained, bell_applied:bellOn, new_panels:np, new_bingo:nb, new_rewards:REWARDS.filter(r => r.lines > had && r.lines <= p.bingo.length).map(r => r.lines), progress:p };
+    },
+    draw_newyear_omikuji({ p_count }){
+      const v = this.read(), b = v.box, res = [];
+      const total = () => Object.values(b.remaining).reduce((a, c) => a + c, 0);
+      const n = Math.min(p_count, total());
+      if(v.progress.pt < n * COST) return { ok:false, error:'not_enough_pt' };
+      const chu = ['special_stage_ticket','inori_challenge_ticket','genesis_roulette_ticket_silver','raid_reset_ticket'];
+      for(let i = 0; i < n; i++){
+        let r = Math.random() * total(), g = 'suekichi';
+        for(const k of Object.keys(b.remaining)){ r -= b.remaining[k]; if(r < 0){ g = k; break; } }
+        b.remaining[g]--;
+        if(g === 'daikichi') b.daikichi_drawn = true;
+        res.push({ grade:g, item_id:g === 'daikichi' ? 'flower_sr' : g === 'chukichi' ? chu[b.remaining[g] % 4] : g === 'shokichi' ? 'gem' : 'exp_gold', qty:g === 'daikichi' ? (b.no === 3 ? 2 : 1) : g === 'shokichi' ? 3 : g === 'suekichi' ? 2 : 1 });
+      }
+      v.progress.pt -= n * COST; b.can_next = b.daikichi_drawn || total() === 0;
+      this.save(v); return { ok:true, results:res, pt:v.progress.pt, box:b };
+    },
+    next_newyear_box(){
+      const v = this.read(); if(!v.box.can_next) return { ok:false, error:'box_not_finished' };
+      const no = v.box.no + 1; v.box = normBox({ no, remaining:no > 3 ? { daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : FULL() });
+      this.save(v); return { ok:true, box:v.box };
+    }
+  };
+  let devBell = false;
+  const useLocal = () => isAdmin() && !isOpen(); // 一般公開前・期間外のDEVは、サーバーを使わず端末の中で遊ぶ
+  async function call(fn, args, extra){
+    if(st.mode === 'local') return local[fn](args || {}, extra);
+    const c = sb(); if(!c || typeof c.rpc !== 'function') throw new Error('サーバーへ接続できません');
+    const r = await c.rpc(fn, args || {});
+    if(r && r.error) throw r.error;
+    return parse(r && r.data) || {};
+  }
+  function load(force){
+    if(st.loading) return st.loading;
+    if(st.loaded && !force) return Promise.resolve(true);
+    st.loading = (async () => {
+      try{
+        if(useLocal()){ const v = local.read(); st.mode = 'local'; st.progress = v.progress; st.box = v.box; st.loaded = true; return true; }
+        if(st.mode === 'local') st.mode = '';
+        const d = await call('get_newyear_event_state');
+        if(!d || d.ok === false) throw new Error(d && d.error || 'state');
+        st.mode = 'server'; st.progress = norm(d.progress); st.box = normBox(d.box); st.phase2 = !!d.phase2_open; st.loaded = true; return true;
+      }catch(e){
+        if(missing(e)){
+          st.mode = isAdmin() ? 'local' : 'none'; st.loaded = true;
+          if(st.mode === 'local'){ const v = local.read(); st.progress = v.progress; st.box = v.box; }
+          return st.mode === 'local';
+        }
+        console.warn('[newyear] load failed', e && (e.message || e)); return false;
+      }
+    })().finally(() => { st.loading = null; });
+    return st.loading;
+  }
+
+  // ---------- 出撃の記録 ----------
+  async function beginRun(mode, partyIds){
+    if(!canEnter()){ toast('開催期間外です'); return false; }
+    await load(false);
+    if(st.mode !== 'server' && st.mode !== 'local'){ toast(st.mode === 'none' ? '正月バトルは準備中です' : '通信に失敗しました。もう一度お試しください'); return false; }
+    try{
+      const d = await call('begin_newyear_run', { p_mode:mode, p_party_ids:partyIds.map(Number) });
+      if(!d || d.ok === false || !d.run_token){ toast(d && d.error === 'not_open' ? '開催期間外です' : '出撃を開始できませんでした'); return false; }
+      run = { token:String(d.run_token), bell:!!d.bell, bell_at_ms:Number(d.bell_at_ms || 0), mode, local:st.mode === 'local', done:false };
+      return true;
+    }catch(e){ console.warn('[newyear] begin failed', e); toast('出撃を開始できませんでした。通信状態を確認してください'); return false; }
+  }
+  const readQ = () => { try{ const v = JSON.parse(localStorage.getItem(RETRY_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => x && x.token && Date.now() - x.at < 864e5 * 14) : []; }catch(_){ return []; } };
+  const saveQ = q => { try{ if(q.length) localStorage.setItem(RETRY_KEY, JSON.stringify(q)); else localStorage.removeItem(RETRY_KEY); }catch(_){} };
+  const dropQ = t => saveQ(readQ().filter(x => x.token !== t));
+  function applyFinish(d){
+    st.progress = norm(d.progress);
+    if((d.new_rewards || []).length) try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){}
+    if((d.new_panels || []).length || (d.new_rewards || []).length){ // RETRYで続けて遊んだ分は、戻った時にまとめて見せる
+      const o = popup || {}; popup = { new_panels:(o.new_panels || []).concat(d.new_panels || []), new_bingo:(o.new_bingo || []).concat(d.new_bingo || []), new_rewards:(o.new_rewards || []).concat(d.new_rewards || []) };
+    }
+    return d;
+  }
+  async function finishRun(stats){
+    const r = run; if(!r || r.done) return null;
+    r.done = true;
+    if(r.local) return applyFinish(local.finish_newyear_run({ p_stats:stats }, r.bell));
+    saveQ(readQ().filter(x => x.token !== r.token).concat({ token:r.token, stats, user:uid(), at:Date.now() }));
+    for(let i = 0; i < 2; i++){
+      try{
+        const d = await call('finish_newyear_run', { p_run_token:r.token, p_stats:stats });
+        if(d && d.ok !== false){ dropQ(r.token); return applyFinish(d); }
+        console.warn('[newyear] finish refused', d && d.error); break;
+      }catch(e){ console.warn('[newyear] finish failed', e && (e.message || e)); if(!i) await new Promise(f => setTimeout(f, 1200)); }
+    }
+    scheduleRetry(5000);
+    return { unsent:true };
+  }
+  let timer = 0, delay = 5000, flushing = false;
+  function scheduleRetry(ms){ clearTimeout(timer); if(readQ().length) timer = setTimeout(flush, ms); }
+  async function flush(){
+    if(flushing) return;
+    if(window.__zsBattleRunning){ scheduleRetry(5000); return; }
+    const me = uid(), q = readQ().filter(x => x.user === me); if(!q.length) return;
+    flushing = true; let ok = false;
+    try{
+      if(st.mode !== 'server') await load(true);
+      if(st.mode === 'server') for(const x of q){
+        const d = await call('finish_newyear_run', { p_run_token:x.token, p_stats:x.stats });
+        if(d && d.ok !== false){ dropQ(x.token); applyFinish(d); ok = true; toast('保存していた結果を送りました（+' + int(d.gained_pt) + 'pt）'); }
+      }
+    }catch(e){ console.warn('[newyear] resend failed', e && (e.message || e)); }
+    finally{ flushing = false; delay = ok ? 5000 : Math.min(300000, delay * 1.6); scheduleRetry(delay); if(ok && isShown()){ render(); showPopup(); } }
+  }
+  window.addEventListener('online', () => { delay = 5000; scheduleRetry(1500); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden){ delay = 5000; scheduleRetry(3000); } });
+  function resultText(r, win){
+    if(!win) return '0pt（クリアで持ち帰り）';
+    if(!r) return '―';
+    if(r.unsent) return '保存済み（後で自動送信）';
+    return '+' + int(r.gained_pt) + 'pt' + (r.bell_applied ? '（招福 ×2）' : '');
+  }
+  // 戦闘画面を消す前に呼ばれる。途中で抜けた出撃は負け（0pt）として記録する
+  function returnFromBattle(){
+    if(run && !run.done) void finishRun({ win:false, small:0, big:0, stolen:0, bell:false, deaths:0, hits:0, ults:0, elapsed_ms:0 });
+    show(); render(); setTimeout(showPopup, 500);
+  }
+  function getBattleOptions(){
+    const has = id => st.progress.panels.includes(id);
+    return { fireRateMul:has(1) ? 1.2 : 1, growMs:has(2) ? 2500 : 3000, atkMul:has(4) ? 1.2 : 1, enemyHpMul:has(7) ? .8 : 1, hpMul:has(8) ? 1.2 : 1, ultGainMul:has(9) ? 1.2 : 1,
+      inoriDamageMul:(has(3) ? 1.2 : 1) * (has(6) ? 1.3 : 1) };
+  }
+
+  // ---------- 画面 ----------
+  const isShown = () => !!$id('newyear-event-screen')?.classList.contains('is-open');
+  function periodText(){
+    const f = s => { const d = new Date(Date.parse(s) + 324e5); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + d.getUTCHours() + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+    const p = window.NEWYEAR_EVENT_PERIOD || {}; return f(p.start) + ' 〜 ' + f(p.end);
+  }
+  function ensure(){
+    let r = $id('newyear-event-screen'); if(r) return r;
+    r = document.createElement('div'); r.id = 'newyear-event-screen';
+    r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-label', '百八ノ鐘');
+    r.innerHTML = '<div class="pe-bg" aria-hidden="true"></div><div class="pe-scroll"><header class="pe-head">' +
+      '<img class="pe-banner" src="images/home_banner_newyear.webp" alt="百八ノ鐘" onerror="this.hidden=true;this.nextElementSibling.hidden=false">' +
+      '<div class="pe-title" hidden><small>NEW YEAR EVENT</small><b>百八ノ鐘</b></div><p class="pe-period"></p></header>' +
+      '<div class="ny-tabs" role="tablist"><button type="button" data-ny-tab="bingo">ビンゴ</button><button type="button" data-ny-tab="omikuji">おみくじ</button></div>' +
+      '<div class="ny-body"></div><p class="pe-note" hidden></p></div>' +
+      '<footer class="pe-foot"><button type="button" class="pe-close">戻る</button><button type="button" class="pe-go"><b>出撃</b><small></small></button></footer>';
+    r.addEventListener('click', onClick);
+    document.body.appendChild(r); return r;
+  }
+  function bingoHTML(){
+    const p = st.progress, lit = new Set();
+    LINES.forEach(([id, ...c]) => { if(p.bingo.includes(id)) c.forEach(n => lit.add(n)); });
+    const n = p.bingo.length;
+    return '<section class="pe-section"><h3 class="pe-h"><small>MISSION BINGO</small>ミッションビンゴ</h3><p class="pe-lead">ミッションを達成するとパネルが開き、効果がずっと付きます。</p><div class="pe-board">' +
+      PANELS.map(x => { const o = p.panels.includes(x.id);
+        return '<div class="pe-cell' + (o ? ' is-open' : '') + (lit.has(x.id) ? ' is-bingo' : '') + '" data-ny-cell="' + x.id + '"><span class="pe-cell-no">' + x.id + '</span>' +
+          (o ? '<b class="pe-cell-op">' + br(x.op) + '</b><small class="pe-cell-done">OPEN</small>' : '<small class="pe-cell-cond">' + br(x.cond) + '</small>' + (x.count ? '<em class="pe-cell-prog">' + Math.min(x.need, x.count(p)) + ' / ' + x.need + '</em>' : '')) + '</div>'; }).join('') +
+      '</div></section><section class="pe-section"><h3 class="pe-h"><small>BINGO REWARD</small>ビンゴ報酬</h3><p class="pe-lead"><b class="pe-bingo-count">' + n + ' / 8 LINE</b></p><ul class="pe-rewards">' +
+      REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? '獲得' : '') + '</em></li>').join('') +
+      '</ul></section>' +
+      '<section class="pe-section ny-ex' + (p.ex_unlocked ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>EX イノリ（招福）</h3><p class="pe-lead">' + (p.ex_unlocked ? '挑戦権を獲得しました。<br>EXは近日公開します。' : '3 LINEで挑戦権を獲得（いま ' + n + ' LINE）') + '<br>初回クリアで限定衣装 <b>ミモザ（晴れの日）</b></p></section>' +
+      '<button type="button" class="pe-exchange"><img class="f" src="images/chara_08_b_panel.webp" alt="" onerror="this.style.visibility=\'hidden\'"><span><small>期間限定の衣装交換</small><b>マグダレーナ（黒椿）</b></span><span class="c"><img src="images/item_flower_sr.webp" alt="聖霊花(SR)">×5</span></button>' +
+      '<button type="button" class="pe-rule-bar" data-ny-rule><span class="pe-rule-bar-k">RULE</span><span class="pe-rule-bar-t">正月バトルの遊び方</span><span style="margin-left:auto"></span><span class="pe-rule-bar-arrow" aria-hidden="true">›</span></button>';
+  }
+  function devHTML(){
+    const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('reset', '最初から') + '</span>';
+  }
+  function onDev(k){
+    if(st.mode !== 'local') return;
+    if(k === 'bell') devBell = !devBell;
+    else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
+    else { if(k === 'reset' && !window.confirm('お試しの記録を最初に戻しますか？')) return; local.dev(k); }
+    render();
+  }
+  function omikujiHTML(){
+    const b = st.box, p = st.progress, n = left(), full = b.no > 3 ? { daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : FULL();
+    const desc = { daikichi:'聖霊花(SR) ×' + (b.no === 3 ? 2 : 1), chukichi:'TICKET・ルーレット券・レイドリセット券', shokichi:'結晶 ×3', suekichi:'強化素材・金 ×2' };
+    const ten = Math.min(10, n);
+    return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>' + b.no + '箱目</h3>' +
+      '<div class="ny-pt"><span>所持pt</span><b>' + p.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div>' +
+      '<div class="ny-left"><b>' + n + '</b><span>本 / 50本</span></div><div class="ny-gauge"><i style="width:' + n * 2 + '%"></i></div>' +
+      '<ul class="ny-grades">' + Object.keys(GRADES).filter(k => full[k]).map(k => '<li class="g-' + k + (b.remaining[k] ? '' : ' is-out') + '"><b>' + GRADES[k] + '</b><span>' + desc[k] + '</span><em>' + b.remaining[k] + ' / ' + full[k] + '</em></li>').join('') + '</ul>' +
+      (n ? '<div class="ny-draw"><button type="button" data-ny-draw="1"' + (p.pt < COST || busy ? ' disabled' : '') + '><b>1回引く</b><small>' + COST + 'pt</small></button>' +
+        '<button type="button" data-ny-draw="' + ten + '"' + (p.pt < COST * ten || ten < 2 || busy ? ' disabled' : '') + '><b>' + ten + '回引く</b><small>' + COST * ten + 'pt</small></button></div>' : '<p class="pe-lead">この箱は空になりました。</p>') +
+      (b.can_next ? '<button type="button" class="ny-next" data-ny-next>' + (n ? '残りを捨てて次の箱へ' : '次の箱へ') + '</button>' : '<p class="pe-lead">大吉を引くか、箱を空にすると次の箱へ進めます。</p>') + '</section>';
+  }
+  function render(){
+    const r = ensure();
+    r.querySelector('.pe-period').textContent = '開催期間　' + periodText();
+    r.querySelectorAll('[data-ny-tab]').forEach(b => { const on = b.dataset.nyTab === view; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
+    r.querySelector('.ny-body').innerHTML = view === 'omikuji' ? omikujiHTML() : bingoHTML();
+    const note = r.querySelector('.pe-note');
+    note.hidden = !(st.mode === 'local' || st.mode === 'none');
+    if(st.mode === 'local') note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
+    const go = r.querySelector('.pe-go'), ok = canEnter() && st.mode !== 'none';
+    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '90秒間 生き残れ';
+  }
+  function show(){ ensure().classList.add('is-open'); }
+  function close(){ $id('newyear-event-screen')?.classList.remove('is-open'); }
+  async function open(){ if(!canEnter()){ toast('開催期間外です'); return; } show(); render(); await load(true); render(); }
+
+  async function draw(n){
+    if(busy) return; busy = true; render();
+    const id = (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16)));
+    try{
+      let d = null;
+      for(let i = 0; i < 3 && !d; i++){ try{ d = await call('draw_newyear_omikuji', { p_count:n, p_request_id:id }); }catch(e){ if(i === 2) throw e; await new Promise(f => setTimeout(f, 900)); } } // 同じIDなので二重には引かれない
+      if(!d || d.ok === false){ toast(d && d.error === 'not_enough_pt' ? 'ptが足りません' : 'おみくじを引けませんでした'); await load(true); return; }
+      st.progress.pt = int(d.pt); st.box = normBox(d.box); showDraw(d.results || []);
+      if(st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){}
+    }catch(e){ console.warn('[newyear] draw failed', e); toast('通信に失敗しました。所持ptを確認してください'); await load(true); }
+    finally{ busy = false; render(); }
+  }
+  async function nextBox(){
+    if(busy) return;
+    if(left() && !window.confirm('残り' + left() + '本を捨てて、次の箱へ進みますか？')) return;
+    busy = true;
+    try{ const d = await call('next_newyear_box'); if(d && d.ok !== false) st.box = normBox(d.box); else await load(true); }
+    catch(e){ console.warn('[newyear] next box failed', e); toast('通信に失敗しました'); await load(true); }
+    finally{ busy = false; render(); }
+  }
+  function overlay(id, html){
+    $id(id)?.remove();
+    const o = document.createElement('div'); o.id = id; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.innerHTML = html;
+    o.addEventListener('click', e => { if(e.target === o || e.target.closest('.per-ok,.prg-close')) o.remove(); });
+    document.body.appendChild(o); return o;
+  }
+  function showDraw(list){
+    const best = ['daikichi','chukichi','shokichi','suekichi'].find(g => list.some(x => x.grade === g)) || 'suekichi';
+    overlay('newyear-event-result', '<div class="per-card ny-drawn g-' + best + '"><small class="per-kicker">OMIKUJI</small><h3 class="ny-best">' + GRADES[best] + '</h3><ul class="per-list">' +
+      list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_name || x.item_id) + ' ×' + int(x.qty) + '</span></li>').join('') + '</ul>' +
+      (st.mode === 'local' ? '<p class="per-note">端末モードのため付与されません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
+  }
+  function showPopup(){
+    const d = popup; popup = null; if(!d || !isShown()) return;
+    const ps = (d.new_panels || []).map(id => PANELS.find(p => p.id === Number(id))).filter(Boolean), rs = (d.new_rewards || []).map(n => REWARDS.find(r => r.lines === Number(n))).filter(Boolean);
+    overlay('newyear-event-result', '<div class="per-card"><small class="per-kicker">108 BELLS</small>' +
+      (ps.length ? '<h3>パネルが開きました</h3><ul class="per-list">' + ps.map(p => '<li><span class="per-no">' + p.id + '</span><b>' + esc(flat(p.op)) + '</b></li>').join('') + '</ul>' : '') +
+      ((d.new_bingo || []).length ? '<h3 class="per-bingo">BINGO</h3><p class="per-lines">' + st.progress.bingo.length + ' LINE</p>' : '') +
+      (rs.length ? '<ul class="per-list">' + rs.map(r => '<li><img src="' + r.img + '" alt=""><b>' + esc(r.name) + '</b></li>').join('') + '</ul>' : '') +
+      (st.mode === 'local' && rs.length ? '<p class="per-note">端末モードのため報酬は付きません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
+  }
+  const li = (ic, b, s) => '<li><span class="prg-icon"><i class="ny-ic ' + ic + '"></i></span><p><b>' + b + '</b><small>' + s + '</small></p></li>';
+  function showRule(){
+    overlay('newyear-event-rule-guide', '<div class="prg-card"><small class="prg-kicker">HOW TO PLAY</small><h3>正月バトルの遊び方</h3><ul class="prg-list">' +
+      li('l1', '光に触れて集める。', '小さい光は1pt。3秒で大きくなり、5ptに') +
+      li('en', '敵も光を奪いに来る。', '敵の動きを止めて、先に取ろう。時間を止めると、光も育ちません') +
+      li('gr', '格子レーザーは即死。', '予告線が出たら、マスの中へ。光を5個奪われるごとに1回増えます') +
+      li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
+      '</ul><p class="prg-rank">90秒生き残ればクリア<small>集めたptは、クリアした時だけ持ち帰れます</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
+  }
+  function sortie(){
+    if(!canEnter()){ toast('開催期間外です'); return; }
+    if(typeof window.openShootingEvent !== 'function' || !window.ShootingCoreReady){ try{ window.openShootingEvent?.(); }catch(_){} toast('戦闘の準備中です。少し待ってからもう一度押してください'); return; }
+    const key = 'zeraphia_newyear_rule_v1:' + uid(); let seen = true; try{ seen = localStorage.getItem(key) === '1'; localStorage.setItem(key, '1'); }catch(_){}
+    if(!seen){ showRule(); return; }
+    close(); window.__shootingReturnContext = { type:'newyearEvent' };
+    try{ window.openShootingEvent({ stageId:STAGE_ID }); }catch(e){ console.error('[newyear] open failed', e); show(); toast('戦闘を開けませんでした'); }
+  }
+  function onClick(e){
+    const t = e.target, q = s => t.closest(s);
+    if(q('.pe-close')){ close(); return; }
+    const dv = q('[data-ny-dev]'); if(dv){ onDev(dv.dataset.nyDev); return; }
+    if(q('.pe-go')){ sortie(); return; }
+    if(q('[data-ny-rule]')){ showRule(); return; }
+    if(q('.pe-exchange')){ if(typeof window.openFlowerSRExchangeFromEvent === 'function') window.openFlowerSRExchangeFromEvent(); return; }
+    const tab = q('[data-ny-tab]'); if(tab){ view = tab.dataset.nyTab; render(); ensure().querySelector('.pe-scroll').scrollTop = 0; return; }
+    const d = q('[data-ny-draw]'); if(d && !d.disabled){ void draw(Number(d.dataset.nyDraw)); return; }
+    if(q('[data-ny-next]')){ void nextBox(); return; }
+    const c = q('[data-ny-cell]'); if(c){ const p = PANELS.find(x => x.id === Number(c.dataset.nyCell)); if(p) toast(flat(p.cond) + '　→　' + flat(p.op)); }
+  }
+
+  window.openNewYearEventFromHome = () => { void open(); return true; };
+  window.NewYearEvent = Object.freeze({ STAGE_ID, open, close, load, beginRun, finishRun, resultText, returnFromBattle, getBattleOptions, getRun:() => run ? { bell:run.bell, bell_at_ms:run.bell_at_ms } : {}, isOpen, getProgress:() => norm(st.progress) });
+  scheduleRetry(8000);
+})();

@@ -105,9 +105,54 @@
     points: 0,
     subs: new Map(),          // chara_id → sub
     pending: null,            // sub + run_token
+    tickets: null,            // build2480: 確定券の枚数 {sub_element_ticket, sub_shot_ticket}。サーバーが未対応なら null
     rerollPending: new Map(), // chara_id → {old_pct,new_pct,element,shot_type}
     loaded: false,
   };
+
+  // ---------- build2480: 確定券（属性 / ショット）。1回の抽選で使えるのはどちらか1枚 ----------
+  //  ここでは「次の出撃で使う券」を選ぶだけ。券が減るのは、クリアして抽選された時（サーバー finish_sub_shot_run）。
+  const TICKETS = {
+    sub_element_ticket: { name: '属性確定券', img: 'images/item_sub_element_ticket.webp' },
+    sub_shot_ticket: { name: 'ショット確定券', img: 'images/item_sub_shot_ticket.webp' },
+  };
+  let pick = null; // { ticket, choice }
+  let lastTicket = null; // 直前の抽選で使われた券 { token, id }
+  function drawTypes(){ const api = charApi(); return (api && (api.SUB_SHOT_DRAW_TYPES || api.SUB_SHOT_TYPES)) || []; }
+  function choiceLabel(p){ return !p ? '' : p.ticket === 'sub_element_ticket' ? (ELEMENT_LABEL[p.choice] || '') + '属性' : typeLabel(p.choice); }
+  function ticketTotal(){ const t = data.tickets; return t ? t.sub_element_ticket + t.sub_shot_ticket : 0; }
+  function ticketRowHTML(){
+    if (!ticketTotal()) return '';
+    return `<button type="button" class="ssl-tk-row${pick ? ' is-set' : ''}" data-ssl-act="ticket">
+      <img src="${TICKETS[pick ? pick.ticket : (data.tickets.sub_element_ticket ? 'sub_element_ticket' : 'sub_shot_ticket')].img}" alt="" draggable="false">
+      <span><small>${pick ? '次の抽選で使用' : '確定券'}</small><b>${pick ? `${esc(TICKETS[pick.ticket].name)}：${esc(choiceLabel(pick))}` : '使わない'}</b></span><i aria-hidden="true">変更</i></button>`;
+  }
+  function openTicketSheet(){
+    const m = ensureRoot().querySelector('.ssl-modal');
+    let draft = pick ? Object.assign({}, pick) : null;
+    const chip = (ticket, choice, label) => {
+      const on = draft && draft.ticket === ticket && draft.choice === choice;
+      return `<button type="button" class="ssl-tk-chip${on ? ' is-on' : ''}" aria-pressed="${on}" data-tk="${ticket}" data-ch="${esc(choice)}" ${data.tickets[ticket] > 0 ? '' : 'disabled'}>${label}</button>`;
+    };
+    const group = (ticket, chips) => `<div class="ssl-tk-group${data.tickets[ticket] > 0 ? '' : ' is-none'}"><div class="h"><img src="${TICKETS[ticket].img}" alt=""><b>${TICKETS[ticket].name}</b><span>所持 ${data.tickets[ticket]}</span></div><div class="chips">${chips}</div></div>`;
+    const paint = () => {
+      m.innerHTML = `<div class="ssl-sheet ssl-tk-sheet"><b>確定券を使う</b>
+        <p>次の抽選の属性かショットを、1つだけ指定できます。<br>負けた時や途中でやめた時は減りません。</p>
+        ${group('sub_element_ticket', ELEMENTS.map(e => chip('sub_element_ticket', e, `${elementIcon(e)}${ELEMENT_LABEL[e]}`)).join(''))}
+        ${group('sub_shot_ticket', drawTypes().map(t => chip('sub_shot_ticket', t, esc(typeLabel(t)))).join(''))}
+        <div class="ssl-row2"><button type="button" class="ssl-btn" data-tk-off>使わない</button><button type="button" class="ssl-btn is-primary" data-tk-ok ${draft ? '' : 'disabled'}>これを使う</button></div></div>`;
+    };
+    const done = () => { m.hidden = true; m.innerHTML = ''; m.onclick = null; if (view === 'top') renderTop(); };
+    paint(); m.hidden = false;
+    m.onclick = ev => {
+      ev.stopPropagation();
+      const c = ev.target.closest('[data-tk]');
+      if (c) { if (!c.disabled) { draft = { ticket: c.dataset.tk, choice: c.dataset.ch }; const y = m.querySelector('.ssl-tk-sheet').scrollTop; paint(); m.querySelector('.ssl-tk-sheet').scrollTop = y; } return; }
+      if (ev.target.closest('[data-tk-off]')) { pick = null; done(); return; }
+      if (ev.target.closest('[data-tk-ok]')) { if (draft) { pick = draft; done(); } return; }
+      if (ev.target === m) done();
+    };
+  }
 
   function cacheKey(){ return CACHE_PREFIX + (userId() || 'guest'); }
   function saveCache(){
@@ -130,6 +175,11 @@
     data.points = Math.max(0, Number(d.points || 0));
     data.subs = new Map();
     (Array.isArray(d.subs) ? d.subs : []).forEach(r => { const s = normSub(r); if (s && s.chara_id) data.subs.set(s.chara_id, s); });
+    data.tickets = d.tickets && typeof d.tickets === 'object' ? {
+      sub_element_ticket: Math.max(0, Math.floor(Number(d.tickets.sub_element_ticket) || 0)),
+      sub_shot_ticket: Math.max(0, Math.floor(Number(d.tickets.sub_shot_ticket) || 0)),
+    } : null;
+    if (pick && !(data.tickets && data.tickets[pick.ticket] > 0)) pick = null;
     const p = d.pending ? normSub(d.pending) : null;
     data.pending = p ? Object.assign(p, { run_token: String(d.pending.run_token || '') }) : null;
     data.rerollPending = new Map();
@@ -162,7 +212,7 @@
     async get_sub_shot_state(){
       const st = localStore();
       return {
-        ok: true, points: st.points, reroll_cost: REROLL_COST,
+        ok: true, points: st.points, reroll_cost: REROLL_COST, tickets: { sub_element_ticket: 1, sub_shot_ticket: 1 }, // 端末モードは試せるよう常に1枚
         subs: Object.values(st.subs).map(withGrade),
         pending: st.pending ? withGrade(st.pending) : null,
         reroll_pending: Object.values(st.reroll || {}).map(r => Object.assign({}, r, { old_grade: gradeOf(r.old_pct), new_grade: gradeOf(r.new_pct) })),
@@ -407,7 +457,7 @@
           <div class="ssl-h3-pt"><img src="${I}ssl_icon_pt.webp${V}" alt="" decoding="async" draggable="false"><span>再構成pt</span><strong>${esc(pts)}<small>pt</small></strong></div>
           ${unavailable
             ? '<div class="ssl-h3-soon"><b>準備中です</b><small>双星律は、まもなく遊べるようになります。</small></div>'
-            : `<button type="button" class="ssl-h3-sortie" data-ssl-go="select"><span>出撃する</span><i aria-hidden="true">›</i></button>
+            : `${ticketRowHTML()}<button type="button" class="ssl-h3-sortie" data-ssl-go="select"><span>出撃する</span><i aria-hidden="true">›</i></button>
           <div class="ssl-h3-subs">
             <button type="button" class="ssl-h3-sub" data-ssl-go="reroll"><img src="${I}ssl_icon_reroll.webp${V}" alt="" decoding="async" draggable="false"><span><b>再構成</b><small>${REROLL_COST}ptで威力を引き直す</small></span></button>
             <button type="button" class="ssl-h3-sub" data-ssl-go="rates"><img src="${I}ssl_icon_rates.webp${V}" alt="" decoding="async" draggable="false"><span><b>抽選詳細</b></span></button>
@@ -486,6 +536,7 @@
       <div class="ssl-result${animate ? ' is-reveal' : ''} g-${esc(p.grade.toLowerCase())}">
         <small class="ssl-kicker">SUB SHOT GET</small>
         <div class="who"><img src="${esc(charaThumb(p.chara_id))}" alt=""><b>${esc(charaName(p.chara_id))}</b></div>
+        ${lastTicket && lastTicket.token === p.run_token ? `<p class="ssl-tk-used"><img src="${TICKETS[lastTicket.id].img}" alt="">${TICKETS[lastTicket.id].name}を使用しました</p>` : ''}
         <div class="ssl-reveal">${subCard(p, { caption: '抽選結果', big: true })}</div>
         <div class="ssl-vs">${subCard(cur, { caption: '現在のサブショット' })}</div>
         <div class="ssl-row2">
@@ -565,7 +616,7 @@
         <table class="ssl-table"><thead><tr><th>グレード</th><th>威力</th><th>確率</th><th>破棄pt</th></tr></thead><tbody>
           ${GRADE_ORDER.map(g => `<tr><td>${gradeBadge(g)}</td><td>${GRADE_RANGE[g]}</td><td>${(GRADE_COUNT[g] / 61 * 100).toFixed(1)}%</td><td>${DISCARD_POINTS[g]}</td></tr>`).join('')}
         </tbody></table>
-        <p class="ssl-note">属性・ショット種・威力は、それぞれ別に抽選します。再構成の威力も同じ確率です。<br>威力100%は、ノアの元のサブ（火属性HOMING）と同じ強さです。単体の敵に対してATKの約0.49倍/秒（範囲・貫通の種類は約0.39倍/秒）の火力です。</p>
+        <p class="ssl-note">属性・ショット種・威力は、それぞれ別に抽選します。確定券を使った時は、指定した属性かショット種だけが確定します。再構成の威力も同じ確率です。<br>威力100%は、ノアの元のサブ（火属性HOMING）と同じ強さです。単体の敵に対してATKの約0.49倍/秒（範囲・貫通の種類は約0.39倍/秒）の火力です。</p>
       </div>`;
   }
 
@@ -619,6 +670,7 @@
     else if (a === 'learn' || a === 'discard') await resolvePending(a);
     else if (a === 'keep-new' || a === 'keep-old') await resolveReroll(Number(act.dataset.id), a === 'keep-new' ? 'new' : 'old');
     else if (a === 'detail') showDetail();
+    else if (a === 'ticket') { if (ticketTotal()) openTicketSheet(); }
   }
 
   // 前回出撃したキャラ（編成画面の初期配置）
@@ -697,11 +749,16 @@
       const chosen = run.charaId;
       const forget = () => { if (!run.token && run.charaId === chosen) run.charaId = 0; };
       try {
-        const d = await call('begin_sub_shot_run', { p_chara_id: run.charaId });
+        const used = pick && data.tickets && data.tickets[pick.ticket] > 0 ? pick : null;
+        const d = await call('begin_sub_shot_run', used ? { p_chara_id: run.charaId, p_ticket: used.ticket, p_choice: used.choice } : { p_chara_id: run.charaId });
         if (!d || d.ok === false) {
           if (d && d.error === 'pending_exists') {
             await refresh();
             toast('前回の抽選結果が残っています');
+          } else if (d && (d.error === 'no_ticket' || d.error === 'bad_ticket')) {
+            pick = null;
+            await refresh();
+            toast('確定券を使えませんでした。もう一度選んでください');
           } else toast(d && d.error === 'not_owned' ? 'このキャラは出撃できません' : '出撃を開始できませんでした');
           forget();
           return false;
@@ -749,6 +806,11 @@
         }
         const p = normSub(d.result);
         data.pending = p ? Object.assign(p, { run_token: token }) : null;
+        lastTicket = d.ticket_used && TICKETS[d.ticket_used] ? { token, id: String(d.ticket_used) } : null;
+        if (lastTicket) {
+          if (data.tickets && !d.already) data.tickets[lastTicket.id] = Math.max(0, data.tickets[lastTicket.id] - 1);
+          pick = null;
+        }
         return { drawn: !!data.pending };
       } catch (err) {
         console.warn('[sub shot lab] finish failed', err);

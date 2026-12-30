@@ -1,0 +1,388 @@
+/* =========================================================
+   build2480 — 正月イベント「百八ノ鐘」イベント画面・結果のお知らせ
+   夜明け前の青緑に金の縁、差し色は朱。文字は明朝。
+   ========================================================= */
+#newyear-event-screen{
+  position:fixed;inset:0;z-index:9400;display:none;flex-direction:column;
+  color:#f4ead6;font-family:"Noto Serif JP",serif;
+  background:#0c151c;
+}
+#newyear-event-screen.is-open{display:flex;animation:neFade .28s ease-out}
+@keyframes neFade{from{opacity:0}to{opacity:1}}
+#newyear-event-screen .pe-bg{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(10,20,28,.35) 0%,rgba(10,20,28,.72) 42%,rgba(8,15,21,.92) 100%),
+    center top/cover no-repeat url(../images/event_newyear_lobby.webp);
+}
+#newyear-event-screen .pe-scroll{
+  position:relative;z-index:1;flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 16px;
+}
+#newyear-event-screen .pe-head{text-align:center}
+#newyear-event-screen .pe-banner{
+  display:block;width:100%;max-width:520px;margin:0 auto;border-radius:6px;
+  box-shadow:0 0 0 1px rgba(214,178,104,.55),0 8px 22px rgba(0,0,0,.45);
+}
+#newyear-event-screen .pe-period{margin:8px 0 0;font-size:11.5px;letter-spacing:.08em;color:#e6cf98}
+#newyear-event-screen .pe-section{
+  max-width:520px;margin:14px auto 0;padding:12px 12px 13px;border-radius:8px;
+  background:linear-gradient(180deg,rgba(24,42,52,.78),rgba(13,25,32,.82));
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.42),inset 0 0 0 3px rgba(9,18,24,.6),inset 0 0 0 4px rgba(214,178,104,.18);
+}
+#newyear-event-screen .pe-h{
+  margin:0 0 4px;text-align:center;font-size:16px;font-weight:700;letter-spacing:.14em;color:#fbecc4;
+}
+#newyear-event-screen .pe-h small{display:block;font:600 9.5px/1.4 "Cinzel",serif;letter-spacing:.24em;color:#c9a35a}
+#newyear-event-screen .pe-lead{margin:0 0 10px;text-align:center;font-size:11px;line-height:1.6;color:#d9ccb5}
+
+/* 3×3 ボード */
+#newyear-event-screen .pe-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#newyear-event-screen .pe-cell{
+  position:relative;min-height:92px;padding:16px 4px 8px;border-radius:6px;cursor:pointer;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.28);
+  transition:transform .2s;
+}
+#newyear-event-screen .pe-cell-no{
+  position:absolute;left:6px;top:4px;font:700 11px/1 "Cinzel",serif;color:rgba(214,178,104,.75)
+}
+#newyear-event-screen .pe-cell-cond{font-size:11px;line-height:1.5;color:#dcd0b9;word-break:keep-all;white-space:nowrap}
+#newyear-event-screen .pe-cell.is-open{
+  background:linear-gradient(180deg,#f7e6b6,#d6ab5c 70%,#b48535);
+  box-shadow:inset 0 0 0 1px #fff1c8,0 0 12px rgba(255,210,120,.35);
+}
+#newyear-event-screen .pe-cell.is-open .pe-cell-no{color:#6e4a12}
+#newyear-event-screen .pe-cell-op{font-size:11.5px;line-height:1.45;font-weight:700;color:#3b2508;word-break:keep-all;white-space:nowrap}
+#newyear-event-screen .pe-cell-done{margin-top:4px;font:700 8.5px/1 "Cinzel",serif;letter-spacing:.22em;color:#7a5418}
+#newyear-event-screen .pe-cell.is-bingo{box-shadow:inset 0 0 0 2px #fff6d6,0 0 16px rgba(255,220,140,.75)}
+#newyear-event-screen .pe-cell.is-new{animation:neCellOpen .8s ease-out}
+@keyframes neCellOpen{0%{transform:rotateY(90deg) scale(.9)}60%{transform:rotateY(0) scale(1.06)}100%{transform:none}}
+
+/* ビンゴ報酬（揃ったライン数ごと） */
+#newyear-event-screen .pe-bingo-count{display:inline-block;margin-top:4px;font:700 13px/1 "Cinzel",serif;letter-spacing:.12em;color:#ffe39a}
+#newyear-event-screen .pe-rewards{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px}
+#newyear-event-screen .pe-rw{
+  display:grid;grid-template-columns:52px 34px minmax(0,1fr) 34px;align-items:center;gap:8px;
+  padding:6px 10px 6px 6px;border-radius:5px;background:rgba(255,255,255,.04);
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.16)
+}
+#newyear-event-screen .pe-rw-line{
+  display:flex;align-items:baseline;justify-content:center;gap:2px;text-align:center;
+  font:700 17px/1 "Cinzel",serif;color:#e6cf98
+}
+#newyear-event-screen .pe-rw-line small{font-size:8.5px;letter-spacing:.08em;color:#c9a35a}
+#newyear-event-screen .pe-rw-img{width:34px;height:34px;object-fit:contain}
+#newyear-event-screen .pe-rw-name{font-size:12px;line-height:1.35;font-weight:700;color:#f4ead6}
+#newyear-event-screen .pe-rw-state{font-style:normal;font-size:10.5px;font-weight:700;color:#ffe39a;text-align:right}
+#newyear-event-screen .pe-rw.is-got{background:linear-gradient(90deg,rgba(214,171,92,.28),rgba(214,171,92,.08))}
+#newyear-event-screen .pe-rw.is-got .pe-rw-name{color:#ffe7a8}
+#newyear-event-screen .pe-rw.is-outfit{
+  grid-template-columns:52px 54px minmax(0,1fr) 34px;padding:8px 10px 8px 6px;
+  background:linear-gradient(90deg,rgba(150,40,30,.55),rgba(20,44,48,.5));
+  box-shadow:inset 0 0 0 1px rgba(255,214,140,.65),0 0 14px rgba(220,90,60,.25)
+}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-line{font-size:11px;line-height:1.15;letter-spacing:.06em;color:#ffe39a;display:block}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-img{width:54px;height:54px;object-fit:cover;object-position:50% 12%;border-radius:50%;
+  box-shadow:0 0 0 2px rgba(230,207,152,.9)}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-name{font-size:13px;color:#ffe7a8}
+
+/* 衣装 */
+#newyear-event-screen .pe-outfit{display:flex;align-items:center;gap:12px}
+#newyear-event-screen .pe-outfit-img{width:84px;height:84px;object-fit:cover;object-position:50% 12%;border-radius:50%;
+  box-shadow:0 0 0 2px rgba(214,178,104,.8),0 0 14px rgba(180,40,60,.45);background:#2a1c2c}
+#newyear-event-screen .pe-outfit-body{display:flex;flex-direction:column;gap:3px}
+#newyear-event-screen .pe-outfit-body small{font:600 9.5px/1 "Cinzel",serif;letter-spacing:.22em;color:#c9a35a}
+#newyear-event-screen .pe-outfit-body strong{font-size:16px;letter-spacing:.1em;color:#fbecc4}
+#newyear-event-screen .pe-outfit-pips{display:flex;gap:6px;margin-top:3px}
+#newyear-event-screen .pe-outfit-pips i{width:22px;height:22px;border-radius:50%;
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(214,178,104,.5);
+  display:flex;align-items:center;justify-content:center}
+#newyear-event-screen .pe-outfit-pips i::after{content:"S";font:700 11px/1 "Cinzel",serif;color:rgba(214,178,104,.45)}
+#newyear-event-screen .pe-outfit-pips i.is-on{background:linear-gradient(180deg,#f7e6b6,#c9973f);box-shadow:0 0 8px rgba(255,210,120,.6)}
+#newyear-event-screen .pe-outfit-pips i.is-on::after{color:#4a2e08}
+#newyear-event-screen .pe-outfit-state{font-style:normal;font-size:11px;color:#d9ccb5}
+#newyear-event-screen .pe-outfit.is-got .pe-outfit-state{color:#ffe39a;font-weight:700}
+
+/* ルール */
+#newyear-event-screen .pe-rule ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+#newyear-event-screen .pe-rule li{display:flex;align-items:center;gap:10px;font-size:11px;line-height:1.5;color:#d9ccb5}
+#newyear-event-screen .pe-rule li img{width:40px;height:40px;object-fit:contain;flex:none}
+#newyear-event-screen .pe-rule li b{display:block;font-size:12px;color:#fbecc4}
+#newyear-event-screen .pe-rank{margin:10px 0 0;text-align:center;font:700 11px/1.4 "Cinzel","Noto Serif JP",serif;letter-spacing:.06em;color:#e6cf98}
+#newyear-event-screen .pe-note{max-width:520px;margin:10px auto 0;font-size:10.5px;line-height:1.5;color:#f0b4b4;text-align:center}
+
+/* 下部ボタン */
+#newyear-event-screen .pe-foot{
+  position:relative;z-index:1;display:grid;grid-template-columns:96px 1fr;gap:10px;
+  padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px);
+  background:linear-gradient(180deg,rgba(8,15,21,0),rgba(8,15,21,.94) 30%);
+}
+#newyear-event-screen .pe-close{
+  height:52px;border:0;border-radius:6px;color:#f4ead6;font:700 13px/1 "Noto Serif JP",serif;letter-spacing:.1em;
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(214,178,104,.45)
+}
+#newyear-event-screen .pe-go{
+  height:52px;border:0;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:linear-gradient(180deg,#f7e6b6,#d6ab5c 60%,#a87a2e);color:#3b2508;
+  box-shadow:inset 0 0 0 1px #fff1c8,0 4px 14px rgba(0,0,0,.4),0 0 16px rgba(255,210,120,.3)
+}
+#newyear-event-screen .pe-go b{font:900 17px/1 "Noto Serif JP",serif;letter-spacing:.3em}
+#newyear-event-screen .pe-go small{font-size:10px;letter-spacing:.06em;color:#5a3a10}
+#newyear-event-screen .pe-go:disabled{filter:grayscale(.8) brightness(.7)}
+
+/* 結果のお知らせ */
+#newyear-event-result{
+  position:fixed;inset:0;z-index:9600;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(10,6,14,.62);animation:neFade .25s ease-out;font-family:"Noto Serif JP",serif
+}
+#newyear-event-result .per-card{
+  width:min(340px,100%);padding:18px 16px 16px;border-radius:10px;text-align:center;color:#f4ead6;
+  background:linear-gradient(180deg,#1c323c,#0d1a21);
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.6),0 0 30px rgba(255,200,110,.25);
+  animation:nePop .45s cubic-bezier(.2,1.4,.4,1)
+}
+@keyframes nePop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+#newyear-event-result .per-kicker{font:600 9.5px/1 "Cinzel",serif;letter-spacing:.26em;color:#c9a35a}
+#newyear-event-result h3{margin:10px 0 6px;font-size:16px;letter-spacing:.12em;color:#fbecc4}
+#newyear-event-result h3.per-bingo{font:900 24px/1 "Cinzel",serif;letter-spacing:.3em;color:#ffe39a;text-shadow:0 0 12px rgba(255,200,90,.9)}
+#newyear-event-result .per-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#newyear-event-result .per-list li{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 8px;border-radius:5px;
+  background:rgba(255,255,255,.05);font-size:12px}
+#newyear-event-result .per-no{width:20px;height:20px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#f7e6b6,#c9973f);color:#4a2e08;font:700 11px/1 "Cinzel",serif}
+#newyear-event-result .per-outfit{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#newyear-event-result .per-outfit img{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:50% 12%;
+  box-shadow:0 0 0 2px #e6cf98,0 0 18px rgba(255,200,110,.6)}
+#newyear-event-result .per-outfit b{font-size:14px;color:#ffe39a;letter-spacing:.08em}
+#newyear-event-result .per-note{margin:10px 0 0;font-size:10.5px;color:#d9ccb5}
+#newyear-event-result .per-ok{margin-top:14px;width:100%;height:42px;border:0;border-radius:6px;
+  background:linear-gradient(180deg,#f7e6b6,#c9973f);color:#3b2508;font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.2em}
+
+#newyear-event-result .per-lines{margin:0 0 8px;font:700 14px/1 "Cinzel",serif;letter-spacing:.14em;color:#e6cf98}
+#newyear-event-result .per-list li img{width:26px;height:26px;object-fit:contain}
+@media (max-width:360px){
+  #newyear-event-screen .pe-cell-cond{font-size:10px}
+  #newyear-event-screen .pe-cell-op{font-size:10.5px}
+}
+
+/* build2156: 記録（ランク別クリア回数など）と、累計パネルの進み具合 */
+#newyear-event-screen .pe-stats{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#newyear-event-screen .pe-stats li{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:5px;background:rgba(255,255,255,.05);
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.18);font-size:11px;color:#d9ccb5}
+#newyear-event-screen .pe-stats li:last-child{grid-column:1 / -1}
+#newyear-event-screen .pe-stats li b{margin-left:auto;font:700 15px/1 "Cinzel","Noto Serif JP",serif;color:#fbecc4}
+#newyear-event-screen .pe-stat-rank{width:28px;height:28px;flex:none;display:block;font-style:normal;background:none}
+/* build2200: ランクの丸バッジを金・銀・銅のメダル画像へ */
+#newyear-event-screen .pe-stat-rank img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;
+  filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55))}
+#newyear-event-screen .pe-stat-rank.rank-S img{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 0 5px rgba(255,205,110,.45))}
+#newyear-event-screen .pe-stat-rank.rank-A img{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 0 4px rgba(225,232,255,.25))}
+#newyear-event-screen .pe-cell-prog{margin-top:4px;font:700 11px/1 "Cinzel",serif;font-style:normal;color:#e6cf98;letter-spacing:.06em}
+
+/* build2159: アヤネ（正装）の立ち絵プレビュー */
+#newyear-event-screen .pe-rw.is-outfit{cursor:pointer}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-state:empty::after{content:"›";font-size:18px;color:#e6cf98}
+#newyear-event-outfit-preview{
+  position:fixed;inset:0;z-index:9700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;
+  background:rgba(8,5,12,.86);animation:neFade .25s ease-out;font-family:"Noto Serif JP",serif
+}
+#newyear-event-outfit-preview .pop-frame{margin:0;width:min(440px,100%);border-radius:8px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(214,178,104,.7),0 0 34px rgba(220,90,60,.35);animation:nePop .4s cubic-bezier(.2,1.3,.4,1)}
+#newyear-event-outfit-preview .pop-frame img{display:block;width:100%;height:auto}
+#newyear-event-outfit-preview figcaption{padding:10px 12px 12px;text-align:center;background:linear-gradient(180deg,#1c323c,#0d1a21)}
+#newyear-event-outfit-preview figcaption small{display:block;font:600 9.5px/1.4 "Cinzel",serif;letter-spacing:.24em;color:#c9a35a}
+#newyear-event-outfit-preview figcaption b{font-size:16px;letter-spacing:.12em;color:#fbecc4}
+#newyear-event-outfit-preview .pop-hint{margin:0;font-size:11px;color:#bfb2a0}
+
+/* =========================================================
+   build2165: 初回ルール案内（パラレル・ソワレ）
+   人間＝淡い青、料理＝金、グラス＝柔らかい金の光（バトル内のマーカーと同じ色分け）
+   ========================================================= */
+#newyear-event-screen .pe-rule-again{
+  display:block;margin:0 auto 6px;padding:5px 12px;border:0;border-radius:999px;cursor:pointer;
+  font:700 10.5px/1 "Noto Serif JP",serif;letter-spacing:.06em;color:#fbecc4;
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(214,178,104,.45)
+}
+#newyear-event-rule-guide{
+  position:fixed;inset:0;z-index:9650;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(10,6,14,.66);animation:neFade .25s ease-out;font-family:"Noto Serif JP",serif
+}
+#newyear-event-rule-guide .prg-card{
+  width:min(340px,100%);padding:18px 16px 16px;border-radius:10px;color:#f4ead6;text-align:center;
+  background:linear-gradient(180deg,#1c323c,#0d1a21);
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.6),inset 0 0 0 4px rgba(9,18,24,.6),inset 0 0 0 5px rgba(214,178,104,.2),0 0 30px rgba(255,200,110,.18);
+  animation:nePop .4s cubic-bezier(.2,1.3,.4,1)
+}
+#newyear-event-rule-guide .prg-kicker{font:600 9.5px/1 "Cinzel",serif;letter-spacing:.26em;color:#c9a35a}
+#newyear-event-rule-guide h3{margin:8px 0 12px;font-size:17px;letter-spacing:.14em;color:#fbecc4}
+#newyear-event-rule-guide .prg-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;text-align:left}
+#newyear-event-rule-guide .prg-list li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,.04)}
+#newyear-event-rule-guide .prg-list p{margin:0;font-size:13px;line-height:1.5;color:#e9dfcb}
+#newyear-event-rule-guide .prg-list b{color:#fff3d2}
+#newyear-event-rule-guide .prg-icon{position:relative;flex:none;width:46px;height:46px;display:flex;align-items:center;justify-content:center}
+#newyear-event-rule-guide .prg-icon img{position:relative;z-index:1;width:40px;height:40px;object-fit:contain}
+#newyear-event-rule-guide .prg-ring{position:absolute;left:50%;bottom:0;width:40px;height:12px;margin-left:-20px;border-radius:50%}
+#newyear-event-rule-guide .is-food .prg-ring{border:1.5px dashed rgba(240,200,110,.9)}
+#newyear-event-rule-guide .is-human .prg-ring{border:1.5px solid rgba(160,186,255,.8);box-shadow:0 0 6px rgba(140,168,255,.45)}
+#newyear-event-rule-guide .is-human b{color:#cfdcff}
+#newyear-event-rule-guide .is-glass .prg-ring{border:1.5px solid rgba(255,222,150,.8);background:radial-gradient(ellipse,rgba(255,226,160,.4),rgba(255,226,160,0) 70%)}
+#newyear-event-rule-guide .is-glass .prg-icon img{filter:drop-shadow(0 0 6px rgba(255,220,140,.85))}
+#newyear-event-rule-guide .prg-actions{display:flex;gap:8px;margin-top:14px}
+#newyear-event-rule-guide .prg-actions button{flex:1;height:44px;border:0;border-radius:6px;cursor:pointer;font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.14em}
+#newyear-event-rule-guide .prg-close{color:#f4ead6;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(214,178,104,.45)}
+#newyear-event-rule-guide .prg-go{color:#3b2508;background:linear-gradient(180deg,#f7e6b6,#d6ab5c 60%,#a87a2e);box-shadow:inset 0 0 0 1px #fff1c8}
+
+/* build2166: ルールはポップアップ1か所に。イベント画面は開くための細い帯 */
+#newyear-event-screen .pe-rule-bar{
+  display:flex;align-items:center;gap:10px;width:100%;max-width:520px;margin:14px auto 0;padding:10px 12px;border:0;border-radius:8px;cursor:pointer;
+  text-align:left;color:#f4ead6;font-family:"Noto Serif JP",serif;
+  background:linear-gradient(180deg,rgba(24,42,52,.78),rgba(13,25,32,.82));
+  box-shadow:inset 0 0 0 1px rgba(214,178,104,.42),inset 0 0 0 3px rgba(9,18,24,.6),inset 0 0 0 4px rgba(214,178,104,.18)
+}
+#newyear-event-screen .pe-rule-bar-k{font:600 9.5px/1 "Cinzel",serif;letter-spacing:.22em;color:#c9a35a}
+#newyear-event-screen .pe-rule-bar-t{font-size:14px;font-weight:700;letter-spacing:.12em;color:#fbecc4}
+#newyear-event-screen .pe-rule-bar-icons{margin-left:auto;display:flex;gap:2px}
+#newyear-event-screen .pe-rule-bar-icons img{width:26px;height:26px;object-fit:contain}
+#newyear-event-screen .pe-rule-bar-arrow{font-size:20px;line-height:1;color:#e6cf98}
+#newyear-event-screen .pe-rule-bar:active{transform:translateY(1px)}
+#newyear-event-rule-guide .prg-list p small{display:block;margin-top:2px;font-size:10.5px;line-height:1.45;color:#bfb2a0}
+#newyear-event-rule-guide .prg-rank{margin:12px 0 0;font:700 12px/1.4 "Cinzel","Noto Serif JP",serif;letter-spacing:.06em;color:#e6cf98}
+#newyear-event-rule-guide .prg-rank small{display:block;font:500 10px/1.4 "Noto Serif JP",serif;color:#bfb2a0}
+
+/* build2167: 衣装報酬は「限定衣装」を小さな見出し行、「アヤネ（正装）」を1行で（途中で折り返さない） */
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-name{display:flex;flex-direction:column;gap:3px;white-space:nowrap;font-size:14px;letter-spacing:.06em}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-name small{font:600 8.5px/1 "Cinzel","Noto Serif JP",serif;letter-spacing:.16em;color:#e6b9a0}
+@media (max-width:360px){
+  #newyear-event-screen .pe-rw.is-outfit{grid-template-columns:46px 48px minmax(0,1fr) 22px}
+  #newyear-event-screen .pe-rw.is-outfit .pe-rw-img{width:48px;height:48px}
+  #newyear-event-screen .pe-rw.is-outfit .pe-rw-name{font-size:13px}
+}
+
+/* build2170: 懐中時計（制限時間+5秒）— 淡い藍紫 */
+#newyear-event-rule-guide .is-watch .prg-ring{border:1.5px solid rgba(190,190,255,.8);background:radial-gradient(ellipse,rgba(176,176,255,.38),rgba(176,176,255,0) 70%)}
+#newyear-event-rule-guide .is-watch .prg-icon img{filter:drop-shadow(0 0 6px rgba(170,170,255,.8))}
+#newyear-event-rule-guide .is-watch b{color:#dcdcff}
+
+/* build2172: ルール案内も同じ色分け（料理＝赤／招待客＝青／グラス・時計＝黄） */
+#newyear-event-rule-guide .is-food .prg-ring{border:1.5px dashed rgba(255,104,104,.95)}
+#newyear-event-rule-guide .is-food .prg-icon img{filter:drop-shadow(0 0 5px rgba(255,86,86,.8))}
+#newyear-event-rule-guide .is-food b{color:#ffc9c9}
+#newyear-event-rule-guide .is-human .prg-icon img{filter:drop-shadow(0 0 5px rgba(120,150,255,.85))}
+#newyear-event-rule-guide .is-glass .prg-ring,#newyear-event-rule-guide .is-watch .prg-ring{border:1.5px solid rgba(255,226,70,.9);background:radial-gradient(ellipse,rgba(255,232,90,.4),rgba(255,232,90,0) 70%);box-shadow:none}
+#newyear-event-rule-guide .is-glass .prg-icon img,#newyear-event-rule-guide .is-watch .prg-icon img{filter:drop-shadow(0 0 6px rgba(255,226,60,.9))}
+#newyear-event-rule-guide .is-glass b,#newyear-event-rule-guide .is-watch b{color:#fff0a6}
+
+/* build2202: 追加ミッション（MAX BINGOで解放 → スコア35,000以上 → 称号「華麗なる一族」） */
+#newyear-event-screen .pe-section-mission{
+  background:
+    radial-gradient(120% 70% at 50% 0%,rgba(214,171,92,.16),transparent 62%),
+    linear-gradient(180deg,rgba(28,48,54,.86),rgba(10,20,26,.9));
+  box-shadow:inset 0 0 0 1px rgba(230,200,130,.6),inset 0 0 0 3px rgba(9,18,24,.6),inset 0 0 0 4px rgba(230,200,130,.24),0 0 18px rgba(214,171,92,.12);
+}
+#newyear-event-screen .pe-ms{position:relative;display:grid;gap:9px;margin-top:6px}
+#newyear-event-screen .pe-ms-k{display:block;font:600 9px/1.3 "Cinzel","Noto Serif JP",serif;letter-spacing:.22em;color:#c9a35a}
+#newyear-event-screen .pe-ms-cond{text-align:center;padding:9px 10px;border-radius:5px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(214,178,104,.2)}
+#newyear-event-screen .pe-ms-cond b{display:block;margin-top:3px;font:700 15px/1.35 "Noto Serif JP",serif;letter-spacing:.06em;color:#fbecc4}
+#newyear-event-screen .pe-ms-reward{text-align:center;padding:10px 10px 9px;border-radius:5px;
+  background:linear-gradient(90deg,rgba(150,40,30,.42),rgba(30,70,64,.42),rgba(150,40,30,.42));
+  box-shadow:inset 0 0 0 1px rgba(255,214,140,.5)}
+#newyear-event-screen .pe-ms-badge{margin:6px 0 5px;display:flex;justify-content:center}
+#newyear-event-screen .pe-ms-badge .zt-title-badge,
+#newyear-event-result .per-title-badge .zt-title-badge{font-size:13px !important;padding:4px 14px 4px 12px !important;max-width:none !important;letter-spacing:.14em}
+#newyear-event-screen .pe-ms-badge .zt-title-badge::before,
+#newyear-event-result .per-title-badge .zt-title-badge::before{font-size:11px}
+#newyear-event-screen .pe-ms-badge .zt-rank,
+#newyear-event-result .per-title-badge .zt-rank{display:none}
+#newyear-event-screen .pe-ms-title-text{font:700 15px/1.3 "Noto Serif JP",serif;letter-spacing:.14em;color:#ffe7a8}
+#newyear-event-screen .pe-ms-effect{margin:0;font-size:11px;line-height:1.5;color:#f1dcc0}
+#newyear-event-screen .pe-ms-status{margin:0;display:flex;align-items:baseline;justify-content:center;gap:6px;font-size:11px;color:#d9ccb5}
+#newyear-event-screen .pe-ms-status b{font:700 16px/1 "Cinzel","Noto Serif JP",serif;color:#fbecc4;font-variant-numeric:tabular-nums}
+#newyear-event-screen .pe-ms-status small{font:600 11px/1 "Cinzel",serif;color:#c9a35a}
+#newyear-event-screen .pe-ms-status.is-done b{font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.3em;color:#ffe39a;text-shadow:0 0 10px rgba(255,200,90,.7)}
+#newyear-event-screen .pe-ms-equip{justify-self:center;min-width:170px;height:34px;padding:0 18px;border:0;border-radius:5px;cursor:pointer;
+  background:linear-gradient(180deg,#f7e6b6,#c9973f);color:#3b2508;font:700 12.5px/1 "Noto Serif JP",serif;letter-spacing:.14em;
+  box-shadow:0 0 0 1px rgba(255,240,200,.6) inset,0 2px 8px rgba(0,0,0,.35)}
+/* 未解放：条件と報酬は見せたまま、全体を沈めて鍵を重ねる */
+#newyear-event-screen .pe-ms.is-locked .pe-ms-cond,
+#newyear-event-screen .pe-ms.is-locked .pe-ms-reward{filter:saturate(.35) brightness(.62)}
+#newyear-event-screen .pe-ms-lock{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;
+  background:rgba(14,8,18,.85);box-shadow:inset 0 0 0 1px rgba(214,178,104,.55)}
+#newyear-event-screen .pe-ms-lock::before{content:"";position:absolute;left:7px;top:10px;width:8px;height:6px;border-radius:1px;background:#e6cf98}
+#newyear-event-screen .pe-ms-lock::after{content:"";position:absolute;left:8px;top:5px;width:4px;height:5px;border:1.5px solid #e6cf98;border-bottom:0;border-radius:4px 4px 0 0}
+#newyear-event-screen .pe-ms.is-done .pe-ms-reward{box-shadow:inset 0 0 0 1px rgba(255,228,150,.85),0 0 16px rgba(255,200,110,.35)}
+
+/* 結果ポップアップ：称号獲得 */
+#newyear-event-result .per-title{margin-top:12px;padding:12px 10px 4px;border-radius:6px;
+  background:linear-gradient(90deg,rgba(150,40,30,.45),rgba(30,70,64,.45),rgba(150,40,30,.45));box-shadow:inset 0 0 0 1px rgba(255,214,140,.6)}
+#newyear-event-result .per-title small{display:block;font:700 10px/1 "Cinzel",serif;letter-spacing:.24em;color:#ffe39a;text-shadow:0 0 8px rgba(255,200,90,.7)}
+#newyear-event-result .per-title-badge{margin:10px 0 6px;display:flex;justify-content:center}
+#newyear-event-result .per-title > p{margin:0;font-size:11.5px;color:#f1dcc0}
+#newyear-event-result .per-title .per-note{margin:8px 0 6px}
+
+/* build2203: 管理者だけの表示確認ボタン */
+#newyear-event-screen .pe-ms-dev{margin-top:10px;padding:7px 6px 6px;border:1px dashed rgba(120,200,255,.45);border-radius:5px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px}
+#newyear-event-screen .pe-ms-dev small{width:100%;text-align:center;font:700 9px/1 "Cinzel","Noto Sans JP",sans-serif;letter-spacing:.14em;color:#8fd0ff}
+#newyear-event-screen .pe-ms-dev button{height:26px;padding:0 9px;border:1px solid rgba(143,208,255,.5);border-radius:4px;background:rgba(20,40,60,.6);color:#d6eeff;font:600 11px/1 "Noto Sans JP",sans-serif;cursor:pointer}
+#newyear-event-screen .pe-ms-dev button.is-on{background:#8fd0ff;color:#0b2033;border-color:#8fd0ff}
+
+/* build2480: 画像がまだ無い時の見出し・ルールの印 */
+#newyear-event-screen .pe-title{max-width:520px;margin:6px auto 0;padding:26px 12px 22px;text-align:center;border-radius:6px;
+  background:radial-gradient(90% 120% at 50% 118%,rgba(255,206,120,.5),rgba(255,206,120,0) 62%),linear-gradient(180deg,#10242e,#1d3d46);
+  box-shadow:0 0 0 1px rgba(214,178,104,.55),0 8px 22px rgba(0,0,0,.45)}
+#newyear-event-screen .pe-title small{display:block;font:600 10px/1 "Cinzel",serif;letter-spacing:.3em;color:#e6cf98}
+#newyear-event-screen .pe-title b{display:block;margin-top:10px;font:700 30px/1.1 "Noto Serif JP",serif;letter-spacing:.24em;text-indent:.24em;color:#fff4d8}
+#newyear-event-screen .pe-title span{display:block;margin-top:8px;font-size:12px;letter-spacing:.12em;color:#e9dfcb}
+#newyear-event-screen .pe-title[hidden],#newyear-event-screen .pe-banner[hidden]{display:none}
+#newyear-event-screen .pe-rw-img.is-second{margin-left:-14px}
+#newyear-event-rule-guide .ne-ic{width:34px;height:34px;color:#e6cf98}
+#newyear-event-screen .pe-exchange{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;margin:14px auto 0;padding:10px 12px;border:0;border-radius:8px;cursor:pointer;text-align:left;
+  color:#f4ead6;font-family:"Noto Serif JP",serif;background:linear-gradient(90deg,rgba(120,26,30,.72),rgba(20,20,26,.86));box-shadow:inset 0 0 0 1px rgba(255,214,140,.55)}
+#newyear-event-screen .pe-exchange img.f{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 12%;box-shadow:0 0 0 2px rgba(230,207,152,.9);background:#1a1216}
+#newyear-event-screen .pe-exchange small{display:block;font-size:10px;letter-spacing:.1em;color:#e6b9a0}
+#newyear-event-screen .pe-exchange b{display:block;margin-top:3px;font-size:14px;color:#ffe7a8}
+#newyear-event-screen .pe-exchange .c{margin-left:auto;display:flex;align-items:center;gap:4px;font:700 14px/1 "Cinzel",serif;color:#ffe7a8}
+#newyear-event-screen .pe-exchange .c img{width:24px;height:24px;object-fit:contain}
+
+/* build2480: タブ・おみくじ */
+#newyear-event-screen .ny-tabs{max-width:520px;margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#newyear-event-screen .ny-tabs button{height:42px;border:0;border-radius:6px;background:rgba(255,255,255,.06);color:#d9ccb5;box-shadow:inset 0 0 0 1px rgba(214,178,104,.35);font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.14em}
+#newyear-event-screen .ny-tabs button.is-on{background:linear-gradient(180deg,#a8402f,#7c2620);color:#fff3d8;box-shadow:inset 0 0 0 1px rgba(255,214,140,.7)}
+#newyear-event-screen .ny-ex .pe-lead b{color:#ffe7a8}
+#newyear-event-screen .ny-ex:not(.is-unlocked){opacity:.78}
+#newyear-event-screen .ny-pt{display:flex;align-items:baseline;justify-content:center;gap:7px;color:#e6cf98;font-size:12px}
+#newyear-event-screen .ny-pt b{font:900 28px/1 "Cinzel",serif;color:#fff4d8;font-variant-numeric:tabular-nums}
+#newyear-event-screen .ny-left{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:14px;font-size:11px;color:#d9ccb5}
+#newyear-event-screen .ny-left b{font:700 18px/1 "Cinzel",serif;color:#fbecc4}
+#newyear-event-screen .ny-gauge{height:8px;margin:5px 0 12px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+#newyear-event-screen .ny-gauge i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#c0503c,#f0c46a)}
+#newyear-event-screen .ny-grades{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#newyear-event-screen .ny-grades li{display:grid;grid-template-columns:50px 1fr auto;align-items:center;gap:8px;padding:9px 10px;border-radius:5px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(214,178,104,.18);font-size:12px;color:#f4ead6}
+#newyear-event-screen .ny-grades b{font-size:15px;color:#fbecc4}
+#newyear-event-screen .ny-grades em{font:700 13px/1 "Cinzel",serif;font-style:normal;color:#e6cf98;white-space:nowrap}
+#newyear-event-screen .ny-grades .g-daikichi{background:linear-gradient(90deg,rgba(176,54,38,.7),rgba(30,48,56,.6));box-shadow:inset 0 0 0 1px rgba(255,214,140,.7)}
+#newyear-event-screen .ny-grades .is-out{opacity:.45}
+#newyear-event-screen .ny-draw{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#newyear-event-screen .ny-draw button{height:54px;border:0;border-radius:6px;background:linear-gradient(180deg,#f7e6b6,#d6ab5c 60%,#a87a2e);color:#3b2508;font-family:"Noto Serif JP",serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#newyear-event-screen .ny-draw b{font-size:15px}
+#newyear-event-screen .ny-draw small{font-size:11px}
+#newyear-event-screen .ny-draw button:disabled{filter:grayscale(.8) brightness(.65)}
+#newyear-event-screen .ny-next{width:100%;height:46px;margin-top:10px;border:0;border-radius:6px;background:linear-gradient(180deg,#a8402f,#7c2620);color:#fff3d8;font:700 14px/1 "Noto Serif JP",serif;box-shadow:inset 0 0 0 1px rgba(255,214,140,.7)}
+#newyear-event-screen .ny-omi>.pe-lead{margin:12px 0 0}
+#newyear-event-result .per-list{max-height:46vh;overflow-y:auto}
+#newyear-event-result .ny-best{font-size:34px;color:#ffe39a}
+#newyear-event-result .ny-drawn li{justify-content:flex-start}
+#newyear-event-result .ny-drawn .gr{width:40px;flex:none;color:#fbecc4}
+#newyear-event-result .ny-drawn li.g-daikichi{background:rgba(176,54,38,.75)}
+#newyear-event-result .ny-drawn li.g-chukichi{background:rgba(196,150,62,.35)}
+#newyear-event-rule-guide .ny-ic{display:block;width:34px;height:34px}
+#newyear-event-rule-guide .ny-ic.l1{border-radius:50%;background:radial-gradient(circle,#fff 0 20%,#ffe07a 40%,#ffb62e 58%,transparent 76%)}
+#newyear-event-rule-guide .ny-ic.en{background:url(../images/newyear_enemy_onibi.webp) center/contain no-repeat}
+#newyear-event-rule-guide .ny-ic.gr{background:linear-gradient(90deg,transparent 30%,#ff6078 30% 36%,transparent 36% 64%,#ff6078 64% 70%,transparent 70%),linear-gradient(0deg,transparent 30%,#ff6078 30% 36%,transparent 36% 64%,#ff6078 64% 70%,transparent 70%)}
+#newyear-event-rule-guide .ny-ic.be{background:url(../images/newyear_bell.webp) center/contain no-repeat}
+#newyear-event-screen .pe-note>b{display:block;font-size:13px;color:#fbecc4}
+#newyear-event-screen .ny-dev{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#newyear-event-screen .ny-dev button{flex:1 1 30%;min-height:40px;padding:4px 8px;border:1px solid rgba(214,178,104,.5);border-radius:5px;background:rgba(255,255,255,.07);color:#f4ead6;font-size:12px}
+#newyear-event-screen .ny-dev button.is-on{background:#a8402f;color:#fff3d8}
+#newyear-event-screen .pe-rw.is-outfit .pe-rw-name{white-space:normal;font-size:13px;line-height:1.5;min-width:0}

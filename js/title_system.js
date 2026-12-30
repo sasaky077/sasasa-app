@@ -73,6 +73,17 @@
       tone: 'reason',
       noRank: true,
       effect: Object.freeze({ kind: 'atk', base: 10, perLv: 0, maxLv: 1 })
+    }),
+    // build2480: 正月イベント「百八ノ鐘」の追加ミッション（MAX BINGO後の高スコア）の報酬
+    newyear_108: Object.freeze({
+      id: 'newyear_108',
+      rarity: 'SR',
+      name: '百八を祓う者',
+      desc: '年の境目に鐘を鳴らし、百八の煩悩を祓い切った者に贈られる称号。',
+      how: '百八ノ鐘 EX「イノリ（招福）」を撃破',
+      tone: 'noble',
+      noRank: true,
+      effect: Object.freeze({ kind: 'hp', base: 10, perLv: 0, maxLv: 1 })
     })
   });
 

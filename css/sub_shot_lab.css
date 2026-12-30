@@ -445,3 +445,26 @@ html body.ssl-frame-on #sub-shot-lab.is-top .ssl-home3{padding-top:0}
 #sub-shot-lab .is-pressing{transform:translateY(1px) scale(.96)!important;filter:brightness(.9)!important}
 #sub-shot-lab .ssl-h3-sortie.is-pressing,#sub-shot-lab .ssl-h3-detail.is-pressing{filter:brightness(1.18)!important}
 #sub-shot-lab .ssl-h3-detail.is-pressing{transform:scale(.96)!important}
+
+/* build2480: 確定券（属性 / ショット） */
+#sub-shot-lab .ssl-tk-row{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 7px;padding:6px 10px;border:1px solid rgba(183,145,75,.6);border-radius:4px;background:rgba(255,253,247,.82);color:#5c4627;text-align:left;font-family:"Noto Serif JP",serif;cursor:pointer}
+#sub-shot-lab .ssl-tk-row img{width:30px;height:30px;object-fit:contain;flex:none}
+#sub-shot-lab .ssl-tk-row span{display:flex;flex-direction:column;gap:3px;min-width:0}
+#sub-shot-lab .ssl-tk-row small{font-size:10px;line-height:1;color:#8a6f42}
+#sub-shot-lab .ssl-tk-row b{font-size:13px;line-height:1.15}
+#sub-shot-lab .ssl-tk-row i{margin-left:auto;font-style:normal;font-size:11px;color:#8a6f42;border-bottom:1px solid currentColor}
+#sub-shot-lab .ssl-tk-row.is-set{background:linear-gradient(180deg,#3a3550,#24203a);color:#fff3d6;border-color:#c9a14e}
+#sub-shot-lab .ssl-tk-row.is-set small,#sub-shot-lab .ssl-tk-row.is-set i{color:#ecd59a}
+#sub-shot-lab .ssl-tk-sheet{max-height:86vh;overflow-y:auto}
+#sub-shot-lab .ssl-tk-group{border:1px solid rgba(183,145,75,.45);background:rgba(255,255,255,.55);padding:9px}
+#sub-shot-lab .ssl-tk-group .h{display:flex;align-items:center;gap:8px;color:#5c4627;font-size:13px}
+#sub-shot-lab .ssl-tk-group .h img{width:26px;height:26px;object-fit:contain}
+#sub-shot-lab .ssl-tk-group .h span{margin-left:auto;font-size:11px;color:#8a6f42}
+#sub-shot-lab .ssl-tk-group .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#sub-shot-lab .ssl-tk-chip{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border:1px solid rgba(183,145,75,.6);background:#fffdf7;color:#5c4627;font:600 12px/1 "Noto Serif JP",serif;cursor:pointer}
+#sub-shot-lab .ssl-tk-chip .ssl-el{width:18px;height:18px}
+#sub-shot-lab .ssl-tk-chip.is-on{background:#24203a;color:#fff3d6;border-color:#c9a14e;box-shadow:0 0 0 1px #c9a14e}
+#sub-shot-lab .ssl-tk-group.is-none{opacity:.5}
+#sub-shot-lab .ssl-sheet .ssl-btn:disabled{opacity:.45}
+#sub-shot-lab .ssl-tk-used{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:12px;color:#8a6f42}
+#sub-shot-lab .ssl-tk-used img{width:22px;height:22px}

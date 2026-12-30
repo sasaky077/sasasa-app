@@ -24,6 +24,22 @@ window.isPartyEventOpenNow = function(){
   }catch(_){ return false; }
 };
 
+// build2480: 正月イベント「百八ノ鐘」の開催期間（日本時間）。サーバー側の期間も同じ日時にそろえること。
+window.NEWYEAR_EVENT_PERIOD = Object.freeze({
+  start: '2026-12-31T00:00:00+09:00',
+  end:   '2027-01-11T12:00:00+09:00'
+});
+// build2480: 一般公開のスイッチ。false の間は、開催期間に入っても DEV（管理者）だけが端末モードで遊べる。
+//  サーバーと素材がそろったら true にして公開する。
+window.NEWYEAR_EVENT_PUBLIC = false;
+window.isNewYearEventOpenNow = function(){
+  try{
+    if(!window.NEWYEAR_EVENT_PUBLIC) return false;
+    const p = window.NEWYEAR_EVENT_PERIOD, t = Date.now();
+    return t >= Date.parse(p.start) && t < Date.parse(p.end);
+  }catch(_){ return false; }
+};
+
 // build2330：クリスマスイベント「ドリーム・ナイト」の開催期間（日本時間）。
 //  ホームのバナーは js/xmas_event.js より先に並べるため、期間の判定はここにも持つ（パラレル・ソワレと同じ）。
 //  js/xmas_event.js の XMAS_EVENT_PERIOD と同じ日時にすること。
@@ -51,6 +67,18 @@ window.openCosmosTestFromHome = function(){
 };
 
 window.HOME_EVENT_BANNERS = [
+  {
+    // build2480: 正月イベント「百八ノ鐘」（js/newyear_event.js）。開催期間外（管理者以外）は出さない
+    id: 'event_newyear_108',
+    img: 'images/home_banner_newyear.webp',
+    alt: '正月イベント 百八ノ鐘 〜ミモザの初観測〜',
+    actionName: 'openNewYearEventFromHome',
+    get hidden(){
+      let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());
+      try{ admin = admin || localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){}
+      return !(admin || window.isNewYearEventOpenNow());
+    }
+  },
   {
     id: 'test_cosmos_hoshifuru',
     img: 'images/banner_cosmos_test.webp?v=2412',

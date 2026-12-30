@@ -5252,7 +5252,7 @@
   function saveShootingResumeState(reason) {
     if (isPhaseOdysseyTestStage()) return false;
     // Unintentional interruptions keep a checkpoint in all modes including Phase Odyssey.
-    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || isCosmosStage() || suppressShootingResumeSave) return false;
+    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || isCosmosStage() || isNewYearStage() || suppressShootingResumeSave) return false;
     try {
       const noLivingParty = !!(
         state &&
@@ -6021,6 +6021,9 @@
   const ULT_THEORETICAL_MAX_SECONDS = 20;
 
   function getUltGainAmountPerHit(c) {
+    return getUltGainAmountPerHitBase(c) * getNewYearOption('ultGainMul', 1); // build2480: 正月パネル
+  }
+  function getUltGainAmountPerHitBase(c) {
     if (!c) return 0;
     // Olivia (CONJURE) launches 8-way volleys from up to 3 turrets.
     // The global 20-second single-shot normalization counts only one hit per
@@ -16917,7 +16920,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         : 1;
     const wolfFieldAtkMultiplier = getWolfAtkFieldStatus(now).multiplier * getSuiTimeDomainAtkMultiplier(now) * getHazeBurnAtkMultiplier(now); // build1866: 燃焼でATK-50%
 
-    const effectiveFireRate = Number(c.fireRate || 170) * fireRateMultiplier / getComboFireRateBoost(c); // build2283: オーバーヒート
+    const effectiveFireRate = Number(c.fireRate || 170) * fireRateMultiplier / getComboFireRateBoost(c) / getNewYearOption('fireRateMul', 1); // build2283: オーバーヒート／build2480: 正月パネル
     const effectivePower =
       Number(c.atk || 0) *
       Number(c.shotPowerRate || 0.095) *
@@ -19499,6 +19502,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
   function spawnNormalEnemies(now) {
     if (!isNormalBattle() || state.finishing || state.ended) return;
+    if (isNewYearStage()) return; // build2480: 正月バトルは newyear_battle.js が出す
     if (isCh404SummonerBattle()) { spawnCh404Enemies(now); return; }
     if (isSwarmBattle()) { spawnSwarmEnemies(now); return; }
     if (getCh704SpiderHorde()) { spawnCh704SpiderHorde(now); return; }
@@ -22124,6 +22128,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (enemy.hazeClone) return; // build1866: 陽炎の分身は updateHazeMechanics が動かす
       if (enemy.nerisaClone) return; // build2125: ネリサの分裂体は updateNerisaClones が動かす
       if (enemy.azuraPuppet) return; // build2361: アジュラ戦の骸骨パペットは updateAzuraMechanics が動かす
+      if (enemy.nyEnemy) return; // build2480: 正月バトルの敵は newyear_battle.js が動かす
       if (enemy.partyTarget) return; // build2150: 夜会の客は updatePartyGuests が動かす（攻撃しない）
       const def = enemy.def || {};
       // build1643: イノリの鳥居は常にイノリの左右・少し後方に付き従う（移動AI・射撃なし。レーザーは本体側で管理）
@@ -37409,6 +37414,66 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   //  ・OPパネル（ビンゴ）の効果は window.PartyEvent.getBattleOptions() を出撃時に1回だけ読む。
   //  ・時刻はすべて「戦闘開始からの経過ms」（PAUSEで state.startedAt がずれても破綻しない）。
   // ============================================================
+  // ============================================================
+  // build2480: 正月バトル「百八ノ鐘」。盤面の処理は js/newyear_battle.js、記録・pt は js/newyear_event.js
+  // ============================================================
+  function isNewYearStage() { return !!(selectedStage && selectedStage.eventId === 'newyear_event'); }
+  function getNewYearOption(key, base) {
+    if (!isNewYearStage() || !state || !state.newYearOptions) return base;
+    const v = Number(state.newYearOptions[key]);
+    return Number.isFinite(v) ? v : base;
+  }
+  function startNewYearBattle() {
+    if (!isNewYearStage() || !state || !window.NewYearBattle) return;
+    const ev = window.NewYearEvent;
+    state.newYearOptions = (ev && ev.getBattleOptions && ev.getBattleOptions()) || {};
+    const hpMul = getNewYearOption('hpMul', 1);
+    if (hpMul !== 1) (state.party || []).forEach(m => { m.hpMax = Math.round(m.hpMax * hpMul); m.hp = Math.round(m.hp * hpMul); });
+    const ids = window.ShootingEnemies?.SHOOTING_ENEMY_ID || {};
+    const defs = { onibi: ids.NEWYEAR_ONIBI, men: ids.NEWYEAR_MEN, shiki: ids.NEWYEAR_SHIKI };
+    window.NewYearBattle.start({
+      config: selectedStage.newyear || {}, options: state.newYearOptions, run: (ev && ev.getRun && ev.getRun()) || {},
+      root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
+      size: () => getCachedArenaSize(document.getElementById('shooting-arena')),
+      player: () => ({ x: Number(state.player.x || 0), y: Number(state.player.y || 0) }),
+      canTouch: () => !!(state && !state.koTransition && !state.finishing && !state.ended),
+      elapsedMs: now => Math.max(0, getBattleTimeLimitSeconds() - getBattleTimeLeft(now)) * 1000,
+      holes: () => (isToyfelBlackHoleFieldActive() ? state.toyfelBlackHoleField.holes : []),
+      enemies: () => state.normalEnemies || [],
+      spawnEnemy: (kind, now, hpMul) => {
+        const def = getShootingEnemy(defs[kind]);
+        const e = def && createNormalEnemy(def, now);
+        if (!e) return null;
+        e.hp = e.hpMax = Math.max(1, Math.round(Number(def.hp || 300) * hpMul));
+        renderMiniEnemyHp(e, false);
+        state.normalEnemies.push(e); state.normalSpawned++;
+        return e;
+      },
+      place: e => { positionUnit(e.el, e.x, e.y); positionMiniEnemyHp(e); },
+      // 行動停止・移動停止（カミラの蜘蛛）・吸引のどれでも、光を取りに動けない
+      moveLocked: (e, now) => now < getNormalEnemyLockUntil(e, now) || now < Number(e.camillaWebRootUntil || 0) || getEnemyStopCapabilities(now).move,
+      shotLocked: (e, now) => now < getNormalEnemyLockUntil(e, now) || getEnemyStopCapabilities(now).shot,
+      allFrozen: now => getEnemyStopCapabilities(now).action || now < Number(state.normalEnemyStunUntil || 0),
+      shoot: (x, y, vx, vy, lethal) => {
+        const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : 115);
+        if (!b) return;
+        if (lethal) { b.canvasRadius = b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = 8; }
+        appendEnemyProjectile(b);
+      },
+      killPlayer: now => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, ENEMY_FIXED_DAMAGE.LETHAL, 'lethal', 'neutral', 'newyear-grid'); }
+    });
+  }
+  function getNewYearStats(win) {
+    const r = window.NewYearBattle ? window.NewYearBattle.result() : {};
+    const members = (state && state.party) || [];
+    return Object.assign({ win: !!win, small: 0, big: 0, stolen: 0, bell: false }, r, {
+      deaths: members.filter(m => Number(m.hp || 0) <= 0).length,
+      hits: Math.max(0, Math.floor(Number(state && state.totalHitsTaken || 0))),
+      ults: members.reduce((n, m) => n + Math.max(0, Number(m.ultUseCount || 0)), 0),
+      elapsed_ms: Math.round(Math.max(0, getBattleTimeLimitSeconds() - getBattleTimeLeft(performance.now())) * 1000)
+    });
+  }
+
   function isPartyEventStage() {
     return !!(selectedStage && selectedStage.eventId === 'party_event' && selectedStage.party);
   }
@@ -37449,6 +37514,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   // パネル03の主催者限定与ダメージ+10%とは独立して乗算する。
   // applyElementDamage は incoming=true の時に本関数を呼ばないため被ダメージは変えない。
   function getPartyDamageMultiplier() {
+    if (isNewYearStage()) return getNewYearOption('atkMul', 1); // build2480
     if (!isPartyEventStage() || !state || !state.partyEv) return 1;
     const atkMul = Math.max(1, Number(state.partyEv.opts.atkMul || 1));
     const bossMul = (combatElementTarget && combatElementTarget === state.boss)
@@ -38395,6 +38461,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     try { updateCosmosMechanics(ts); } catch (err) { if (!state.cosmosErrLogged) { state.cosmosErrLogged = true; console.warn('[cosmos] update skipped', err); } }
     // build2150 イベント「パラレル・ソワレ」: 夜会の客・祝杯のグラス・ボーナスタイム
     updatePartyMechanics(ts);
+    // build2480 正月バトル：光・ザコ・格子レーザー
+    if (isNewYearStage() && window.NewYearBattle) { try { window.NewYearBattle.update(dt, ts); } catch (err) { if (!state.newYearErrLogged) { state.newYearErrLogged = true; console.warn('[newyear] update skipped', err); } } }
     // build1630: リズム弾幕（譜面・仮ドラム・判定）
     updateRhythmStage(ts);
 
@@ -40851,6 +40919,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     // build2150: イベント「パラレル・ソワレ」専用ランク（討伐必須。S/Aはステージ設定 party.rankS/rankA）
     if (isPartyEventStage()) return getPartyResultRank(value, win);
+    if (isNewYearStage()) return !win ? 'E' : value >= 200 ? 'S' : value >= 100 ? 'A' : 'B'; // build2480: 集めたpt
 
     // build2063: 特別巡行「最恐 -デイノヴァ-」専用ランク判定。
     // サーバー claim_deinova_special_drop と S/A の閾値を一致させる（S 130万 / A 100万 / B クリア / E 敗北）。
@@ -41320,7 +41389,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   // v163: first-clear gem reward must be tied to a server-issued shooting run.
   // A stage_id alone is no longer enough to claim gems from the console.
   async function beginSecureShootingRun() {
-    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage() || isSubShotLabStage() || isCosmosStage()) return null;
+    if (!state || !state.stageId || isDailyQuestStage() || isResonanceTowerStage() || isPhaseOdysseyStage() || isMemoryBattleStage() || isTowaDawnStage() || isRpgEncounterStage() || isOriginStage() || isSubShotLabStage() || isCosmosStage() || isNewYearStage()) return null;
     if (state.secureRunToken) return state.secureRunToken;
     if (state.secureRunPromise) return state.secureRunPromise;
 
@@ -41647,7 +41716,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const note = document.getElementById('shooting-result-reward-note');
     if (!section || !list) return;
     if (win && isRpgEncounterStage() && state && state.xmasPhantomFinishPromise) { renderXmasPhantomRewards(); return; } // build2448: 聖夜の幻影
-    if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isRpgEncounterStage()) {section.style.display='none';list.innerHTML='';return;} // build2040: エンカウント戦は報酬なし
+    if (isResonanceTowerStage() || isPhaseOdysseyStage() || isTowaDawnStage() || isRpgEncounterStage() || isNewYearStage()) {section.style.display='none';list.innerHTML='';return;} // build2040: エンカウント戦は報酬なし
 
     if (!win) {
       section.style.display = 'none';
@@ -41912,6 +41981,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (!stage) return '';
     // build2173: パラレル・ソワレは名前だけ（SPECIAL PROC. や (LIMITED EVENT) は付けない）
     if (stage.eventId === 'party_event') return 'パラレル・ソワレ ～並行世界への招待状～';
+    if (stage.eventId === 'newyear_event') return '百八ノ鐘';
     if (stage.eventId === 'rpg_encounter') return String(stage.name || 'ENCOUNTER'); // build2448: 聖夜の幻影
     if (stage.eventId === 'phase_odyssey') {
       return `${String(stage.eventTitle || '位相回遊').trim()} ｜ FLOOR ${Math.max(1, Math.floor(Number(stage.stageNo || 1)))}`;
@@ -42039,6 +42109,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
     finalizeStoryClearScore(!!win);
     finalizePartyScore(!!win); // build2150
+    if (isNewYearStage()) { const ny = getNewYearStats(!!win); state.score = win ? ny.small + ny.big * 5 : 0; } // build2480: スコア欄は集めたpt
     if (isPartyEventStage()) { state.partyRunStats = getPartyRunStats(!!win); clearPartyDom(); }
     if (isScoreAttackStage()) {
       state.score = Math.min(SCORE_ATTACK_MAX_SCORE, Math.max(0, Math.floor(Number(state.score || 0))));
@@ -42067,6 +42138,19 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           .then(r => { if (raidDamageEl) raidDamageEl.textContent = window.CosmosZodiac.resultText(r) || '―'; return r; })
           .catch(err => { console.warn('[cosmos] finish failed', err); return null; });
       }
+    } else if (isNewYearStage()) {
+      // build2480: 正月バトル：集めた光とptを表示し、サーバーへ送る（ptとパネルはサーバーが決める）
+      const nyLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label');
+      if (nyLabel) nyLabel.textContent = '獲得pt';
+      if (raidRow) raidRow.style.display = '';
+      if (raidDamageEl) raidDamageEl.textContent = win ? '…' : '0pt';
+      if (!state.newYearFinished) {
+        state.newYearFinished = true;
+        state.newYearFinishPromise = Promise.resolve(window.NewYearEvent ? window.NewYearEvent.finishRun(getNewYearStats(!!win)) : null)
+          .then(r => { if (raidDamageEl) raidDamageEl.textContent = window.NewYearEvent.resultText(r, !!win); return r; })
+          .catch(err => { console.warn('[newyear] finish failed', err); return null; });
+      }
+      if (window.NewYearBattle) window.NewYearBattle.stop();
     } else if (isOriginStage()) {
       // build2373: イベント「オリジン」：削った%を表示し、サーバーへ送る（結晶はサーバーが付与）
       const originPct = getOriginPercent();
@@ -42133,6 +42217,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // v172: score/result is accepted only against this battle's server run token.
     state.secureFinalizePromise = isOriginStage() ? Promise.resolve(state.originFinishPromise || null) // build2373: オリジンはスコア・初回クリア報酬の対象外
       : isCosmosStage() ? Promise.resolve(state.cosmosFinishPromise || null) // build2409/2435: スコアなし。星座はサーバー（finish_cosmos_run）
+      : isNewYearStage() ? Promise.resolve(state.newYearFinishPromise || null) // build2480
       : isSubShotLabStage() ? beginSubShotLabResult(!!win) // build2382: 双星律はスコアを送らず、サーバーで抽選する
       : (dailyQuestAtResult ? finalizeDailyQuestRun(state.score, !!win) : submitShootingHighScore(state.score, !!win));
     // build2150: サーバー未設定（RPC未作成）の間は、パネルの進み具合を端末に記録して試せるようにする（報酬は付かない）
@@ -44264,6 +44349,13 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (!cosmosRun || !cosmosRun.ok) return;
     }
 
+    // build2480: 正月バトル：サーバーの出撃記録を取ってから始める
+    if (isNewYearStage()) {
+      const nyApi = window.NewYearEvent;
+      if (!nyApi || !(await nyApi.beginRun('normal', selectedPartyIds.slice()))) return;
+      if (!isNewYearStage() || !document.getElementById(ROOT_ID)?.classList.contains('open')) return;
+    }
+
     // build2373: イベント「オリジン」：サーバーの出撃記録（run token）を取ってから始める
     if (isOriginStage()) {
       const originApi = window.OriginEvent;
@@ -44300,6 +44392,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     resetState();
     setupFriendSupport(); // build2068: お助けフレンド
     applyPhaseOdysseyCarryover();
+    startNewYearBattle(); // build2480
     if (isSubShotLabStage()) { ensureSubShotLabState(); installSubShotLabHpGuard(); syncSubShotLabBossVisibility(); } // build2382: 双星律はPHASE 1（雑魚戦）から
     // v163: issue/restore a server-side run token before battle can produce a first-clear reward.
     void beginSecureShootingRun();
@@ -44762,6 +44855,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (!(await ensureSelectedNoahAttemptStarted())) return;
     if (!(await ensureSelectedInoriAttemptStarted())) return; // build1819
 
+    // build2480: 正月バトルのRETRYも、新しい出撃記録を取ってから始める
+    if (isNewYearStage()) {
+      if (!window.NewYearEvent || !(await window.NewYearEvent.beginRun('normal', selectedPartyIds.slice()))) return;
+    }
+
     // SCORE ATTACKのRETRYは新しい挑戦なので、ここで新attemptを発行する。
     if (isScoreAttackStage() && window.ScoreAttack && typeof window.ScoreAttack.beginAttemptForParty === 'function') {
       const scoreAttackAttemptOk = await window.ScoreAttack.beginAttemptForParty(selectedPartyIds);
@@ -44796,6 +44894,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // さらにclearProjectiles自体もDOM直指定で消すため、画像だけ残るゴーストを防ぐ。
     clearProjectiles();
     resetState();
+    startNewYearBattle(); // build2480
     setupFriendSupport(); // build2470: RETRYでもフレンドスキルを未使用に戻す（出撃時と同じ準備）
     // RETRY is a fresh client battle state; obtain a valid server run token again.
     void beginSecureShootingRun();
@@ -45016,6 +45115,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const subShotLabAborted = isSubShotLabStage() && !(state && state.subShotLabFinished);
     const subShotLabAbortPhase = subShotLabAborted ? Number(state && state.sublab && state.sublab.phase || 1) : 0;
 
+    // build2480: 正月バトル：先にイベント画面を下に出しておく。途中で抜けた出撃は0ptで記録する
+    if (returnContext && returnContext.type === 'newyearEvent') {
+      if (window.NewYearBattle) window.NewYearBattle.stop();
+      try { window.NewYearEvent?.returnFromBattle?.(); } catch (err) { console.warn('[newyear] return failed', err); }
+    }
     // build2382: 双星律は、戦闘画面を消す前にその下へ双星律の画面を出しておく（一瞬ホームが見えないように）
     if (returnContext && returnContext.type === 'subShotLab') {
       try { window.SubShotLab?.returnFromBattle?.({ aborted: subShotLabAborted, phase: subShotLabAbortPhase }); }
@@ -45144,6 +45248,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         return;
       }
       if (typeof window.openResonanceTower==='function') window.openResonanceTower();
+      clearShootingResultExitFade();
+      return;
+    }
+    if (returnContext && returnContext.type === 'newyearEvent') { // build2480
       clearShootingResultExitFade();
       return;
     }
@@ -52907,6 +53015,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     // build2173: パラレル・ソワレの開幕表示は「パラレル・ソワレ / ～並行世界への招待状～」だけ
     if (stage.eventId === 'party_event') return ['パラレル・ソワレ', '～並行世界への招待状～'];
+    if (stage.eventId === 'newyear_event') return ['正月バトル', '百八ノ鐘'];
 
     // build1779: 記憶決戦は「SPECIAL PROC. / 記憶決戦 / ボス名」
     if (stage.eventId === 'memory_battle') {

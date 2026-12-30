@@ -2,6 +2,34 @@
   'use strict';
 
   const SKIN_MASTER = {
+    // build2480: ミモザ（晴れの日）。正月イベント「百八ノ鐘」のEX（イノリ・招福）初回クリアで配布
+    28: {
+      limited_01: {
+        id:'limited_01',
+        name:'晴れの日',
+        img:'images/chara_28_b.webp',
+        home:'images/chara_28_b_cut.webp',
+        panel:'images/chara_28_b_panel.webp',
+        battle:'images/chara_28_b_battle_back.webp',
+        cutin:'images/chara_28_b_cutin.webp',
+        hidden:true
+      }
+    },
+    // build2480: マグダレーナ（黒椿）。正月イベント期間中だけ聖霊花(SR)×5で交換
+    8: {
+      limited_01: {
+        id:'limited_01',
+        name:'黒椿',
+        img:'images/chara_08_b.webp',
+        home:'images/chara_08_b_cut.webp',
+        panel:'images/chara_08_b_panel.webp',
+        battle:'images/chara_08_b_battle_back.webp',
+        cutin:'images/chara_08_b_cutin.webp',
+        exchangeCost:5,
+        exchangeItem:'flower_sr',
+        hidden:true
+      }
+    },
     112: {
       limited_01: {
         id:'limited_01',
@@ -239,6 +267,18 @@
     }finally{
       state.loading=false;
     }
+  }
+
+  // build2480: DEV（管理者）の試着。この端末の表示だけで、サーバーには保存しない（読み込み直すと戻る）
+  function devTry(characterId, skinId){
+    let admin=false; try{ admin=localStorage.getItem('sasaphia_admin_mode_v1')==='1'; }catch(_){}
+    const charId=Number(characterId||0);
+    if(!admin || !getSkin(charId,skinId)) return false;
+    if(getEquippedSkinId(charId)===skinId){ state.equipped.delete(charId); }
+    else { state.owned.add(key(charId,skinId)); state.equipped.set(charId,skinId); }
+    try{window.dispatchEvent(new CustomEvent('zeraphia:skin-changed',{detail:{characterId:charId,skinId:getEquippedSkinId(charId)}}));}catch(_){}
+    if(typeof window.updateMainUI==='function'){ try{window.updateMainUI();}catch(_){} }
+    return true;
   }
 
   async function equip(characterId, skinId){
@@ -532,6 +572,7 @@
     buildSelectorHTML,
     buildFullscreenControlsHTML,
     equip,
+    devTry,
     notifySkinAcquired,
     isCharacterOwned,
     // build2147: 所持している衣装の一覧（キャラ未所持の衣装も含む）。アイテム画面の「衣装」用
