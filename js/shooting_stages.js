@@ -2059,7 +2059,7 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       introImage: 'images/newyear_magdalena_battle_start.webp',
       enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_MAG]),
       normalBattle: Object.freeze({ totalEnemies: 0, infiniteEnemies: true, maxActive: 8, spawnIntervalMs: 999999 }),
-      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 90, gridAtMs: Object.freeze([15000, 45000]), gridWarnMs: 2500 }),
+      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 130, gridAtMs: Object.freeze([15000, 45000]), gridWarnMs: 2500 }),
       mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.SURVIVE_TIME, targetSeconds: 60, text: 'マグダレーナを止めろ' }),
       playable: true,
     }),

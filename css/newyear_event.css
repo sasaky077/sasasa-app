@@ -426,3 +426,23 @@
 #newyear-story .nys-box i{position:absolute;right:16px;bottom:10px;color:#ffdf96;font-style:normal;font-size:12px;animation:nyBlink2 1s steps(2) infinite}
 @keyframes nyBlink2{50%{opacity:.2}}
 #newyear-story .nys-skip{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(18,12,20,.8);color:#fff6e6;font:700 13px/1 "Noto Serif JP",serif}
+
+/* build2500: おみくじ（1人1箱・181本） */
+#newyear-event-screen .ny-top1{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:linear-gradient(90deg,rgba(168,40,52,.85),rgba(84,20,34,.8));box-shadow:inset 0 0 0 1px rgba(255,214,140,.75)}
+#newyear-event-screen .ny-top1 img{width:66px;height:66px;flex:none;border-radius:50%;object-fit:cover;object-position:50% 14%;box-shadow:0 0 0 2px #f0c46a}
+#newyear-event-screen .ny-top1 span{display:grid;gap:4px;text-align:left}
+#newyear-event-screen .ny-top1 small{font-size:12px;font-weight:700;color:#ffe39a;letter-spacing:.14em}
+#newyear-event-screen .ny-top1 b{font-size:15px;line-height:1.35;color:#fff}
+#newyear-event-screen .ny-top1 i{font-style:normal;font-size:11px;color:#f1d9b4}
+#newyear-event-screen .ny-top1.is-got{filter:saturate(.6)}
+#newyear-event-screen .ny-omi .ny-draw{margin:0 0 16px}
+#newyear-event-screen .ny-grades li{grid-template-columns:54px 1fr auto}
+#newyear-event-screen .ny-grades li>span{display:grid;gap:5px;min-width:0}
+#newyear-event-screen .ny-grades u{display:flex;align-items:center;gap:7px;text-decoration:none;line-height:1.3}
+#newyear-event-screen .ny-grades u img{width:22px;height:22px;flex:none;object-fit:contain}
+#newyear-event-screen .ny-grades .g-tokusho u img{border-radius:50%;object-fit:cover;object-position:50% 14%}
+#newyear-event-screen .ny-grades q{quotes:none;margin-left:auto;padding-right:4px;font-size:11px;color:#c9b792;white-space:nowrap}
+#newyear-event-screen .ny-grades q::before{content:"残"}
+#newyear-event-screen .ny-grades q::after{content:"本"}
+#newyear-event-screen .ny-grades .g-tokusho{background:linear-gradient(90deg,rgba(196,132,36,.75),rgba(70,34,24,.6));box-shadow:inset 0 0 0 1px rgba(255,226,150,.9)}
+#newyear-event-screen .ny-omi-note{margin:10px 0 0;text-align:center;font-size:11px;color:#c9b792}

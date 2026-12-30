@@ -94,7 +94,7 @@
     api = a; ensureStyle();
     const cfg = api.config || {}, run = api.run || {}, op = api.options || {};
     G = {
-      cfg, op, t: 0, lights: [], spawned: 0, nextLight: 700, nextEnemy: 900, enemyN: 0,
+      cfg, op, t: 0, lights: [], spawned: 0, nextLight: 700, nextExtra: 5000, nextEnemy: 900, enemyN: 0,
       small: 0, big: 0, stolen: 0,
       bellAt: run.bell ? Number(run.bell_at_ms || 0) : 0, bell: null, bellTaken: false,
       boss: null, bossDown: false, grid: null, gridAt: (cfg.gridAtMs || [15000, 45000]).map(v => v - Number(cfg.gridWarnMs || 2500)), nextVolley: 3600, volleyN: 0, els: []
@@ -130,7 +130,6 @@
     arena.appendChild(e); setTimeout(() => e.remove(), 820);
   }
 
-  // マグダレーナのひとこと（なんだか様子がおかしい）
   // ---------------- 光 ----------------
   function spawnLight(w, h){
     const arena = api.arena(); if(!arena) return;
@@ -157,11 +156,15 @@
   function updateLights(dt, w, h){
     const cfg = G.cfg, ms = dt * 1000;
     const growMs = Number(G.op.growMs || cfg.growMs || 3000), life = Number(G.op.bigLifeMs || cfg.bigLifeMs || 5000);
-    const max = Number(cfg.maxLights || 90);
+    const max = Number(cfg.maxLights || 90), extra = Number(G.op.extraLights || 0), fieldMax = extra ? 18 : 14;
     if(G.t >= G.nextLight && G.spawned < max){
       const k = Math.min(1, G.t / 60000);
       G.nextLight = G.t + rnd(.75, 1.25) * (880 - 260 * k);
-      if(G.lights.length < 14) spawnLight(w, h);
+      if(G.lights.length < fieldMax) spawnLight(w, h);
+    }
+    if(extra && G.t >= G.nextExtra){ // パネル6：5秒ごとに、光が2個余分に出る
+      G.nextExtra += 5000;
+      for(let i = 0; i < extra && G.spawned < max && G.lights.length < fieldMax; i++) spawnLight(w, h);
     }
     const p = api.player(), can = api.canTouch(), hole = api.holes();
     for(const l of G.lights.slice()){
@@ -211,7 +214,7 @@
   // 鎌で光を刈り取る。近くの光は体のまわりを薙いで刈り、3回に1回は遠くの光へ鎌を投げる（弧を描いて戻る）
   //  光を追って歩く → 構える（円がぼんやり光って点滅）→ 刈る → 少し休む
   const REAP = { r: 118, speed: 92, chaseMs: 1700, warnMs: 720, cutMs: 280, restMs: 620, damage: 240, firstMs: 3000, throwWarnMs: 520, throwMs: 1000, throwR: 44, throwDamage: 180 };
-  const reapR = () => REAP.r * Number(G.op.reapMul || 1);
+  const reapR = () => REAP.r;
   const ripe = () => G.lights.filter(l => l.age >= NOTICE_MS);
   function reaped(l){ if(l === G.bell){ pop(l.x, l.y, '刈られた', 'lost'); l.el.remove(); G.bell = null; } else if(G.lights.includes(l)){ pop(l.x, l.y, '刈られた', 'lost'); removeLight(l); G.stolen++; } }
   // 格子レーザー（即死）の予告と、3秒ロックが重ならないようにする：直前と予告中は、鎌を振らない
@@ -272,7 +275,7 @@
       const T = m.thrown, u = Math.min(1, m.t / REAP.throwMs), a = u * Math.PI * 2, k = u * u * (3 - 2 * u), al = T.L * (1 - Math.cos(a)) / 2, of = T.W * Math.sin(a);
       const x = T.x0 + T.ux * al - T.uy * of + (e.x - T.x0) * k, y = T.y0 + T.uy * al + T.ux * of + (e.y - T.y0) * k;
       T.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
-      const tr = REAP.throwR * Number(G.op.reapMul || 1);
+      const tr = REAP.throwR;
       G.lights.filter(l => Math.hypot(l.x - x, l.y - y) < tr).forEach(reaped); if(G.bell && Math.hypot(G.bell.x - x, G.bell.y - y) < tr) reaped(G.bell);
       if(!T.hit && u > .05 && api.canTouch() && Math.hypot(p.x - x, api.coreY() - y) < 36){ T.hit = true; caught(now, REAP.throwDamage); }
       walk(w / 2 + Math.sin(G.t / 2400) * w * .16, h * .26, 40);
