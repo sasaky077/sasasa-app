@@ -2,8 +2,8 @@
 // ZERAPHIA build2500 — 正月イベント「百八ノ鐘」おみくじの演出（見た目だけ。抽選と付与はサーバー）
 // ---------------------------------------------------------
 // ・NewYearOmikuji.play(results, { names, grades, icon, note, onDone })
-//     1本：筒を振る → 棒が出る（先の色：白＝末・小／赤＝中／金＝大）→ 札が開く
-//     10本：札が並び、順にめくれる。いちばん良い札が最後
+//     1本：筒を振る → 棒が出る → 札が開く（棒はどの等級でも同じ。結果の示唆はしない）
+//     10本：筒を振る → 棒が出る → 札が並び、順にめくれる。いちばん良い札が最後
 //     超大吉：末吉の札が出る → 鎌が札を斬る → 暗転して鐘 → 金の光と花びら → 衣装
 // ・画面をタップすると先へ飛ばせる。超大吉だけは、飛ばしても衣装の画面で止まる
 // ・動かすのは transform と opacity だけ（光や影は描き直さない）
@@ -11,7 +11,6 @@
 (function(){
   'use strict';
   const ORDER = { suekichi:0, shokichi:1, chukichi:2, daikichi:3, tokusho:4 };
-  const TIP = { suekichi:'white', shokichi:'white', chukichi:'red', daikichi:'gold', tokusho:'white' }; // 超大吉は、わざと白（末吉に見せる）
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // 音：ゲーム共通の playSE は現在すべて無音なので、ここだけ自前で鳴らす。BGMをOFFにしている人には鳴らさない
   const SOUNDS = {}, soundOn = () => { try{ return localStorage.getItem('zeraphia_bgm_enabled') !== 'false'; }catch(_){ return true; } };
@@ -31,15 +30,8 @@
 #ny-omi .tube>b i{display:block;font-style:normal}
 #ny-omi .hole{position:absolute;left:55.5px;top:-160px;width:15px;height:182px;overflow:hidden;border-radius:0 0 8px 8px/0 0 4px 4px}
 #ny-omi .stick{position:absolute;left:2px;top:0;width:11px;height:200px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#c99a56,#f3d49a 45%,#b98543);animation:nomStick .42s cubic-bezier(.2,1.2,.4,1) 1.02s both}
-#ny-omi .stick::before{content:"";position:absolute;left:0;right:0;top:0;height:44px;border-radius:3px 3px 0 0;background:#fffdf6}
-#ny-omi .stick.red::before{background:linear-gradient(90deg,#a3121f,#e8404c 45%,#8f0d1a)}
-#ny-omi .stick.gold::before{background:linear-gradient(90deg,#b77a12,#fff0a8 45%,#c98a1a)}
-#ny-omi .glint{position:absolute;left:-27px;top:-196px;width:180px;height:180px;border-radius:50%;opacity:0;background:radial-gradient(closest-side,rgba(255,240,190,.95),rgba(255,214,110,.4) 40%,rgba(255,200,80,0));animation:nomGlint .7s ease-out 1.3s both}
-#ny-omi .glint.red{background:radial-gradient(closest-side,rgba(255,190,180,.9),rgba(255,70,80,.4) 40%,rgba(255,50,60,0))}
-#ny-omi .glint.white{display:none}
 @keyframes nomShake{0%,100%{transform:rotate(0)}10%{transform:translateY(-16px) rotate(-13deg)}22%{transform:translateY(5px) rotate(11deg)}34%{transform:translateY(-14px) rotate(-12deg)}46%{transform:translateY(5px) rotate(12deg)}58%{transform:translateY(-15px) rotate(-11deg)}70%{transform:translateY(4px) rotate(9deg)}84%{transform:translateY(-6px) rotate(-5deg)}}
 @keyframes nomStick{from{transform:translateY(184px)}to{transform:translateY(36px)}}
-@keyframes nomGlint{0%{opacity:0;transform:scale(.2)}35%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
 #ny-omi .tube.is-out{animation:nomOut .28s ease-in both}
 @keyframes nomOut{to{opacity:0;transform:translateY(60px) scale(.9)}}
 /* 札 */
@@ -138,7 +130,7 @@ unlock();
     const finishBar = () => { skip.hidden = true; const s = document.createElement('div'); s.className = 'sum'; s.innerHTML = got + note + '<button type="button" class="ok">OK</button>'; root.appendChild(s); me.step = null; me.done = true; };
 
     // ---- 1本 ----
-    const shake = () => { const tip = TIP[top.grade] || 'white'; wrap.innerHTML = '<div class="tube">' + TUBE + '<div class="hole"><div class="stick ' + tip + '"></div></div><div class="glint ' + tip + '"></div></div>'; se('newyear_shake', .8); };
+    const shake = () => { wrap.innerHTML = '<div class="tube">' + TUBE + '<div class="hole"><div class="stick"></div></div></div>'; se('newyear_shake', .8); };
     const showSlip = () => go(() => {
       wrap.innerHTML = (top.grade === 'daikichi' ? '<div class="rays"></div>' : '') + slip(win ? fake : top, ' is-open'); se('newyear_paper', .8);
       if(win) later(1500, scythe); else { me.step = null; later(420, finishBar); }
@@ -176,7 +168,8 @@ unlock();
       if(e.target.closest('.ok')){ close(true); return; }
       if(me.step){ const f = me.step; me.step = null; f(); }
     });
-    if(list.length > 1) ten(); else { shake(); me.step = showSlip; later(1950, showSlip); }
+    const first = list.length > 1 ? () => { wrap.querySelector('.tube')?.classList.add('is-out'); go(() => later(260, ten), ten); } : showSlip;
+    shake(); me.step = list.length > 1 ? ten : showSlip; later(list.length > 1 ? 2150 : 1950, first);
   }
   function close(cb){ const c = cur; if(!c) return; cur = null; c.timers.forEach(clearTimeout); c.root.remove(); if(cb && c.onDone) try{ c.onDone(); }catch(_){} }
   window.NewYearOmikuji = Object.freeze({ play, close:() => close(false), preload, isOpen:() => !!cur });
