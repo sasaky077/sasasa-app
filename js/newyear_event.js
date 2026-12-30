@@ -88,8 +88,6 @@
   const st = { mode:'', loaded:false, loading:null, progress:norm(null), box:normBox(null), phase2:false, serverOpen:null };
   const left = () => Object.values(st.box.remaining).reduce((a, b) => a + b, 0);
 
-  // お年玉チャレンジ：同じ札が n 枚なら、札の数 × n × n。上限2027
-  const fudaScore = c => { const m = {}; (c || []).forEach(v => { m[v] = (m[v] || 0) + 1; }); return Math.min(2027, Object.keys(m).reduce((a, k) => a + Number(k) * m[k] * m[k], 0)); };
 
   // ---------- 端末モード（管理者だけ。サーバーと同じ規則を端末の中で再現。報酬は付かない） ----------
   const local = {
@@ -140,10 +138,10 @@
       }
       v.progress.pt -= n * COST; this.save(v); return { ok:true, results:res, pt:v.progress.pt, box:b };
     },
-    fudaDraw(){ let r = Math.random() * 99.8; for(const [n, w] of [[5,25],[10,25],[20,20],[30,15],[50,10],[100,4.8]]){ r -= w; if(r < 0) return n; } return 100; },
-    get_newyear_fuda(){ const f = this.read().fuda; return f ? { ok:true, status:f.done ? 'done' : 'playing', cards:f.cards, redraws_left:f.left, score:fudaScore(f.cards), reward:f.done ? fudaScore(f.cards) : 0 } : { ok:true, status:'none', cards:[], redraws_left:3, score:0, reward:0 }; },
-    start_newyear_fuda(){ const v = this.read(); if(!v.fuda){ if(!v.progress.fuda_ticket) return { ok:false, error:'no_ticket' }; v.progress.fuda_ticket = 0; v.fuda = { cards:[1,2,3,4,5].map(() => this.fudaDraw()), left:3, done:false }; this.save(v); } return this.get_newyear_fuda(); },
-    redraw_newyear_fuda({ p_positions, p_turn }){ const v = this.read(), f = v.fuda; if(f && !f.done && f.left > 0 && f.left === p_turn){ p_positions.forEach(i => { f.cards[i - 1] = this.fudaDraw(); }); f.left--; this.save(v); } return this.get_newyear_fuda(); },
+    // 札の引き方は js/newyear_fuda.js の rules（練習と同じ）
+    get_newyear_fuda(){ return window.NewYearFuda.rules.view(this.read().fuda); },
+    start_newyear_fuda(){ const v = this.read(); if(!v.fuda){ if(!v.progress.fuda_ticket) return { ok:false, error:'no_ticket' }; v.progress.fuda_ticket = 0; v.fuda = window.NewYearFuda.rules.start(); this.save(v); } return this.get_newyear_fuda(); },
+    redraw_newyear_fuda({ p_positions, p_turn }){ const v = this.read(); if(v.fuda){ window.NewYearFuda.rules.redraw(v.fuda, p_positions, p_turn); this.save(v); } return this.get_newyear_fuda(); },
     claim_newyear_fuda(){ const v = this.read(); if(v.fuda){ v.fuda.done = true; this.save(v); } return this.get_newyear_fuda(); }
   };
   let devBell = false;
