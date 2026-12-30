@@ -417,7 +417,11 @@
   }
   function showDraw(list){
     if(st.mode === 'server' && list.some(x => x.grade === 'tokusho')) reloadSkins();
-    window.NewYearOmikuji?.play(list, { names:ITEM_NAMES, grades:GRADES, icon:x => (LOTS.find(l => l.item === x.item_id) || {}).img, note:st.mode === 'local' ? '端末モードのため付与されません' : '' });
+    const opt = { names:ITEM_NAMES, grades:GRADES, icon:x => (LOTS.find(l => l.item === x.item_id) || {}).img, note:st.mode === 'local' ? '端末モードのため付与されません' : '' };
+    if(window.NewYearOmikuji){ try{ window.NewYearOmikuji.play(list, opt); return; }catch(e){ console.warn('[newyear] omikuji play failed', e); window.NewYearOmikuji.close(); } }
+    // 演出のファイルが読めていない時も、結果だけは必ず見せる
+    overlay('newyear-event-result', '<div class="per-card ny-drawn"><small class="per-kicker">OMIKUJI</small><h3>おみくじの結果</h3><ul class="per-list">' + list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_id) + ' ×' + int(x.qty) + '</span></li>').join('') + '</ul>' +
+      (isAdmin() ? '<p class="per-note">DEV：js/newyear_omikuji.js が読み込めていません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
   }
   // ---------- 物語（はじめて開いた時と、EXを初めてクリアした時。あとから読み直せる） ----------
   const WHO = { eri:['エリ', 'images/chara_01_panel.webp'], mimosa:['ミモザ', 'images/chara_28_panel.webp'], mag:['マグダレーナ', 'images/chara_08_b_panel.webp'] };
