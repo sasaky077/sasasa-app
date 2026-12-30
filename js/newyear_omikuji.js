@@ -108,7 +108,7 @@
   // 開いた時の引っかかりを避けるため、使う絵を先に読んでおく
   function preload(){ style();
 unlock();
-    try{ document.fonts?.load('40px NYFude', '超大吉'); }catch(_){} ['images/newyear_omikuji_tube.webp','images/newyear_omikuji_slip.webp','images/chara_28_b_cut.webp','images/newyear_ex_scythe_long.webp'].forEach(u => { const i = new Image(); i.src = u; i.decode?.().catch(() => {}); }); }
+    try{ document.fonts?.load('40px NYFude', '超大吉'); }catch(_){} ['images/newyear_omikuji_tube.webp','images/newyear_omikuji_slip.webp','images/chara_28_b_home.webp','images/newyear_ex_scythe_long.webp'].forEach(u => { const i = new Image(); i.src = u; i.decode?.().catch(() => {}); }); }
 
   function play(results, opt){
     close(false); style();
@@ -159,7 +159,7 @@ unlock();
     function outfit(){ go(() => {
       root.querySelector('.dark')?.remove(); root.querySelector('.ten')?.remove(); wrap.innerHTML = ''; skip.hidden = true;
       const g = document.createElement('div'); g.className = 'god';
-      g.innerHTML = '<div class="rays"></div><img class="art" src="images/chara_28_b_cut.webp" alt="ミモザ（晴れの日）">' + Array.from({ length:16 }, (_, i) => '<i class="petal" style="left:' + (i * 6.4 - 6).toFixed(1) + '%;animation-duration:' + (5 + (i * 37 % 40) / 10).toFixed(1) + 's;animation-delay:-' + ((i * 53 % 80) / 10).toFixed(1) + 's"></i>').join('') +
+      g.innerHTML = '<div class="rays"></div><img class="art" src="images/chara_28_b_home.webp" alt="ミモザ（晴れの日）">' + Array.from({ length:16 }, (_, i) => '<i class="petal" style="left:' + (i * 6.4 - 6).toFixed(1) + '%;animation-duration:' + (5 + (i * 37 % 40) / 10).toFixed(1) + 's;animation-delay:-' + ((i * 53 % 80) / 10).toFixed(1) + 's"></i>').join('') +
         '<div class="txt"><h2>' + esc(grades.tokusho || '超大吉') + '</h2><p><b>' + esc(name(top)) + '</b>' + (list.length > 1 ? 'ほか ' + (list.length - 1) + '本の景品も受け取りました' : 'を手に入れました') + '</p>' + note + '<button type="button" class="ok">OK</button></div>';
       root.appendChild(g); me.done = false; later(900, () => { me.done = true; });
     }, null); }

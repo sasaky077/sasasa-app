@@ -310,7 +310,7 @@
   function onDev(k){
     if(k === 'server'){ try{ localStorage.setItem(DEV_SERVER_KEY, devServer() ? '0' : '1'); }catch(_){} st.mode = ''; void load(true).then(render); return; }
     if(st.mode !== 'local') return;
-    if(k === 'fuda'){ local.dev('fuda'); render(); void openFuda(); return; }
+    if(k === 'fuda'){ local.dev('fuda'); render(); openFuda(); return; }
     if(k === 'bell') devBell = !devBell;
     else if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
@@ -367,48 +367,13 @@
     finally{ busy = false; render(); }
   }
   // ---------- お年玉チャレンジ ----------
-  let fuda = null, fudaPick = new Set(), fudaBusy = false;
-  async function openFuda(){
-    if(st.mode !== 'server' && st.mode !== 'local') return;
-    if(st.progress.bingo.length < 8 && st.mode === 'server'){ toast('8LINE（MAX BINGO）で挑戦できます'); return; }
-    fuda = null; fudaPick.clear(); fudaRender();
-    try{ const d = await call('get_newyear_fuda'); if(!d || d.ok === false){ toast(d && d.error === 'not_open' ? 'お年玉チャレンジは準備中です' : 'お年玉チャレンジを開けませんでした'); $id('newyear-event-result')?.remove(); return; } fuda = d; }
-    catch(e){ console.warn('[newyear] fuda failed', e); toast(missing(e) ? 'お年玉チャレンジは準備中です' : '通信に失敗しました'); $id('newyear-event-result')?.remove(); return; }
-    fudaRender();
+  // 画面と演出は js/newyear_fuda.js。練習は誰でも、本番は8LINEで1回だけ
+  function openFuda(){
+    if(!window.NewYearFuda){ toast('読み込み中です。少し待ってからもう一度押してください'); return; }
+    const local1 = st.mode === 'local', ready = local1 || (st.mode === 'server' && st.progress.bingo.length >= 8);
+    window.NewYearFuda.open({ call, local:local1, toast, canPlay:ready, lockText:'本番は 8 LINE で挑戦（いま ' + st.progress.bingo.length + ' LINE）',
+      onDone(){ if(st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){} } });
   }
-  async function fudaCall(fn, args){
-    if(fudaBusy) return; fudaBusy = true; fudaRender();
-    try{ let d = await call(fn, args); if(!d || d.ok === false){ toast(d && d.error === 'no_ticket' ? '挑戦権がありません' : 'うまくいきませんでした。もう一度お試しください'); d = await call('get_newyear_fuda'); } if(d && d.ok) fuda = d; }
-    catch(e){ console.warn('[newyear] fuda failed', e); toast('通信に失敗しました。もう一度お試しください'); try{ const d = await call('get_newyear_fuda'); if(d && d.ok) fuda = d; }catch(_){} }
-    finally{
-      fudaBusy = false; fudaPick.clear(); fudaRender();
-      if(fuda && fuda.status === 'done' && st.mode === 'server') try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){}
-    }
-  }
-  function fudaRender(){
-    const o = $id('newyear-event-result')?.querySelector('.ny-fuda') ? $id('newyear-event-result') : overlay('newyear-event-result', '<div class="per-card ny-fuda"></div>');
-    const f = fuda, c = o.querySelector('.ny-fuda'), head = '<small class="per-kicker">NEW YEAR GIFT</small><h3>お年玉チャレンジ</h3>', dis = fudaBusy ? ' disabled' : '';
-    if(!f){ c.innerHTML = head + '<p class="ny-fuda-t">読み込み中…</p>'; return; }
-    if(f.status === 'none'){
-      c.innerHTML = head + '<p class="ny-fuda-t">5枚の福札を引きます。<br>気に入らない札は、3回まで引き直せます。<br>同じ札をそろえるほど、結晶が増えます。</p><p class="ny-fuda-ex">例：<b>50</b> が3枚 → 50×3×3 ＝ <b>450個</b><br>上限は 2027個</p><button type="button" class="per-go" data-fuda="start"' + dis + '>福札を引く</button><button type="button" class="per-ok ny-sub">あとで</button>';
-    }else{
-      const done = f.status === 'done', m = {}; f.cards.forEach(v => { m[v] = (m[v] || 0) + 1; });
-      const keys = Object.keys(m).map(Number).sort((a, b) => b * m[b] * m[b] - a * m[a] * m[a]);
-      c.innerHTML = head + '<div class="ny-cards">' + f.cards.map((v, i) => '<button type="button" class="ny-fd' + (m[v] > 1 ? ' is-pair' : '') + (v >= 50 ? ' is-high' : '') + (fudaPick.has(i + 1) ? ' is-pick' : '') + '" data-fuda-card="' + (i + 1) + '"' + (done || !f.redraws_left || fudaBusy ? ' disabled' : '') + ' aria-pressed="' + fudaPick.has(i + 1) + '"><small>福</small><b>' + v + '</b></button>').join('') + '</div>' +
-        '<p class="ny-fuda-calc">' + keys.map(k => k + (m[k] > 1 ? '×' + m[k] + '×' + m[k] : '')).join(' ＋ ') + '</p><p class="ny-fuda-score"><b>' + int(done ? f.reward : f.score).toLocaleString('ja-JP') + '</b>個</p>' +
-        (done ? '<p class="ny-fuda-t">' + (st.mode === 'local' ? 'DEVのお試しです。結晶は付きません' : '結晶を受け取りました') + '</p><button type="button" class="per-ok">OK</button>'
-          : (f.redraws_left ? '<p class="ny-fuda-t">' + (fudaPick.size ? fudaPick.size + '枚を引き直します' : '引き直す札を選んでください') + '（あと' + f.redraws_left + '回）</p><button type="button" class="per-go" data-fuda="redraw"' + (fudaPick.size ? dis : ' disabled') + '>選んだ札を引き直す</button>' : '') +
-            '<button type="button" class="' + (f.redraws_left ? 'per-sub' : 'per-go') + '" data-fuda="claim"' + dis + '>この札で受け取る</button>');
-    }
-  }
-  document.addEventListener('click', e => {
-    const o = $id('newyear-event-result'); if(!o || !o.contains(e.target) || !fuda) return;
-    const k = e.target.closest('[data-fuda-card]'); if(k && !k.disabled){ const i = Number(k.dataset.fudaCard); fudaPick.has(i) ? fudaPick.delete(i) : fudaPick.add(i); fudaRender(); return; }
-    const b = e.target.closest('[data-fuda]'); if(!b || b.disabled) return;
-    if(b.dataset.fuda === 'start') void fudaCall('start_newyear_fuda');
-    if(b.dataset.fuda === 'redraw') void fudaCall('redraw_newyear_fuda', { p_positions:[...fudaPick].sort(), p_turn:int(fuda.redraws_left) });
-    if(b.dataset.fuda === 'claim' && (!fuda.redraws_left || window.confirm('引き直しが あと' + fuda.redraws_left + '回 残っています。\nこの札で受け取りますか？'))) void fudaCall('claim_newyear_fuda');
-  });
   function overlay(id, html){
     $id(id)?.remove();
     const o = document.createElement('div'); o.id = id; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.innerHTML = html;
@@ -501,7 +466,7 @@
     if(q('[data-ny-rule]')){ showRule(); return; }
     const sb1 = q('[data-ny-story]'); if(sb1){ if(!sb1.disabled) playStory(sb1.dataset.nyStory); return; }
     const ex = q('[data-ny-ex]'); if(ex){ if(!ex.disabled) sortie(true); return; }
-    if(q('.pe-rw.is-outfit')){ void openFuda(); return; }
+    if(q('.pe-rw.is-outfit')){ openFuda(); return; }
     const tab = q('[data-ny-tab]'); if(tab){ view = tab.dataset.nyTab; if(view === 'omikuji' && omikujiOpen()) window.NewYearOmikuji?.preload(); render(); ensure().querySelector('.pe-scroll').scrollTop = 0; return; }
     const d = q('[data-ny-draw]'); if(d && !d.disabled){ void draw(Number(d.dataset.nyDraw)); return; }
     const c = q('[data-ny-cell]'); if(c){ const p = PANELS.find(x => x.id === Number(c.dataset.nyCell)); if(p) toast(flat(p.cond) + '　→　' + flat(p.op)); }

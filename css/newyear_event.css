@@ -397,18 +397,6 @@
 #newyear-event-screen .ny-grades .g-tokusho{background:linear-gradient(90deg,rgba(84,128,86,.85),rgba(30,48,56,.6));box-shadow:inset 0 0 0 1px rgba(255,226,120,.85)}
 #newyear-event-result .ny-drawn li.g-tokusho{background:rgba(70,118,76,.9)}
 #newyear-event-result .ny-outfit{display:block;width:min(56vw,220px);aspect-ratio:1;margin:0 auto 10px;border-radius:8px;object-fit:cover}
-#newyear-event-result .ny-fuda-t{margin:10px 0;font-size:13px;line-height:1.7;color:#e9dcc2}
-#newyear-event-result .ny-fuda-ex{margin:0 0 4px;padding:9px;border-radius:6px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.7}
-#newyear-event-result .ny-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
-#newyear-event-result .ny-fd{height:92px;padding:0;border:0;border-radius:5px;background:linear-gradient(180deg,#fffaf0,#efe0c2);color:#7a2a20;box-shadow:inset 0 0 0 2px #c9973f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;transition:transform .15s}
-#newyear-event-result .ny-fd small{font:700 12px/1 "Noto Serif JP",serif;color:#a8402f}
-#newyear-event-result .ny-fd b{font:900 23px/1 "Cinzel",serif}
-#newyear-event-result .ny-fd.is-high{background:linear-gradient(180deg,#ffe9a8,#e0ab45)}
-#newyear-event-result .ny-fd.is-pair{box-shadow:inset 0 0 0 2px #a8402f,0 0 12px rgba(255,200,90,.7)}
-#newyear-event-result .ny-fd.is-pick{transform:translateY(-9px);opacity:.72;box-shadow:0 0 0 3px #fff}
-#newyear-event-result .ny-fuda-calc{margin:0;font-size:13px;color:#d9ccb5}
-#newyear-event-result .ny-fuda-score{margin:4px 0 0;font-size:14px;color:#fbecc4}
-#newyear-event-result .ny-fuda-score b{margin-right:4px;font:900 38px/1.1 "Cinzel",serif;color:#ffe39a}
 #newyear-event-result .per-go,#newyear-event-result .per-sub{width:100%;height:48px;margin-top:8px;border:0;border-radius:6px;font:700 15px/1 "Noto Serif JP",serif}
 #newyear-event-result .per-go{background:linear-gradient(180deg,#f7e6b6,#d6ab5c 60%,#a87a2e);color:#3b2508}
 #newyear-event-result .per-sub,#newyear-event-result .per-ok.ny-sub{background:rgba(255,255,255,.1);color:#f4ead6;box-shadow:inset 0 0 0 1px rgba(214,178,104,.6)}
