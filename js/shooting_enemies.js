@@ -64,7 +64,7 @@
     ORIGIN: 'event_origin_boss',                   // build2373: 期間限定イベント「オリジン」
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
-NEWYEAR_ONIBI: 'shooting_newyear_onibi', NEWYEAR_MEN: 'shooting_newyear_men', NEWYEAR_SHIKI: 'shooting_newyear_shiki', // build2480
+NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_ONIBI: 'shooting_newyear_onibi', NEWYEAR_MEN: 'shooting_newyear_men', NEWYEAR_SHIKI: 'shooting_newyear_shiki', // build2480
     PARTY_DISH: 'event_party_dish',
     PARTY_TOWER: 'event_party_tower',
     PARTY_WAITER: 'event_party_waiter',
@@ -942,6 +942,14 @@ NEWYEAR_ONIBI: 'shooting_newyear_onibi', NEWYEAR_MEN: 'shooting_newyear_men', NE
       gaugeHp: 5000, gauges: 3,
       bulletSpeed: 230, fireRate: 900, bulletDamage: 190,
       behavior: 'barrage_v1', uiScale: 1.2,
+    }),
+    // build2480: 百八ノ鐘 EXのボス。攻撃・移動は js/newyear_ex.js。HPはステージの bossGaugeHps が正本
+    [SHOOTING_ENEMY_ID.NEWYEAR_MAGDALENA]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.NEWYEAR_MAGDALENA, kind: 'boss', implemented: true,
+      name: 'マグダレーナ（黒椿）', displayName: 'MAGDALENA　マグダレーナ（黒椿）',
+      image: 'images/newyear_ex_magdalena_battle.webp', element: 'dark',
+      gaugeHp: 30000, gauges: 3, bulletSpeed: 200, fireRate: 99999, bulletDamage: 0, contactDamage: 0,
+      behavior: 'newyear_ex_v1', newyearExMechanics: true, uiScale: 1.45,
     }),
     [SHOOTING_ENEMY_ID.NEWYEAR_ONIBI]: Object.freeze({ // build2480: 正月バトル（動き・攻撃は newyear_battle.js）
       id: SHOOTING_ENEMY_ID.NEWYEAR_ONIBI, kind: 'normal', implemented: true, name: '煩悩の鬼火', displayName: '煩悩の鬼火', element: 'neutral', attackType: 'none',

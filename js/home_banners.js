@@ -32,6 +32,7 @@ window.NEWYEAR_EVENT_PERIOD = Object.freeze({
 // build2480: 一般公開のスイッチ。false の間は、開催期間に入っても DEV（管理者）だけが端末モードで遊べる。
 //  サーバーと素材がそろったら true にして公開する。
 window.NEWYEAR_EVENT_PUBLIC = false;
+window.NEWYEAR_OMIKUJI_START = '2027-01-01T00:00:00+09:00'; // おみくじの解放
 window.isNewYearEventOpenNow = function(){
   try{
     if(!window.NEWYEAR_EVENT_PUBLIC) return false;
@@ -71,7 +72,7 @@ window.HOME_EVENT_BANNERS = [
     // build2480: 正月イベント「百八ノ鐘」（js/newyear_event.js）。開催期間外（管理者以外）は出さない
     id: 'event_newyear_108',
     img: 'images/home_banner_newyear.webp',
-    alt: '正月イベント 百八ノ鐘 〜ミモザの初観測〜',
+    alt: '正月イベント 百八ノ鐘',
     actionName: 'openNewYearEventFromHome',
     get hidden(){
       let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());

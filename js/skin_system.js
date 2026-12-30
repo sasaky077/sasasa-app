@@ -2,7 +2,7 @@
   'use strict';
 
   const SKIN_MASTER = {
-    // build2480: ミモザ（晴れの日）。正月イベント「百八ノ鐘」のEX（イノリ・招福）初回クリアで配布
+    // build2480: ミモザ（晴れの日）。正月イベント「百八ノ鐘」のおみくじ（特賞）で配布
     28: {
       limited_01: {
         id:'limited_01',
@@ -15,7 +15,7 @@
         hidden:true
       }
     },
-    // build2480: マグダレーナ（黒椿）。正月イベント期間中だけ聖霊花(SR)×5で交換
+    // build2480: マグダレーナ（黒椿）。「百八ノ鐘」EX（煩悩を狩る黒き鎌）の初回クリアで配布
     8: {
       limited_01: {
         id:'limited_01',
@@ -25,8 +25,6 @@
         panel:'images/chara_08_b_panel.webp',
         battle:'images/chara_08_b_battle_back.webp',
         cutin:'images/chara_08_b_cutin.webp',
-        exchangeCost:5,
-        exchangeItem:'flower_sr',
         hidden:true
       }
     },

@@ -111,6 +111,7 @@
     COSMOS_TEST: 'shooting_test_cosmos', // build2409: テスト「星図の創造主」（図形が積もるボス戦。管理者モードから出撃）
     ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
 NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
+        NEWYEAR_EX: 'shooting_event_newyear_ex', // build2480: 正月バトルのEX
         PARTY_EVENT: 'shooting_event_party', // build2150: 期間限定イベント「パラレル・ソワレ」（60秒ボス討伐＋夜会の加点/減点）
     DEINOVA_SPECIAL: 'shooting_special_deinova', // build2057: 特別巡行「最恐 -デイノヴァ-」（挑戦無制限・S確定/A50%でデイノヴァ）
     TOWA_DAWN: 'shooting_towa_dawn',                    // build1877: 隠しステージ「夜明け」（残響の塔20Fクリア後 1/30）          // build1819: 特別巡行「境界者 -イノリ-」（欠片9つでイノリ解放）
@@ -2057,8 +2058,31 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
       background: 'images/event_newyear_bg.webp',
       enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_ONIBI, SHOOTING_ENEMY_ID.NEWYEAR_MEN, SHOOTING_ENEMY_ID.NEWYEAR_SHIKI]),
       normalBattle: Object.freeze({ totalEnemies: 0, infiniteEnemies: true, maxActive: 8, spawnIntervalMs: 999999 }),
-      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 120, gridFirstMs: 11000, gridWarnMs: 2000 }),
+      newyear: Object.freeze({ growMs: 3000, bigLifeMs: 5000, maxLights: 120, gridFirstMs: 14000, gridWarnMs: 2500 }),
       mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.SURVIVE_TIME, targetSeconds: 90, text: '90秒間 生き残れ' }),
+      playable: true,
+    }),
+
+    // build2480: 百八ノ鐘 EX「煩悩を狩る黒き鎌」（絶望）。攻撃は js/newyear_ex.js。すべて即死
+    [SHOOTING_STAGE_ID.NEWYEAR_EX]: Object.freeze({
+      id: SHOOTING_STAGE_ID.NEWYEAR_EX,
+      chapter: 0,
+      stageNo: 11,
+      eventId: 'newyear_ex',
+      eventTitle: '百八ノ鐘 EX',
+      name: '煩悩を狩る黒き鎌',
+      stageInfoName: '煩悩を狩る黒き鎌',
+      difficultyLabel: '絶望',
+      type: 'boss',
+      background: 'images/event_newyear_ex_bg.webp',
+      introImage: 'images/chara_08_b.webp',
+      enemyIds: Object.freeze([SHOOTING_ENEMY_ID.NEWYEAR_MAGDALENA]),
+      bossElement: 'dark',
+      enemyElement: 'dark',
+      bossGauges: 3,
+      bossGaugeHps: Object.freeze([28000, 30000, 32000]),
+      timeLimitSeconds: 180,
+      mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: 'すべての攻撃が、即死。' }),
       playable: true,
     }),
 

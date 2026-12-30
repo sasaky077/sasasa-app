@@ -19,10 +19,10 @@
   const PANELS = Object.freeze([
     { id:1, cond:'1回\nクリアする',              op:'射速\n+20%' },
     { id:2, cond:'1回で大きい\n光を10個取って\nクリア', op:'光の成長\n3秒→2.5秒' },
-    { id:3, cond:'光を累計\n3000pt\n集める',      op:'イノリへの\nダメージ+20%', count:p => p.pt_total, need:3000 },
+    { id:3, cond:'光を累計\n3000pt\n集める',      op:'大きい光が\n残る時間\n5秒→8秒', count:p => p.pt_total, need:3000 },
     { id:4, cond:'1度も\n被弾せずに\nクリア',     op:'攻撃力\n1.2倍' },
     { id:5, cond:'誰も\n倒れずに\nクリア',        op:'獲得pt\n+20%' },
-    { id:6, cond:'一度の\nバトルで\n200pt獲得',   op:'イノリへの\nダメージ+30%' },
+    { id:6, cond:'一度の\nバトルで\n200pt獲得',   op:'敵が光に\n気づくのが\n遅くなる' },
     { id:7, cond:'0ptで\nクリアする',            op:'ザコのHP\n−20%' },
     { id:8, cond:'5回\nクリアする',              op:'最大HP\n+20%', count:p => p.clears, need:5 },
     { id:9, cond:'ULTを\n使わずに\nクリア',       op:'ULTの\nたまる速さ\n+20%' }
@@ -33,19 +33,21 @@
   const REWARDS = Object.freeze([
     { lines:1, name:'聖霊花(R) ×5', img:'images/item_flower_r.webp' },
     { lines:2, name:'TICKET ノア ×5 ＋ イノリ ×5', img:'images/special_stage_ticket.webp' },
-    { lines:3, name:'属性確定券 ×1 ＋ EXの挑戦権', img:'images/item_sub_element_ticket.webp' },
-    { lines:4, name:'お年玉：結晶 ×100', img:'images/icon_gem.webp' },
+    { lines:3, name:'属性確定券 ×1', img:'images/item_sub_element_ticket.webp' },
+    { lines:4, name:'ショット確定券 ×1', img:'images/item_sub_shot_ticket.webp' },
     { lines:5, name:'創世ptルーレット券（金）×1 ＋ 位相回遊スキップ券（金）×1', img:'images/item_genesis_roulette_ticket_gold.webp' },
-    { lines:6, name:'聖霊花(SR) ×1', img:'images/item_flower_sr.webp' },
-    { lines:7, name:'ショット確定券 ×1', img:'images/item_sub_shot_ticket.webp' },
+    { lines:6, name:'聖霊花(SR) ×1 ＋ EX解放', img:'images/item_flower_sr.webp' }, // ちょうど7LINEは作れない（8枚で最大6、9枚で8）
     { lines:8, name:'お年玉チャレンジ 最大2027個', img:'images/icon_gem.webp', max:true }
   ]);
-  const GRADES = { daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
+  const GRADES = { tokusho:'特賞', daikichi:'大吉', chukichi:'中吉', shokichi:'小吉', suekichi:'末吉' };
   const ITEM_NAMES = {
-    flower_sr:'聖霊花(SR)', flower_r:'聖霊花(R)', gem:'結晶', special_stage_ticket:'TICKET ノア', noah_ticket:'TICKET ノア', inori_challenge_ticket:'TICKET イノリ',
+    skin_28_limited_01:'限定衣装 ミモザ（晴れの日）', flower_sr:'聖霊花(SR)', flower_r:'聖霊花(R)', gem:'結晶', special_stage_ticket:'TICKET ノア', noah_ticket:'TICKET ノア', inori_challenge_ticket:'TICKET イノリ',
     genesis_roulette_ticket_silver:'創世ptルーレット券（銀）', raid_reset_ticket:'レイドリセット券', exp_gold:'強化素材・金'
   };
-  const FULL = () => ({ daikichi:1, chukichi:4, shokichi:10, suekichi:35 });
+  // 箱の中身（どの箱も50本）。3箱目だけ特賞（ミモザの衣装）が1本入り、引くまで次へ進めない
+  const EX_LINES = 6, TOKUSHO_BOX = 3;
+  const FULL = no => no === TOKUSHO_BOX ? { tokusho:1, daikichi:1, chukichi:4, shokichi:10, suekichi:34 } : no > 3 ? { tokusho:0, daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : { tokusho:0, daikichi:1, chukichi:4, shokichi:10, suekichi:35 };
+  const omikujiOpen = () => useLocal() || Date.now() >= Date.parse(window.NEWYEAR_OMIKUJI_START || 0);
 
   let run = null, busy = false, view = 'bingo', popup = null;
 
@@ -69,8 +71,8 @@
   }
   function normBox(b){
     b = b && typeof b === 'object' ? b : {};
-    const r = b.remaining || FULL();
-    return { no:Math.max(1, int(b.no)), remaining:{ daikichi:int(r.daikichi), chukichi:int(r.chukichi), shokichi:int(r.shokichi), suekichi:int(r.suekichi) }, daikichi_drawn:!!b.daikichi_drawn, can_next:!!b.can_next };
+    const no = Math.max(1, int(b.no)), r = b.remaining || FULL(no);
+    return { no, remaining:{ tokusho:int(r.tokusho), daikichi:int(r.daikichi), chukichi:int(r.chukichi), shokichi:int(r.shokichi), suekichi:int(r.suekichi) }, daikichi_drawn:!!b.daikichi_drawn, can_next:!!b.can_next };
   }
   const st = { mode:'', loaded:false, loading:null, progress:norm(null), box:normBox(null), phase2:false, serverOpen:null };
   const left = () => Object.values(st.box.remaining).reduce((a, b) => a + b, 0);
@@ -88,8 +90,12 @@
       if(k === 'reset'){ v.progress = norm(null); v.box = normBox(null); }
       this.save(v); st.progress = v.progress; st.box = v.box;
     },
-    finish_newyear_run({ p_stats:s }, bell){
+    finish_newyear_run({ p_stats:s }, bell, mode){
       const v = this.read(), p = v.progress, had = p.bingo.length;
+      if(mode === 'ex'){
+        const first = !!s.win && !p.ex_clears; if(s.win){ p.ex_clears++; if(!first){ p.pt += 100; p.pt_total += 100; } this.save(v); }
+        return { ok:true, win:!!s.win, base_pt:0, gained_pt:s.win && !first ? 100 : 0, outfit_granted:first, title_granted:first, new_panels:[], new_bingo:[], new_rewards:[], progress:p };
+      }
       const base = s.win ? int(s.small) + int(s.big) * 5 : 0;
       let gained = p.panels.includes(5) ? Math.floor(base * 1.2) : base;
       const bellOn = !!(s.win && s.bell && bell); if(bellOn) gained *= 2;
@@ -100,7 +106,7 @@
         const ok = { 1:true, 2:s.big >= 10, 3:p.pt_total >= 3000, 4:s.hits === 0, 5:s.deaths === 0, 6:base >= 200, 7:base === 0, 8:p.clears >= 5, 9:s.ults === 0 };
         PANELS.forEach(x => { if(ok[x.id] && !p.panels.includes(x.id)){ p.panels.push(x.id); np.push(x.id); } });
         LINES.forEach(([id, ...c]) => { if(!p.bingo.includes(id) && c.every(n => p.panels.includes(n))){ p.bingo.push(id); nb.push(id); } });
-        if(p.bingo.length >= 3) p.ex_unlocked = true;
+        if(p.bingo.length >= EX_LINES) p.ex_unlocked = true;
       }
       this.save(v);
       return { ok:true, win:!!s.win, base_pt:base, gained_pt:gained, bell_applied:bellOn, new_panels:np, new_bingo:nb, new_rewards:REWARDS.filter(r => r.lines > had && r.lines <= p.bingo.length).map(r => r.lines), progress:p };
@@ -116,14 +122,14 @@
         for(const k of Object.keys(b.remaining)){ r -= b.remaining[k]; if(r < 0){ g = k; break; } }
         b.remaining[g]--;
         if(g === 'daikichi') b.daikichi_drawn = true;
-        res.push({ grade:g, item_id:g === 'daikichi' ? 'flower_sr' : g === 'chukichi' ? chu[b.remaining[g] % 4] : g === 'shokichi' ? 'gem' : 'exp_gold', qty:g === 'daikichi' ? (b.no === 3 ? 2 : 1) : g === 'shokichi' ? 3 : g === 'suekichi' ? 2 : 1 });
+        res.push({ grade:g, item_id:g === 'tokusho' ? 'skin_28_limited_01' : g === 'daikichi' ? 'flower_sr' : g === 'chukichi' ? chu[b.remaining[g] % 4] : g === 'shokichi' ? 'gem' : 'exp_gold', qty:g === 'daikichi' ? (b.no === 3 ? 2 : 1) : g === 'shokichi' ? 3 : g === 'suekichi' ? 2 : 1 });
       }
-      v.progress.pt -= n * COST; b.can_next = b.daikichi_drawn || total() === 0;
+      v.progress.pt -= n * COST; b.can_next = total() === 0 || (b.daikichi_drawn && !b.remaining.tokusho);
       this.save(v); return { ok:true, results:res, pt:v.progress.pt, box:b };
     },
     next_newyear_box(){
       const v = this.read(); if(!v.box.can_next) return { ok:false, error:'box_not_finished' };
-      const no = v.box.no + 1; v.box = normBox({ no, remaining:no > 3 ? { daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : FULL() });
+      const no = v.box.no + 1; v.box = normBox({ no, remaining:FULL(no) });
       this.save(v); return { ok:true, box:v.box };
     }
   };
@@ -175,21 +181,23 @@
   const dropQ = t => saveQ(readQ().filter(x => x.token !== t));
   function applyFinish(d){
     st.progress = norm(d.progress);
+    if(d.outfit_granted){ popup = Object.assign(popup || {}, { outfit:true }); if(st.mode === 'server') reloadSkins(); }
     if((d.new_rewards || []).length) try{ if(typeof window.syncWalletFromServer === 'function') window.syncWalletFromServer(true); window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed')); }catch(_){}
     if((d.new_panels || []).length || (d.new_rewards || []).length){ // RETRYで続けて遊んだ分は、戻った時にまとめて見せる
-      const o = popup || {}; popup = { new_panels:(o.new_panels || []).concat(d.new_panels || []), new_bingo:(o.new_bingo || []).concat(d.new_bingo || []), new_rewards:(o.new_rewards || []).concat(d.new_rewards || []) };
+      const o = popup || {}; popup = { outfit:o.outfit, new_panels:(o.new_panels || []).concat(d.new_panels || []), new_bingo:(o.new_bingo || []).concat(d.new_bingo || []), new_rewards:(o.new_rewards || []).concat(d.new_rewards || []) };
     }
     return d;
   }
+  function reloadSkins(){ try{ window.CharacterSkins?.reloadMySkins?.(); }catch(_){} }
   async function finishRun(stats){
     const r = run; if(!r || r.done) return null;
     r.done = true;
-    if(r.local) return applyFinish(local.finish_newyear_run({ p_stats:stats }, r.bell));
-    saveQ(readQ().filter(x => x.token !== r.token).concat({ token:r.token, stats, user:uid(), at:Date.now() }));
+    if(r.local) return applyFinish(Object.assign(local.finish_newyear_run({ p_stats:stats }, r.bell, r.mode), { mode:r.mode }));
+    saveQ(readQ().filter(x => x.token !== r.token).concat({ token:r.token, mode:r.mode, stats, user:uid(), at:Date.now() }));
     for(let i = 0; i < 2; i++){
       try{
         const d = await call('finish_newyear_run', { p_run_token:r.token, p_stats:stats });
-        if(d && d.ok !== false){ dropQ(r.token); return applyFinish(d); }
+        if(d && d.ok !== false){ dropQ(r.token); return applyFinish(Object.assign(d, { mode:r.mode })); }
         console.warn('[newyear] finish refused', d && d.error); break;
       }catch(e){ console.warn('[newyear] finish failed', e && (e.message || e)); if(!i) await new Promise(f => setTimeout(f, 1200)); }
     }
@@ -207,7 +215,7 @@
       if(st.mode !== 'server') await load(true);
       if(st.mode === 'server') for(const x of q){
         const d = await call('finish_newyear_run', { p_run_token:x.token, p_stats:x.stats });
-        if(d && d.ok !== false){ dropQ(x.token); applyFinish(d); ok = true; toast('保存していた結果を送りました（+' + int(d.gained_pt) + 'pt）'); }
+        if(d && d.ok !== false){ dropQ(x.token); applyFinish(Object.assign(d, { mode:x.mode })); ok = true; toast('保存していた結果を送りました' + (d.outfit_granted ? '（限定衣装を獲得）' : '（+' + int(d.gained_pt) + 'pt）')); }
       }
     }catch(e){ console.warn('[newyear] resend failed', e && (e.message || e)); }
     finally{ flushing = false; delay = ok ? 5000 : Math.min(300000, delay * 1.6); scheduleRetry(delay); if(ok && isShown()){ render(); showPopup(); } }
@@ -215,8 +223,9 @@
   window.addEventListener('online', () => { delay = 5000; scheduleRetry(1500); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden){ delay = 5000; scheduleRetry(3000); } });
   function resultText(r, win){
-    if(!win) return '0pt（クリアで持ち帰り）';
+    if(!win) return run && run.mode === 'ex' ? 'なし' : '0pt（クリアで持ち帰り）';
     if(!r) return '―';
+    if(r.outfit_granted) return '衣装「黒椿」を獲得';
     if(r.unsent) return '保存済み（後で自動送信）';
     return '+' + int(r.gained_pt) + 'pt' + (r.bell_applied ? '（招福 ×2）' : '');
   }
@@ -227,8 +236,7 @@
   }
   function getBattleOptions(){
     const has = id => st.progress.panels.includes(id);
-    return { fireRateMul:has(1) ? 1.2 : 1, growMs:has(2) ? 2500 : 3000, atkMul:has(4) ? 1.2 : 1, enemyHpMul:has(7) ? .8 : 1, hpMul:has(8) ? 1.2 : 1, ultGainMul:has(9) ? 1.2 : 1,
-      inoriDamageMul:(has(3) ? 1.2 : 1) * (has(6) ? 1.3 : 1) };
+    return { fireRateMul:has(1) ? 1.2 : 1, growMs:has(2) ? 2500 : 3000, bigLifeMs:has(3) ? 8000 : 5000, noticeMs:has(6) ? 2200 : 1200, atkMul:has(4) ? 1.2 : 1, enemyHpMul:has(7) ? .8 : 1, hpMul:has(8) ? 1.2 : 1, ultGainMul:has(9) ? 1.2 : 1 };
   }
 
   // ---------- 画面 ----------
@@ -261,24 +269,31 @@
       '</div></section><section class="pe-section"><h3 class="pe-h"><small>BINGO REWARD</small>ビンゴ報酬</h3><p class="pe-lead"><b class="pe-bingo-count">' + n + ' / 8 LINE</b></p><ul class="pe-rewards">' +
       REWARDS.map(r => '<li class="pe-rw' + (n >= r.lines ? ' is-got' : '') + (r.max ? ' is-outfit' : '') + '"><span class="pe-rw-line">' + (r.max ? 'MAX<br>BINGO' : r.lines + '<small>LINE</small>') + '</span><img class="pe-rw-img" src="' + r.img + '" alt="" onerror="this.style.visibility=\'hidden\'"><b class="pe-rw-name">' + esc(r.name) + '</b><em class="pe-rw-state">' + (n >= r.lines ? '獲得' : '') + '</em></li>').join('') +
       '</ul></section>' +
-      '<section class="pe-section ny-ex' + (p.ex_unlocked ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>EX イノリ（招福）</h3><p class="pe-lead">' + (p.ex_unlocked ? '挑戦権を獲得しました。<br>EXは近日公開します。' : '3 LINEで挑戦権を獲得（いま ' + n + ' LINE）') + '<br>初回クリアで限定衣装 <b>ミモザ（晴れの日）</b></p></section>' +
-      '<button type="button" class="pe-exchange"><img class="f" src="images/chara_08_b_panel.webp" alt="" onerror="this.style.visibility=\'hidden\'"><span><small>期間限定の衣装交換</small><b>マグダレーナ（黒椿）</b></span><span class="c"><img src="images/item_flower_sr.webp" alt="聖霊花(SR)">×5</span></button>' +
+      exHTML(p, n) +
       '<button type="button" class="pe-rule-bar" data-ny-rule><span class="pe-rule-bar-k">RULE</span><span class="pe-rule-bar-t">正月バトルの遊び方</span><span style="margin-left:auto"></span><span class="pe-rule-bar-arrow" aria-hidden="true">›</span></button>';
   }
   function devHTML(){
-    const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
-    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('reset', '最初から') + '</span>';
+    const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', on2 = window.CharacterSkins?.getEquippedSkinId?.(28) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('bell', '鈴を必ず出す：' + (devBell ? 'ON' : 'OFF'), devBell) + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('reset', '最初から') + '</span>';
   }
   function onDev(k){
     if(st.mode !== 'local') return;
     if(k === 'bell') devBell = !devBell;
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
+    else if(k === 'skin2') window.CharacterSkins?.devTry?.(28, 'limited_01');
     else { if(k === 'reset' && !window.confirm('お試しの記録を最初に戻しますか？')) return; local.dev(k); }
     render();
   }
+  function exHTML(p, n){
+    const on = p.ex_unlocked || useLocal();
+    return '<section class="pe-section ny-ex' + (on ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>煩悩を狩る黒き鎌</h3><div class="ny-ex-card"><img src="images/chara_08_b_cutin.webp" alt=""><b class="ny-ex-diff">難易度　絶望</b></div>' +
+      '<p class="pe-lead">すべての攻撃が、即死。<br>初回クリアで限定衣装 <b>マグダレーナ（黒椿）</b>' + (p.ex_clears ? '　獲得済み' : '') + '</p>' +
+      '<button type="button" class="ny-next" data-ny-ex' + (on ? '' : ' disabled') + '>' + (on ? '挑戦する' : EX_LINES + ' LINEで解放（いま ' + n + ' LINE）') + '</button></section>';
+  }
   function omikujiHTML(){
-    const b = st.box, p = st.progress, n = left(), full = b.no > 3 ? { daikichi:0, chukichi:4, shokichi:10, suekichi:36 } : FULL();
-    const desc = { daikichi:'聖霊花(SR) ×' + (b.no === 3 ? 2 : 1), chukichi:'TICKET・ルーレット券・レイドリセット券', shokichi:'結晶 ×3', suekichi:'強化素材・金 ×2' };
+    if(!omikujiOpen()) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">1月1日 0:00 から引けます。<br>集めたptは、それまで貯めておけます。</p></section>';
+    const b = st.box, p = st.progress, n = left(), full = FULL(b.no);
+    const desc = { tokusho:'限定衣装 ミモザ（晴れの日）', daikichi:'聖霊花(SR) ×' + (b.no === 3 ? 2 : 1), chukichi:'TICKET・ルーレット券・レイドリセット券', shokichi:'結晶 ×3', suekichi:'強化素材・金 ×2' };
     const ten = Math.min(10, n);
     return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>' + b.no + '箱目</h3>' +
       '<div class="ny-pt"><span>所持pt</span><b>' + p.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div>' +
@@ -286,7 +301,7 @@
       '<ul class="ny-grades">' + Object.keys(GRADES).filter(k => full[k]).map(k => '<li class="g-' + k + (b.remaining[k] ? '' : ' is-out') + '"><b>' + GRADES[k] + '</b><span>' + desc[k] + '</span><em>' + b.remaining[k] + ' / ' + full[k] + '</em></li>').join('') + '</ul>' +
       (n ? '<div class="ny-draw"><button type="button" data-ny-draw="1"' + (p.pt < COST || busy ? ' disabled' : '') + '><b>1回引く</b><small>' + COST + 'pt</small></button>' +
         '<button type="button" data-ny-draw="' + ten + '"' + (p.pt < COST * ten || ten < 2 || busy ? ' disabled' : '') + '><b>' + ten + '回引く</b><small>' + COST * ten + 'pt</small></button></div>' : '<p class="pe-lead">この箱は空になりました。</p>') +
-      (b.can_next ? '<button type="button" class="ny-next" data-ny-next>' + (n ? '残りを捨てて次の箱へ' : '次の箱へ') + '</button>' : '<p class="pe-lead">大吉を引くか、箱を空にすると次の箱へ進めます。</p>') + '</section>';
+      (b.no < TOKUSHO_BOX ? '<p class="ny-tease"><img src="images/chara_28_b_panel.webp" alt=""><span>' + TOKUSHO_BOX + '箱目の特賞<b>限定衣装 ミモザ（晴れの日）</b></span></p>' : '') + (b.can_next ? '<button type="button" class="ny-next" data-ny-next>' + (n ? '残りを捨てて次の箱へ' : '次の箱へ') + '</button>' : '<p class="pe-lead">' + (b.no === TOKUSHO_BOX ? '特賞と大吉の両方を引く' : '大吉を引く') + 'か、箱を空にすると次の箱へ進めます。</p>') + '</section>';
   }
   function render(){
     const r = ensure();
@@ -330,8 +345,9 @@
     document.body.appendChild(o); return o;
   }
   function showDraw(list){
-    const best = ['daikichi','chukichi','shokichi','suekichi'].find(g => list.some(x => x.grade === g)) || 'suekichi';
-    overlay('newyear-event-result', '<div class="per-card ny-drawn g-' + best + '"><small class="per-kicker">OMIKUJI</small><h3 class="ny-best">' + GRADES[best] + '</h3><ul class="per-list">' +
+    if(st.mode === 'server' && list.some(x => x.grade === 'tokusho')) reloadSkins();
+    const best = ['tokusho','daikichi','chukichi','shokichi','suekichi'].find(g => list.some(x => x.grade === g)) || 'suekichi';
+    overlay('newyear-event-result', '<div class="per-card ny-drawn g-' + best + '"><small class="per-kicker">OMIKUJI</small>' + (best === 'tokusho' ? '<img class="ny-outfit" src="images/chara_28_b.webp" alt="">' : '') + '<h3 class="ny-best">' + GRADES[best] + '</h3><ul class="per-list">' +
       list.map(x => '<li class="g-' + esc(x.grade) + '"><b class="gr">' + (GRADES[x.grade] || '') + '</b><span>' + esc(ITEM_NAMES[x.item_id] || x.item_name || x.item_id) + ' ×' + int(x.qty) + '</span></li>').join('') + '</ul>' +
       (st.mode === 'local' ? '<p class="per-note">端末モードのため付与されません</p>' : '') + '<button type="button" class="per-ok">OK</button></div>');
   }
@@ -339,6 +355,7 @@
     const d = popup; popup = null; if(!d || !isShown()) return;
     const ps = (d.new_panels || []).map(id => PANELS.find(p => p.id === Number(id))).filter(Boolean), rs = (d.new_rewards || []).map(n => REWARDS.find(r => r.lines === Number(n))).filter(Boolean);
     overlay('newyear-event-result', '<div class="per-card"><small class="per-kicker">108 BELLS</small>' +
+      (d.outfit ? '<img class="ny-outfit" src="images/chara_08_b.webp" alt=""><h3>限定衣装を獲得</h3><p class="per-lines">マグダレーナ（黒椿）</p>' : '') +
       (ps.length ? '<h3>パネルが開きました</h3><ul class="per-list">' + ps.map(p => '<li><span class="per-no">' + p.id + '</span><b>' + esc(flat(p.op)) + '</b></li>').join('') + '</ul>' : '') +
       ((d.new_bingo || []).length ? '<h3 class="per-bingo">BINGO</h3><p class="per-lines">' + st.progress.bingo.length + ' LINE</p>' : '') +
       (rs.length ? '<ul class="per-list">' + rs.map(r => '<li><img src="' + r.img + '" alt=""><b>' + esc(r.name) + '</b></li>').join('') + '</ul>' : '') +
@@ -353,13 +370,13 @@
       li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
       '</ul><p class="prg-rank">90秒生き残ればクリア<small>集めたptは、クリアした時だけ持ち帰れます</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
   }
-  function sortie(){
+  function sortie(ex){
     if(!canEnter()){ toast('開催期間外です'); return; }
     if(typeof window.openShootingEvent !== 'function' || !window.ShootingCoreReady){ try{ window.openShootingEvent?.(); }catch(_){} toast('戦闘の準備中です。少し待ってからもう一度押してください'); return; }
     const key = 'zeraphia_newyear_rule_v1:' + uid(); let seen = true; try{ seen = localStorage.getItem(key) === '1'; localStorage.setItem(key, '1'); }catch(_){}
-    if(!seen){ showRule(); return; }
+    if(!seen && ex !== true){ showRule(); return; }
     close(); window.__shootingReturnContext = { type:'newyearEvent' };
-    try{ window.openShootingEvent({ stageId:STAGE_ID }); }catch(e){ console.error('[newyear] open failed', e); show(); toast('戦闘を開けませんでした'); }
+    try{ window.openShootingEvent({ stageId:ex === true ? STAGE_ID + '_ex' : STAGE_ID }); }catch(e){ console.error('[newyear] open failed', e); show(); toast('戦闘を開けませんでした'); }
   }
   function onClick(e){
     const t = e.target, q = s => t.closest(s);
@@ -367,7 +384,7 @@
     const dv = q('[data-ny-dev]'); if(dv){ onDev(dv.dataset.nyDev); return; }
     if(q('.pe-go')){ sortie(); return; }
     if(q('[data-ny-rule]')){ showRule(); return; }
-    if(q('.pe-exchange')){ if(typeof window.openFlowerSRExchangeFromEvent === 'function') window.openFlowerSRExchangeFromEvent(); return; }
+    const ex = q('[data-ny-ex]'); if(ex){ if(!ex.disabled) sortie(true); return; }
     const tab = q('[data-ny-tab]'); if(tab){ view = tab.dataset.nyTab; render(); ensure().querySelector('.pe-scroll').scrollTop = 0; return; }
     const d = q('[data-ny-draw]'); if(d && !d.disabled){ void draw(Number(d.dataset.nyDraw)); return; }
     if(q('[data-ny-next]')){ void nextBox(); return; }

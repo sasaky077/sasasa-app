@@ -144,7 +144,7 @@
   }
   function updateLights(dt, w, h){
     const cfg = G.cfg, ms = dt * 1000;
-    const growMs = Number(G.op.growMs || cfg.growMs || 3000), life = Number(cfg.bigLifeMs || 5000);
+    const growMs = Number(G.op.growMs || cfg.growMs || 3000), life = Number(G.op.bigLifeMs || cfg.bigLifeMs || 5000);
     const max = Number(cfg.maxLights || 120);
     if(G.t >= G.nextLight && G.spawned < max){
       const k = Math.min(1, G.t / 90000);
@@ -203,9 +203,9 @@
   };
   function updateEnemies(dt, now, w, h, frozen){
     const list = api.enemies().filter(e => e && e.nyEnemy && e.hp > 0 && e.el);
-    const cap = G.t < 20000 ? 4 : G.t < 55000 ? 5 : 6;
+    const cap = G.t < 30000 ? 3 : G.t < 60000 ? 4 : 5;
     if(!frozen && G.t >= G.nextEnemy && list.length < cap){
-      G.nextEnemy = G.t + (G.t < 30000 ? 1250 : 980);
+      G.nextEnemy = G.t + (G.t < 30000 ? 1600 : 1250);
       const kind = ORDER[G.enemyN % ORDER.length];
       const e = api.spawnEnemy(kind, now, Number(G.op.enemyHpMul || 1));
       if(e){
@@ -221,7 +221,7 @@
       const k = KIND[e.nyEnemy];
       if(!api.moveLocked(e, now)){
         let tx = e.homeX, ty = e.homeY, hit = null, best = k.see;
-        for(const l of G.lights){ if(l.age < NOTICE_MS) continue; const d = Math.hypot(l.x - e.x, l.y - e.y); if(d < best){ best = d; hit = l; } }
+        for(const l of G.lights){ if(l.age < Number(G.op.noticeMs || NOTICE_MS)) continue; const d = Math.hypot(l.x - e.x, l.y - e.y); if(d < best){ best = d; hit = l; } }
         if(G.bell && e.nyEnemy === 'onibi') hit = G.bell;
         if(hit){ tx = hit.x; ty = hit.y; }
         const d = Math.hypot(tx - e.x, ty - e.y);
@@ -234,23 +234,23 @@
       }
       if(e.nyEnemy === 'men' && G.t >= e.nyShot){
         if(api.shotLocked(e, now)){ e.nyShot = G.t + 300; }
-        else { e.nyShot = G.t + (G.t < 45000 ? 2100 : 1700); const p = api.player(); fan(e.x, e.y + 14, Math.atan2(p.y - e.y, p.x - e.x), 4, .24, 150, G.volleyN++); }
+        else { e.nyShot = G.t + (G.t < 45000 ? 2800 : 2300); const p = api.player(); fan(e.x, e.y + 14, Math.atan2(p.y - e.y, p.x - e.x), 4, .24, 150, G.volleyN++); }
       }
       api.place(e);
     }
   }
-  // 通常弾と即死弾を交互に（半分ずつ）
+  // 即死弾は4発に1発
   function fan(x, y, angle, n, step, speed, seed){
     for(let i = 0; i < n; i++){
       const a = angle + (i - (n - 1) / 2) * step;
-      api.shoot(x, y, Math.cos(a) * speed, Math.sin(a) * speed, (i + seed) % 2 === 0);
+      api.shoot(x, y, Math.cos(a) * speed, Math.sin(a) * speed, (i + seed) % 4 === 0);
     }
   }
   function updateInori(now, w, h, frozen){
     if(frozen) { G.nextVolley = Math.max(G.nextVolley, G.t + 300); return; }
     if(G.t < G.nextVolley) return;
-    G.nextVolley = G.t + (G.t < 30000 ? 3000 : G.t < 60000 ? 2500 : 2100);
-    const n = G.t < 45000 ? 8 : 10;
+    G.nextVolley = G.t + (G.t < 30000 ? 3800 : G.t < 60000 ? 3300 : 2800);
+    const n = G.t < 45000 ? 6 : 8;
     fan(w / 2, h * .2, Math.PI / 2 + Math.sin(G.volleyN * 1.7) * .22, n, 2.3 / (n - 1), 122, G.volleyN++);
   }
 
@@ -270,7 +270,7 @@
     const warn = Number(G.cfg.gridWarnMs || 2000);
     if(!G.grid){
       if(G.gridQueue > 0 && !frozen && G.t > 4000 && G.t < 88000){ G.gridQueue--; makeGrid(w, h); }
-      else if(G.t >= G.nextGrid && !frozen && G.t < 88000){ G.nextGrid = G.t + 13500 - 4500 * Math.min(1, G.t / 80000); makeGrid(w, h); }
+      else if(G.t >= G.nextGrid && !frozen && G.t < 88000){ G.nextGrid = G.t + 17000 - 4000 * Math.min(1, G.t / 80000); makeGrid(w, h); }
       return;
     }
     const g = G.grid;

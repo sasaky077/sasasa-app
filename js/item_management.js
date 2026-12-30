@@ -107,10 +107,7 @@
     });
   }
 
-  // build2480: until（期間限定）が付いた品は、正月イベントの期間中だけ並べる（期間の判定はサーバーでも行う）
-  const newYearOpen=()=>typeof window.isNewYearEventOpenNow==='function' && window.isNewYearEventOpenNow();
   const FLOWER_SR_EXCHANGES = [
-    {id:'skin_8_limited_01',cost:5,characterId:8,name:'マグダレーナ 黒椿',img:'images/chara_08_b_panel.webp',desc:'【期間限定 1/11 12:00まで】限定衣装を解放',available:newYearOpen},
     {id:'skin_112_limited_01',cost:3,characterId:112,name:'トワ（光の姿） 雪桜',img:'images/chara_112_b_panel.webp',desc:'限定衣装を解放'},
     {id:'noah_ticket_1',cost:1,name:'ノア挑戦チケット ×1',img:'images/special_stage_ticket.webp',desc:'SPECIAL STAGE「理想郷 -ノア-」へ挑戦'},
     {id:'flower_r_3',cost:1,name:'聖霊花(R) ×3',img:'images/item_flower_r.webp',desc:'聖霊花(R)を3個獲得'},
@@ -1174,7 +1171,7 @@
     const owned=Math.max(0,Math.floor(Number(state.items.flower_sr||0)));
     const count=document.getElementById('flower-sr-exchange-owned');
     if(count)count.textContent=fmt(owned);
-    list.innerHTML=FLOWER_SR_EXCHANGES.filter(item=>!item.available||item.available()).map(item=>
+    list.innerHTML=FLOWER_SR_EXCHANGES.map(item=>
       '<article class="item-exchange-row">'+
        '<div class="item-exchange-reward-icon"'+(item.characterId?' data-sr-skin-preview="'+item.characterId+'"':'')+'><img src="'+escapeHtml(item.img)+'" alt=""></div>'+
        '<div class="item-exchange-copy"><strong>'+escapeHtml(item.name)+'</strong><span>'+escapeHtml(item.desc)+'</span></div>'+
@@ -1192,7 +1189,6 @@
     if(state.exchanging)return;
     const def=FLOWER_SR_EXCHANGES.find(x=>x.id===exchangeId);
     if(!def||srSkinOwned(def))return;
-    if(def.available&&!def.available()){toast('交換期間が終了しました');renderFlowerSRExchange();return;}
     const ownedSr=Math.floor(Number(state.items.flower_sr||0));
     const qty=def.characterId?1:Math.max(1,Math.min(Math.floor(ownedSr/def.cost),Math.floor(Number(quantity)||1)));
     if(ownedSr<def.cost*qty){toast('聖霊花(SR)が不足しています');return;}
@@ -1677,14 +1673,6 @@
     };
   }
 
-  // build2480: イベント画面から、聖霊花(SR)の交換をそのまま開く（イベント画面より手前に出す）
-  window.openFlowerSRExchangeFromEvent=async function(){
-    try{await fetchSnapshot()}catch(_){}
-    openFlowerSRExchange();
-    // アイテム画面の中にあると、画面ごと隠れていて出てこないため、body直下へ移してイベント画面の手前に出す
-    const m=document.getElementById('spirit-flower-sr-exchange-modal');
-    if(m){ if(m.parentElement!==document.body) document.body.appendChild(m); m.style.setProperty('z-index','9500','important'); }
-  };
   window.ItemManagement={
     refresh,
     getCount:function(itemId){
