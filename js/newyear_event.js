@@ -248,7 +248,7 @@
   window.addEventListener('online', () => { delay = 5000; scheduleRetry(1500); });
   document.addEventListener('visibilitychange', () => { if(!document.hidden){ delay = 5000; scheduleRetry(3000); } });
   function resultText(r, win){
-    if(!win) return run && run.mode === 'ex' ? 'なし' : '0pt（クリアで持ち帰り）';
+    if(!win) return run && run.mode === 'ex' ? 'なし' : '0pt';
     if(!r) return '―';
     if(r.outfit_granted) return '衣装「黒椿」を獲得';
     if(r.unsent) return '保存済み（後で自動送信）';
@@ -317,7 +317,7 @@
   function exHTML(p, n){
     const on = p.ex_unlocked || useLocal();
     return '<section class="pe-section ny-ex' + (on ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>煩悩を狩る黒き鎌</h3><div class="ny-ex-card"><img src="images/chara_08_b_cutin.webp" alt=""><b class="ny-ex-diff">難易度　絶望</b></div>' +
-      '<p class="pe-lead">すべての攻撃が、即死。<br>初回クリアで限定衣装 <b>マグダレーナ（黒椿）</b>' + (p.ex_clears ? '　獲得済み' : '') + '</p>' +
+      '<p class="pe-lead">即死の弾幕と、動きを奪う鎌。<br>初回クリアで限定衣装 <b>マグダレーナ（黒椿）</b>' + (p.ex_clears ? '　獲得済み' : '') + '</p>' +
       '<button type="button" class="ny-next" data-ny-ex' + (on ? '' : ' disabled') + '>' + (on ? '挑戦する' : EX_LINES + ' LINEで解放（いま ' + n + ' LINE）') + '</button></section>';
   }
   function omikujiHTML(){
@@ -343,7 +343,7 @@
     note.hidden = !(dev || st.mode === 'none');
     if(dev) note.innerHTML = devHTML(); else note.textContent = '正月バトルは、まもなく遊べるようになります';
     const go = r.querySelector('.pe-go'), ok = canEnter() && st.mode !== 'none';
-    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒間 生き残れ';
+    go.disabled = !ok; go.querySelector('small').textContent = !canEnter() ? '開催期間外です' : st.mode === 'none' ? '準備中' : '60秒以内に イノリを倒せ';
   }
   function show(){ ensure().classList.add('is-open'); }
   function close(){ $id('newyear-event-screen')?.classList.remove('is-open'); }
@@ -442,7 +442,7 @@
       li('en', 'フェイスレスが光を奪いに来る。', '先に取るか、動きを止めるか、倒してそのすきに。時間を止めると、光も育ちません') +
       li('gr', '格子レーザーは即死。', '15秒と45秒の2回。予告線が出たら、マスの中へ') +
       li('be', '招福の鈴でptが2倍。', 'たまに現れます。敵に取られる前に') +
-      '</ul><p class="prg-rank">60秒生き残ればクリア<small>集めたptは、クリアした時だけ持ち帰れます</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
+      '</ul><p class="prg-rank">60秒以内にイノリを倒そう<small>倒せないと、集めたptは持ち帰れません。<br>早く倒すと攻撃が止まり、残り時間は光を集め放題です</small></p><div class="prg-actions"><button type="button" class="prg-close">閉じる</button></div></div>');
   }
   function sortie(ex){
     if(!canEnter()){ toast('開催期間外です'); return; }

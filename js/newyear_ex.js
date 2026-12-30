@@ -1,23 +1,26 @@
 // =========================================================
-// ZERAPHIA build2480 — 百八ノ鐘 EX「煩悩を狩る黒き鎌」（難易度：絶望）
+// ZERAPHIA build2490 — 百八ノ鐘 EX「煩悩を狩る黒き鎌」（難易度：絶望）
 // ---------------------------------------------------------
-// マグダレーナ（黒椿）。攻撃はすべて即死。3本のゲージごとに激しくなる。
-//  ・鎌投げ：赤い線の予告 → その線どおりに大鎌が飛び、弧を描いて戻る
-//  ・影縫い：弾が落ちる列を先に見せる → 足元を縫い止める（移動不可）→ 列に即死弾が落ちる
-//    縫い止める瞬間に場の弾を消すので、「止まる前に安全な列へ入ったか」だけで決まる
-//  ・椿の弾幕：花の形に開く即死弾
-// 時刻 T は「敵が動ける間だけ進む時計」。行動停止・時間停止の間は技も予告も止まる。
+// マグダレーナ（黒椿）。
+//  弾幕：即死弾が途切れず舞い続ける。渦を巻いて曲がりながら広がる花びら＋散らし撃ち。量は超レイド「テスト」と同じくらい
+//  鎌　：当たると3秒動けない（ダメージはない）。軌道は見せない。構え（光る・鎌が現れる）だけが合図
+//    fast  … 自機へまっすぐ高速で投げる
+//    curve … ブーメランのように弧を描いて戻る
+//    swing … 巨大な鎌が右上から左上へ、振り子のように全面を刈る（ヘイズのヘルフレイムと同じで、頭上が安全）
+// 時刻 T は「敵が動ける間だけ進む時計」。行動停止・時間停止の間は技も止まる。
 // 戦闘エンジン（shooting_core.js）から api を受け取って動く。
 // =========================================================
 (function(){
   'use strict';
   let G = null, api = null;
+  // rate：1秒に出す花びらの数　burst：散らし撃ちの間隔と数
   const PHASE = {
-    1: { gap: 2600, bloomEvery: 3300, petals: 30, speed: 92,  safe: 2, warn: 2100, lock: 1500, loops: ['scythe', 'lock'] },
-    2: { gap: 1700, bloomEvery: 2500, petals: 38, speed: 108, safe: 2, warn: 1900, lock: 1500, loops: ['cross', 'lock', 'scythe', 'aim'] },
-    3: { gap: 1100, bloomEvery: 2000, petals: 44, speed: 120, safe: 1, warn: 1900, lock: 1500, loops: ['lockScythe', 'cross', 'aim', 'double'] }
+    1: { gap: 2100, rate: 20, burstMs: 1150, burst: 7,  loops: ['fast', 'curve', 'fast', 'swing'] },
+    2: { gap: 1500, rate: 29, burstMs: 1000, burst: 9,  loops: ['fast2', 'curve2', 'swing', 'curveFast'] },
+    3: { gap: 1000, rate: 37, burstMs: 850,  burst: 11, loops: ['fast3', 'curve2', 'swing2', 'curveFast', 'fast2'] }
   };
-  const COLS = 5, SCYTHE_WARN = 1150, SCYTHE_R = 30;
+  const LOCK_MS = 3000, HIT_R = 34, FAST = 980;
+  const A0 = -24 * Math.PI / 180, A1 = 204 * Math.PI / 180; // 振り子：右上 → 下 → 左上
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function ensureStyle(){
@@ -27,25 +30,20 @@
       html body #shooting-event-root[data-shooting-stage="shooting_event_newyear_ex"] .shooting-stage{background:#1a0a12 !important}
       html body #shooting-event-root[data-shooting-stage="shooting_event_newyear_ex"] .shooting-bg{background:url('images/event_newyear_ex_bg.webp') center center/cover no-repeat,linear-gradient(180deg,#1d0a18,#4a1420 70%,#6b2a28) !important;opacity:1 !important}
       html body #shooting-event-root[data-shooting-stage="shooting_event_newyear_ex"] .shooting-wash{background:none !important}
-      #shooting-arena .nx-path{position:absolute;left:0;top:0;width:100%;height:100%;z-index:6;pointer-events:none;overflow:visible}
-      #shooting-arena .nx-path path{fill:none;stroke:#ff4a64;stroke-width:3;stroke-dasharray:12 9;opacity:.95}
-      #shooting-arena .nx-path .w{stroke:rgba(220,20,60,.22);stroke-width:78;stroke-dasharray:none;stroke-linecap:round}
-      #shooting-arena .nx-path.is-soon path{animation:nxBlink .16s steps(2) infinite}
-      #shooting-arena .nx-path.is-fly{opacity:.4}
-      #shooting-arena .nx-scythe{position:absolute;left:0;top:0;width:132px;height:132px;margin:-66px 0 0 -66px;z-index:15;pointer-events:none;will-change:transform;
-        filter:drop-shadow(0 0 8px rgba(255,40,70,1))}
-      #shooting-arena .nx-scythe img{width:100%;height:100%;display:block;animation:nxSpin .42s linear infinite}
-      #shooting-arena .nx-col{position:absolute;top:0;bottom:0;z-index:5;pointer-events:none;box-sizing:border-box;border:solid rgba(255,70,95,.85);border-width:0 1px;
-        background:repeating-linear-gradient(180deg,rgba(225,20,55,.34) 0 22px,rgba(225,20,55,.16) 22px 44px)}
-      #shooting-arena .nx-col.safe{border:0;background:linear-gradient(180deg,rgba(255,232,170,0) 30%,rgba(255,232,170,.26))}
-      #shooting-arena .nx-cols.is-soon .nx-col:not(.safe){animation:nxBlink .16s steps(2) infinite}
-      #shooting-arena .nx-cols.is-lock .nx-col:not(.safe){background:rgba(190,10,45,.42)}
-      #shooting-arena .nx-stitch{position:absolute;left:0;top:0;width:86px;height:86px;margin:-43px 0 0 -43px;z-index:11;pointer-events:none;border-radius:50%;border:2px solid #ff5670;box-sizing:border-box;
+      #shooting-arena .nx-scythe{position:absolute;left:0;top:0;width:132px;height:132px;margin:-66px 0 0 -66px;z-index:15;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 9px rgba(255,40,70,1))}
+      #shooting-arena .nx-scythe img{width:100%;height:100%;display:block;animation:nxSpin .3s linear infinite}
+      #shooting-arena .nx-scythe.is-ready{animation:nxReady .5s ease-out both}
+      #shooting-arena .nx-giant{position:absolute;left:0;top:0;width:0;height:0;z-index:16;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 16px rgba(255,30,60,.95))}
+      #shooting-arena .nx-giant img{position:absolute;display:block}
+      #shooting-arena .nx-giant.is-ready{animation:nxGiant .9s ease-out both}
+      #shooting-arena .nx-giant.is-end{opacity:0;transition:opacity .25s}
+      #shooting-arena .nx-stitch{position:absolute;left:0;top:0;width:90px;height:90px;margin:-45px 0 0 -45px;z-index:11;pointer-events:none;border-radius:50%;border:2px solid #ff5670;box-sizing:border-box;
         background:repeating-conic-gradient(from 0deg,rgba(20,4,12,.95) 0 3deg,transparent 3deg 45deg);animation:nxStitch .2s ease-out both}
-      #shooting-arena .nx-stitch::after{content:"影縫い";position:absolute;left:50%;top:-17px;transform:translateX(-50%);padding:2px 8px;border-radius:3px;background:rgba(120,8,34,.94);color:#fff;font:700 11px/1.3 "Noto Serif JP",serif;white-space:nowrap}
+      #shooting-arena .nx-stitch b{position:absolute;left:50%;top:-20px;transform:translateX(-50%);padding:2px 9px;border-radius:3px;background:rgba(120,8,34,.94);color:#fff;font:700 12px/1.3 "Noto Serif JP",serif;white-space:nowrap}
       #shooting-arena .nx-call{position:absolute;left:0;right:0;top:35%;z-index:32;pointer-events:none;text-align:center;color:#fff;font:900 25px/1.2 "Noto Serif JP",serif;letter-spacing:.14em;text-shadow:0 0 10px #d3102f,0 2px 3px #22030c;animation:nxCall 1.1s ease-out both}
-      @keyframes nxBlink{50%{opacity:.3}}
       @keyframes nxSpin{to{transform:rotate(-360deg)}}
+      @keyframes nxReady{from{opacity:0;filter:brightness(4)}to{opacity:1}}
+      @keyframes nxGiant{from{opacity:0}to{opacity:1}}
       @keyframes nxStitch{from{scale:1.8;opacity:0}to{scale:1;opacity:1}}
       @keyframes nxCall{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
     `;
@@ -53,105 +51,148 @@
   }
   function start(a){
     stop(); api = a; ensureStyle();
-    G = { T: 0, phase: 1, next: 2200, step: 0, nextBloom: 1300, bloomN: 0, bloomHold: 0, scythes: [], cols: null, stitch: null, late: [], locks: 0, thrown: 0, el: new Set() };
+    G = { T: 0, phase: 1, next: 3000, step: 0, acc: 0, spin: Math.random() * 6.28, nextBurst: 1600, hold: 900, petals: [], scythes: [], swing: null, lockLeft: 0, safeUntil: 0, stitch: null, late: [], locks: 0, thrown: 0, el: new Set() };
   }
   function stop(){ if(!G) return; if(api) api.unlock(); G.el.forEach(e => e.remove()); G = null; }
-  function add(cls, tag){ const e = document.createElement(tag || 'div'); e.className = cls; api.arena()?.appendChild(e); G.el.add(e); return e; }
+  function add(cls){ const e = document.createElement('div'); e.className = cls; api.arena()?.appendChild(e); G.el.add(e); return e; }
   function del(e){ if(e){ e.remove(); G.el.delete(e); } }
   function call(t){ const e = add('nx-call'); e.textContent = t; setTimeout(() => { e.remove(); if(G) G.el.delete(e); }, 1150); }
   const later = (ms, f) => G.late.push({ at: G.T + ms, f });
 
-  // ---------------- 鎌 ----------------
-  function throwScythe(kind, delay){
-    const { w, h } = api.size(), p = api.player(), b = api.boss();
-    let pos;
-    if(kind === 'left' || kind === 'right'){ // 横：自機の高さを通り、少しずれた高さで戻る
-      const s = kind === 'left' ? 1 : -1, y1 = Math.max(h * .32, Math.min(h * .9, p.y)), y2 = y1 + (y1 > h * .62 ? -1 : 1) * 128, x0 = s > 0 ? -60 : w + 60, x1 = s > 0 ? w + 6 : -6;
-      pos = u => u < .5 ? { x: x0 + (x1 - x0) * u * 2, y: y1 } : { x: x1 + (x0 - x1) * (u - .5) * 2, y: y1 + (y2 - y1) * Math.min(1, (u - .5) * 8) };
-    }else{ // 縦：本体から自機の先まで、輪を描いて戻る（輪の内側と外側が安全）
-      const dx = p.x - b.x, dy = p.y - b.y, d = Math.max(150, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d, L = d + 74, side = kind === 'mirror' ? -1 : 1, W = Math.min(96, w * .25);
-      pos = u => { const t = u * Math.PI * 2, along = L * (1 - Math.cos(t)) / 2, off = side * W * Math.sin(t); return { x: b.x + ux * along - uy * off, y: b.y + uy * along + ux * off }; };
-    }
-    const n = 48, pts = Array.from({ length: n + 1 }, (_, i) => pos(i / n)), dd = pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join('');
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'nx-path'); svg.innerHTML = '<path class="w" d="' + dd + '"/><path d="' + dd + '"/>';
-    api.arena()?.appendChild(svg); G.el.add(svg);
-    G.scythes.push({ pos, at: G.T + SCYTHE_WARN + (delay || 0), dur: G.phase === 1 ? 2300 : 2000, svg, el: null }); G.thrown++;
+  // ---------------- 鎌に当たった：3秒動けない ----------------
+  function caught(){
+    if(G.lockLeft > 0 || G.T < G.safeUntil || !api.canTouch() || api.isInvincible()) return;
+    G.lockLeft = LOCK_MS; G.locks++; api.lock();
+    const p = api.player(); G.stitch = add('nx-stitch'); G.stitch.innerHTML = '<b></b>'; G.stitch.style.translate = p.x + 'px ' + p.y + 'px';
   }
-  function updateScythes(now){
-    const p = api.player();
+  function updateLock(ms){
+    if(G.lockLeft <= 0) return;
+    G.lockLeft -= ms;
+    if(G.stitch){ const t = '影縫い ' + Math.max(.1, G.lockLeft / 1000).toFixed(1); const b = G.stitch.firstChild; if(b.textContent !== t) b.textContent = t; }
+    if(G.lockLeft <= 0 || !api.isLocked()) release();
+  }
+  function release(){ G.lockLeft = 0; G.safeUntil = G.T + 900; api.unlock(); del(G.stitch); G.stitch = null; }
+
+  // ---------------- 投げる鎌 ----------------
+  function throwScythe(kind, side){
+    const b = api.boss(), el = add('nx-scythe is-ready'); el.innerHTML = '<img src="images/newyear_ex_scythe.webp" alt="">';
+    G.scythes.push({ kind, side: side || (Math.random() < .5 ? 1 : -1), at: G.T + (kind === 'fast' ? 520 : 620), el, x: b.x, y: b.y, px: b.x, py: b.y, pos: null }); G.thrown++;
+  }
+  function launch(s){
+    const b = api.boss(), p = api.player(), dx = p.x - b.x, dy = p.y - b.y, d = Math.max(1, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d, { w } = api.size();
+    s.el.classList.remove('is-ready');
+    if(s.kind === 'fast'){ s.dur = 1500 / FAST * 1000; s.pos = u => ({ x: b.x + ux * 1500 * u, y: b.y + uy * 1500 * u }); }
+    else{ // 弧の大きさは毎回変わる
+      const L = Math.max(230, d + rnd(20, 110)), W = Math.min(w * .42, rnd(90, 170)) * s.side; s.dur = G.phase === 1 ? 1750 : 1500;
+      s.pos = u => { const t = u * Math.PI * 2, a = L * (1 - Math.cos(t)) / 2, o = W * Math.sin(t); return { x: b.x + ux * a - uy * o, y: b.y + uy * a + ux * o }; };
+    }
+  }
+  function updateScythes(){
+    const { w, h } = api.size(), p = api.player();
     for(const s of G.scythes.slice()){
-      if(G.T < s.at){ s.svg.classList.toggle('is-soon', s.at - G.T < 380); continue; }
-      if(!s.el){ s.el = add('nx-scythe'); s.el.innerHTML = '<img src="images/newyear_ex_scythe.webp" alt="">'; s.svg.classList.remove('is-soon'); s.svg.classList.add('is-fly'); }
-      const u = (G.T - s.at) / s.dur;
-      if(u >= 1){ del(s.el); del(s.svg); G.scythes = G.scythes.filter(v => v !== s); continue; }
-      const q = s.pos(u); s.el.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
-      if(api.canTouch() && Math.hypot(q.x - p.x, q.y - p.y) < SCYTHE_R + 5) api.killPlayer(now);
+      if(G.T < s.at){ const b = api.boss(); s.x = b.x - 44 * s.side; s.y = b.y - 34; s.el.style.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) scale(.72)`; continue; }
+      if(!s.pos){ launch(s); s.x = s.px = api.boss().x; s.y = s.py = api.boss().y; }
+      const u = (G.T - s.at) / s.dur, q = s.pos(Math.min(1, u)); s.px = s.x; s.py = s.y; s.x = q.x; s.y = q.y;
+      if(u >= 1 || (s.kind === 'fast' && (q.x < -90 || q.x > w + 90 || q.y > h + 90 || q.y < -90))){ del(s.el); G.scythes = G.scythes.filter(v => v !== s); continue; }
+      s.el.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
+      // 速いので、前のコマからの線分で当たりを見る
+      const vx = s.x - s.px, vy = s.y - s.py, k = Math.max(0, Math.min(1, ((p.x - s.px) * vx + (p.y - s.py) * vy) / Math.max(1, vx * vx + vy * vy)));
+      if(u > .04 && Math.hypot(p.x - s.px - vx * k, p.y - s.py - vy * k) < HIT_R) caught();
     }
   }
 
-  // ---------------- 影縫い ----------------
-  function startLock(after){
-    const c = PHASE[G.phase], { w } = api.size(), cw = w / COLS, p = api.player(), mine = Math.max(0, Math.min(COLS - 1, Math.floor(p.x / cw)));
-    // 安全な列は、いまいる列以外から選ぶ。予告の間に歩いて届く距離（2列以内）を必ず1つ入れる
-    const near = [0,1,2,3,4].filter(i => i !== mine && Math.abs(i - mine) <= 2), safe = new Set([near[Math.floor(Math.random() * near.length)]]);
-    while(safe.size < c.safe){ const i = Math.floor(Math.random() * COLS); if(i !== mine) safe.add(i); }
-    const box = add('nx-cols');
-    for(let i = 0; i < COLS; i++){ const e = document.createElement('div'); e.className = 'nx-col' + (safe.has(i) ? ' safe' : ''); e.style.left = i * 20 + '%'; e.style.width = '20%'; box.appendChild(e); }
-    G.cols = { box, safe, cw, lockAt: G.T + c.warn, end: G.T + c.warn + c.lock, locked: false, rows: 0, after };
-    G.bloomHold = G.cols.end + 250; call('影縫い');
-    if(G.phase === 1) api.clearBullets(); // 1本目のゲージでは、予告の時点で弾を消して「列へ入る」ことだけに集中させる
+  // ---------------- 巨大な鎌（振り子） ----------------
+  function startSwing(back){
+    const { w, h } = api.size(), b = api.boss(), bh = api.bossHeight();
+    const to = { x: Math.max(w * .36, Math.min(w * .64, b.x)), y: Math.max(b.y, Math.min(Math.max(b.y + 50, 112 + bh * .5), h * .38)) }; // 頭上に回り込める隙間を作る
+    const L = h - to.y - 6, H = L,  el = add('nx-giant is-ready');
+    el.innerHTML = `<img src="images/newyear_ex_scythe_long.webp" alt="" style="height:${H.toFixed(0)}px;width:${H.toFixed(0)}px;left:${(-H / 2).toFixed(0)}px;top:${(-H).toFixed(0)}px">`;
+    G.swing = { L, el, t0: G.T, from: { x: b.x, y: b.y }, to, warn: 1600, ms: G.phase === 1 ? 1900 : 1650, back: !!back, dir: 1, prev: A0 };
+    G.hold = G.T + 1500; G.petals = []; api.clearBullets(); call('刈り払い'); // 場の弾ごと刈り取る。構えの間は撃たない（頭上へ逃げる時間）
   }
-  function updateLock(){
-    const k = G.cols; if(!k) return;
-    if(!k.locked){
-      k.box.classList.toggle('is-soon', k.lockAt - G.T < 450);
-      if(G.T < k.lockAt) return;
-      k.locked = true; k.box.classList.remove('is-soon'); k.box.classList.add('is-lock'); G.locks++;
-      api.clearBullets(); api.lock();
-      const p = api.player(); G.stitch = add('nx-stitch'); G.stitch.style.translate = p.x + 'px ' + p.y + 'px';
+  function updateSwing(){
+    const s = G.swing; if(!s) return;
+    const t = G.T - s.t0, mk = Math.min(1, t / 500), e = 1 - Math.pow(1 - mk, 3), o = { x: s.from.x + (s.to.x - s.from.x) * e, y: s.from.y + (s.to.y - s.from.y) * e };
+    api.setBoss(o.x, o.y);
+    let ang = A0;
+    if(t < s.warn) ang = A0 - .16 * Math.sin(Math.min(1, t / s.warn) * Math.PI); // 振りかぶり
+    else{
+      const k = Math.min(1, (t - s.warn) / s.ms), sw = (1 - Math.cos(k * Math.PI)) / 2; // 振り子：真下がいちばん速い
+      ang = s.dir > 0 ? A0 + (A1 - A0) * sw : A1 - (A1 - A0) * sw;
+      const p = api.player(), dx = p.x - o.x, dy = p.y - o.y, dist = Math.hypot(dx, dy); let pa = Math.atan2(dy, dx); if(pa < -Math.PI / 2) pa += Math.PI * 2;
+      const tol = Math.atan2(18, Math.max(1, dist)) + (dist > s.L * .6 ? .22 : 0), lo = Math.min(s.prev, ang) - tol, hi = Math.max(s.prev, ang) + tol;
+      if(dist < s.L + 60 && dist > 16 && pa >= lo && pa <= hi) caught();
+      s.prev = ang;
+      if(k >= 1){
+        if(s.back){ s.back = false; s.dir = -1; s.t0 = G.T - s.warn + 260; s.prev = A1; s.from = { x: o.x, y: o.y }; s.to = { x: o.x, y: o.y }; return; } // 3本目のゲージ：そのまま振り戻す
+        s.el.classList.add('is-end'); const el = s.el; setTimeout(() => { el.remove(); if(G) G.el.delete(el); }, 260);
+        G.swing = null; G.hold = G.T + 800; return;
+      }
     }
-    if(k.rows < 5 && G.T >= k.lockAt + 180 + k.rows * 85){ // 列いっぱいに即死弾を落とす（安全な列との境目は少し空ける）
-      for(let i = 0; i < COLS; i++) if(!k.safe.has(i)) for(let j = 0; j < 3; j++) api.shoot(i * k.cw + k.cw * (.24 + .26 * j), -14, 0, 760);
-      k.rows++;
-    }
-    if(G.T >= k.end){ api.unlock(); del(G.stitch); G.stitch = null; del(k.box); G.cols = null; }
+    if(s.dir < 0 && t < s.warn) ang = A1;
+    s.el.style.transform = `translate3d(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px,0) rotate(${(ang * 180 / Math.PI + 90).toFixed(2)}deg) scale(${(s.dir > 0 && t < s.warn ? .34 + .66 * Math.pow(t / s.warn, 2.2) : 1).toFixed(3)})`; // 構えの間に巨大化する
+    if(t > 900) s.el.classList.remove('is-ready');
   }
 
-  // ---------------- 椿の弾幕 ----------------
-  function bloom(){
-    const c = PHASE[G.phase], b = api.boss(), n = c.petals, off = G.bloomN++ * .31;
-    for(let i = 0; i < n; i++){ const a = off + i / n * Math.PI * 2, v = c.speed * (.74 + .26 * Math.abs(Math.cos(2.5 * (a - off)))); api.shoot(b.x, b.y, Math.cos(a) * v, Math.sin(a) * v); }
-  }
-  function aim(){
-    for(let r = 0; r < 3; r++) later(r * 260, () => { const b = api.boss(), p = api.player(), a = Math.atan2(p.y - b.y, p.x - b.x); for(let i = -2; i <= 2; i++) api.shoot(b.x, b.y, Math.cos(a + i * .2) * 188, Math.sin(a + i * .2) * 188); });
+  // ---------------- 即死弾の弾幕 ----------------
+  function petal(a, v, w){
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    if(G.swing){ if(a < .2 || a > Math.PI - .2) a = rnd(.2, Math.PI - .2); w *= .4; } // 刈り払いの間は下へだけ撃つ（頭上が安全地帯）
+    else if(a < -.35 && Math.random() < .65) a = -a; // 上へ抜けるだけの弾を減らす
+    const b = api.boss(), p = api.shoot(b.x + Math.cos(a) * 16, b.y + Math.sin(a) * 16, Math.cos(a) * v, Math.sin(a) * v); if(p && w) G.petals.push({ p, w, at: G.T }); }
+  function updateBullets(dt, ms){
+    // 花びらは、出た後もしばらく曲がりながら広がる
+    if(G.petals.length){
+      const keep = [];
+      for(const q of G.petals){
+        const age = G.T - q.at; if(age > 1500 || !q.p.el) continue;
+        const r = q.w * dt * (1 - age / 1500), c = Math.cos(r), s = Math.sin(r), vx = q.p.vx; q.p.vx = vx * c - q.p.vy * s; q.p.vy = vx * s + q.p.vy * c; keep.push(q);
+      }
+      G.petals = keep;
+    }
+    if(G.T < G.hold) return;
+    const c = PHASE[G.phase];
+    // 渦：回る向きと速さがゆっくり変わる。1つ1つ角度と速さをずらして、列にならないようにする
+    G.spin += dt * (1.9 * Math.sin(G.T / 3100) + .9);
+    G.acc += ms * c.rate / 1000;
+    const arms = G.phase === 1 ? 3 : G.phase === 2 ? 4 : 5;
+    while(G.acc >= 1){
+      G.acc -= 1; const arm = Math.floor(Math.random() * arms), turn = Math.sin(G.T / 2300) >= 0 ? 1 : -1;
+      petal(G.spin + arm / arms * Math.PI * 2 + rnd(-.13, .13), rnd(122, 200), turn * rnd(.5, 1.25));
+    }
+    if(G.T >= G.nextBurst){ // 自機のほうへ散らす
+      G.nextBurst = G.T + c.burstMs * rnd(.85, 1.15); const b = api.boss(), p = api.player(), a = Math.atan2(p.y - b.y, p.x - b.x);
+      for(let i = 0; i < c.burst; i++) petal(a + rnd(-.72, .72), rnd(150, 262), rnd(-.3, .3));
+    }
   }
 
-  function act(kind){
-    if(kind === 'scythe') throwScythe(Math.random() < .5 ? 'loop' : 'mirror');
-    else if(kind === 'double'){ throwScythe('loop'); throwScythe('left', 900); }
-    else if(kind === 'cross'){ throwScythe('left'); later(950, () => throwScythe('right')); }
-    else if(kind === 'aim') aim();
-    else startLock();
-    if(kind === 'lockScythe') later(PHASE[G.phase].warn + PHASE[G.phase].lock - 550, () => throwScythe('loop')); // ほどけた直後に鎌が来る（予告は縫われている間から見える）
-    return kind === 'lock' ? 3700 : kind === 'lockScythe' ? 5600 : kind === 'aim' ? 900 : kind === 'scythe' ? 2600 : 3800;
+  function act(k){
+    if(k === 'fast'){ throwScythe('fast'); return 900; }
+    if(k === 'fast2'){ throwScythe('fast', 1); later(420, () => throwScythe('fast', -1)); return 1300; }
+    if(k === 'fast3'){ throwScythe('fast', 1); later(340, () => throwScythe('fast', -1)); later(680, () => throwScythe('fast', 1)); return 1600; }
+    if(k === 'curve'){ throwScythe('curve'); return 1800; }
+    if(k === 'curve2'){ throwScythe('curve', 1); throwScythe('curve', -1); return 1900; }
+    if(k === 'curveFast'){ throwScythe('curve'); later(700, () => throwScythe('fast')); return 2000; }
+    startSwing(k === 'swing2'); return k === 'swing2' ? 5600 : 3700;
   }
   function clearActs(){
-    api.unlock(); G.scythes.forEach(s => { del(s.el); del(s.svg); }); G.scythes = [];
-    if(G.cols) del(G.cols.box); G.cols = null; del(G.stitch); G.stitch = null; G.late = []; G.bloomHold = 0;
+    if(G.lockLeft > 0) release(); api.unlock(); G.scythes.forEach(s => del(s.el)); G.scythes = [];
+    if(G.swing){ del(G.swing.el); G.swing = null; } G.late = []; G.petals = [];
   }
   function update(dt, now){
     if(!G || !api) return;
     const s = api.size(); if(!s.w || !s.h) return;
-    if(!api.canAct()){ if(G.cols || G.scythes.length || G.late.length) clearActs(); G.next = G.T + 1300; G.nextBloom = G.T + 900; return; } // PHASE移行・交代の間
+    const ms = dt * 1000;
+    if(!api.canAct()){ clearActs(); G.next = G.T + 1600; G.hold = G.T + 700; return; } // PHASE移行・交代の間
+    updateLock(ms);
     if(api.frozen(now)) return;
-    G.T += dt * 1000;
+    G.T += ms;
     const ph = Math.max(1, Math.min(3, api.phase()));
-    if(ph !== G.phase){ clearActs(); G.phase = ph; G.step = 0; G.next = G.T + 1300; G.nextBloom = G.T + 900; call(ph === 2 ? '二の鎌' : '散華'); }
-    if(!api.bossRooted(now)) api.moveBoss(s.w * (.5 + .2 * Math.sin(G.T / 2600)), s.h * (.245 + .015 * Math.sin(G.T / 900)));
+    if(ph !== G.phase){ clearActs(); G.phase = ph; G.step = 0; G.next = G.T + 1600; G.hold = G.T + 700; call(ph === 2 ? '二の鎌' : '散華'); }
+    if(!G.swing && !api.bossRooted(now)) api.moveBoss(s.w * (.5 + .22 * Math.sin(G.T / 2300)), s.h * (.245 + .02 * Math.sin(G.T / 900)));
     G.late.filter(l => G.T >= l.at).forEach(l => { G.late = G.late.filter(v => v !== l); l.f(); });
-    updateLock(); updateScythes(now);
-    if(G.T >= G.next){ const c = PHASE[G.phase]; G.next = G.T + act(c.loops[G.step++ % c.loops.length]) + c.gap; }
-    if(G.T >= G.nextBloom && G.T >= G.bloomHold){ G.nextBloom = G.T + PHASE[G.phase].bloomEvery; bloom(); }
+    updateSwing(); updateScythes(); updateBullets(dt, ms);
+    if(G.T >= G.next && !G.swing){ const c = PHASE[G.phase]; G.next = G.T + act(c.loops[G.step++ % c.loops.length]) + c.gap; }
   }
   window.NewYearEx = Object.freeze({ start, update, stop, _debug: () => G });
 })();

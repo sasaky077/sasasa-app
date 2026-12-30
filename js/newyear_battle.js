@@ -1,7 +1,9 @@
 // =========================================================
 // ZERAPHIA build2480 — 正月バトル「百八ノ鐘」のステージ本体
 // ---------------------------------------------------------
-// 60秒生き残ればクリア。盤面に出る光（小1 / 大5）に触れて集める。
+// 60秒のうちにイノリを倒し、最後まで生き残ればクリア（倒せなければ0pt）。
+//  ・イノリを倒すと、弾と格子レーザーが止まる。残り時間は光を集めるだけの時間になる。
+// 盤面に出る光（小1 / 大5）に触れて集める。
 //  ・小さい光は growMs で大きくなり、大きい光は bigLifeMs で消える。
 //  ・成長は「戦闘が動いている時間」だけ進む。時間停止ULT（アルノ等）の間は gameLoop が update を呼ばないので育たない。
 //    敵の行動停止・足止めの間は育つ（敵だけが取りに来られない）。
@@ -26,11 +28,16 @@
         background:url('images/event_newyear_bg.webp') center bottom 58px/cover no-repeat,linear-gradient(180deg,#0e2029 0%,#1b3943 58%,#5c5a4a 88%,#a98a55 100%) !important;opacity:1 !important}
       html body #shooting-event-root[data-shooting-stage="shooting_event_newyear"] .shooting-wash{
         background:linear-gradient(180deg,rgba(240,244,240,.30) 0,rgba(240,244,240,.06) 15%,rgba(240,244,240,0) 26%,rgba(240,244,240,0) 82%,rgba(240,244,240,.14) 100%) !important}
-      #shooting-arena .ny-inori{position:absolute;left:50%;top:9%;width:118px;height:150px;margin-left:-59px;object-fit:contain;opacity:.86;z-index:3;pointer-events:none;
-        filter:drop-shadow(0 0 12px rgba(255,236,190,.55));animation:nyFloat 4s ease-in-out infinite alternate}
-      #shooting-arena .ny-inori.is-cast{filter:drop-shadow(0 0 16px rgba(255,70,90,.95)) brightness(1.12)}
-      #shooting-arena .ny-inori.is-gone{opacity:0;transform:translateY(-30px);transition:opacity 1s,transform 1s}
-      @keyframes nyFloat{from{translate:0 -4px}to{translate:0 6px}}
+      .shooting-mini-enemy.ny-inori:not(.defeated){filter:drop-shadow(0 0 12px rgba(255,236,190,.6))}
+      .shooting-mini-enemy.ny-inori.is-cast:not(.defeated){filter:drop-shadow(0 0 16px rgba(255,70,90,.95)) brightness(1.12)}
+      #shooting-arena .ny-call{position:absolute;left:0;right:0;top:34%;z-index:32;pointer-events:none;text-align:center;color:#fff3c6;font:900 25px/1.4 "Noto Serif JP",serif;text-shadow:0 0 10px #c98a1c,0 2px 3px #2a1a02;animation:nyCall 2.2s ease-out both}
+      #shooting-arena .ny-call small{display:block;font-size:14px;color:#fff}
+      @keyframes nyCall{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
+      #shooting-event-root .ny-hud .in{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:4px;background:rgba(10,24,32,.72);color:#fff0c2;font-size:11px;font-weight:700}
+      #shooting-event-root .ny-hud .in i{display:block;width:74px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
+      #shooting-event-root .ny-hud .in u{display:block;width:100%;height:100%;border-radius:4px;background:linear-gradient(90deg,#c0503c,#ffd98a);transform-origin:left}
+      #shooting-event-root .ny-hud .in.is-down{color:#ffe39a}
+      #shooting-event-root .ny-hud .in.is-down i{display:none}
       #shooting-arena .ny-light{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none;will-change:transform}
       #shooting-arena .ny-light i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
         background:radial-gradient(circle,#fff 0 22%,#ffeeb4 42%,rgba(255,214,110,.55) 62%,rgba(255,214,110,0) 74%)}
@@ -59,7 +66,7 @@
       #shooting-arena .ny-pop.big{font-size:22px}
       #shooting-arena .ny-pop.lost{color:#e2d6ff;font:700 12px/1 "Noto Serif JP",serif;text-shadow:0 0 6px #6a3fb0,0 1px 2px #1a0b30}
       @keyframes nyPop{0%{opacity:0;margin-top:0}15%{opacity:1}100%{opacity:0;margin-top:-34px}}
-      #shooting-event-root .ny-hud{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 118px);z-index:31;pointer-events:none;display:flex;flex-direction:column;gap:5px;font-family:"Noto Serif JP",serif}
+      #shooting-event-root .ny-hud{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 118px);z-index:31;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-family:"Noto Serif JP",serif}
       #shooting-event-root .ny-hud .pt{display:flex;align-items:baseline;gap:5px;padding:5px 11px;border-radius:4px;background:rgba(10,24,32,.72);box-shadow:inset 0 0 0 1px rgba(230,200,130,.7);color:#fff0c2}
       #shooting-event-root .ny-hud .pt b{font:900 21px/1 "Cinzel",serif;font-variant-numeric:tabular-nums}
       #shooting-event-root .ny-hud .pt small{font-size:10px;color:#e6cf98}
@@ -77,19 +84,13 @@
       cfg, op, t: 0, lights: [], spawned: 0, nextLight: 700, nextEnemy: 900, enemyN: 0,
       small: 0, big: 0, stolen: 0,
       bellAt: run.bell ? Number(run.bell_at_ms || 0) : 0, bell: null, bellTaken: false,
-      grid: null, gridAt: (cfg.gridAtMs || [15000, 45000]).map(v => v - Number(cfg.gridWarnMs || 2500)), nextVolley: 3600, volleyN: 0, els: []
+      inori: null, inoriDown: false, grid: null, gridAt: (cfg.gridAtMs || [15000, 45000]).map(v => v - Number(cfg.gridWarnMs || 2500)), nextVolley: 3600, volleyN: 0, els: []
     };
-    const arena = api.arena();
-    if(arena){
-      const im = document.createElement('img');
-      im.className = 'ny-inori'; im.alt = ''; im.draggable = false; im.src = 'images/remnant_inori_battle.webp';
-      arena.appendChild(im); G.inori = im; G.els.push(im);
-    }
     const root = api.root();
     if(root){
       const hud = document.createElement('div');
       hud.className = 'ny-hud'; hud.setAttribute('aria-hidden', 'true');
-      hud.innerHTML = '<div class="pt"><b>0</b><small>pt</small><em></em></div>';
+      hud.innerHTML = '<div class="pt"><b>0</b><small>pt</small><em></em></div><div class="in"><span>イノリ</span><i><u></u></i></div>';
       root.appendChild(hud); G.hud = hud; G.els.push(hud);
     }
   }
@@ -193,7 +194,7 @@
   //  取り方は3つ：先に取る／動きを止める／倒してそのすきに取る。同時に出るのは max 体まで（端末が重くならないように）
   const FACELESS = { speed: 27, reach: 26, everyMs: 3000, max: 7 };
   function updateEnemies(dt, now, w, h, frozen){
-    const list = api.enemies().filter(e => e && e.nyEnemy && e.hp > 0 && e.el);
+    const list = api.enemies().filter(e => e && e.nyEnemy === 'faceless' && e.hp > 0 && e.el);
     if(!frozen && G.t >= G.nextEnemy){
       G.nextEnemy = Math.max(G.nextEnemy + FACELESS.everyMs, G.t + 1000);
       const e = list.length < FACELESS.max ? api.spawnEnemy('faceless', now, Number(G.op.enemyHpMul || 1)) : null;
@@ -229,11 +230,28 @@
     }
   }
   function updateInori(now, w, h, frozen){
-    if(frozen) { G.nextVolley = Math.max(G.nextVolley, G.t + 300); return; }
+    if(!G.inori && !G.inoriDown){
+      const e = api.spawnEnemy('inori', now, 1); if(!e) return;
+      e.nyEnemy = 'inori'; e.x = w / 2; e.y = h * .19; e.el.classList.add('ny-inori'); api.place(e); G.inori = e;
+    }
+    const e = G.inori; if(!e) return;
+    const bar = G.hud && G.hud.querySelector('.in'), rate = Math.max(0, e.hp / Math.max(1, e.hpMax));
+    if(rate !== G.inoriRate){ G.inoriRate = rate; if(bar) bar.querySelector('u').style.transform = `scaleX(${rate.toFixed(3)})`; }
+    if(e.hp <= 0){ // 撃破：攻撃を全部止めて、残り時間は光を集めるだけにする
+      G.inori = null; G.inoriDown = true; G.gridAt = [];
+      if(G.grid){ G.grid.el.remove(); G.grid = null; }
+      api.clearBullets();
+      if(bar){ bar.classList.add('is-down'); bar.querySelector('span').textContent = 'イノリ 撃破'; }
+      const c = document.createElement('div'); c.className = 'ny-call'; c.innerHTML = 'イノリ 撃破！<small>残り時間で光を集めよう</small>'; api.arena()?.appendChild(c); setTimeout(() => c.remove(), 2250);
+      return;
+    }
+    if(!api.moveLocked(e, now)){ e.x = w / 2 + Math.sin(G.t / 2400) * w * .12; e.y = h * .19 + Math.sin(G.t / 1100) * 4; }
+    api.place(e);
+    if(frozen || api.shotLocked(e, now)){ G.nextVolley = Math.max(G.nextVolley, G.t + 300); return; }
     if(G.t < G.nextVolley) return;
     G.nextVolley = G.t + (G.t < 20000 ? 3800 : G.t < 40000 ? 3300 : 2800);
     const n = G.t < 30000 ? 6 : 8;
-    fan(w / 2, h * .2, Math.PI / 2 + Math.sin(G.volleyN * 1.7) * .22, n, 2.3 / (n - 1), 122, G.volleyN++);
+    fan(e.x, e.y + 10, Math.PI / 2 + Math.sin(G.volleyN * 1.7) * .22, n, 2.3 / (n - 1), 122, G.volleyN++);
   }
 
   // ---------------- 格子レーザー（即死） ----------------
@@ -246,7 +264,7 @@
     el.innerHTML = xs.map(x => `<i class="ny-line v" style="left:${x.toFixed(1)}px"></i>`).join('') + ys.map(y => `<i class="ny-line h" style="top:${y.toFixed(1)}px"></i>`).join('');
     arena.appendChild(el);
     G.grid = { xs, ys, el, age: 0, fired: false, done: false };
-    if(G.inori) G.inori.classList.add('is-cast');
+    if(G.inori && G.inori.el) G.inori.el.classList.add('is-cast');
   }
   function updateGrid(dt, now, w, h, frozen){
     const warn = Number(G.cfg.gridWarnMs || 2000);
@@ -263,7 +281,7 @@
       const p = api.player();
       if(api.canTouch() && (g.xs.some(x => Math.abs(x - p.x) < 9) || g.ys.some(y => Math.abs(y - p.y) < 9))){ g.done = true; api.killPlayer(now); }
     }
-    if(g.age >= warn + 420){ g.el.remove(); G.grid = null; if(G.inori) G.inori.classList.remove('is-cast'); }
+    if(g.age >= warn + 420){ g.el.remove(); G.grid = null; if(G.inori && G.inori.el) G.inori.el.classList.remove('is-cast'); }
   }
 
   function update(dt, now){
@@ -278,7 +296,6 @@
     updateGrid(dt, now, s.w, s.h, frozen);
   }
   function result(){ return G ? { small: G.small, big: G.big, stolen: G.stolen, bell: G.bellTaken } : { small: 0, big: 0, stolen: 0, bell: false }; }
-  function leave(){ if(G && G.inori) G.inori.classList.add('is-gone'); }
 
-  window.NewYearBattle = Object.freeze({ start, update, stop, result, leave, _debug: () => G });
+  window.NewYearBattle = Object.freeze({ start, update, stop, result, inoriDown: () => !!(G && G.inoriDown), _debug: () => G });
 })();

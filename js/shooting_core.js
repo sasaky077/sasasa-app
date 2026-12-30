@@ -3046,6 +3046,11 @@
         spawnChapter4FinalItem(now);
         return false;
       }
+      if (isNewYearStage() && !(window.NewYearBattle && window.NewYearBattle.inoriDown())) { // build2489: イノリを倒していなければ失敗
+        state.missionFailed = true;
+        beginTimeOverSequence(now);
+        return true;
+      }
       state.missionComplete = true;
       beginSurvivalStageClear(now);
       return true;
@@ -28064,6 +28069,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         if (!enemy || !enemy.el || enemy.hp <= 0) return false;
         if (enemy.def?.behavior === 'verdant_seed_v1') return false; // build1663
         if (enemy.deinovaUltCore) return false; // build2060: ディノヴァULTの放電コア
+        if (enemy.nyEnemy) return false; // build2490: 正月バトルのイノリ・フェイスレスは触れてもダメージなし
         // Dedicated CHARGE zako only deals contact damage while actually dashing.
         if (
           enemy.def?.behavior === 'generic_element_charge_v1' &&
@@ -28126,6 +28132,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // シエンの接触は専用の一閃/三巴の軌跡判定のみ。通常移動では接触ダメージなし。
     if (isShienBattle()) return;
     if (isCamillaBattle()) return;
+    if (isNewYearExStage()) return; // build2490: 刈り払いの間、頭上へ回り込めるように
     // build1870: ヘイズのヘルフレイム中は、頭上へ回り込めるようボス本体の接触ダメージなし
     if (state.haze && (state.haze.flame || state.haze.flameReturn) && isHazeBattle()) return;
     // CH02-4 イリシュ(violence_v1)専用: 突進の当たり判定は画像の透明余白ぶんを
@@ -37441,16 +37448,20 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       bossRooted: now => isBossMovementSuppressed(now),
       moveBoss: (x, y) => { const k = 0.06; state.boss.x += (x - state.boss.x) * k; state.boss.y += (y - state.boss.y) * k; positionUnit(state.boss.el || document.getElementById(BOSS_ID), state.boss.x, state.boss.y); },
       shoot: (x, y, vx, vy) => {
-        if (getEnemyStopCapabilities(performance.now()).shot) return;
+        if (getEnemyStopCapabilities(performance.now()).shot) return null;
         const b = makeProjectile('shooting-enemy-bullet shooting-danger-bullet', x, y, vx, vy, ENEMY_FIXED_DAMAGE.LETHAL);
-        if (!b) return;
+        if (!b) return null;
         b.canvasRadius = b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = 8;
         appendEnemyProjectile(b);
+        return b;
       },
+      setBoss: (x, y) => { state.boss.x = x; state.boss.y = y; positionUnit(state.boss.el || document.getElementById(BOSS_ID), x, y); },
+      bossHeight: () => { const el = document.getElementById(BOSS_ID); return Math.min(220, Number(el && el.offsetHeight || 150)); },
+      isLocked: () => state.camillaBindUntil === Infinity,
       clearBullets: clearEnemyBulletsOnly,
+      isInvincible: () => { const m = getActiveMember(), n = performance.now(); return !m || n < Number(m.invincibleUntil || 0) || n < Number(state.player.invulnUntil || 0); },
       lock: () => { state.camillaBindUntil = Infinity; state.camillaBindPos = { x: state.player.x, y: state.player.y }; },
-      unlock: () => { if (state && state.camillaBindUntil === Infinity) { state.camillaBindUntil = 0; state.camillaBindPos = null; } },
-      killPlayer: now => { if (now >= Number(state.player.invulnUntil || 0)) damagePlayer(now, ENEMY_FIXED_DAMAGE.LETHAL, 'lethal', 'neutral', 'newyear-scythe'); }
+      unlock: () => { if (state && state.camillaBindUntil === Infinity) { state.camillaBindUntil = 0; state.camillaBindPos = null; } }
     });
   }
   function startNewYearBattle() {
@@ -37462,7 +37473,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const hpMul = getNewYearOption('hpMul', 1);
     if (hpMul !== 1) (state.party || []).forEach(m => { m.hpMax = Math.round(m.hpMax * hpMul); m.hp = Math.round(m.hp * hpMul); });
     const ids = window.ShootingEnemies?.SHOOTING_ENEMY_ID || {};
-    const defs = { faceless: ids.NEWYEAR_FACELESS };
+    const defs = { faceless: ids.NEWYEAR_FACELESS, inori: ids.NEWYEAR_INORI };
     window.NewYearBattle.start({
       config: selectedStage.newyear || {}, options: state.newYearOptions, run: (ev && ev.getRun && ev.getRun()) || {},
       root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
@@ -37486,6 +37497,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       moveLocked: (e, now) => now < getNormalEnemyLockUntil(e, now) || now < Number(e.camillaWebRootUntil || 0) || getEnemyStopCapabilities(now).move,
       shotLocked: (e, now) => now < getNormalEnemyLockUntil(e, now) || getEnemyStopCapabilities(now).shot,
       allFrozen: now => getEnemyStopCapabilities(now).action || now < Number(state.normalEnemyStunUntil || 0),
+      clearBullets: clearEnemyBulletsOnly,
       shoot: (x, y, vx, vy, lethal) => {
         const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : 115);
         if (!b) return;
