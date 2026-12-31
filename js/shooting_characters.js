@@ -3332,6 +3332,7 @@
     //  1基から細いレーザー3本（間隔10px）を、設置から3秒間（conjureLifetimeMs）途切れず照射。0.15秒ごとに当たり判定。
     //  火力は従来（3秒で3回×ATK×0.9）と同じ：3本すべてが当たる敵に、3秒で ATK×0.9×3。ULTゲージの溜まり方も従来と同じ量に合わせる。
     conjureAimMode: 'none',
+    shotPierce: true, // build2560: 大砲のレーザーは敵も遮蔽壁も貫く（貫通あり）
     wisteriaBeamCount: 3, wisteriaBeamSpacing: 10, wisteriaBeamTickMs: 150, wisteriaBeamHitWidth: 16,
     ultType: 'wisteria_field',
     ultBaseType: 'support',
@@ -3597,7 +3598,8 @@
   // ============================================================
   // build1741: ショットの「貫通」あり／なし（キャラ詳細・各一覧の絞り込みで共通）
   //  ショット自体が敵や壁で止まらずに進むか。
-  //   あり：PIERCING（散弾・精密射撃を含む。弾が敵・壁を抜けて進む）、LASER（射線上の全対象に当たり壁でも止まらない）
+  //   あり：PIERCING（散弾・精密射撃を含む。弾が敵・壁を抜けて進む）、LASER（射線上の全対象に当たり壁でも止まらない）、
+  //        build2560：RAY（線上の敵と遮蔽壁を貫く）、BOOMERANG（弾が pierce。敵にも壁にも止まらない）
   //   なし：それ以外（当たった時点で弾が消える。CLUSTERの分裂弾は貫通するがショット本体は止まる）
   //  キャラ側で shotPierce: true/false を指定すれば、そちらを優先する。
   // ============================================================
@@ -3611,7 +3613,7 @@
     } catch (_) { return base; }
   }
 
-  const PIERCING_SHOT_TYPES = Object.freeze(['piercing', 'shotgun', 'precision', 'laser']);
+  const PIERCING_SHOT_TYPES = Object.freeze(['piercing', 'shotgun', 'precision', 'laser', 'ray', 'boomerang']);
   function isShootingShotTypePiercing(type) {
     return PIERCING_SHOT_TYPES.includes(String(type || '').toLowerCase());
   }

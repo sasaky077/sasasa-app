@@ -121,6 +121,19 @@
 #sub-shot-lab .ssl-rr .sb{display:flex;align-items:center;gap:5px;font-family:"Cinzel",serif;font-size:11px;color:#6b5634}
 #sub-shot-lab .ssl-rr .sb b{font-size:14px;color:#9b6a18}
 
+/* build2559: 並べ替え・絞り込み・検索（一覧を送っても上に残る） */
+#sub-shot-lab .ssl-rrtools{position:sticky;top:0;z-index:3;display:grid;gap:6px;padding:6px 0 8px;background:#f8f3e8;box-shadow:0 6px 8px -6px rgba(105,78,37,.3)}
+#sub-shot-lab .ssl-rrsort{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#sub-shot-lab .ssl-rrfind{display:grid;grid-template-columns:auto 1fr;gap:8px}
+#sub-shot-lab .ssl-rrfind>div{display:flex;gap:4px}
+#sub-shot-lab .ssl-rrtools button{appearance:none;-webkit-appearance:none;min-height:36px;padding:0 6px;border:1px solid rgba(183,145,75,.5);border-radius:3px;background:#fffdf7;color:#6b4f22;font:600 12.5px/1 "Noto Serif JP",serif;white-space:nowrap;cursor:pointer}
+#sub-shot-lab .ssl-rrfind button{width:34px;padding:0}
+#sub-shot-lab .ssl-rrtools button.is-on{background:#3a3550;border-color:#c9a14e;color:#fff3d6}
+#sub-shot-lab .ssl-rrq{appearance:none;-webkit-appearance:none;min-width:0;width:100%;height:36px;box-sizing:border-box;padding:0 10px;border:1px solid rgba(183,145,75,.5);border-radius:3px;background:#fff;color:#5c4627;font:400 16px/1 "Noto Serif JP",serif;-webkit-user-select:text;user-select:text}
+#sub-shot-lab .ssl-rrq::placeholder{color:#8a7553;font-size:13px}
+#sub-shot-lab .ssl-rr.is-last{border-color:#3a3550;box-shadow:inset 3px 0 0 #3a3550}
+#sub-shot-lab .ssl-btn[disabled]{opacity:.5;cursor:default}
+
 /* 提供割合 */
 #sub-shot-lab .ssl-rate-line{margin:0;font-size:12.5px;line-height:1.9;color:#5c4627}
 #sub-shot-lab .ssl-types{display:flex;flex-wrap:wrap;gap:4px}
