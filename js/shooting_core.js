@@ -27380,6 +27380,17 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         return false;
       }
 
+      // build2562: 星図の図形。貫通しない自機弾はここで止まる（CLUSTER・BOMB は図形の上で破裂）
+      if (state.cosmos && cosmosBlocksPlayerBullet(p, projectilePrevX, projectilePrevY)) {
+        const ix = Number(p.x || 0), iy = Number(p.y || 0);
+        if (p.kind === 'generic_splash') splitBombAtImpact(p, ix, iy, now, spawnedPlayerBullets, null);
+        else if (p.kind === 'generic_bomb') createGenericBombExplosionEffect(ix, iy, p.attackElement, p.splashRadius, p.bombSize);
+        else if (p.kind === 'charge_wave') createChargeWaveBurst(ix, iy, p);
+        else if (now - Number(state.cosmos.blockFxAt || 0) > 80) { state.cosmos.blockFxAt = now; createHit(ix, iy, false); }
+        p.el.remove();
+        return false;
+      }
+
       // CH06遮断壁：通常Projectileはここで止まる。Shotgun(pierce)だけはそのまま奥へ進む。
       const chapter6BarrierTarget = findChapter6BarrierCollision(r, arenaRect, p);
       if (chapter6BarrierTarget) {
@@ -35979,7 +35990,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   //   ・白い図形：飛んでいる間に当たるとダメージ。積もると「壁」になり、自機は中に入れない（押し出される）。
   //   ・赤い図形：飛んでいても積もっていても、触れると即死。
   //   ・積もった数が clearAt に達する（または山が高くなりすぎる）と、全部が光って消える。ゲージが進んだ時も消える。
-  //  自機の弾は図形をすり抜ける。ボスは補助の弾幕（自機狙いの扇・PHASE2からは輪）も撃つ。
+  //  build2562: 貫通しない自機の弾は、投げられた図形・積もった図形で止まる（貫通弾・RAY・LASERは抜ける）。斜めの棒も同じ（build2563）。
+  //   チハヤの墨の壁は図形を受け止める。墨が残っている間は線の上に溜まり、消えると一斉に落ちる。
+  //  ボスは補助の弾幕（自機狙いの扇・PHASE2からは輪）も撃つ。
   // ============================================================
   const COSMOS = Object.freeze({
     matterSrc: 'js/vendor/matter.min.js?v=0.20.0',
@@ -36293,6 +36306,78 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       damagePlayer(now, COSMOS.touchDamage, 'raw', 'neutral', 'enemy-bullet');
     }
   }
+  // build2562: 自機の弾（前の位置→今の位置）が図形に触れたか。触れた所へ弾を戻す
+  function cosmosBlocksPlayerBullet(p, ax, ay) {
+    if (!isCosmosBattle() || !p || p.pierce || p.kind === 'inori_boomerang' || p.kind === 'remna_trap' || p.kind === 'bomb_fragment') return false;
+    const e = state.cosmos, M = e && e.Matter;
+    const d = e && e.diag && e.diag.active ? e.diag : null; // build2563: 斜めの棒も貫通しない弾を止める
+    if (!M || (!e.shapes.length && !d)) return false;
+    const bx = Number(p.x || 0), by = Number(p.y || 0), x0 = Math.min(ax, bx) - 3, x1 = Math.max(ax, bx) + 3, y0 = Math.min(ay, by) - 3, y1 = Math.max(ay, by) + 3;
+    const near = e.shapes.filter(sh => { if (!sh.inWorld || sh.clearing) return false; const b = sh.body.bounds; return b.max.x >= x0 && b.min.x <= x1 && b.max.y >= y0 && b.min.y <= y1; });
+    if (!near.length && !d) return false;
+    const n = Math.max(1, Math.min(40, Math.ceil(Math.hypot(bx - ax, by - ay) / 5)));
+    for (let i = 0; i <= n; i++) {
+      const q = { x: ax + (bx - ax) * i / n, y: ay + (by - ay) * i / n };
+      if (near.some(sh => M.Vertices.contains(sh.body.vertices, q)) || (d && cosmosDiagHits(d, q.x, q.y, 3))) { p.x = q.x; p.y = q.y; return true; }
+    }
+    return false;
+  }
+  function cosmosDiagHits(d, x, y, r) {
+    const ux = Math.cos(d.ang), uy = Math.sin(d.ang), dx = x - d.cx, dy = y - d.cy, along = dx * ux + dy * uy;
+    return Math.abs(-dx * uy + dy * ux) <= d.t / 2 + r && along <= d.len / 2 - d.cut * d.len && along >= -d.len / 2; // 消えた部分は素通り
+  }
+  // build2563: 風車の羽（角度 angle の時）が、チハヤの墨に触れるか
+  function cosmosWindmillInk(wm, angle) {
+    const ink = state.chihayaInk;
+    if (!ink || !ink.segs || !ink.segs.length) return false;
+    const pad = INK_HALF + wm.hw, b = ink.box, R = wm.L + pad;
+    if (b && (wm.cx + R < b.x0 || wm.cx - R > b.x1 || wm.cy + R < b.y0 || wm.cy - R > b.y1)) return false;
+    if (inkNearest(ink.segs, wm.cx, wm.cy).d <= 16 + INK_HALF) return true;
+    for (let i = 0; i < 4; i++) {
+      const c = Math.cos(angle + i * Math.PI / 2), z = Math.sin(angle + i * Math.PI / 2);
+      for (let k = 18; k <= wm.L; k += 7) if (inkNearest(ink.segs, wm.cx + c * k, wm.cy + z * k).d <= pad) return true;
+    }
+    return false;
+  }
+  // build2562: チハヤの墨の壁を、図形が乗れる足場として物理の世界に置く。墨が消えたら、溜まっていた図形は落ちる
+  function syncCosmosInk(e) {
+    const M = e.Matter, ink = state.chihayaInk, id = ink && ink.segs && ink.segs.length ? ink.id : 0;
+    if (!M || !e.engine || (e.inkId || 0) === id) return;
+    if (e.inkBodies) {
+      M.Composite.remove(e.engine.world, e.inkBodies); e.inkBodies = null;
+      e.shapes.forEach(sh => {
+        if (!sh.inWorld || sh.clearing) return;
+        try { M.Sleeping.set(sh.body, false); } catch (_) {}
+        if (!sh.landed) sh.slowSince = 0;
+        if (!sh.onInk) return;
+        sh.onInk = false; sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed'); // 落ちている間は「飛んでいる」扱い
+      });
+    }
+    e.inkId = id;
+    if (!id) return;
+    const out = [], put = (a, b) => out.push(M.Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(b.x - a.x, b.y - a.y) + INK_HALF, INK_HALF * 2, { isStatic: true, angle: Math.atan2(b.y - a.y, b.x - a.x), friction: 1, frictionStatic: 1.2, restitution: 0 }));
+    let a = null, last = null;
+    ink.segs.forEach(g => { // 細かい線は12pxごとにまとめる
+      if (a && last && Math.hypot(g.ax - last.x, g.ay - last.y) > 1) { if (Math.hypot(last.x - a.x, last.y - a.y) > 1) put(a, last); a = null; }
+      if (!a) a = { x: g.ax, y: g.ay };
+      last = { x: g.bx, y: g.by };
+      if (Math.hypot(last.x - a.x, last.y - a.y) >= 12) { put(a, last); a = last; }
+    });
+    if (a && last && Math.hypot(last.x - a.x, last.y - a.y) > 1) put(a, last);
+    if (!out.length) return;
+    e.inkMaxY = Math.min(...ink.segs.map(g => Math.max(g.ay, g.by))) + INK_HALF; // 墨のいちばん高い所
+    e.inkBodies = out; M.Composite.add(e.engine.world, out);
+    e.shapes.forEach(sh => { if (sh.inWorld) try { M.Sleeping.set(sh.body, false); } catch (_) {} });
+  }
+  // 墨の上（または、墨に乗った図形の上）に乗っているか
+  function cosmosOnInk(e, sh) {
+    if (!e.inkBodies) return false;
+    if (sh.body.bounds.max.y < Number(e.inkMaxY || 0)) return true; // 墨より上で止まった図形は、墨に支えられている
+    if (e.Matter.Query.collides(sh.body, e.inkBodies).length) return true;
+    if (e.windmill && e.windmill.active && e.windmill.stuck && e.Matter.Query.collides(sh.body, [e.windmill.body]).length) return true; // 墨で止まった風車の上
+    const on = e.shapes.filter(o => o !== sh && o.onInk && o.inWorld && !o.clearing).map(o => o.body);
+    return !!on.length && e.Matter.Query.collides(sh.body, on).length > 0;
+  }
   function cosmosFlashHitter(sh) {
     if (!sh || !sh.el) return;
     sh.el.classList.remove('is-hitter'); void sh.el.offsetWidth; sh.el.classList.add('is-hitter');
@@ -36337,7 +36422,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     try { removeCosmosPhase3(); } catch (_) {}
     try { e.countEl && e.countEl.remove(); } catch (_) {}
     if (e.engine && e.Matter) { try { e.Matter.Engine.clear(e.engine); } catch (_) {} }
-    e.engine = null; e.countEl = null;
+    e.engine = null; e.countEl = null; e.inkBodies = null; e.inkId = 0;
     document.querySelectorAll('#shooting-arena .cosmos-shape, #shooting-arena .cosmos-count, #shooting-arena .cosmos-quake-warn').forEach(el => el.remove());
     e.windmillDone = false;
     document.getElementById(ROOT_ID)?.classList.remove('cosmos-quaking');
@@ -36383,7 +36468,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       M.Body.setVelocity(b, { x: (Math.random() * 2 - 1) * COSMOS.quakeSide, y: -jump });
       M.Body.setAngularVelocity(b, (Math.random() * 2 - 1) * COSMOS.quakeSpin);
       // 跳ねている間は「飛んでいる」扱い：白い図形もまた当たる
-      sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
+      sh.onInk = false; sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
     });
   }
   function updateCosmosQuake(now) {
@@ -36473,6 +36558,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const col = pair.collision;
       const sp = (col.supports && col.supports[0]) || shapeBody.position;
       const rx = sp.x - wm.cx, ry = sp.y - wm.cy;
+      if (wm.stuck) return; // build2563: 止まっている羽は、はじかない（図形が乗る）
       const w = COSMOS_WINDMILL.omega * wm.dir / 60; // rad/ステップ
       // 面の向き（羽→図形）
       let nx = col.normal.x * sign, ny = col.normal.y * sign;
@@ -36482,7 +36568,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       try { M.Sleeping.set(shapeBody, false); } catch (_) {}
       M.Body.setVelocity(shapeBody, { x: shapeBody.velocity.x + tvx * k + nx * pn, y: shapeBody.velocity.y + tvy * k + ny * pn });
       M.Body.setAngularVelocity(shapeBody, shapeBody.angularVelocity + w * 1.5);
-      sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
+      sh.onInk = false; sh.landed = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed');
     });
   }
   // 弾が羽に当たったら跳ね返す。羽の動く向きが跳ね返る向きに乗る
@@ -36506,7 +36592,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       let rvx = vx0, rvy = vy0;
       if (vn < 0) { rvx = vx0 - 2 * vn * nx; rvy = vy0 - 2 * vn * ny; } // 鏡のように反射
       // 羽の動く速さ（px/秒）を足して向きを曲げる
-      const w = COSMOS_WINDMILL.omega * wm.dir;
+      const w = wm.stuck ? 0 : COSMOS_WINDMILL.omega * wm.dir;
       const tvx = -w * dy, tvy = w * dx;
       rvx += tvx * COSMOS_WINDMILL.bulletPush; rvy += tvy * COSMOS_WINDMILL.bulletPush;
       const l = Math.hypot(rvx, rvy) || 1;
@@ -36577,13 +36663,16 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       M.Composite.add(e.engine.world, wm.body);
     }
     if (!wm.active) return;
-    wm.angle += COSMOS_WINDMILL.omega * wm.dir * dtMs / 1000;
+    // build2563: 墨は何よりも優先。羽が墨に触れたら、墨が消えるまで回らない
+    const nextAngle = wm.angle + COSMOS_WINDMILL.omega * wm.dir * dtMs / 1000;
+    wm.stuck = cosmosWindmillInk(wm, nextAngle);
+    if (!wm.stuck) wm.angle = nextAngle;
     M.Body.setAngle(wm.body, wm.angle);
     wm.el.style.transform = `translate3d(${wm.cx.toFixed(1)}px,${wm.cy.toFixed(1)}px,0) rotate(${wm.angle.toFixed(3)}rad)`;
     // 羽の近くで眠っている図形を起こす（羽が離れても宙に浮いたままにならないよう）
     const bx = wm.body.bounds;
     e.shapes.forEach(sh => {
-      if (!sh.inWorld || !sh.body.isSleeping) return;
+      if (wm.stuck || !sh.inWorld || !sh.body.isSleeping) return;
       const sb = sh.body.bounds;
       if (sb.max.x > bx.min.x && sb.min.x < bx.max.x && sb.max.y > bx.min.y && sb.min.y < bx.max.y) { try { M.Sleeping.set(sh.body, false); } catch (_) {} }
     });
@@ -36828,7 +36917,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (c.st === 'reset' && now >= c.at) { spawnCosmosDiagBar(now); c.st = 'draw'; }
     else if (c.st === 'draw') { updateCosmosDiagBar(now); if (e.diag && e.diag.active) c.st = 'hold'; }
     else if (c.st === 'hold') {
-      const landed = e.shapes.filter(sh => sh.landed && !sh.clearing);
+      const landed = e.shapes.filter(sh => sh.landed && !sh.clearing && !sh.onInk);
       const reachTop = state.boss ? Number(state.boss.y) + COSMOS_P3.dropBelowBossPx : e.h * .3;
       if (landed.length > COSMOS_P3.dropAt || landed.some(sh => sh.body.bounds.min.y < reachTop)) { startCosmosDiagVanish(now); c.st = 'vanish'; }
     } else if (c.st === 'vanish') {
@@ -36911,6 +37000,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // 物理を進める（1/60秒刻み・最大3回）
     let left = dtMs;
     updateCosmosWindmill(now, dtMs, phase); // build2416: 星の風車（2ゲージ目）
+    syncCosmosInk(e); // build2562: チハヤの墨
     updateCosmosPhase3(now, dtMs, phase); // build2420: 装甲・流星レーザー・斜めの棒（3ゲージ目）
     for (let k = 0; k < 3 && left > 0.5; k++) {
       const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step;
@@ -36944,8 +37034,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         const slow = b.speed < COSMOS.landedSpeed || b.isSleeping;
         // build2416: 風車の羽の上に乗っている間は「積もった」扱いにしない（宙で壁にならないよう）
         const onMill = !!(e.windmill && e.windmill.active && Math.hypot(b.position.x - e.windmill.cx, b.position.y - e.windmill.cy) < e.windmill.L + 46);
-        if (slow && !onMill && (b.position.y > h * .3)) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
-        if (sh.slowSince && now - sh.slowSince > 120) { sh.landed = true; sh.el.classList.add('is-landed'); }
+        const onInk = slow && cosmosOnInk(e, sh); // build2562
+        if (slow && (onInk || (!onMill && b.position.y > h * .3))) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
+        if (sh.slowSince && now - sh.slowSince > 120) { sh.landed = true; sh.onInk = onInk; sh.el.classList.add('is-landed'); }
       }
       // 画面外へ出た図形は消す
       if (b.position.y > h + 200 || b.position.x < -200 || b.position.x > w + 200) { cosmosRemoveShape(e, sh); return false; }
@@ -36967,8 +37058,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       return true;
     });
     // 一定数積もる・山が高すぎる → 全部消える
-    const landed = e.shapes.filter(s => s.landed && !s.clearing);
-    const tooHigh = landed.some(s => s.body.bounds.min.y < h * COSMOS.clearHeightRate);
+    const landed = e.shapes.filter(s => s.landed && !s.clearing && !s.onInk); // build2562: 墨の上に溜まっている分は、消える条件に数えない
+    const tooHigh = !e.inkBodies && landed.some(s => s.body.bounds.min.y < h * COSMOS.clearHeightRate);
     if (phase < 3 && (landed.length >= COSMOS.clearAt || tooHigh)) { // build2420: 3ゲージ目は消えない
       cosmosClearAll(now, false);
       try { showFacelessBattleCut('星図', '積もった星が還っていく'); } catch (_) {}
@@ -42441,7 +42532,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       state.raidDamageDealt = getRaidDamageDealt(); // build1662: 周をまたいだ合計
       { const raidLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label'); if (raidLabel) raidLabel.textContent = 'RAID DAMAGE'; } // build2373
       if (raidRow) raidRow.style.display = '';
-      if (raidDamageEl) raidDamageEl.textContent = state.raidDamageDealt.toLocaleString('ja-JP') + (isRaidLapMode() && Number(state.raidLap || 1) > Math.max(1, Number(selectedRaidContext.lap) || 1) ? `（${Number(state.raidLap)}周目まで到達）` : '');
+      if (raidDamageEl) raidDamageEl.textContent = state.raidDamageDealt.toLocaleString('ja-JP'); // build2562: 「（○周目まで到達）」は出さない
       if (retryBtn) retryBtn.style.setProperty('display', 'none', 'important'); // build2543: CSSの !important に負けて出ていた
       if (!state.raidAttemptFinished && window.RaidEvent && typeof window.RaidEvent.finishAttempt === 'function') {
         state.raidAttemptFinished = true;
