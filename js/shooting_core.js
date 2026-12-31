@@ -36128,14 +36128,16 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   // ============================================================
   // build2566: 星座ごとの個性（12星座に1つずつ）。どの星座かは js/cosmos_zodiac.js（星図で選んだ星座）が決める。黄道の門には付かない。
   //  おひつじ＝火の結界／おうし＝図形が大きく速い／ふたご＝図形が2つずつ／かに＝水の結界／しし＝星震が多い／おとめ＝光の結界
-  //  てんびん＝重力が左右に傾く／さそり＝子蜘蛛／いて＝即死の流星／やぎ＝木の結界／みずがめ＝弾の雨／うお＝重力が弱く、よく跳ねる
+  //  てんびん＝画面が傾き、最後は逆さまになる／さそり＝子蜘蛛／いて＝即死の流星／やぎ＝木の結界／みずがめ＝弾の雨／うお＝重力が弱く、よく跳ねる
   // ============================================================
   const COSMOS_SIGN_BARRIER = Object.freeze({ aries:'fire', cancer:'aqua', virgo:'light', capricorn:'wood' });
   const COSMOS_SIGN = Object.freeze({
     taurusScale: 1.3, taurusSpeed: 1.25,
     geminiInterval: 1.4, geminiGap: 62,
     leoQuake: 0.5, leoFirstMs: 6000,
-    libraEveryMs: 5200, libraTilt: 0.5,
+    // build2580: 画面ごと傾く。1・2ゲージ目は左右に傾き、3ゲージ目は予告のあと180度回る（逆さま ⇔ 元どおり）
+    libraEveryMs: 5200, libraTiltDeg: [7, 9], libraTiltMs: 1000, libraSlide: 3.6,
+    libraSpinFirstMs: 3600, libraSpinMs: 1500, libraSpinWarnMs: 1400, libraFlipMs: 8000, libraNormalMs: 7000, libraTopRoom: 172,
     spiderFirstMs: 4500, spiderEveryMs: 9000, spiderCount: 3, spiderMax: 6, spiderHeal: 60,
     arrowFirstMs: 5000, arrowEveryMs: 5200, arrowWarnMs: 1100,
     rainFirstMs: 3500, rainEveryMs: [3400, 3000, 3000], rainCols: 9, rainGap: 3, rainSpeed: 125, rainDamage: 120,
@@ -36175,21 +36177,117 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (p) { p.attackElement = 'neutral'; p.element = 'neutral'; appendEnemyProjectile(p); }
     }
   }
+  // ============================================================
+  // build2580: てんびん座。戦場（#shooting-arena）と背景を、CSSの rotate / scale で回す。上のHUDと下のボタンは回さない。
+  //  ・当たり判定・座標は、回していない時のまま（戦場の中の座標）。指の動きだけを逆に回して合わせる（libraUnrotate / libraToLocal）
+  //  ・重力は「画面の本当の下」へ向ける。逆さまの間、図形はボスの側（画面の下）へ落ちて積もる
+  //  ・回っている間は自機に当たらない。逆さまの間は、自機が上のHUDに隠れないよう下がれる範囲をせばめる
+  // ============================================================
+  let libraView = null; // { a: 角度(度), s: 縮小率, arena, bg, fixed, rect }
+  function libraUnrotate(dx, dy) {
+    const v = libraView;
+    if (!v || !v.a && v.s === 1) return [dx, dy];
+    const t = -v.a * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
+    return [(dx * c - dy * n) / v.s, (dx * n + dy * c) / v.s];
+  }
+  function libraToLocal(cx, cy, r) {
+    if (!libraView || !r) return null;
+    const [x, y] = libraUnrotate(cx - r.left - r.width / 2, cy - r.top - r.height / 2);
+    return { x: x + r.width / 2, y: y + r.height / 2 };
+  }
+  function startLibraView() {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || libraView) return;
+    const b = arena.getBoundingClientRect();
+    const rect = { left: b.left, top: b.top, right: b.right, bottom: b.bottom, x: b.left, y: b.top, width: b.width, height: b.height };
+    libraView = { a: 0, s: 1, arena, rect, bg: document.querySelector('#shooting-event-root .shooting-bg'),
+      fixed: ['shooting-combo', 'shooting-ult-side', 'shooting-hp-side'].map(id => document.getElementById(id)).filter(Boolean) };
+    arena.style.setProperty('overflow', 'visible', 'important'); // 傾いた枠の端でゲージが欠けないように（外側は #shooting-stage が切る）
+    arena.getBoundingClientRect = () => rect; // 大きさを測る処理には、回していない時の枠を返す
+    refreshArenaInputRect(true);
+  }
+  function setLibraView(a) {
+    const v = libraView; if (!v) return;
+    const t = a * Math.PI / 180, c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)), W = v.rect.width || 390, H = v.rect.height || 700;
+    const fit = Math.min(1, W / (W * c + H * n), H / (W * n + H * c));
+    v.a = a; v.s = 1 - (1 - fit) * .72;
+    v.arena.style.rotate = a.toFixed(2) + 'deg'; v.arena.style.scale = v.s.toFixed(4);
+    if (v.bg) {
+      const bw = v.bg.offsetWidth || W, bh = v.bg.offsetHeight || H;
+      v.bg.style.rotate = a.toFixed(2) + 'deg'; v.bg.style.scale = Math.max((bw * c + bh * n) / bw, (bw * n + bh * c) / bh).toFixed(4);
+    }
+    // HP・ULTゲージ・コンボは読めないと困るので、画面に対して動かさない（戦場の中心を軸に逆へ回す）
+    libraPin(...v.fixed);
+  }
+  // 戦場の中の部品を、画面に対して動かさない（戦場の中心を軸に、逆へ回して戻す）
+  function libraPin(...els) {
+    const v = libraView; if (!v) return;
+    const W = v.rect.width || 390, H = v.rect.height || 700;
+    els.forEach(el => {
+      if (!el) return;
+      el.style.setProperty('transform-origin', `${(W / 2 - el.offsetLeft).toFixed(1)}px ${(H / 2 - el.offsetTop).toFixed(1)}px`, 'important');
+      el.style.setProperty('rotate', (-v.a).toFixed(2) + 'deg', 'important'); el.style.setProperty('scale', (1 / v.s).toFixed(4), 'important');
+    });
+  }
+  function stopLibraView() {
+    const v = libraView; if (!v) return;
+    libraView = null;
+    [v.arena, v.bg, ...v.fixed].forEach(el => { if (!el) return; el.style.removeProperty('rotate'); el.style.removeProperty('scale'); });
+    v.fixed.forEach(el => el.style.removeProperty('transform-origin'));
+    v.arena.style.removeProperty('overflow');
+    try { delete v.arena.getBoundingClientRect; } catch (_) {}
+    document.getElementById('cosmos-libra-warn')?.remove();
+    refreshArenaInputRect(true);
+  }
+  function showLibraWarn(on) {
+    let el = document.getElementById('cosmos-libra-warn');
+    if (!on) { if (el) el.remove(); return; }
+    const stage = document.getElementById('shooting-stage');
+    if (el || !stage) return;
+    el = document.createElement('div'); el.id = 'cosmos-libra-warn'; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<svg viewBox="0 0 100 100"><path d="M50 12 A38 38 0 1 1 17 31" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M50 2 L50 22 L34 12 Z" fill="#fff" transform="rotate(180 46 12)"/></svg><b>ひっくり返る</b>';
+    stage.appendChild(el);
+  }
+  function updateCosmosLibra(now, dtMs, phase) {
+    const e = state.cosmos, S = COSMOS_SIGN, M = e.Matter;
+    if (!libraView) startLibraView();
+    if (!libraView) return;
+    const L = e.libra || (e.libra = { a: 0, from: 0, to: 0, t0: 0, dur: 1, moving: false, side: 0, phase: 0, nextAt: now + S.libraEveryMs, warned: false });
+    const go = (to, dur) => { L.from = L.a; L.to = to; L.t0 = now; L.dur = dur; L.moving = true; };
+    if (phase >= 3 && L.phase < 3) { go(0, 700); L.nextAt = now + S.libraSpinFirstMs; }
+    L.phase = phase;
+    if (phase < 3) {
+      if (now >= L.nextAt) { L.nextAt = now + S.libraEveryMs; L.side = L.side > 0 ? -1 : 1; go(L.side * S.libraTiltDeg[phase - 1], S.libraTiltMs); }
+    } else {
+      if (!L.warned && now >= L.nextAt - S.libraSpinWarnMs) {
+        L.warned = true; showLibraWarn(true);
+      }
+      if (now >= L.nextAt) {
+        showLibraWarn(false); L.warned = false;
+        const flipping = L.to % 360 === 0; // これから逆さまになるか
+        go(L.to + 180, S.libraSpinMs);
+        L.nextAt = now + S.libraSpinMs + (flipping ? S.libraFlipMs : S.libraNormalMs);
+        // 積もった星は、また「飛んでいる」扱いになって落ちていく
+        e.shapes.forEach(sh => { if (!sh.inWorld || sh.clearing) return; sh.landed = false; sh.onInk = false; sh.slowSince = 0; sh.hitDone = false; sh.el.classList.remove('is-landed'); });
+      }
+    }
+    if (L.moving) {
+      const k = Math.min(1, (now - L.t0) / L.dur), q = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      L.a = L.from + (L.to - L.from) * q;
+      setLibraView(L.a);
+      if (Math.abs(L.to - L.from) > 90 && state.player) state.player.invulnUntil = Math.max(Number(state.player.invulnUntil || 0), now + 150);
+      if (k >= 1) { L.moving = false; if (L.to >= 360) { L.a -= 360; L.to -= 360; setLibraView(L.a); } }
+      const t = L.a * Math.PI / 180, g = e.engine.gravity;
+      if (phase < 3) { g.x = Math.sin(t) * S.libraSlide; g.y = 1; } else { g.x = Math.sin(t); g.y = Math.cos(t); }
+      e.shapes.forEach(sh => { if (sh.inWorld && sh.body.isSleeping) { try { M.Sleeping.set(sh.body, false); } catch (_) {} } });
+    }
+    if (phase >= 3 && (L.to % 360 !== 0 || L.moving)) pointerY = Math.min(pointerY, e.h - S.libraTopRoom);
+  }
   function updateCosmosSign(now, dtMs, phase) {
     const e = state.cosmos, S = COSMOS_SIGN, sign = e.sign;
     if (!sign || !e.engine) return;
     if (sign === 'libra') {
-      if (!e.nextSignAt) e.nextSignAt = now + S.libraEveryMs;
-      if (now >= e.nextSignAt) {
-        e.nextSignAt = now + S.libraEveryMs;
-        e.tilt = e.tilt > 0 ? -1 : 1;
-        cosmosPopText(e.tilt > 0 ? '右へ傾く →' : '← 左へ傾く', e.w / 2, e.h * .4, '');
-      }
-      const g = e.engine.gravity, want = Number(e.tilt || 0) * S.libraTilt;
-      if (Math.abs(g.x - want) > .005) {
-        g.x += (want - g.x) * Math.min(1, dtMs / 350);
-        e.shapes.forEach(sh => { if (sh.inWorld && sh.body.isSleeping) { try { e.Matter.Sleeping.set(sh.body, false); } catch (_) {} } });
-      }
+      updateCosmosLibra(now, dtMs, phase);
     } else if (sign === 'scorpio') {
       if (!e.nextSignAt) e.nextSignAt = now + S.spiderFirstMs;
       if (now >= e.nextSignAt) { e.nextSignAt = now + S.spiderEveryMs; spawnCosmosSignSpiders(now); }
@@ -36275,6 +36373,11 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       #shooting-arena .cosmos-meteor-warn.is-lethal{height:5px;top:-2.5px;background:linear-gradient(90deg,rgba(255,40,70,.9),rgba(255,40,70,.55));box-shadow:0 0 10px rgba(255,30,60,.9);animation:csRed .18s ease-in-out infinite alternate}
       #shooting-arena .cosmos-meteor.is-lethal i{background:linear-gradient(90deg,transparent,#ff2d50)}
       #shooting-arena .cosmos-meteor.is-lethal b{background:#ff2d50;box-shadow:0 0 16px 6px rgba(255,30,60,.9)}
+      #shooting-event-root #cosmos-libra-warn{position:absolute;left:50%;top:44%;z-index:60;width:190px;margin:-95px 0 0 -95px;text-align:center;pointer-events:none;animation:csLibraIn .25s ease-out both}
+      #shooting-event-root #cosmos-libra-warn svg{display:block;width:120px;margin:0 auto 6px;filter:drop-shadow(0 0 8px rgba(150,170,255,.95));animation:csLibraSpin 1.4s cubic-bezier(.5,0,.5,1) both}
+      #shooting-event-root #cosmos-libra-warn b{font:800 21px/1.2 "Noto Serif JP",serif;letter-spacing:.12em;color:#fff;text-shadow:0 0 10px #4b5bd6,0 0 3px #0a0c22}
+      @keyframes csLibraIn{from{opacity:0;transform:scale(1.4)}to{opacity:1;transform:none}}
+      @keyframes csLibraSpin{from{transform:rotate(-120deg)}to{transform:rotate(180deg)}}
       #shooting-arena .cosmos-absorb{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;pointer-events:none;z-index:29;
         border:1.5px solid rgba(235,240,255,.9);box-shadow:0 0 8px rgba(200,214,255,.8);animation:csAbsorb .35s ease-in forwards}
       @keyframes csAbsorb{from{scale:1.4;opacity:1}to{scale:.1;opacity:0}}
@@ -36311,8 +36414,10 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const floor = M.Bodies.rectangle(w / 2, h + 30, w * 3, 60, opt);
     const left = M.Bodies.rectangle(-30, h / 2, 60, h * 4, opt);
     const right = M.Bodies.rectangle(w + 30, h / 2, 60, h * 4, opt);
-    M.Composite.add(engine.world, [floor, left, right]);
-    e.engine = engine; e.floor = floor; e.walls = [floor, left, right]; e.w = w; e.h = h;
+    e.walls = [floor, left, right];
+    if (e.sign === 'libra') e.walls.push(M.Bodies.rectangle(w / 2, -30, w * 3, 60, opt)); // build2580: 逆さまの時の床
+    M.Composite.add(engine.world, e.walls);
+    e.engine = engine; e.floor = floor; e.w = w; e.h = h;
     e.probe = M.Bodies.circle(0, 0, COSMOS.playerR);
     M.Events.on(engine, 'collisionStart', onCosmosWindmillCollision); // build2416: 星の風車
   }
@@ -36596,6 +36701,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     sh.inWorld = false;
   }
   function cleanupCosmos() {
+    try { stopLibraView(); } catch (_) {} // build2580
     const e = state && state.cosmos;
     if (!e) return;
     e.shapes.forEach(sh => cosmosRemoveShape(e, sh));
@@ -37093,7 +37199,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       e.p3Started = true;
       spawnCosmosArmor(now);
       e.nextMeteorAt = now + COSMOS_P3.meteorFirstMs;
-      e.p3 = { st: 'reset', at: now + COSMOS_P3.barDelayMs };
+      e.p3 = { st: e.sign === 'libra' ? 'free' : 'reset', at: now + COSMOS_P3.barDelayMs }; // build2580: てんびん座は棒なし（回るため）
     }
     if (!e.p3Started) return;
     const c = e.p3;
@@ -37116,7 +37222,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   // 3ゲージ目：図形を出してよいか（棒の上に乗せる間と、落ちたあとだけ）
   function cosmosPhase3AllowsSpawn() {
     const c = state.cosmos && state.cosmos.p3;
-    return !c || c.st === 'hold' || c.st === 'fallen';
+    return !c || c.st === 'hold' || c.st === 'fallen' || c.st === 'free';
   }
 
   function updateCosmosMechanics(now) {
@@ -37165,6 +37271,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (e.quake) { e.quake.jumpAt += dtMs; e.quake.endAt += dtMs; }
       if (e.nextMeteorAt) e.nextMeteorAt += dtMs;
       if (e.nextSignAt) e.nextSignAt += dtMs;
+      if (e.libra) { e.libra.nextAt += dtMs; e.libra.t0 += dtMs; }
       if (e.diag && !e.diag.active) e.diag.t0 += dtMs;
       if (e.diag && e.diag.vanishAt) e.diag.vanishAt += dtMs;
       if (e.p3 && e.p3.at) e.p3.at += dtMs;
@@ -37179,7 +37286,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!e.engine) return;
     // build2410: 星震。積もった図形が quakeMinLanded 個以上ある時だけ
     if (!e.nextQuakeAt || e.quakePhase !== phase) { e.quakePhase = phase; e.nextQuakeAt = Math.max(Number(e.nextQuakeAt || 0), now + (e.sign === 'leo' ? Math.min(COSMOS_SIGN.leoFirstMs, COSMOS.quakeFirstMs[pi]) : COSMOS.quakeFirstMs[pi])); }
-    if (!e.quake && now >= e.nextQuakeAt) {
+    if (!e.quake && now >= e.nextQuakeAt && !(e.sign === 'libra' && phase >= 3)) { // build2580: 回るてんびん座の3ゲージ目は、星震なし
       const n = e.shapes.filter(s => s.landed && !s.clearing).length;
       if (n >= (e.sign === 'leo' ? 1 : COSMOS.quakeMinLanded)) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi] * cosmosGateRate() * (e.sign === 'leo' ? COSMOS_SIGN.leoQuake : 1); }
       else e.nextQuakeAt = now + 1500;
@@ -37202,6 +37309,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       });
     }
     const P = state.player, M = e.Matter;
+    const flipped = e.engine.gravity.y < 0; // build2580: てんびん座の逆さま
     const canHit = P && now >= Number(P.invulnUntil || 0);
     e.shapes = e.shapes.filter(sh => {
       if (sh.clearing) {
@@ -37224,7 +37332,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         // build2416: 風車の羽の上に乗っている間は「積もった」扱いにしない（宙で壁にならないよう）
         const onMill = !!(e.windmill && e.windmill.active && Math.hypot(b.position.x - e.windmill.cx, b.position.y - e.windmill.cy) < e.windmill.L + 46);
         const onInk = slow && cosmosOnInk(e, sh); // build2562
-        if (slow && (onInk || (!onMill && b.position.y > h * .3))) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
+        if (slow && (onInk || (!onMill && (flipped ? b.position.y < h * .7 : b.position.y > h * .3)))) { if (!sh.slowSince) sh.slowSince = now; } else sh.slowSince = 0;
         if (sh.slowSince && now - sh.slowSince > 120) { sh.landed = true; sh.onInk = onInk; sh.el.classList.add('is-landed'); }
       }
       // 画面外へ出た図形は消す
@@ -37248,8 +37356,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     });
     // 一定数積もる・山が高すぎる → 全部消える
     const landed = e.shapes.filter(s => s.landed && !s.clearing && !s.onInk); // build2562: 墨の上に溜まっている分は、消える条件に数えない
-    const tooHigh = !e.inkBodies && landed.some(s => s.body.bounds.min.y < h * COSMOS.clearHeightRate);
-    if (phase < 3 && (landed.length >= COSMOS.clearAt || tooHigh)) { // build2420: 3ゲージ目は消えない
+    const tooHigh = !e.inkBodies && landed.some(s => flipped ? s.body.bounds.max.y > h * (1 - COSMOS.clearHeightRate) : s.body.bounds.min.y < h * COSMOS.clearHeightRate);
+    if ((phase < 3 || e.sign === 'libra') && (landed.length >= COSMOS.clearAt || tooHigh)) { // build2420: 3ゲージ目は消えない
       cosmosClearAll(now, false);
       try { showFacelessBattleCut('星図', '積もった星が還っていく'); } catch (_) {}
     }
@@ -43383,8 +43491,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     const prevX = Number(lastPointerClientX);
     const prevY = Number(lastPointerClientY);
-    const dx = Number.isFinite(prevX) ? (x - prevX) : 0;
-    const dy = Number.isFinite(prevY) ? (y - prevY) : 0;
+    const rawDx = Number.isFinite(prevX) ? (x - prevX) : 0;
+    const rawDy = Number.isFinite(prevY) ? (y - prevY) : 0;
+    const [dx, dy] = libraUnrotate(rawDx, rawDy); // build2580: てんびん座で画面が回っていても、指の動いた向きに動く
 
     // build1643: 鈍化中は指の移動量に対してキャラの移動量が減る（移動速度ダウン）
     const moveMul = getPlayerMoveMultiplier();
@@ -43734,9 +43843,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
 
     // PCマウスは従来どおり絶対座標へ追従。
-    const localX = e.clientX - r.left;
+    const lp = libraToLocal(e.clientX, e.clientY, r); // build2580
+    const localX = lp ? lp.x : e.clientX - r.left;
     pointerX = clamp(isHorizontalControlReversed() ? (r.width - localX) : localX, 30, r.width - 30);
-    pointerY = clamp(e.clientY - r.top, 34, r.height - 38);
+    pointerY = clamp(lp ? lp.y : e.clientY - r.top, 34, r.height - 38);
   }
 
   window.selectShootingCharacter = function (id) {
@@ -52139,6 +52249,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (washi) ov.style.setProperty('--ink-washi', `url(${washi})`);
     ov.prepend(cu, co);
     arena.appendChild(ov);
+    libraPin(ov.querySelector('.paint-hud'), ov.querySelector('.ink-end')); // build2580
     const brushEl = ov.querySelector('.paint-brush'), bar = ov.querySelector('.paint-ink i'), timeEl = ov.querySelector('.paint-time em');
     let bx = W * .5, by = H * .5, tilt = 0, ink = inkMax, last = null, ended = false, ready = false, seed = 1;
     const segs = [];
@@ -52191,7 +52302,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         placeChihayaInk(friend ? c : (getBattleCharacter(charId) || c), segs, wall);
       }, 260);
     };
-    const toLocal = ev => { const r = arena.getBoundingClientRect(); return { x: clamp((ev.clientX - r.left) * W / Math.max(1, r.width), 0, W), y: clamp((ev.clientY - r.top) * H / Math.max(1, r.height), 0, H) }; };
+    const toLocal = ev => { const r = arena.getBoundingClientRect(), lp = libraToLocal(ev.clientX, ev.clientY, r); if (lp) return { x: clamp(lp.x, 0, W), y: clamp(lp.y, 0, H) }; return { x: clamp((ev.clientX - r.left) * W / Math.max(1, r.width), 0, W), y: clamp((ev.clientY - r.top) * H / Math.max(1, r.height), 0, H) }; };
     let pid = null;
     ov.addEventListener('pointerdown', ev => {
       ev.preventDefault(); ev.stopPropagation();
@@ -52577,6 +52688,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       brushEl.style.transform = `translate3d(${x}px,${y}px,0) rotate(${tilt}deg)`;
     };
     placeBrush(brushX, brushY, 0);
+    libraPin(ov.querySelector('.paint-hud')); // build2580
     const canvas = ov.querySelector('canvas');
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
@@ -52591,6 +52703,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const toLocal = ev => {
       const r = arena.getBoundingClientRect();
       const sx = r.width / Math.max(1, W), sy = r.height / Math.max(1, H);
+      const lp = libraToLocal(ev.clientX, ev.clientY, r); if (lp) return lp; // build2580
       return { x: (ev.clientX - r.left) / sx, y: (ev.clientY - r.top) / sy };
     };
     const segDist = (px, py, ax, ay, bx, by) => {
