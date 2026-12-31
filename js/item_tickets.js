@@ -42,7 +42,7 @@
     meilin_omikuji_ticket: {
       id:'meilin_omikuji_ticket', name:'焔羊のおみくじ券', img:'images/item_meilin_omikuji.webp',
       kicker:'NEW YEAR RAID', tag:'レイド',
-      desc:'正月特別降臨「焔羊の眠り姫」のおみくじを1回引ける。結晶を 10 / 20 / 50 / 100個 のどれか手に入れる。'
+      desc:'正月特別降臨「焔羊の眠り姫」のおみくじを1回引ける。結晶など、何が当たるかはお楽しみ。確率は、おみくじの画面で見られる。'
     },
     genesis_roulette_ticket_gold: {
       id:'genesis_roulette_ticket_gold', tier:'gold', name:'創世ptルーレット券（金）', img:'images/item_genesis_roulette_ticket_gold.webp',

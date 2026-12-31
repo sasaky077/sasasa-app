@@ -9095,6 +9095,15 @@
     return canvas;
   }
 
+  let meteorSprite = null;
+  function getMeteorSprite() {
+    if (meteorSprite) return meteorSprite;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 360; c.height = 120; g.scale(3, 3);
+    const tail = (w, a, b) => { const q = g.createLinearGradient(0, 0, 98, 0); q.addColorStop(0, 'rgba(255,90,20,0)'); q.addColorStop(.55, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.moveTo(0, 20); g.quadraticCurveTo(60, 20 - w * .5, 98, 20 - w); g.arc(98, 20, w, -Math.PI / 2, Math.PI / 2); g.quadraticCurveTo(60, 20 + w * .5, 0, 20); g.fill(); };
+    tail(17, 'rgba(240,60,20,.28)', 'rgba(240,60,20,.6)'); tail(12, 'rgba(255,120,30,.5)', '#ff7a22'); tail(8, 'rgba(255,200,90,.7)', '#ffd261');
+    g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(98, 20, 6.5, 0, Math.PI * 2); g.fill();
+    return (meteorSprite = c);
+  }
   // build2541: 火の粉の綿毛（1回だけ描いて貼る）
   let fluffSprite = null;
   function getFluffSprite() {
@@ -9217,7 +9226,12 @@
       }
     }
 
-    if (fluffs.length) { const f = getFluffSprite(); for (const p of fluffs) ctx.drawImage(f, Number(p.x || 0) - 17, Number(p.y || 0) - 17, 34, 34); }
+    if (fluffs.length) { const f = getFluffSprite(); for (const p of fluffs) {
+      const v = Math.hypot(p.vx || 0, p.vy || 0), x = Number(p.x || 0), y = Number(p.y || 0);
+      if (v > 400) { // build2546: 流星（尾を引く炎の弾）
+        const m = getMeteorSprite(); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(p.vy, p.vx)); ctx.drawImage(m, -96, -20, 120, 40); ctx.restore();
+      } else ctx.drawImage(f, x - 17, y - 17, 34, 34);
+    } }
     // --- RAID弾（専用スプライト。回転なしの静止画を貼るだけなので負荷は通常弾と同じ） ---
     for (const key of ELEMENTS) {
       const list = raidOrbs[key];
@@ -20988,7 +21002,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const moveSpeed = Math.max(0, Number(def.moveSpeed || 0));
       const phase = Number(def.phase || index * 1.7);
       barrier.x = clamp(baseX + Math.sin(t * moveSpeed + phase) * moveRange, 34, Math.max(34, w - 34));
-      barrier.y = h * Number(def.yRate != null ? def.yRate : .48);
+      barrier.y = h * (Number(def.yRate != null ? def.yRate : .48) + (def.swayYRate ? Math.sin(t * Number(def.swayYSpeed || 1) + Number(def.swayYPhase || 0)) * Number(def.swayYRate) : 0)); // build2546: 前後に揺れる壁
       barrier.width = Math.max(70, w * Number(def.widthRate || .55));
       barrier.height = Math.max(22, Number(def.height || 44));
       if (barrier._appliedWidth !== barrier.width) {
@@ -27001,6 +27015,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     }
     applyAzuraPull(dt); // build2361: アジュラのブラックホール
     applyBarrierKnock(dt, minY, maxY);
+    applyMeilinPressure(dt, dynamicMinX, dynamicMaxX, minY, maxY); // build2546
     state.player.x = clamp(state.player.x, dynamicMinX, Math.max(dynamicMinX, dynamicMaxX));
     state.player.y = clamp(state.player.y, minY, maxY);
     resolveInkPlayer(dt, dynamicMinX, dynamicMaxX, minY, maxY); // build2531: チハヤの墨は通り抜けられない
@@ -28083,6 +28098,24 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     state.barrierKnock = { dir, remaining: BARRIER_KNOCK_DISTANCE, until: now + BARRIER_KNOCK_MS };
     // 自機側へ光の粒をはじく（パルス自体は約10fpsに間引かれる）
     pulseChapter6Barrier(barrier, Number(state.player.x), Number(state.player.y));
+  }
+  // build2546: メイリンのプレッシャー。近づくと外へ突き飛ばす（ダメージなし）
+  function applyMeilinPressure(dt, minX, maxX, minY, maxY) {
+    if (!isMeilinStage() || !state || !window.MeilinBattle) return;
+    let k = state.meilinPush;
+    if (!k || !(k.remaining > .5)) {
+      const P = window.MeilinBattle.pressure();
+      if (!P) { state.meilinPush = null; return; }
+      const dx = state.player.x - P.x, dy = state.player.y + Number(playerCoreDy || 0) - P.y, d = Math.hypot(dx, dy);
+      if (d >= P.r) return;
+      const ux = d > 4 ? dx / d : 0, uy = d > 4 ? dy / d : 1;
+      k = state.meilinPush = { remaining: P.r - d + 90, ux, uy };
+      window.MeilinBattle.pushed();
+    }
+    const step = Math.min(k.remaining, Math.max(2, k.remaining * Math.min(1, dt * 15)));
+    k.remaining -= step;
+    state.player.x += k.ux * step; state.player.y += k.uy * step;
+    if (pointerActive) { pointerX = clamp(pointerX + k.ux * step, minX, maxX); pointerY = clamp(pointerY + k.uy * step, minY, maxY); }
   }
   function applyBarrierKnock(dt, minY, maxY) {
     const knock = state && state.barrierKnock;
@@ -37576,11 +37609,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         const sh = getBossWeaknessBarrierElement(); if (sh) sh._bossSize = null;
         if (el.getAttribute('src') !== src) { el.src = src; el.style.setProperty('--enemy-scale', String(getResponsiveBossDisplayScale() * (beast ? 1.25 : 1))); }
       },
-      shoot: (x, y, vx, vy, lethal) => {
+      shoot: (x, y, vx, vy, lethal, meteor) => {
         if (getEnemyStopCapabilities(performance.now()).shot) return null;
         const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : 165);
         if (!b) return null;
-        const r = lethal ? 8 : 9; b.canvasRadius = r; b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = lethal ? 8 : 7;
+        const r = lethal ? 8 : meteor ? 12 : 9; b.canvasRadius = r; b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = lethal ? 8 : meteor ? 10 : 7;
         appendEnemyProjectile(b);
         return b;
       },

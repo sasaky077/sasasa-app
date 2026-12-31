@@ -959,13 +959,14 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_
       gaugeHp: 33334, gauges: 3, bulletSpeed: 100, fireRate: 99999, bulletDamage: 0, contactDamage: 220,
       behavior: 'meilin_v1', meilinMechanics: true, uiScale: 1.75,
       raidBarriers: Object.freeze([
-        Object.freeze({ xRate:.29, yRate:.455, widthRate:.56, height:23, moveRangeRate:.05, moveSpeed:.5, contactDamage:80 }),
-        Object.freeze({ xRate:.71, yRate:.545, widthRate:.56, height:23, moveRangeRate:.05, moveSpeed:.5, contactDamage:80 }),
+        // build2546: 前後にゆらゆら揺れて邪魔をする
+        Object.freeze({ xRate:.29, yRate:.575, widthRate:.54, height:23, moveRangeRate:.05, moveSpeed:.5, swayYRate:.055, swayYSpeed:1.15, swayYPhase:0, contactDamage:80 }),
+        Object.freeze({ xRate:.71, yRate:.645, widthRate:.54, height:23, moveRangeRate:.05, moveSpeed:.5, swayYRate:.055, swayYSpeed:.95, swayYPhase:2.4, contactDamage:80 }),
       ]),
     }),
     [SHOOTING_ENEMY_ID.MEILIN_LAMB]: Object.freeze({
-      id: SHOOTING_ENEMY_ID.MEILIN_LAMB, kind: 'normal', implemented: true, name: '焔の子羊', displayName: '焔の子羊', element: 'neutral', attackType: 'none',
-      image: 'images/meilin_lamb.webp', hp: 380, contactDamage: 80, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1,
+      id: SHOOTING_ENEMY_ID.MEILIN_LAMB, kind: 'normal', implemented: true, name: '炎の羊', displayName: '炎の羊', element: 'neutral', attackType: 'none',
+      image: 'images/meilin_lamb_front.webp', hp: 420, contactDamage: 80, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1,
     }),
     [SHOOTING_ENEMY_ID.NEWYEAR_MAG]: Object.freeze({ // build2489: 正月バトルのマグダレーナ。倒すとクリア条件を満たす（攻撃は newyear_battle.js）
       id: SHOOTING_ENEMY_ID.NEWYEAR_MAG, kind: 'normal', implemented: true, name: 'マグダレーナ', displayName: 'マグダレーナ', element: 'neutral', attackType: 'none',

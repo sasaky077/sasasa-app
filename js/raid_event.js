@@ -2562,11 +2562,14 @@
     meilin:{name:'メイリン',line:'羊が一匹……ふふ、おやすみなさい。',lobbyBg:'images/bg_raid_06.webp',lobbyImage:'images/raid_enemy_06_battle.webp',banner:'images/raid_banner_meilin.webp',enemyId:'shooting_raid_meilin',
       gimmicks:[
         {name:'属性バリア',desc:'水属性の攻撃だけが通る。剥がしても、灯の子羊が5秒ごとに駆けつけて張り直す。'},
-        {name:'遮蔽壁',desc:'2段の光の壁がこちらの弾を止める。貫通する弾やレーザーは通り抜ける。'},
+        {name:'プレッシャー',desc:'メイリンは中央から動かない。近づくと突き飛ばされる。'},
+        {name:'遮蔽壁',desc:'2枚の光の壁が前後に揺れ、こちらの弾を止める。貫通する弾やレーザーは通り抜ける。'},
         {name:'拘束耐性',desc:'吸い寄せと行動停止が効かない。ダメージは通る。'},
-        {name:'ひつじ数え',desc:'子羊が壁の向こうを横切る。10匹わたり切ると、3秒間眠って動けなくなる。連打すると早く起きる。子羊は倒せる。'},
+        {name:'炎の羊',desc:'羊が自機に向かってくる。当たると3秒間眠って動けなくなる（連打すると早く起きる）。当たる前に倒せば消える。'},
+        {name:'流星',desc:'炎の弾を8個まわりにため、自機めがけて次々に高速で撃ち出す。チハヤの墨で防げる。'},
+        {name:'炎の輪',desc:'切れ目のある炎の輪が広がる。PHASEが進むほど輪が増える。'},
         {name:'燃える突進',desc:'帯の予告のあと、大きな羊になって突っ込む。PHASE2からは画面の端で跳ね返る。チハヤの墨の壁にぶつけると4秒ふらつく。'},
-        {name:'目覚め',desc:'PHASE3から。残像を残して跳ね回る。3回跳ね返る「跳弾突進」と、影を追って4回降ってくる「空から踏みつけ」を使う。'},
+        {name:'目覚め',desc:'PHASE3から。流星が2連続になり、3回跳ね返る「跳弾突進」と、影を追って4回降ってくる「空から踏みつけ」を使う。'},
       ]},
     // boss3:{name:'',line:'',lobbyBg:'images/bg_raid_03.webp',lobbyImage:'images/raid_enemy_03_battle.webp',enemyId:'shooting_raid_boss3',pieceImage:'images/raid_piece_boss3.webp'},
   };
@@ -2868,6 +2871,7 @@
       #daily-raid-reward-modal .rw-name{font:600 13px/1.3 "Noto Serif JP",serif;color:#4c3020}
       #daily-raid-reward-modal li b{font:700 14px/1 "Cinzel",serif;color:#7a4f16;font-variant-numeric:tabular-nums}
       #daily-raid-reward-modal button{appearance:none;border:1px solid rgba(160,124,69,.6);background:linear-gradient(180deg,#fff,#efe3c6);color:#4c3020;font:700 14px/1 "Noto Serif JP",serif;letter-spacing:.2em;padding:12px 36px;cursor:pointer}
+      #daily-raid-reward-modal .rw-omikuji{display:block;width:100%;margin:0 0 9px;padding:15px 10px;border:0;border-radius:4px;background:linear-gradient(180deg,#c8333c,#8f1a26);color:#fff;font-size:16px;letter-spacing:.1em}
       #daily-raid-reward-modal button:focus-visible{outline:2px solid #b08a46;outline-offset:2px}
       #daily-raid-start .daily-raid-reward-ready{display:inline-block;margin-left:6px;width:7px;height:7px;border-radius:50%;background:#d64545;vertical-align:middle;box-shadow:0 0 6px rgba(214,69,69,.7)}
       @media (prefers-reduced-motion:reduce){#daily-raid-reward-modal .rw-card{animation:none}}
@@ -2902,9 +2906,12 @@
     const miles=(result&&result._miles)||[];
     const milesHtml=miles.length?miles.map(m=>`<small style="margin-top:4px">TOTAL CLEAR ${esc(String(m.milestone))}</small><p class="rw-note">累計${esc(String(m.milestone))}回討伐ボーナス</p><ul>${rewardItemsHtml(m.items)}</ul>`).join(''):'';
     const nextHtml=result&&result.next_milestone?`<p class="rw-note">累計 ${fmt(result.total_clears)}回 · 次は${fmt(result.next_milestone)}回で ${esc(itemsText(result.next_items))}</p>`:'';
-    wrap.innerHTML=`<div class="rw-card"><small>RAID CLEAR REWARD</small><div class="rw-rank">${esc(rank)}</div><p class="rw-note">${esc(rankNote(currentStatus||{lap_mode:true},rank))}</p>${countNote}<ul>${rewardItemsHtml(result&&result.items)}</ul>${milesHtml}${nextHtml}<button type="button">受け取りました</button></div>`;
+    // build2548: おみくじ券をもらった時は、その場で引けるようにする
+    const hasOmikuji=!!window.MeilinOmikuji&&Array.isArray(result&&result.items)&&result.items.some(it=>it&&it.id==='meilin_omikuji_ticket');
+    wrap.innerHTML=`<div class="rw-card"><small>RAID CLEAR REWARD</small><div class="rw-rank">${esc(rank)}</div><p class="rw-note">${esc(rankNote(currentStatus||{lap_mode:true},rank))}</p>${countNote}<ul>${rewardItemsHtml(result&&result.items)}</ul>${milesHtml}${nextHtml}${hasOmikuji?'<button type="button" class="rw-omikuji">おみくじを引く</button>':''}<button type="button" class="rw-ok">${hasOmikuji?'あとで引く':'受け取りました'}</button></div>`;
     const close=()=>wrap.remove();
-    wrap.querySelector('button').addEventListener('click',close);
+    wrap.querySelector('.rw-ok').addEventListener('click',close);
+    wrap.querySelector('.rw-omikuji')?.addEventListener('click',()=>{ close(); window.MeilinOmikuji.open(); });
     wrap.addEventListener('click',e=>{ if(e.target===wrap) close(); });
     document.body.appendChild(wrap);
     wrap.querySelector('button').focus();
@@ -3302,13 +3309,14 @@
     let b=root.querySelector('.raid-slot-switch');
     if(!b){
       if(!document.getElementById('raid-slot-style')){ const st=document.createElement('style'); st.id='raid-slot-style'; st.textContent=`
-        html body #daily-raid-root .raid-slot-switch{position:absolute;right:12px;top:50%;transform:translateY(-50%)!important;width:auto!important;min-width:0!important;max-width:none!important;height:36px!important;padding:0 14px!important;margin:0!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;border:1px solid #f1cf8e!important;border-radius:4px!important;background:linear-gradient(180deg,#b3303a,#7d1a26)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 13px/1 "Noto Serif JP",serif!important;letter-spacing:.04em!important;cursor:pointer;z-index:3}
+        html body #daily-raid-root .raid-head-right{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;z-index:3}
+        html body #daily-raid-root .raid-slot-switch{position:static!important;transform:none!important;width:auto!important;min-width:0!important;max-width:none!important;height:36px!important;padding:0 14px!important;margin:0!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;border:1px solid #f1cf8e!important;border-radius:4px!important;background:linear-gradient(180deg,#b3303a,#7d1a26)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 13px/1 "Noto Serif JP",serif!important;letter-spacing:.04em!important;cursor:pointer;z-index:3}
         html body #daily-raid-root .daily-raid-rule-modal-grid > div[hidden]{display:none!important}
         html body #daily-raid-root#daily-raid-root[data-raid-slot="special"] :is(.daily-raid-entry-hero small,.daily-raid-entry-hero span,.daily-raid-hero-copy small){color:#6b1722!important;-webkit-text-fill-color:#6b1722!important;font-weight:700!important;opacity:1!important;text-shadow:0 0 3px #fff,0 0 8px rgba(255,255,255,.95),0 0 14px rgba(255,255,255,.8)!important}
         html body #daily-raid-root[data-raid-slot="special"] .raid-slot-switch{background:rgba(255,250,242,.94)!important;color:#5a1c1e!important;-webkit-text-fill-color:#5a1c1e!important}
         html body #daily-raid-root .raid-slot-switch[hidden]{display:none!important}`; document.head.appendChild(st); }
       b=document.createElement('button'); b.type='button'; b.className='raid-slot-switch'; b.addEventListener('click',()=>{ if(isSpecial()) void open({}); else void window.openSpecialRaid({}); });
-      const head=root.querySelector('.daily-raid-head'); if(head){ if(getComputedStyle(head).position==='static') head.style.position='relative'; head.appendChild(b); }
+      const head=root.querySelector('.daily-raid-head'); if(head){ if(getComputedStyle(head).position==='static') head.style.position='relative'; const box=document.createElement('div'); box.className='raid-head-right'; box.appendChild(b); head.appendChild(box); }
     }
     b.textContent=sp?'通常レイドへ':'正月特別降臨へ'; b.hidden=!(sp||isAdmin()||isSpecialOpenNow());
   }
