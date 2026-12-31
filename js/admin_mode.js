@@ -93,6 +93,7 @@
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-gem-max>結晶を9999にする</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-force-friend>ユーザー同士をフレンド化</button>
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-meilin>テスト：正月特別降臨</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-cosmos-test>テスト：星降ル夜</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-disc-passion>テスト：ディスク・パッション</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-noz>テスト：ノーツ・オブ・ゼラフィア</button>
@@ -108,6 +109,11 @@
         if(e.target.closest('[data-admin-force-friend]')) {
           closeAdminPanel();
           openForceFriend();
+        }
+        if(e.target.closest('[data-admin-meilin]')) { // build2541
+          closeAdminPanel();
+          if(typeof window.openSpecialRaid === 'function') window.openSpecialRaid({});
+          else showToast('戦闘の準備ができていません。少し待ってからもう一度お試しください');
         }
         // build2409: テストステージ「星図の創造主」へ出撃（パーティ編成から）
         if(e.target.closest('[data-admin-cosmos-test]')) {

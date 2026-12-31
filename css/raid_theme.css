@@ -1137,3 +1137,10 @@ html body #daily-raid-root#daily-raid-root#daily-raid-root#daily-raid-root[data-
   --rt-glow:rgba(214,170,70,.34); --rt-tint:rgba(214,170,70,.08);
   --rt-deep-a:rgba(107,74,16,.70); --rt-mid-a:rgba(184,134,42,.56);
 }
+
+/* build2542: 特別レイド メイリン（火・焔羊の眠り姫）。朱と淡い桃色。文字は深い臙脂で締める */
+#daily-raid-root[data-raid-theme="meilin"]{
+  --rt-deep:#7a1f2a; --rt-mid:#c4524a; --rt-light:#f6b48e; --rt-ink:#3d1016;
+  --rt-glow:rgba(226,110,70,.34); --rt-tint:rgba(226,110,70,.08);
+  --rt-deep-a:rgba(122,31,42,.72); --rt-mid-a:rgba(196,82,74,.56);
+}

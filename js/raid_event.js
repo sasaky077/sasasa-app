@@ -4,6 +4,31 @@
 
   const STAGE_ID = 'shooting_raid_test';
   let currentStatus = null;
+  // =========================================================
+  // build2543: 正月特別降臨（期間限定レイド）。通常のデイリーレイドとは別枠
+  //  同じ画面・同じ仕様（1日3回・募集・リセット券・超レイド）で、記録と回数はサーバーの別の表。
+  //  raidSlot が 'special' の間、サーバーの呼び先を SPECIAL_RPC の名前に切り替える。
+  // =========================================================
+  const SPECIAL_START=Date.parse('2026-12-31T00:00:00+09:00'), SPECIAL_END=Date.parse('2027-01-05T00:00:00+09:00');
+  const SPECIAL_BOSS=Object.freeze({key:'meilin',name:'メイリン'});
+  const SPECIAL_RPC=Object.freeze({
+    get_my_daily_raid_room:'get_my_special_raid_room',
+    list_recruiting_friend_raids:'list_special_raid_recruitments',
+    create_daily_raid_recruitment:'create_special_raid_recruitment',
+    join_daily_raid_recruitment:'join_special_raid_recruitment',
+    cancel_daily_raid_recruitment:'cancel_special_raid_recruitment',
+    submit_daily_raid_damage_v3:'submit_special_raid_damage',
+    submit_daily_raid_damage_v2:'submit_special_raid_damage',
+    skip_daily_raid_remaining_v2:'skip_special_raid_remaining',
+    claim_daily_raid_rank_reward:'claim_special_raid_rank_reward',
+    get_daily_raid_best_parties:'get_special_raid_best_parties',
+    save_daily_raid_best_party:'save_special_raid_best_party'
+  });
+  let raidSlot='daily';
+  const isSpecial=()=>raidSlot==='special';
+  const isSpecialOpenNow=()=>{ const t=Date.now(); return t>=SPECIAL_START&&t<SPECIAL_END; };
+  // S討伐でもらえる物（確認文・説明に使う）
+  const sRewardText=(k)=>isSpecial()?'おみくじ券 ×'+k:'ボスの欠片 ×'+k;
   let finishPromise = null;
   let friendNoticeRefreshPromise = null;
   const memberPanelCache = new Map();
@@ -91,13 +116,13 @@
     try{if(window.SubShotLab&&typeof window.SubShotLab.fillSubLines==='function')void window.SubShotLab.fillSubLines(modal);}catch(_){}
   }
   document.addEventListener('click',e=>{const btn=e.target.closest&&e.target.closest('#daily-raid-root [data-raid-best-party]');if(!btn)return;e.preventDefault();e.stopPropagation();showBestParty(String(btn.dataset.raidBestParty));},true);
-  async function saveBestParty(result,damage,meta){
+  async function saveBestParty(result,damage,meta,slot){
     const ids=(meta&&Array.isArray(meta.partyIds)?meta.partyIds:[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).slice(0,3);
     const room=String(result&&result.raid_id||''); const mine=result&&result.me;
     if(!room||!ids.length||n(mine&&mine.best_damage)!==n(damage)||n(damage)===0)return;
     try{
-      const ok=await rpc('save_daily_raid_best_party',{p_user_id:uid(),p_room_id:room,p_damage:n(damage),p_party_ids:ids,p_party_details:(meta&&Array.isArray(meta.partyDetails)?meta.partyDetails:null)});
-      if(ok){bestPartyLoaded=false;await fetchBestParties(result);}
+      const ok=await rpc('save_daily_raid_best_party',{p_user_id:uid(),p_room_id:room,p_damage:n(damage),p_party_ids:ids,p_party_details:(meta&&Array.isArray(meta.partyDetails)?meta.partyDetails:null)},slot);
+      if(ok&&(slot||raidSlot)===raidSlot){bestPartyLoaded=false;await fetchBestParties(result);}
     }catch(e){console.warn('[raid] best party snapshot not saved',e);}
   }
 
@@ -109,10 +134,18 @@
   function fmt(v){ return n(v).toLocaleString('ja-JP'); }
   function isAdmin(){ return !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled()); }
 
-  async function rpc(name,args){
+  async function rpc(name,args,slot){
+    const special=(slot||raidSlot)==='special';
+    if(special){ if(!SPECIAL_RPC[name]) throw new Error('この操作は特別降臨では使えません'); name=SPECIAL_RPC[name]; }
     const client=sb();
     if(!client || typeof client.rpc!=='function') throw new Error('Supabase接続がありません');
     const res=await client.rpc(name,args||{});
+    // 開発者モード：サーバーがまだ無い間も、ロビーと試遊を確認できるようにする
+    if(special&&res&&res.error&&isAdmin()&&isMissingRpc(res.error)){
+      if(name==='get_my_special_raid_room') return {raid_id:'admin-special',status:'active',current_hp:180000,max_hp:180000,boss:SPECIAL_BOSS,is_host:true,members:[],me:{},raid_mode:'normal'};
+      return null;
+    }
+    if(special&&res&&res.error&&isMissingRpc(res.error)) throw Object.assign(new Error('正月特別降臨は、ただいま準備中です。少し待ってからもう一度お試しください'),{code:'PGRST202'});
     if(res && res.error) throw res.error;
     return res ? res.data : null;
   }
@@ -122,13 +155,16 @@
     const msg=String(err&&(err.message||err.details||err.hint)||'');
     return code==='PGRST202'||code==='42883'||/Could not find the function|does not exist/i.test(msg);
   }
-  async function submitDamage(damage){
-    try{ return await rpc('submit_daily_raid_damage_v3',{p_user_id:uid(),p_damage:n(damage)}); }
-    catch(err){ if(isMissingRpc(err)) return await rpc('submit_daily_raid_damage_v2',{p_user_id:uid(),p_damage:n(damage)}); throw err; }
+  async function submitDamage(damage,slot){
+    slot=slot||raidSlot;
+    if(slot==='special') return await rpc('submit_daily_raid_damage_v3',{p_user_id:uid(),p_damage:n(damage)},slot);
+    try{ return await rpc('submit_daily_raid_damage_v3',{p_user_id:uid(),p_damage:n(damage)},slot); }
+    catch(err){ if(isMissingRpc(err)) return await rpc('submit_daily_raid_damage_v2',{p_user_id:uid(),p_damage:n(damage)},slot); throw err; }
   }
-  function normalizeStatus(raw){
+  function normalizeStatus(raw,quiet){ // quiet：画面に出していない枠の確認（ランク基準の倍率などを変えない）
     if(!raw) return null;
     if(typeof raw==='string'){ try{ raw=JSON.parse(raw); }catch(_){ } }
+    if(quiet) return raw;
     // build2345: 超レイド。レイドの状態に raid_mode が入っていれば、ランク基準の倍率を合わせる
     if(raw&&typeof raw==='object'&&Object.prototype.hasOwnProperty.call(raw,'raid_mode')) raidRankScale=isSuperRaid(raw)?SUPER_RAID.rankScale:1;
     // build2348: サーバーが超レイドに対応したら、レイドが無い日でも raid_mode_available:true を返す（募集時のモード選択を出す合図）
@@ -299,7 +335,7 @@
       let raidRole='';
       try{
         const mine=normalizeStatus(
-          await rpc('get_my_daily_raid_room',{p_user_id:userId})
+          await rpc('get_my_daily_raid_room',{p_user_id:userId},'daily'), true
         );
 
         if(mine && mine.raid_id && !isRaidResultFinal(mine)){
@@ -1648,9 +1684,11 @@
               <div><b>03</b><span>3回目終了時にBESTを共有HPへ反映</span></div>
               <div data-raid-rule-break hidden><b>04</b><span>BREAK：全員の全挑戦の合計ダメージで溜まる。満タンで以降の挑戦は全員ダメージ1.5倍</span></div>
               <div><b data-raid-rule-no>04</b><span data-raid-rule-rank>討伐ランク（チーム合計ダメージ）：B 15万（討伐）/ A 16.5万 / S 18万</span></div>
-              <div><b>05</b><span>討伐後、挑戦したメンバーは報酬を受け取れる。S ボスの欠片<i data-raid-rule-piece></i>／A 聖霊花(R)／B 進化素材ランダム2つ。一覧はRAID INFOの「報酬一覧」</span></div>
-              <div><b>06</b><span>累計討伐ボーナス：討伐した日数が節目に届くと結晶。30回ごとにくり返し、累計50回・100回は結晶100</span></div>
-              <div><b>07</b><span>ボスの欠片を集めると、そのボスを入手できる。</span></div>
+              <div data-rule-special hidden><b>05</b><span>報酬はS討伐だけ。おみくじ券を、通常は1枚、超レイドは2枚もらえる（A・Bは報酬なし）</span></div>
+              <div data-rule-special hidden><b>06</b><span>挑戦回数・募集は通常レイドと別。レイドリセット券も使える</span></div>
+              <div data-rule-daily><b>05</b><span>討伐後、挑戦したメンバーは報酬を受け取れる。S ボスの欠片<i data-raid-rule-piece></i>／A 聖霊花(R)／B 進化素材ランダム2つ。一覧はRAID INFOの「報酬一覧」</span></div>
+              <div data-rule-daily><b>06</b><span>累計討伐ボーナス：討伐した日数が節目に届くと結晶。30回ごとにくり返し、累計50回・100回は結晶100</span></div>
+              <div data-rule-daily><b>07</b><span>ボスの欠片を集めると、そのボスを入手できる。</span></div>
               <div><b>08</b><span>公開レイドは全国のプレイヤーが参加できます（フレンド登録は不要）。</span></div>
             </div>
           </section>
@@ -1868,7 +1906,7 @@
     if(chip) chip.disabled=true;
     const used=Math.max(0,Math.min(3,n(currentStatus&&currentStatus.me&&currentStatus.me.attempt_count)));
     try{
-      const ok=await T.useRaidReset({message:'本日のレイドの挑戦回数を 0 / 3 に戻します（いま '+used+' / 3 回挑戦済み）。\nこれまでの挑戦で共有HPへ反映済みのダメージはそのまま残ります。\nよろしいですか？'});
+      const ok=await T.useRaidReset({slot:raidSlot,message:(isSpecial()?'【正月特別降臨】':'')+'本日のレイドの挑戦回数を 0 / 3 に戻します（いま '+used+' / 3 回挑戦済み）。\nこれまでの挑戦で共有HPへ反映済みのダメージはそのまま残ります。\nよろしいですか？'});
       raidResetOwned=T.getCount('raid_reset_ticket');
       if(ok){
         try{ const status=await fetchStatus(); if(status&&status.raid_id){ await hydrateMemberPanels(status); render(status); } }catch(_){}
@@ -2059,7 +2097,7 @@
       ensureSuperStyle();
       list.querySelectorAll('.daily-raid-room-card').forEach(btn=>btn.addEventListener('click',()=>{
         // build2346: 超レイドに参加する時は確認する
-        if(btn.dataset.roomMode==='super'&&!confirm('このレイドは「超レイド」です。\n\n敵の攻撃力2倍・弾幕が速く多く、HPと討伐ランクの基準も2倍です（S 36万）。\nS討伐でボスの欠片が2個もらえます。\n\n参加しますか？')) return;
+        if(btn.dataset.roomMode==='super'&&!confirm('このレイドは「超レイド」です。\n\n敵の攻撃力2倍・弾幕が速く多く、HPと討伐ランクの基準も2倍です（S 36万）。\nS討伐で'+sRewardText(SUPER_RAID.pieceCount)+' がもらえます。\n\n参加しますか？')) return;
         joinRoom(btn.dataset.roomId,btn);
       }));
     }catch(err){
@@ -2072,13 +2110,13 @@
     const btn=document.getElementById('daily-raid-recruit-btn');
     // build2348: サーバーが超レイドに対応していれば、募集する時に通常／超を選ぶ
     let mode='normal';
-    if(superRaidAvailable&&!isAdmin()){
+    if((superRaidAvailable||isSpecial())&&!isAdmin()){
       // build2349: 選んだあと、もう一度確認する（募集後はその日のモードを変えられないため）
       for(;;){
         mode=await pickRecruitMode();
         if(!mode) return;
         const ok=mode==='super'
-          ?confirm('「超レイド」で募集します。超レイドでいいですか？\n\n敵の攻撃力2倍・弾幕が速く多くなり、HPと討伐ランクの基準も2倍（S 36万）になります。\nS討伐でボスの欠片が2個もらえます。\n\n募集したあとは、今日のモードを変えられません。')
+          ?confirm('「超レイド」で募集します。超レイドでいいですか？\n\n敵の攻撃力2倍・弾幕が速く多くなり、HPと討伐ランクの基準も2倍（S 36万）になります。\nS討伐で'+sRewardText(SUPER_RAID.pieceCount)+' がもらえます。\n\n募集したあとは、今日のモードを変えられません。')
           :confirm('「通常レイド」で募集します。通常でいいですか？\n\n募集したあとは、今日のモードを変えられません。');
         if(ok) break;
       }
@@ -2086,10 +2124,10 @@
     if(btn) btn.disabled=true;
     try{
       let status;
-      if(superRaidAvailable){
+      if(superRaidAvailable||isSpecial()){
         try{ status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid(),p_mode:mode})); }
         catch(err){
-          if(!isMissingRpc(err)) throw err;
+          if(isSpecial()||!isMissingRpc(err)) throw err;
           if(mode==='super') throw new Error('サーバーの更新が必要です（create_daily_raid_recruitment の p_mode が未適用）。');
           status=normalizeStatus(await rpc('create_daily_raid_recruitment',{p_user_id:uid()}));
         }
@@ -2447,6 +2485,7 @@
   const RAID_REWARD_ITEM={
     coin:{name:'コイン',img:'images/icon_coin.webp'},
     gem:{name:'結晶',img:'images/icon_gem.webp'},
+    meilin_omikuji_ticket:{name:'焔羊のおみくじ券',img:'images/item_meilin_omikuji.webp'}, // build2542
     level_exp_large:{name:'強化素材・金',img:'images/item_exp_gold.webp'},
     level_exp_medium:{name:'強化素材・銀',img:'images/item_exp_silver.webp'},
     kyoumei_stone:{name:'共鳴石',img:'images/item_kyoumeistone.webp'},
@@ -2519,6 +2558,16 @@
         {name:'霊体化',desc:'行動停止・時間停止などで縛られると、すぐ透明になって抜け出し、別の場所へ移る（1秒間は攻撃がすり抜ける）。抜けたあと6秒間は束縛が効かない。'},
         {name:'骸骨パペット',desc:'ゲージごとに1体ずつ増える従者（最大3体）。属性バリアなし（どの属性でも倒せる）。呪詛（移動速度50%・4秒）と、自機を狙う高速レーザー。出現から10秒で消滅する。10秒以内に倒すとレイドの制限時間が20秒延びる（1回の挑戦で最大＋120秒）。消滅しても倒しても、30秒後に蘇生。'},
       ]},
+    // build2542: 正月特別降臨「焔羊の眠り姫 メイリン」（火・12/31〜1/4・通常レイドとは別枠）。戦い方は js/meilin_battle.js、おみくじは js/meilin_omikuji.js
+    meilin:{name:'メイリン',line:'羊が一匹……ふふ、おやすみなさい。',lobbyBg:'images/bg_raid_06.webp',lobbyImage:'images/raid_enemy_06_battle.webp',banner:'images/raid_banner_meilin.webp',enemyId:'shooting_raid_meilin',
+      gimmicks:[
+        {name:'属性バリア',desc:'水属性の攻撃だけが通る。剥がしても、灯の子羊が5秒ごとに駆けつけて張り直す。'},
+        {name:'遮蔽壁',desc:'2段の光の壁がこちらの弾を止める。貫通する弾やレーザーは通り抜ける。'},
+        {name:'拘束耐性',desc:'吸い寄せと行動停止が効かない。ダメージは通る。'},
+        {name:'ひつじ数え',desc:'子羊が壁の向こうを横切る。10匹わたり切ると、3秒間眠って動けなくなる。連打すると早く起きる。子羊は倒せる。'},
+        {name:'燃える突進',desc:'帯の予告のあと、大きな羊になって突っ込む。PHASE2からは画面の端で跳ね返る。チハヤの墨の壁にぶつけると4秒ふらつく。'},
+        {name:'目覚め',desc:'PHASE3から。残像を残して跳ね回る。3回跳ね返る「跳弾突進」と、影を追って4回降ってくる「空から踏みつけ」を使う。'},
+      ]},
     // boss3:{name:'',line:'',lobbyBg:'images/bg_raid_03.webp',lobbyImage:'images/raid_enemy_03_battle.webp',enemyId:'shooting_raid_boss3',pieceImage:'images/raid_piece_boss3.webp'},
   };
   // build1711: レイドボスの欠片。アイテム名は「〇〇の欠片」、画像は images/raid_piece_<キャラ名>.webp に統一。
@@ -2570,11 +2619,12 @@
     catch(_){ return new Date(Date.now()+9*3600e3).toISOString().slice(0,10); }
   }
   function readCachedBoss(){
+    // 通常レイド用。特別降臨の画面では使わない
     const c=readJson(RAID_BOSS_CACHE_KEY);
     return c&&c.day===jstDay()&&c.key&&RAID_BOSS_DEFS[c.key]?c:null;
   }
   function writeCachedBoss(boss){
-    if(!boss||!boss.key) return;
+    if(!boss||!boss.key||boss.key===SPECIAL_BOSS.key) return; // 特別降臨は、ホームの通常レイドのバナーに影響させない
     try{ localStorage.setItem(RAID_BOSS_CACHE_KEY,JSON.stringify({day:jstDay(),key:boss.key,name:boss.name||''})); }catch(_){ }
     try{ applyRaidHomeBanner(); }catch(_){ }
   }
@@ -2634,7 +2684,7 @@
   }
   async function fetchTodayBoss(){
     try{
-      const r=normalizeStatus(await rpc('get_daily_raid_today_boss',{p_user_id:uid()}));
+      const r=normalizeStatus(await rpc('get_daily_raid_today_boss',{p_user_id:uid()},'daily'),true);
       return r&&r.key?r:null;
     }catch(err){
       if(!isMissingRpc(err)) console.warn('[raid] today boss failed',err);
@@ -2675,6 +2725,7 @@
     if(status&&status.boss&&status.boss.key) writeCachedBoss(status.boss);
     const def=getBossDef(status);
     try{ renderBossGimmicks(root,def); }catch(_){ }
+    try{ window.MeilinOmikuji&&window.MeilinOmikuji.mount(root,def.key); }catch(_){ } // build2542
     // build1596: ボス別テーマ（sigma=黒 / shien=紫 / camilla=赤 / nerisa=藍）。css/raid_theme.css
     root.dataset.raidTheme=RAID_BOSS_DEFS[def.key]?def.key:'sigma';
     root.querySelectorAll('[data-raid-boss-name]').forEach(el=>{ el.textContent=def.name; });
@@ -2976,13 +3027,15 @@
   let rankClaimInFlight=false;
   async function claimRankReward(options){
     if(rankClaimInFlight||isAdmin()) return;
+    const claimSlot=options&&options.slot||raidSlot;
     rankClaimInFlight=true;
     const btn=document.getElementById('daily-raid-start');
     if(btn) btn.disabled=true;
     try{
       let result;
-      try{ result=normalizeStatus(await rpc('claim_daily_raid_rank_reward',{p_user_id:uid()})); }
-      catch(err){ if(isMissingRpc(err)) throw new Error('サーバーの更新が必要です（claim_daily_raid_rank_reward が未適用）。'); throw err; }
+      try{ result=normalizeStatus(await rpc('claim_daily_raid_rank_reward',{p_user_id:uid()},claimSlot),true); }
+      catch(err){ if(claimSlot==='special'&&isMissingRpc(err)&&options&&options.beforeOpen) return; if(isMissingRpc(err)) throw new Error('サーバーの更新が必要です（claim_daily_raid_rank_reward が未適用）。'); throw err; }
+      if(claimSlot==='special'&&options&&options.beforeOpen&&(!result||result.ok===false)) return; // 受け取る物がない
       if(!result||result.ok===false) throw new Error(result&&result.message||'報酬を受け取れませんでした');
       // 所持数・結晶/コイン表示を同期
       if(window.userProfile){
@@ -3031,7 +3084,7 @@
     if(page&&page.firstElementChild!==box) page.insertBefore(box,page.firstElementChild);
     box.querySelector('[data-drs-label]').innerHTML=superWord('is-label');
     const c=curRankCuts();
-    box.querySelector('[data-drs-note]').textContent=`敵の攻撃力2倍・弾幕が速く多い。HPと討伐ランクの基準も2倍（B ${manText(c.B)} / A ${manText(c.A)} / S ${manText(c.S)}）。S討伐でボスの欠片 ×${SUPER_RAID.pieceCount}。`;
+    box.querySelector('[data-drs-note]').textContent=`敵の攻撃力2倍・弾幕が速く多い。HPと討伐ランクの基準も2倍（B ${manText(c.B)} / A ${manText(c.A)} / S ${manText(c.S)}）。S討伐で${sRewardText(SUPER_RAID.pieceCount)}。`;
   }
   // build2348: 募集する時のモード選択。null＝やめる
   function pickRecruitMode(){
@@ -3042,8 +3095,8 @@
       const wrap=document.createElement('div'); wrap.id='daily-raid-mode-picker';
       wrap.innerHTML=`<div class="drmp-card" role="dialog" aria-modal="true" aria-label="募集するレイドを選ぶ">
         <small>RECRUIT</small><strong>募集するレイドを選ぶ</strong>
-        <button type="button" class="drmp-opt" data-mode="normal"><b>通常レイド</b><span>いつものレイド。S討伐でボスの欠片 ×1</span></button>
-        <button type="button" class="drmp-opt is-super" data-mode="super"><b>${superWord()}</b><span>敵の攻撃力2倍・弾幕が速く多い。HPとランク基準も2倍（S 36万）。<br>S討伐でボスの欠片 ×${SUPER_RAID.pieceCount}</span></button>
+        <button type="button" class="drmp-opt" data-mode="normal"><b>通常レイド</b><span>${isSpecial()?'':'いつものレイド。'}S討伐で${sRewardText(1)}</span></button>
+        <button type="button" class="drmp-opt is-super" data-mode="super"><b>${superWord()}</b><span>敵の攻撃力2倍・弾幕が速く多い。HPとランク基準も2倍（S 36万）。<br>S討伐で${sRewardText(SUPER_RAID.pieceCount)}</span></button>
         <p>募集したあとは、今日のモードを変えられません。</p>
         <button type="button" class="drmp-cancel" data-mode="">やめる</button>
       </div>`;
@@ -3237,6 +3290,28 @@
       raidHeaderObserver.observe(hud);
     }
   }
+  // build2543: 通常レイドと特別降臨で変わる文言・切り替えボタン
+  function syncSlotTexts(root){
+    const sp=isSpecial(), set=(sel,t)=>root.querySelectorAll(sel).forEach(el=>{ el.textContent=t; });
+    root.dataset.raidSlot=raidSlot;
+    set('.daily-raid-entry-hero small',sp?'正月特別降臨':'RAID BATTLE');
+    set('.daily-raid-entry-hero span',sp?'期間限定レイド 12/31〜1/4':'全国のプレイヤーとレイドに挑戦できます。');
+    set('.daily-raid-hero-copy small',sp?'正月特別降臨　期間限定レイド':'RAID ENEMY');
+    root.querySelectorAll('[data-rule-daily]').forEach(el=>{ el.hidden=sp; });
+    root.querySelectorAll('[data-rule-special]').forEach(el=>{ el.hidden=!sp; });
+    let b=root.querySelector('.raid-slot-switch');
+    if(!b){
+      if(!document.getElementById('raid-slot-style')){ const st=document.createElement('style'); st.id='raid-slot-style'; st.textContent=`
+        html body #daily-raid-root .raid-slot-switch{position:absolute;right:12px;top:50%;transform:translateY(-50%)!important;width:auto!important;min-width:0!important;max-width:none!important;height:36px!important;padding:0 14px!important;margin:0!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;border:1px solid #f1cf8e!important;border-radius:4px!important;background:linear-gradient(180deg,#b3303a,#7d1a26)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:700 13px/1 "Noto Serif JP",serif!important;letter-spacing:.04em!important;cursor:pointer;z-index:3}
+        html body #daily-raid-root .daily-raid-rule-modal-grid > div[hidden]{display:none!important}
+        html body #daily-raid-root#daily-raid-root[data-raid-slot="special"] :is(.daily-raid-entry-hero small,.daily-raid-entry-hero span,.daily-raid-hero-copy small){color:#6b1722!important;-webkit-text-fill-color:#6b1722!important;font-weight:700!important;opacity:1!important;text-shadow:0 0 3px #fff,0 0 8px rgba(255,255,255,.95),0 0 14px rgba(255,255,255,.8)!important}
+        html body #daily-raid-root[data-raid-slot="special"] .raid-slot-switch{background:rgba(255,250,242,.94)!important;color:#5a1c1e!important;-webkit-text-fill-color:#5a1c1e!important}
+        html body #daily-raid-root .raid-slot-switch[hidden]{display:none!important}`; document.head.appendChild(st); }
+      b=document.createElement('button'); b.type='button'; b.className='raid-slot-switch'; b.addEventListener('click',()=>{ if(isSpecial()) void open({}); else void window.openSpecialRaid({}); });
+      const head=root.querySelector('.daily-raid-head'); if(head){ if(getComputedStyle(head).position==='static') head.style.position='relative'; head.appendChild(b); }
+    }
+    b.textContent=sp?'通常レイドへ':'正月特別降臨へ'; b.hidden=!(sp||isAdmin()||isSpecialOpenNow());
+  }
   async function open(options){
     if (typeof window.requireChapter03ContentUnlock === 'function' && !window.requireChapter03ContentUnlock()) return false;
     bindRaidChromeNavigation();
@@ -3245,7 +3320,10 @@
     // HUD高さの確定は非同期のレイド情報取得より先に行う。
     watchRaidHeader(root);
     ensureBossPendingStyle();
-    const cached=readCachedBoss();
+    raidSlot=options&&options.slot==='special'?'special':'daily'; currentStatus=null;
+    if(isSpecial()) raidRankScale=1;
+    syncSlotTexts(root);
+    const cached=isSpecial()?SPECIAL_BOSS:readCachedBoss();
     if(cached){ root.classList.remove('raid-boss-pending'); renderBossHero(root,{boss:{key:cached.key,name:cached.name}}); }
     else root.classList.add('raid-boss-pending');
     // build2198: 初回ロビー表示中のレイアウトジャンプ防止。
@@ -3257,6 +3335,8 @@
     try{
       // build2270: claim past rewards independently of today’s raid status/render.
       if(!isAdmin()) await claimRankReward({beforeOpen:true});
+      // 特別降臨の受け取り忘れは、期間が終わった後も通常レイドを開いた時に渡す（1/15まで）
+      if(!isAdmin()&&!isSpecial()&&Date.now()>=SPECIAL_START&&Date.now()<SPECIAL_END+10*86400000) await claimRankReward({beforeOpen:true,slot:'special'});
       const status=await fetchStatus();
       refreshResetTicketCount(status); // build1813
       if(status&&status.raid_id){
@@ -3400,7 +3480,7 @@
         '<div style="font-size:11px;color:#666;margin-bottom:10px">記録・報酬・挑戦回数には反映されません</div>'+
         '<label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#f7ecec;font-size:13px;font-weight:700;color:#7a1f2b"><input type="checkbox" data-admin-super'+(adminSuperTest?' checked':'')+'>超レイドで試遊（敵の攻撃2倍・弾幕強化）</label>';
       const finish=v=>{ const cb=box.querySelector('[data-admin-super]'); adminSuperTest=!!(cb&&cb.checked); wrap.remove(); resolve(v); };
-      Object.keys(RAID_BOSS_DEFS).forEach(key=>{
+      Object.keys(RAID_BOSS_DEFS).filter(key=>(key===SPECIAL_BOSS.key)===isSpecial()).forEach(key=>{
         const def=RAID_BOSS_DEFS[key];
         const b=document.createElement('button');
         b.type='button';
@@ -3441,7 +3521,7 @@
         const pickedKey=await pickAdminTestBoss(status);
         if(!pickedKey){ if(btn) btn.disabled=false; return; }
         close();
-        window.__shootingReturnContext={type:'raidLobby'};
+        window.__shootingReturnContext={type:'raidLobby',slot:raidSlot};
         const todayKey=status&&status.boss&&status.boss.key;
         const adminBossDef=pickedKey===todayKey?getBossDef(status):Object.assign({key:pickedKey},RAID_BOSS_DEFS[pickedKey]);
         // build2370: 管理者試遊のHPは「通常HP」を基準に、試遊する方式（通常／超）で決める。
@@ -3459,6 +3539,7 @@
             maxHp:adminMaxHp,
             raidDate:status.raid_date||'',
             adminTest:true,
+            slot:raidSlot,
             pendingAttempt:false,
             attemptStarted:true,
             superRaid:adminSuperTest   // build2345: 管理者試遊で超レイドを確認できる
@@ -3477,7 +3558,7 @@
       if(attemptCount>=3) throw new Error('本日の3回の挑戦は終了しています');
 
       close();
-      window.__shootingReturnContext={type:'raidLobby'};
+      window.__shootingReturnContext={type:'raidLobby',slot:raidSlot};
       const bossDef=getBossDef(status);
       window.openShootingEvent({
         stageId:STAGE_ID,
@@ -3490,6 +3571,7 @@
           maxHp,
           raidDate:status.raid_date||'',
           adminTest:false,
+          slot:raidSlot, // build2543
           pendingAttempt:true,
           attemptStarted:false,
           attemptCount,
@@ -3511,17 +3593,18 @@
   async function finishAttempt(damage,meta){
     if(isAdmin()){ console.info('[raid] ADMIN TEST result (DB not updated)',{damage:n(damage),meta:meta||{}}); return currentStatus; }
     if(finishPromise) return finishPromise;
+    const slot=meta&&meta.slot||raidSlot, shown=()=>slot===raidSlot; // 戦った枠へ送る
     finishPromise=(async()=>{
       try{
-        const result=normalizeStatus(await submitDamage(damage));
-        currentStatus=result; refreshFriendHomeNotice();
-        if(result&&meta&&Array.isArray(meta.partyIds)) await saveBestParty(result,damage,meta);
+        const result=normalizeStatus(await submitDamage(damage,slot),!shown());
+        if(shown()) currentStatus=result; refreshFriendHomeNotice();
+        if(result&&meta&&Array.isArray(meta.partyIds)) await saveBestParty(result,damage,meta,slot);
         if(result&&(result.status==='cleared'||n(result.current_hp)<=0)){
           try{ window.dispatchEvent(new CustomEvent('sasaphia-daily-raid-cleared',{detail:result})); }catch(_){ }
           if(typeof window.refreshRaidClearRewardNotice==='function'){ try{ window.refreshRaidClearRewardNotice(); }catch(_){ } }
         }
         const root=document.getElementById('daily-raid-root');
-        if(root&&root.getAttribute('aria-hidden')==='false'&&result){ await hydrateMemberPanels(result); render(result); }
+        if(shown()&&root&&root.getAttribute('aria-hidden')==='false'&&result){ await hydrateMemberPanels(result); render(result); }
         return result;
       }catch(err){ console.error('[raid] damage submit failed',err,meta||{}); return null; }
       finally{ setTimeout(()=>{finishPromise=null;},300); }
@@ -3548,6 +3631,11 @@
 
   window.RaidEvent={fetchStatus,finishAttempt,skipRemainingAttempts,refreshFriendHomeNotice,refreshHomeNotices:refreshFriendHomeNotice,getCurrentStatus:()=>currentStatus,showJoinList,startRecruiting};
   window.openDailyRaid=open;
+  window.openSpecialRaid=(options)=>{
+    if(!isAdmin()&&!isSpecialOpenNow()){ const t=Date.now()<SPECIAL_START?'正月特別降臨は、まもなく始まります':'正月特別降臨は終了しました'; if(typeof window.showToast==='function') window.showToast(t); else alert(t); return false; }
+    return open(Object.assign({},options,{slot:'special'}));
+  };
+  window.isSpecialRaidOpenNow=isSpecialOpenNow;
   // build1594: 起動時と、日付が変わったあと（5分ごとに確認）にバナーを当日のボスへ。
   setTimeout(()=>refreshRaidHomeBanner(0),1200);
   setInterval(()=>{ if(!readCachedBoss()) refreshRaidHomeBanner(0); },5*60*1000);

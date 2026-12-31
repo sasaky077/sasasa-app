@@ -460,50 +460,127 @@
     }
   }
 
+  // ---------------- build2479: 勝利の確定（報酬が消えないようにする） ----------------
+  //  勝った時点で「勝利」を端末に保存し、挑戦権（pending）は消す＝もう一度戦わされることはない。
+  //  サーバーで確定できるまで自動で送り直し、確定したら報酬を出す（同じ dawn_id の再送は、サーバー側で1回分として扱われる）。
+  const WON_KEY = 'zeraphia_towa_dawn_won_v1';
+  const WON_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+  let wonTimer = 0;
+  let wonDelay = 5000;
+  let wonBusy = false;
+  const currentUserId = () => { try { return String(localStorage.getItem('zukan_user_id') || '').trim(); } catch (_) { return ''; } };
+  let wonMem = null; // 保存できない端末でも、開いている間は送り直せるように
+  function loadWon() {
+    if (wonMem) return wonMem;
+    try {
+      const v = JSON.parse(localStorage.getItem(WON_KEY) || '[]');
+      wonMem = Array.isArray(v) ? v.filter(x => x && x.dawnId && Date.now() - Number(x.at || 0) < WON_KEEP_MS) : [];
+    } catch (_) { wonMem = []; }
+    return wonMem;
+  }
+  function saveWon(list) {
+    wonMem = list;
+    try {
+      if (list.length) localStorage.setItem(WON_KEY, JSON.stringify(list));
+      else localStorage.removeItem(WON_KEY);
+    } catch (_) {}
+  }
+  const removeWon = (dawnId) => saveWon(loadWon().filter(x => x.dawnId !== dawnId));
+  const myWon = () => { const uid = currentUserId(); return loadWon().filter(x => !x.userId || x.userId === uid); };
+
+  async function sendWin(dawnId) {
+    const d = await rpc('finish_towa_dawn_run', { p_dawn_id: dawnId, p_win: true });
+    if (!d || d.ok !== true) {
+      const err = new Error('夜明けの確定拒否: ' + (d?.reason || 'unknown'));
+      err.reason = String(d?.reason || 'unknown');
+      throw err;
+    }
+    return d;
+  }
+
+  async function applyReward(d) {
+    if (!d.win) return;
+    // 所持キャラのメモリ配列を同期。素材の再取得とは別処理。
+    if (Number(d.character_id) === CHARACTER_ID && d.character_row_id) {
+      try {
+        if (typeof window.refreshTowaDawnOwnedCharacter !== 'function')
+          throw new Error('キャラ同期処理が未読込です。index.htmlも更新してください');
+        await window.refreshTowaDawnOwnedCharacter(d.character_row_id);
+      } catch (syncError) {
+        console.warn('[TowaDawn] character cache refresh failed', syncError);
+        toast('光トワの入手は保存済みです。所持BOXの同期に失敗しました');
+      }
+    }
+    await refreshInventory();
+    showReward(d);
+  }
+
+  function scheduleWon(delay) {
+    clearTimeout(wonTimer);
+    if (!loadWon().length) return;
+    wonTimer = setTimeout(flushWon, delay);
+  }
+  async function flushWon() {
+    if (wonBusy) return;
+    // 戦闘中は送らない（報酬の画面が戦闘に重なるため）。終わってから送る
+    if (window.__zsBattleRunning) { scheduleWon(5000); return; }
+    const list = myWon();
+    if (!list.length) { scheduleWon(60000); return; }
+    wonBusy = true;
+    let sent = false;
+    try {
+      for (const item of list) {
+        try {
+          const d = await sendWin(item.dawnId);
+          removeWon(item.dawnId);
+          sent = true;
+          await applyReward(d);
+        } catch (err) { console.warn('[TowaDawn] win resend failed', err); }
+      }
+    } finally {
+      wonBusy = false;
+      wonDelay = sent ? 5000 : Math.min(300000, Math.round(wonDelay * 1.5));
+      scheduleWon(wonDelay);
+    }
+  }
+  window.addEventListener('online', () => { wonDelay = 5000; scheduleWon(1500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { wonDelay = 5000; scheduleWon(3000); } });
+  scheduleWon(8000); // 前回送れなかった分（アプリを閉じた場合など）
+
   async function finishRun(win) {
     const res = { towerConfirmed: true, firstClearClaimed: false, firstClearAmount: 0, highScore: 0 };
     if (!hasPending()) return res;
     const dawnId = pending.dawnId;
-    try {
-      let d, lastError;
+    if (win) saveWon(loadWon().filter(x => x.dawnId !== dawnId).concat({ dawnId, userId: currentUserId(), at: Date.now() }));
+    pending = null; savePending(); // 勝っても負けても、この挑戦権での再戦はない
+    if (!win) {
+      toast('夜明けは遠のいた…');
       for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          d = await rpc('finish_towa_dawn_run', { p_dawn_id: dawnId, p_win: !!win });
-          if (d && d.ok === false && d.reason === 'too_fast' && attempt < 2) {
-            await new Promise(r => setTimeout(r, 2200));
-            continue;
-          }
-          lastError = null;
-          break;
-        } catch (e) {
-          lastError = e;
+        try { await rpc('finish_towa_dawn_run', { p_dawn_id: dawnId, p_win: false }); break; }
+        catch (err) {
+          console.warn('[TowaDawn] loss report failed', err);
           if (attempt < 2) await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
         }
       }
-      if (lastError) throw lastError;
-      if (!d || d.ok !== true) throw new Error('夜明けの確定拒否: ' + (d?.reason || 'unknown'));
-      pending = null; savePending();
-      if (win && d.win) {
-        // 所持キャラのメモリ配列を同期。素材の再取得とは別処理。
-        if (Number(d.character_id) === CHARACTER_ID && d.character_row_id) {
-          try {
-            if (typeof window.refreshTowaDawnOwnedCharacter !== 'function')
-              throw new Error('キャラ同期処理が未読込です。index.htmlも更新してください');
-            await window.refreshTowaDawnOwnedCharacter(d.character_row_id);
-          } catch (syncError) {
-            console.warn('[TowaDawn] character cache refresh failed', syncError);
-            toast('光トワの入手は保存済みです。所持BOXの同期に失敗しました');
-          }
+      return res;
+    }
+    wonBusy = true;
+    try {
+      let d = null;
+      for (let attempt = 0; attempt < 3 && !d; attempt++) {
+        try { d = await sendWin(dawnId); }
+        catch (err) {
+          console.warn('[TowaDawn] finish failed', err);
+          if (err && err.reason) break; // サーバーの判定による拒否は、間を置いて送り直す
+          if (attempt < 2) await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
         }
-        await refreshInventory();
-        showReward(d);
-      } else if (!win) {
-        toast('夜明けは遠のいた…');
       }
-    } catch (err) {
-      console.warn('[TowaDawn] finish failed', err);
-      toast('結果を確定できませんでした。通信状態を確認してください');
-      res.towerConfirmed = false;
+      if (d) { removeWon(dawnId); await applyReward(d); }
+      else toast('夜明けのクリアを保存しました。報酬は確認でき次第、自動で届きます');
+    } finally {
+      wonBusy = false;
+      wonDelay = 5000;
+      scheduleWon(wonDelay);
     }
     return res;
   }

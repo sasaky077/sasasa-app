@@ -38,13 +38,19 @@
       kicker:'SPECIAL TICKET -INORI-', tag:'クエスト',
       desc:'特別巡行「境界者 -イノリ-」への挑戦に使用する。クリアでイノリの欠片を1つ獲得し、9つ集めるとイノリが仲間になる。'
     },
+    // build2542: 特別レイド「焔羊の眠り姫」のおみくじ券（使うと js/meilin_omikuji.js を開く）
+    meilin_omikuji_ticket: {
+      id:'meilin_omikuji_ticket', name:'焔羊のおみくじ券', img:'images/item_meilin_omikuji.webp',
+      kicker:'NEW YEAR RAID', tag:'レイド',
+      desc:'正月特別降臨「焔羊の眠り姫」のおみくじを1回引ける。結晶を 10 / 20 / 50 / 100個 のどれか手に入れる。'
+    },
     genesis_roulette_ticket_gold: {
       id:'genesis_roulette_ticket_gold', tier:'gold', name:'創世ptルーレット券（金）', img:'images/item_genesis_roulette_ticket_gold.webp',
       kicker:'GENESIS ROULETTE', tag:'神聖樹',
       desc:'ルーレットを回して、神聖樹の創世ptを 80 / 100pt 獲得する。'
     }
   });
-  const ORDER = ['inori_challenge_ticket', 'raid_reset_ticket', 'phase_skip_ticket_silver', 'phase_skip_ticket_gold', 'genesis_roulette_ticket_silver', 'genesis_roulette_ticket_gold'];
+  const ORDER = ['meilin_omikuji_ticket', 'inori_challenge_ticket', 'raid_reset_ticket', 'phase_skip_ticket_silver', 'phase_skip_ticket_gold', 'genesis_roulette_ticket_silver', 'genesis_roulette_ticket_gold'];
 
   // 表示用の当選割合（実際の抽選はサーバー。値を変える時はサーバー側と揃える）
   const ROULETTE = Object.freeze({
@@ -504,7 +510,7 @@
     if (!ok) return false;
     using = true;
     try {
-      const data = await rpc('use_raid_reset_ticket');
+      const data = await rpc(options && options.slot === 'special' ? 'use_special_raid_reset_ticket' : 'use_raid_reset_ticket'); // build2543: 特別降臨は別枠
       afterUse('raid_reset_ticket', data);
       try { window.dispatchEvent(new CustomEvent('zeraphia:raid-attempts-reset', { detail:data })); } catch (_) {}
       toast('レイドの挑戦回数を 0 / 3 に戻しました');
@@ -584,6 +590,7 @@
       return;
     }
     if (id.startsWith('genesis_roulette_ticket_')) { await useGenesisRoulette(meta.tier); return; }
+    if (id === 'meilin_omikuji_ticket') { window.MeilinOmikuji?.open(); return; } // build2542
     if (id === 'inori_challenge_ticket') {
       if (typeof window.openInoriPiecePanel === 'function') window.openInoriPiecePanel();
       else toast('特別巡行「境界者 -イノリ-」で使用できます');

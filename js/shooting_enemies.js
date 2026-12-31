@@ -64,7 +64,7 @@
     ORIGIN: 'event_origin_boss',                   // build2373: 期間限定イベント「オリジン」
     // build2150: 期間限定イベント「パラレル・ソワレ」（並行世界の夜会）
     PARTY_HOST: 'event_party_host',
-NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_mag', // build2480
+NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_mag', RAID_MEILIN: 'shooting_raid_meilin', MEILIN_LAMB: 'shooting_meilin_lamb', // build2480
     PARTY_DISH: 'event_party_dish',
     PARTY_TOWER: 'event_party_tower',
     PARTY_WAITER: 'event_party_waiter',
@@ -950,6 +950,22 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_
       image: 'images/newyear_ex_magdalena_battle.webp', element: 'dark',
       gaugeHp: 30000, gauges: 3, bulletSpeed: 200, fireRate: 99999, bulletDamage: 0, contactDamage: 0,
       behavior: 'newyear_ex_v1', newyearExMechanics: true, uiScale: 1.75,
+    }),
+    // build2542: 正月特別降臨「焔羊の眠り姫 メイリン」（火）。攻撃・移動は js/meilin_battle.js。共有HPはサーバーの値で上書き
+    [SHOOTING_ENEMY_ID.RAID_MEILIN]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.RAID_MEILIN, kind: 'boss', implemented: true,
+      name: 'メイリン', displayName: '正月特別降臨　メイリン', raidStageTitle: '焔羊の眠り姫',
+      image: 'images/raid_enemy_06_battle.webp', element: 'fire',
+      gaugeHp: 33334, gauges: 3, bulletSpeed: 100, fireRate: 99999, bulletDamage: 0, contactDamage: 220,
+      behavior: 'meilin_v1', meilinMechanics: true, uiScale: 1.75,
+      raidBarriers: Object.freeze([
+        Object.freeze({ xRate:.29, yRate:.455, widthRate:.56, height:23, moveRangeRate:.05, moveSpeed:.5, contactDamage:80 }),
+        Object.freeze({ xRate:.71, yRate:.545, widthRate:.56, height:23, moveRangeRate:.05, moveSpeed:.5, contactDamage:80 }),
+      ]),
+    }),
+    [SHOOTING_ENEMY_ID.MEILIN_LAMB]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.MEILIN_LAMB, kind: 'normal', implemented: true, name: '焔の子羊', displayName: '焔の子羊', element: 'neutral', attackType: 'none',
+      image: 'images/meilin_lamb.webp', hp: 380, contactDamage: 80, moveSpeed: 0, scoreValue: 0, behavior: 'newyear_v1', uiScale: 1,
     }),
     [SHOOTING_ENEMY_ID.NEWYEAR_MAG]: Object.freeze({ // build2489: 正月バトルのマグダレーナ。倒すとクリア条件を満たす（攻撃は newyear_battle.js）
       id: SHOOTING_ENEMY_ID.NEWYEAR_MAG, kind: 'normal', implemented: true, name: 'マグダレーナ', displayName: 'マグダレーナ', element: 'neutral', attackType: 'none',

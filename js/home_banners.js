@@ -139,6 +139,19 @@ window.HOME_EVENT_BANNERS = [
     hidden: true
   },
   {
+    // build2543: 正月特別降臨（通常レイドとは別枠の期間限定レイド・12/31〜1/4）。期間外（管理者以外）は出さない
+    id: 'event_special_raid_meilin',
+    img: 'images/raid_banner_meilin.webp',
+    alt: '正月特別降臨 期間限定レイド 焔羊の眠り姫',
+    actionName: 'openSpecialRaid',
+    get hidden(){
+      let admin = !!(window.SasaphiaAdmin && typeof window.SasaphiaAdmin.isEnabled === 'function' && window.SasaphiaAdmin.isEnabled());
+      try{ admin = admin || localStorage.getItem('sasaphia_admin_mode_v1') === '1'; }catch(_){}
+      const t = Date.now();
+      return !(admin || (t >= Date.parse('2026-12-31T00:00:00+09:00') && t < Date.parse('2027-01-05T00:00:00+09:00')));
+    }
+  },
+  {
     id: 'event_daily_raid',
     img: 'images/raid_banner_01.webp',
     alt: 'DAILY RAID BATTLE',

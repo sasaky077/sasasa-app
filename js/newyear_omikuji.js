@@ -5,6 +5,7 @@
 //     1本：筒を振る → 棒が出る → 札が開く（棒はどの等級でも同じ。結果の示唆はしない）
 //     10本：筒を振る → 棒が出る → 札が並び、順にめくれる。いちばん良い札が最後
 //     超大吉：末吉の札が出る → 鎌が札を斬る → 暗転して鐘 → 金の光と花びら → 衣装
+// ・plain:true … 超大吉でも鎌と衣装は出さず、札と光だけ（特別レイドのおみくじ）
 // ・画面をタップすると先へ飛ばせる。超大吉だけは、飛ばしても衣装の画面で止まる
 // ・動かすのは transform と opacity だけ（光や影は描き直さない）
 // =========================================================
@@ -44,6 +45,7 @@
 #ny-omi .slip .gr i{display:block;font-style:normal}
 #ny-omi .g-daikichi .gr,#ny-omi .g-tokusho .gr{color:#b0101f}
 @keyframes nomGr{from{opacity:0;transform:scale(1.7)}to{opacity:1;transform:none}}
+#ny-omi .slip.g-tokusho .gr{font-size:82px;top:78px}
 #ny-omi .slip .pr{position:absolute;left:20px;right:20px;bottom:40px;padding-top:14px;border-top:1px solid rgba(179,32,44,.45);animation:nomFade .3s ease-out .62s both}
 #ny-omi .slip .pr img{display:block;width:54px;height:54px;margin:0 auto 5px;object-fit:contain}
 #ny-omi .slip .pr b{display:block;font-size:14.5px;line-height:1.4}
@@ -123,7 +125,7 @@ unlock();
     const go = (f, next) => { me.timers.forEach(clearTimeout); me.timers = []; me.step = next; f(); };
     const big = g => (grades[g] || g).split('').map(c => '<i>' + esc(c) + '</i>').join('');
     const note = o.note ? '<p class="note">' + esc(o.note) + '</p>' : '';
-    const top = list[list.length - 1], win = top.grade === 'tokusho', fake = { grade:'suekichi', item_id:'level_exp_small', qty:5 };
+    const top = list[list.length - 1], win = top.grade === 'tokusho' && !o.plain, fake = { grade:'suekichi', item_id:'level_exp_small', qty:5 };
     const tally = {}; list.slice().reverse().forEach(x => { tally[x.item_id] = tally[x.item_id] || { x, q:0 }; tally[x.item_id].q += Number(x.qty || 1); });
     const got = list.length > 1 ? '<div class="got">' + Object.values(tally).map(v => '<span>' + esc(name(v.x)) + ' ×' + qn(v.q) + '</span>').join('') + '</div>' : '';
     const prize = x => { const u = icon(x); return '<div class="pr">' + (u ? '<img src="' + esc(u) + '" alt="">' : '') + '<b>' + esc(name(x)) + '<br>×' + qn(x.qty) + '</b></div>'; };
@@ -133,7 +135,7 @@ unlock();
     // ---- 1本 ----
     const shake = () => { wrap.innerHTML = '<div class="tube">' + TUBE + '<div class="hole"><div class="stick"></div></div></div>'; se('newyear_shake', .8); };
     const showSlip = () => go(() => {
-      wrap.innerHTML = (top.grade === 'daikichi' ? '<div class="rays"></div>' : '') + slip(win ? fake : top, ' is-open'); se('newyear_paper', .8);
+      wrap.innerHTML = (top.grade === 'daikichi' || top.grade === 'tokusho' && !win ? '<div class="rays"></div>' : '') + slip(win ? fake : top, ' is-open'); se('newyear_paper', .8);
       if(win) later(1500, scythe); else { me.step = null; later(420, finishBar); }
     }, win ? scythe : null);
     // ---- 10本 ----

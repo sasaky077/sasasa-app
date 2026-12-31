@@ -3705,7 +3705,7 @@
     if (!ctx) return '';
     const enemy = String(ctx.enemyId || '').trim().toLowerCase();
     const boss = String(ctx.bossKey || '').trim().toLowerCase();
-    const aliases = { sigma: 'shooting_raid_test', test: 'shooting_raid_test', shien: 'shooting_raid_shien', camilla: 'shooting_raid_camilla', nerisa: 'shooting_raid_nerisa', azura: 'shooting_raid_azura' };
+    const aliases = { sigma: 'shooting_raid_test', test: 'shooting_raid_test', shien: 'shooting_raid_shien', camilla: 'shooting_raid_camilla', nerisa: 'shooting_raid_nerisa', azura: 'shooting_raid_azura', meilin: 'shooting_raid_meilin' };
     return enemy || aliases[boss] || (boss ? 'boss:' + boss : '');
   }
   function getRaidLastSortieStorageKey() {
@@ -5625,7 +5625,7 @@
     const queue = () => { try { localStorage.setItem(RAID_PENDING_FINISH_KEY, JSON.stringify(pending)); } catch (_) {} };
     queue();
     if (window.RaidEvent && typeof window.RaidEvent.finishAttempt === 'function') {
-      Promise.resolve(window.RaidEvent.finishAttempt(damage, { aborted: true, discarded: true }))
+      Promise.resolve(window.RaidEvent.finishAttempt(damage, { aborted: true, discarded: true, slot: ctx.slot || 'daily' }))
         .then(result => { if (result) { try { localStorage.removeItem(RAID_PENDING_FINISH_KEY); } catch (_) {} } })
         .catch(() => {});
     }
@@ -5814,7 +5814,7 @@
     // Stage 2: Resume without a confirmation dialog or an abandon option.
     // Raid attempts remain attached to their original server context.
 
-    window.__shootingReturnContext = snapshot.returnContext || (snapshot.raidContext ? { type: 'raidLobby' } : null);
+    window.__shootingReturnContext = snapshot.returnContext || (snapshot.raidContext ? { type: 'raidLobby', slot: snapshot.raidContext.slot || 'daily' } : null);
     window.openShootingEvent({
       stageId: snapshot.stageId,
       // build1568: 日替わりボスのレイドは、中断時と同じボスで再開する
@@ -8201,12 +8201,12 @@
     if(!state || !state.boss) return { phase:1, gaugeHp:1, remaining:1 };
     if (isAzuraOrbActive()) return getAzuraOrbGaugeInfo(); // build2361: 盾の間はゲージ1本＝盾
     // build2377: アジュラはゲージ1本＝1万5千（1回の挑戦でPHASE2・3まで届くように。通常・超とも）
-    const gaugeHp = isAzuraBattle() ? AZURA.gaugeHp : Math.max(1, Number(state.boss.gaugeHp || 1));
+    const gaugeHp = isAzuraBattle() || isMeilinStage() ? AZURA.gaugeHp : Math.max(1, Number(state.boss.gaugeHp || 1));
     const lapStart = Number(state.raidLapStartHp || state.raidInitialHp || 0);
     const dealt = Math.max(0, lapStart - Number(state.boss.hp || 0));
     const phase = Math.max(1, Math.min(3, 1 + Math.floor(dealt / gaugeHp)));
     let inGauge = gaugeHp - Math.max(0, dealt - (phase - 1) * gaugeHp);
-    if (phase >= 3 && inGauge <= 0 && (isSuperRaidBattle() || isAzuraBattle())) inGauge = gaugeHp - ((dealt - 2 * gaugeHp) % gaugeHp);
+    if (phase >= 3 && inGauge <= 0 && (isSuperRaidBattle() || isAzuraBattle() || isMeilinStage())) inGauge = gaugeHp - ((dealt - 2 * gaugeHp) % gaugeHp);
     // 共有HPが少ない周では、ゲージが空になる前にボスが倒れるので残りHPで頭打ち
     const remaining = Math.max(0, Math.min(inGauge, Number(state.boss.hp || 0)));
     return { phase, gaugeHp, remaining };
@@ -8853,6 +8853,7 @@
 
   function applyBossStun(durationMs, source) {
     if (!state || state.ended || state.finishing) return;
+    if (isMeilinStage()) { window.MeilinBattle?.resisted(); return; } // build2541: 拘束耐性
     const now = performance.now();
     // build1527: 全体停止ULTと「命中した敵のみ」の麻痺を明確に分離。
     // ニーナ/ノアのBOSS単体麻痺で無関係な増援を止めない。
@@ -9094,6 +9095,18 @@
     return canvas;
   }
 
+  // build2541: 火の粉の綿毛（1回だけ描いて貼る）
+  let fluffSprite = null;
+  function getFluffSprite() {
+    if (fluffSprite) return fluffSprite;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 102; g.translate(51, 51);
+    let q = g.createRadialGradient(0, 0, 8, 0, 0, 50); q.addColorStop(0, 'rgba(255,140,40,.95)'); q.addColorStop(.55, 'rgba(240,70,24,.5)'); q.addColorStop(1, 'rgba(220,40,20,0)');
+    g.fillStyle = q; g.fillRect(-51, -51, 102, 102);
+    const blob = (r, d, n, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.cos(a) * d, y = Math.sin(a) * d; g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); } g.fill(); };
+    blob(11.5, 18, 9, '#a5301c'); blob(9.5, 17.5, 9, '#ffb35e'); blob(10, 13, 7, '#fff0d6'); g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fillStyle = '#fffaf0'; g.fill();
+    g.strokeStyle = 'rgba(232,120,60,.7)'; g.lineWidth = 2.4; g.beginPath(); g.arc(-3, 1, 7, .4, 4.2); g.stroke();
+    return (fluffSprite = c);
+  }
   function clearEnemyBulletCanvas() {
     const canvas = document.getElementById(ENEMY_BULLET_CANVAS_ID);
     if (!canvas) return;
@@ -9139,7 +9152,7 @@
     // ============================================================
     const TAU = Math.PI * 2;
     const ELEMENTS = ['neutral','fire','aqua','wood','light','dark'];
-    const orbs = {}, raidOrbs = {}, trails = {}, lasers = [], dangers = [], curtains = [], magaEyes = [];
+    const meilinFluff = isMeilinStage(), fluffs = [], orbs = {}, raidOrbs = {}, trails = {}, lasers = [], dangers = [], curtains = [], magaEyes = [];
     for (const k of ELEMENTS) { orbs[k] = []; raidOrbs[k] = []; trails[k] = []; }
     for (const p of bullets) {
       if (!p || !p.canvasRendered) continue;
@@ -9148,6 +9161,7 @@
       if (kind === 'danger') { dangers.push(p); continue; }
       if (kind === 'raid-laser') { lasers.push(p); continue; }
       if (kind === 'rhythm-bar') continue;
+      if (meilinFluff) { fluffs.push(p); continue; } // build2541: メイリンの綿毛
       const el = getEnemyProjectileElement(p);
       const key = orbs[el] ? el : 'neutral';
       // build1590: レイド弾は装飾付きの専用スプライト（花弁リング）で描く
@@ -9203,6 +9217,7 @@
       }
     }
 
+    if (fluffs.length) { const f = getFluffSprite(); for (const p of fluffs) ctx.drawImage(f, Number(p.x || 0) - 17, Number(p.y || 0) - 17, 34, 34); }
     // --- RAID弾（専用スプライト。回転なしの静止画を貼るだけなので負荷は通常弾と同じ） ---
     for (const key of ELEMENTS) {
       const list = raidOrbs[key];
@@ -12869,6 +12884,7 @@
     // build1592: カミラは火の属性バリアを纏う（レイドのステージは全ボス共通なのでキャッシュしない）。
     if (BOSS && BOSS.camillaMechanics && !isTowaDawnStage()) return ['fire']; // build1877: 夜明けのカミラは結界なし
     if (BOSS && BOSS.nerisaMechanics) return ['aqua']; // build2119: ネリサは水の属性バリア（木属性のみ有効）
+    if (BOSS && BOSS.meilinMechanics) return ['fire']; // build2542: メイリンは火の属性バリア（水属性のみ有効）
     if (BOSS && BOSS.azuraMechanics) return ['light']; // build2361: アジュラは光の属性結界（闇属性のみ有効）
     if (weaknessBarrierElementCacheStage === selectedStage) {
       return weaknessBarrierElementCache;
@@ -13039,7 +13055,7 @@
       const boss = document.getElementById(BOSS_ID);
       const baseW = Math.max(1, Number(boss && boss.offsetWidth || 128));
       const baseH = Math.max(1, Number(boss && boss.offsetHeight || 128));
-      const scale = Math.max(.1, Number(getResponsiveBossDisplayScale() || 1));
+      const scale = Math.max(.1, Number(getResponsiveBossDisplayScale() || 1)) * (state && state.meilinBeast ? 1.25 : 1);
       // Slightly larger than the BOSS box so the shield hugs the silhouette without covering it.
       // build1626: 縦長のBOSS（カミラ等）でも楕円にならないよう、長い辺に合わせた正円にする。
       const shieldD = Math.max(baseW, baseH) + 12;
@@ -19206,6 +19222,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isNerisaBattle()) return true; // build2125: ネリサの分裂体
     if (isAzuraBattle()) return true; // build2361: アジュラの召喚する骸骨パペット
     if (isPartyEventStage()) return true; // build2150: 夜会の客
+    if (isMeilinStage()) return true; // build2541: メイリンの子羊
     if (isSubShotLabStage()) return true; // build2382: 双星律の雑魚・中ボス（updateSubShotLab が出す）
     return !!(cfg && Array.isArray(cfg.enemyIds) && cfg.enemyIds.length);
   }
@@ -20882,6 +20899,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (gachaTrialCharacterId === 59) return GACHA_TRIAL_WISTERIA_WALL;
       return [];
     }
+    if (isMeilinStage()) return BOSS.raidBarriers || []; // build2542: メイリンの遮蔽壁
     if (selectedStage && Array.isArray(selectedStage.chapter6Barriers) && selectedStage.chapter6Barriers.length) {
       const timedWall = selectedStage.towerTimedWall;
       if (timedWall && state) {
@@ -26454,6 +26472,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isAzuraBattle()) return;
     if (isOriginBattle()) return; // build2373: オリジンは専用の弾幕のみ（updateOriginMechanics）
     if (isCosmosBattle()) return; // build2409: 星図の創造主は専用の攻撃のみ（updateCosmosMechanics）
+    if (isMeilinStage()) return; // build2541: メイリンは js/meilin_battle.js の攻撃のみ
     if (isNewYearExStage()) return; // build2480: 黒き鎌は js/newyear_ex.js の攻撃のみ
     // build2125: ネリサは雫に散っている間は撃たない
     if (isNerisaBattle() && isNerisaLiquid(now)) return;
@@ -27048,7 +27067,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // これを止めないとフェイスレス等のAIが毎フレーム座標を上書きして
     // 吸引が見た目上ほぼ無効になっていた。
     if (!isNormalBattle() && !bossGrabbed && !bossStunned && !bossBlackHolePulled) {
-      if (BOSS && (BOSS.azuraMechanics || BOSS.originMechanics || BOSS.cosmosMechanics || BOSS.newyearExMechanics)) {
+      if (BOSS && (BOSS.azuraMechanics || BOSS.originMechanics || BOSS.cosmosMechanics || BOSS.newyearExMechanics || BOSS.meilinMechanics)) {
         // build2373: オリジンも位置は updateOriginMechanics が決める
         // build2367: アジュラの位置は updateAzuraMechanics だけが決める（共通の移動AIで上書きしない）
       } else if (BOSS && BOSS.behavior === 'tower15_echo_v1') {
@@ -28178,6 +28197,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // シエンの接触は専用の一閃/三巴の軌跡判定のみ。通常移動では接触ダメージなし。
     if (isShienBattle()) return;
     if (isCamillaBattle()) return;
+    if (isMeilinStage() && window.MeilinBattle && window.MeilinBattle.noContact()) return; // build2541: 突進の当たりは専用
     if (isNewYearExStage() && window.NewYearEx && window.NewYearEx.noContact()) return; // build2490: 刈り払いの間だけ、頭上へ回り込めるように接触なし
     // build1870: ヘイズのヘルフレイム中は、頭上へ回り込めるようボス本体の接触ダメージなし
     if (state.haze && (state.haze.flame || state.haze.flameReturn) && isHazeBattle()) return;
@@ -29048,7 +29068,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // エルテナのブラックホールだけが盤面全体の敵AIを停止する。
     // build565以降のマグダレーナULTは、命中地点の範囲内で捕捉した敵だけを個別停止する。
     return !!(
-      state &&
+      state && !isMeilinStage() && // build2541: 拘束耐性
       state.eltenaBlackHole &&
       state.eltenaBlackHole.phase === 'active' &&
       now < Number(state.eltenaBlackHole.activeUntil || 0)
@@ -29056,6 +29076,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   }
 
   function pullPointTowardBlackHole(obj, bh, dt, stopRadius, bounds) {
+    if (isMeilinStage()) { if (obj === state.boss) window.MeilinBattle?.resisted(); return; } // build2541: 拘束耐性
     if (!obj || !bh) return;
     const dx = bh.x - Number(obj.x || 0);
     const dy = bh.y - Number(obj.y || 0);
@@ -30123,6 +30144,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   // build1775: 弾がボスをすり抜ける状態（シエンの霞化／記憶決戦の守護者がいる間）
   function isBossPassThrough() {
     return isShienIntangible() || isMemoryGuardShieldUp() || (isNerisaBattle() && isNerisaLiquid()) || // build2125: ネリサ液状化中
+      !!(state && state.meilinHidden && isMeilinStage()) || // build2542: メイリンが空へ跳んでいる間
       isAzuraGhostActive() || // build2365: アジュラが束縛を抜ける間（透明）は攻撃がすり抜ける
       isSubShotLabBossHidden(); // build2382: 双星律のPHASE 1・2（ボスは姿を消している）
   }
@@ -37521,8 +37543,75 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       unlock: () => { if (state && state.camillaBindUntil === Infinity) { state.camillaBindUntil = 0; state.camillaBindPos = null; } }
     });
   }
+  // build2541: 焔羊の眠り姫「メイリン」。攻撃は js/meilin_battle.js、遮蔽壁は敵定義の raidBarriers
+  function isMeilinStage() { return !!(BOSS && BOSS.meilinMechanics && selectedStage && selectedStage.type === 'boss'); }
+  // 拘束耐性：吸い寄せ・行動停止・移動停止をその場で解く（ダメージはそのまま）。時間を止めて攻撃する技（カットイン・墨を描く間など）は有効
+  function breakMeilinRestraint(now) {
+    if (!state) return;
+    const S = state, B = S.boss; let bound = false;
+    for (const k of ['bossStunUntil', 'bossGrabUntil', 'gojoPurpleBossFreezeUntil', 'noahMovementFreezeUntil', 'angeEnemyFreezeUntil', 'fullEnemyStopUntil', 'normalEnemyStunUntil'])
+      if (Number(S[k] || 0) > now) { S[k] = 0; bound = true; }
+    if (B && Number(B.camillaWebRootUntil || 0) > now) { B.camillaWebRootUntil = 0; bound = true; }
+    if (bound) window.MeilinBattle.resisted();
+  }
+  function startMeilinBattle() {
+    if (!state || !window.MeilinBattle) return;
+    const bossEl = () => state.boss.el || document.getElementById(BOSS_ID);
+    window.MeilinBattle.start({
+      root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
+      size: () => getCachedArenaSize(document.getElementById('shooting-arena')),
+      player: () => ({ x: Number(state.player.x || 0), y: getPlayerCoreY() }),
+      boss: () => ({ x: Number(state.boss.x || 0), y: Number(state.boss.y || 0) }),
+      phase: () => Number(state.boss.phase || 1),
+      hits: () => Number(state.totalHitsTaken || 0),
+      canTouch: () => !!(state && !state.koTransition && !state.finishing && !state.ended),
+      canAct: () => !!(state && state.boss && state.boss.hp > 0 && !state.phaseTransition && !state.koTransition && !state.finishing && !state.ended),
+      frozen: now => { const s = getEnemyStopCapabilities(now); return s.action || s.time; },
+      setBoss: (x, y) => { state.boss.x = x; state.boss.y = y; positionUnit(bossEl(), x, y); },
+      moveBoss: (x, y) => { const k = 0.06; state.boss.x += (x - state.boss.x) * k; state.boss.y += (y - state.boss.y) * k; positionUnit(bossEl(), state.boss.x, state.boss.y); },
+      form: beast => { // 突進の間だけ大きな羊になる
+        const el = document.getElementById(BOSS_ID); if (!el || !isMeilinStage()) return;
+        const src = beast ? 'images/meilin_beast.webp' : getSelectedBossImage();
+        if (state) state.meilinBeast = !!beast;
+        const sh = getBossWeaknessBarrierElement(); if (sh) sh._bossSize = null;
+        if (el.getAttribute('src') !== src) { el.src = src; el.style.setProperty('--enemy-scale', String(getResponsiveBossDisplayScale() * (beast ? 1.25 : 1))); }
+      },
+      shoot: (x, y, vx, vy, lethal) => {
+        if (getEnemyStopCapabilities(performance.now()).shot) return null;
+        const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : 165);
+        if (!b) return null;
+        const r = lethal ? 8 : 9; b.canvasRadius = r; b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = lethal ? 8 : 7;
+        appendEnemyProjectile(b);
+        return b;
+      },
+      hide: on => { if (!state) return; state.meilinHidden = !!on; const el = document.getElementById(BOSS_ID), sh = getBossWeaknessBarrierElement(); if (el) el.style.visibility = on ? 'hidden' : ''; if (sh) sh.style.visibility = on ? 'hidden' : ''; },
+      ghost: () => { const el = document.getElementById(BOSS_ID); return el && !state.meilinHidden ? { src: el.getAttribute('src') || '', w: Math.max(40, Math.round((el.offsetWidth || 128) * (Number(el.style.getPropertyValue('--enemy-scale')) || 1))) } : null; },
+      barrierDown: () => !!(state.boss.lyuneBarrierRemoved || state.boss.paintBarrierElement),
+      restoreBarrier: () => { state.boss.lyuneBarrierRemoved = false; state.boss.paintBarrierElement = ''; ensureBossWeaknessBarrier(); positionUnit(bossEl(), state.boss.x, state.boss.y); },
+      alive: b => state.enemyBullets.includes(b),
+      inkHit: (ax, ay, bx, by, r) => !!(state.chihayaInk && inkSegmentHit(state.chihayaInk, ax, ay, bx, by, r)),
+      spawnLamb: (image, hp) => {
+        const def = getShootingEnemy('shooting_meilin_lamb');
+        const e = def && createNormalEnemy(def, performance.now());
+        if (!e) return null;
+        e.el.src = image; e.nyEnemy = true; e.hp = e.hpMax = hp; renderMiniEnemyHp(e, false);
+        state.normalEnemies.push(e);
+        return e;
+      },
+      place: e => { positionUnit(e.el, e.x, e.y); positionMiniEnemyHp(e); },
+      remove: e => { e.hp = 0; e.el?.remove(); e.hpEl?.remove(); e.elementEl?.remove(); state.normalEnemies = (state.normalEnemies || []).filter(v => v !== e); },
+      shake: () => { try { triggerPlayerHitScreenShake(); } catch (_) {} },
+      isInvincible: () => { const m = getActiveMember(), n = performance.now(); return !m || n < Number(m.invincibleUntil || 0) || n < Number(state.player.invulnUntil || 0); },
+      hurt: (now, dmg) => damagePlayer(now, dmg, 'boss-heavy', 'fire', 'boss-slash'),
+      isLocked: () => state.camillaBindUntil === Infinity,
+      lock: () => { state.camillaBindUntil = Infinity; state.camillaBindPos = { x: state.player.x, y: state.player.y }; },
+      unlock: () => { if (state && state.camillaBindUntil === Infinity) { state.camillaBindUntil = 0; state.camillaBindPos = null; } }
+    });
+  }
   function startNewYearBattle() {
     if (window.NewYearEx) window.NewYearEx.stop();
+    if (window.MeilinBattle) window.MeilinBattle.stop();
+    if (isMeilinStage()) { startMeilinBattle(); return; }
     if (isNewYearExStage()) { startNewYearEx(); return; }
     if (!isNewYearStage() || !state || !window.NewYearBattle) return;
     const ev = window.NewYearEvent;
@@ -38572,6 +38661,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updatePartyMechanics(ts);
     // build2480 正月バトル：光・ザコ・格子レーザー
     if (isNewYearStage() && window.NewYearBattle) { try { window.NewYearBattle.update(dt, ts); } catch (err) { if (!state.newYearErrLogged) { state.newYearErrLogged = true; console.warn('[newyear] update skipped', err); } } }
+    if (isMeilinStage() && window.MeilinBattle) { breakMeilinRestraint(ts); try { window.MeilinBattle.update(dt, ts); } catch (err) { if (!state.meilinErrLogged) { state.meilinErrLogged = true; console.warn('[meilin]', err); } } }
     if (isNewYearExStage() && window.NewYearEx) { try { window.NewYearEx.update(dt, ts); } catch (err) { if (!state.newYearErrLogged) { state.newYearErrLogged = true; console.warn('[newyear-ex] update skipped', err); } } }
     // build1630: リズム弾幕（譜面・仮ドラム・判定）
     updateRhythmStage(ts);
@@ -38686,6 +38776,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (isNewYearAny()) return isNewYearExStage()
       ? { kicker: '百八ノ鐘　EX【絶望】', title: 'マグダレーナ', sub: '煩悩を狩る黒き鎌', image: selectedStage.introImage }
       : { kicker: '百八ノ鐘', title: 'マグダレーナ', sub: '……様子が、おかしい', image: selectedStage.introImage };
+    if (isMeilinStage()) return { kicker: '正月特別降臨　期間限定レイド', title: 'メイリン', sub: '焔羊の眠り姫', image: 'images/raid_enemy_06_battle_start.webp' };
     if (!selectedStage || selectedStage.type !== 'boss' || !BOSS) return null;
 
     const battleImage = getSelectedBossImage();
@@ -42296,10 +42387,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       { const raidLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label'); if (raidLabel) raidLabel.textContent = 'RAID DAMAGE'; } // build2373
       if (raidRow) raidRow.style.display = '';
       if (raidDamageEl) raidDamageEl.textContent = state.raidDamageDealt.toLocaleString('ja-JP') + (isRaidLapMode() && Number(state.raidLap || 1) > Math.max(1, Number(selectedRaidContext.lap) || 1) ? `（${Number(state.raidLap)}周目まで到達）` : '');
-      if (retryBtn) retryBtn.style.display = 'none';
+      if (retryBtn) retryBtn.style.setProperty('display', 'none', 'important'); // build2543: CSSの !important に負けて出ていた
       if (!state.raidAttemptFinished && window.RaidEvent && typeof window.RaidEvent.finishAttempt === 'function') {
         state.raidAttemptFinished = true;
-        const finishPromise = window.RaidEvent.finishAttempt(state.raidDamageDealt, { bossDefeated: !!win,
+        const finishPromise = window.RaidEvent.finishAttempt(state.raidDamageDealt, { slot: selectedRaidContext?.slot || 'daily', bossDefeated: !!win,
           partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : [],
           partyDetails: Array.isArray(state.party) ? state.party.map(m => {
             const id=Number(m.id);
@@ -43950,7 +44041,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     raidAttemptStartPending = true;
     try {
-      const res = await sb.rpc('begin_daily_raid_attempt_v2', { p_user_id: userId });
+      const res = await sb.rpc(selectedRaidContext.slot === 'special' ? 'begin_special_raid_attempt' : 'begin_daily_raid_attempt_v2', { p_user_id: userId });
       if (res && res.error) throw res.error;
 
       let begun = res ? res.data : null;
@@ -45218,7 +45309,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     ) {
       state.raidDamageDealt = getRaidDamageDealt(); // build1662: 周をまたいだ合計
       state.raidAttemptFinished = true;
-      void window.RaidEvent.finishAttempt(state.raidDamageDealt, { aborted: true });
+      void window.RaidEvent.finishAttempt(state.raidDamageDealt, { aborted: true, slot: selectedRaidContext?.slot || 'daily' });
     }
 
     // build2373: オリジンを途中で抜けた場合も、そこまでの%を記録する
@@ -45227,6 +45318,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       void Promise.resolve(window.OriginEvent.finishRun({ percent: getOriginPercent(), elapsedMs: Math.round(performance.now() - Number(state.startedAt || performance.now())), win: false, aborted: true,
         partyIds: Array.isArray(state.party) ? state.party.map(m => Number(m.id)).filter(Boolean) : [] })).catch(() => {});
     }
+    if (window.MeilinBattle) window.MeilinBattle.stop(); // build2541
     if (state && state.origin) cleanupOriginDom();
     { const rt = document.getElementById(ROOT_ID); if (rt) rt.classList.remove('origin-battle', 'sublab-boss-hidden'); }
 
@@ -45326,7 +45418,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
 
     if (returningToRaidLobby) {
+      const raidLobbySlot = selectedRaidContext?.slot || returnContext?.slot || 'daily'; // build2543: 戦った枠のロビーへ戻る
       selectedRaidContext = null;
+      if (raidLobbySlot === 'special' && typeof window.openSpecialRaid === 'function' && window.openSpecialRaid({ immediate: true, refresh: true }) !== false) { clearShootingResultExitFade(); return; }
       if (typeof window.openDailyRaid === 'function') window.openDailyRaid({ immediate: true, refresh: true });
       clearShootingResultExitFade();
       return;
