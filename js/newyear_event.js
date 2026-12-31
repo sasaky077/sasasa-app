@@ -47,7 +47,7 @@
   // おみくじの中身（1人1箱・合計250本）。超大吉までの回数は 平均125.5回・最悪250回
   const EX_LINES = 6;
   const LOTS = Object.freeze([
-    { key:'outfit',     grade:'tokusho',  n:1,  item:'skin_28_limited_01',     qty:1,  img:'images/chara_28_b_panel.webp' },
+    { key:'outfit',     grade:'tokusho',  n:1,  item:'skin_28_limited_01',     qty:1,  img:'images/chara_28_b_panel.webp?v=2558' },
     { key:'gem',        grade:'daikichi', n:10, item:'gem',                    qty:10, img:'images/icon_gem.webp' },
     { key:'inori',      grade:'chukichi', n:10, item:'inori_challenge_ticket', qty:1,  img:'images/inori_stage_ticket.webp' },
     { key:'noah',       grade:'chukichi', n:10, item:'special_stage_ticket',   qty:1,  img:'images/special_stage_ticket.webp' },
@@ -329,7 +329,7 @@
     if(b.old) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">準備中です。もう少しお待ちください。</p></section>';
     const ten = Math.min(10, n), sum = (g, f) => LOTS.filter(x => x.grade === g).reduce((a, x) => a + f(x), 0);
     return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3>' +
-      '<div class="ny-top1' + (got ? ' is-got' : '') + '"><img src="images/chara_28_b_panel.webp" alt=""><span><small>超大吉</small><b>限定衣装 ミモザ（晴れの日）</b><i>' + (got ? '獲得済み' : 'この中に、必ず1本') + '</i></span></div>' +
+      '<div class="ny-top1' + (got ? ' is-got' : '') + '"><img src="images/chara_28_b_panel.webp?v=2558" alt=""><span><small>超大吉</small><b>限定衣装 ミモザ（晴れの日）</b><i>' + (got ? '獲得済み' : 'この中に、必ず1本') + '</i></span></div>' +
       '<div class="ny-pt"><span>所持pt</span><b>' + p.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div>' +
       '<div class="ny-left"><span>残り</span><b>' + n + '</b><span>本 / ' + TOTAL + '本</span></div><div class="ny-gauge"><i style="width:' + (n / TOTAL * 100).toFixed(1) + '%"></i></div>' +
       (n ? '<div class="ny-draw"><button type="button" data-ny-draw="1"' + (p.pt < COST || busy ? ' disabled' : '') + '><b>1回引く</b><small>' + COST + 'pt</small></button>' +

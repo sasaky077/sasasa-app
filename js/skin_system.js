@@ -9,7 +9,7 @@
         name:'晴れの日',
         img:'images/chara_28_b.webp',
         home:'images/chara_28_b_cut.webp',
-        panel:'images/chara_28_b_panel.webp',
+        panel:'images/chara_28_b_panel.webp?v=2558',
         battle:'images/chara_28_b_battle_back.webp',
         cutin:'images/chara_28_b_cutin.webp',
         hidden:true
