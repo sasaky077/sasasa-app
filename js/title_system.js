@@ -61,7 +61,7 @@
       how: 'パラレル・ソワレでMAX BINGO（8 LINE）達成後、スコア35,000以上でクリア',
       tone: 'noble',
       noRank: true, // build2225: 段階のない称号。I・II などのローマ数字を出さない（無印）
-      effect: Object.freeze({ kind: 'lethal_guard', base: 40, perLv: 0, maxLv: 1 }) // build2252: 50→40%
+      effect: Object.freeze({ kind: 'lethal_guard', base: 30, perLv: 0, maxLv: 1 }) // build2252: 50→40%、build2567: 40→30%
     }),
     // build2435: 星降ル夜で12星座をそろえた報酬（js/cosmos_zodiac.js。付与は finish_cosmos_run）
     stellar_heir: Object.freeze({
