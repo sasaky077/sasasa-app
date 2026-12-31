@@ -16,6 +16,6 @@
   window.zsPanelThumb = function(src){
     var s = String(src || '');
     var m = s.match(/^(?:\.\/)?images\/([^\/?#]+_panel\.webp)(?:[?#].*)?$/);
-    return (m && SET[m[1]]) ? 'images/thumb/' + m[1] : s;
+    return (m && SET[m[1]]) ? 'images/thumb/' + m[1] + ((s.match(/\?v=[^#]+/) || [''])[0]) : s; // build2576: ?v= を引き継ぐ（差し替えた絵がすぐ変わるように）
   };
 })();

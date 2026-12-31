@@ -34,7 +34,8 @@
   function panels(id){
     const base = 'chara_' + String(id).padStart(2, '0') + '_panel.webp', out = [];
     try{ const p = window.CharacterSkins && window.CharacterSkins.getPanelImage(id); if(p && !p.includes(base)) out.push(p); }catch(_){}
-    out.push('images/thumb/' + base, 'images/' + base);
+    const ver = Number(id) === 60 ? '?v=2576' : ''; // 絵を差し替えたキャラ
+    out.push('images/thumb/' + base + ver, 'images/' + base + ver);
     return out;
   }
 

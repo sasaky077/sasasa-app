@@ -1073,15 +1073,15 @@
     "homeOffsetY": -18,
     "hidden": false
   },
-  // build2468: SR 水属性・ネリサ（ID60）。レイドボスのプレイアブル。
+  // build2468: SR 水属性・ネリサ（ID60）。レイドボスのプレイアブル。build2576: 絵を差し替え（後ろ姿は同じ）
   "60": {
     "id": 60, "name": "ネリサ", "element": "aqua", "hp": 620, "atk": 280,
     "image": "images/chara_60_battle_back.webp",
-    "panelImage": "images/chara_60_panel.webp",
-    "cutinImage": "images/chara_60_cutin.webp",
+    "panelImage": "images/chara_60_panel.webp?v=2576",
+    "cutinImage": "images/chara_60_cutin.webp?v=2576",
     "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
-    "portraitImage": "images/chara_60.webp", "homeImage": "images/chara_60_cut.webp",
-    "upImage": "images/chara_60_up.webp", "homeScale": 0.86,
+    "portraitImage": "images/chara_60.webp?v=2576", "homeImage": "images/chara_60_cut.webp?v=2576",
+    "upImage": "images/chara_60_up.webp?v=2576", "homeScale": 0.86,
     "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false
   },
   // build2531: チハヤ。12/31 に即時公開（publishAt は過去の時刻）

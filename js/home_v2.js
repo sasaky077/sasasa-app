@@ -231,7 +231,7 @@
   function loadPartnerArt(img, p){
     var token = ++artToken;
     var number = String(p.id).padStart(2, '0');
-    var homeArt = 'images/chara_' + number + '_home.webp';
+    var homeArt = 'images/chara_' + number + '_home.webp' + ({ '60':'?v=2576' }[number] || ''); // build2576: 絵を差し替えたキャラは番号を付ける
     var skins = window.CharacterSkins;
     var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? skins.getEquippedSkinId(p.id) : 'default';
     var skin = skinId !== 'default' && skins && typeof skins.getSkin === 'function' ? skins.getSkin(p.id, skinId) : null;
