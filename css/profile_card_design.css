@@ -168,9 +168,14 @@
 #zs-player-profile .zpp-card[data-design="gasho"] .zpp-stat-label{text-shadow:0 0 4px rgba(50,4,12,1),0 0 9px rgba(50,4,12,.95),0 1px 2px rgba(30,2,8,.9)!important}
 #zs-player-profile .zpp-card[data-design="gasho"] .zpp-design-btn::before{background:radial-gradient(closest-side,rgba(60,8,18,.6),rgba(60,8,18,0))}
 
-/* build2571: CARD DESIGN と HOME DESIGN を横に並べる */
-#zs-player-profile .zpp-design-row{display:flex;align-items:center;justify-content:center;gap:4px;margin:-6px auto 0}
-#zs-player-profile .zpp-design-row .zpp-design-btn{margin:0;padding:12px 5px 11px;gap:8px;letter-spacing:.2em;white-space:nowrap}
-#zs-player-profile .zpp-design-row .zpp-design-btn span{padding-left:.2em}
-#zs-player-profile .zpp-design-row .zpp-home-btn{padding-left:0}
-@media(max-width:360px){#zs-player-profile .zpp-design-row .zpp-design-btn{letter-spacing:.12em;gap:6px}}
+/* build2579: CARD DESIGN ｜ HOME DESIGN。左右に半分ずつ、真ん中に縦線 */
+#zs-player-profile .zpp-design-row{position:relative;display:flex;align-items:center;margin:-4px 0 0}
+#zs-player-profile .zpp-design-row::after{content:"";position:absolute;left:50%;top:50%;width:1px;height:20px;margin:-10px 0 0 -.5px;background:#b8934a}
+#zs-player-profile .zpp-card[data-tone="dark"] .zpp-design-row::after{background:#e6c98c}
+#zs-player-profile .zpp-design-row .zpp-design-btn{flex:1 1 0;min-width:0;margin:0;padding:15px 0 14px;font-size:11.5px;letter-spacing:.12em;white-space:nowrap}
+#zs-player-profile .zpp-design-row .zpp-design-btn span{padding-left:.12em}
+#zs-player-profile .zpp-design-row .zpp-design-btn svg{display:none}
+#zs-player-profile .zpp-design-row .zpp-design-btn::before{inset:2px 4px}
+@media(max-width:360px){#zs-player-profile .zpp-design-row .zpp-design-btn{font-size:10.5px;letter-spacing:.08em}}
+#zs-player-profile .zpp-design-row .zpp-design-btn{color:#6b4a1c;font-weight:700}
+#zs-player-profile .zpp-card[data-tone="dark"] .zpp-design-row .zpp-design-btn{color:#f7e6bd;text-shadow:0 1px 4px rgba(20,8,16,.9)}
