@@ -41,6 +41,13 @@
       ${R} .shooting-bg{background:url('images/meilin_bg.webp') center center/cover no-repeat,linear-gradient(180deg,#2b2145,#7b4a5c 60%,#c98a62) !important}
       ${R} .shooting-wash{background:none !important}
       ${R} .shooting-boss.eltena-pulled,${R} .shooting-boss.nem-stunned,${R} .shooting-boss.gojo-purple-pulled{filter:none !important}
+      /* build2561: 命中の点滅を軽くする（ぼかし影つきの色変えを毎秒18回かけていた。明るさだけにする） */
+      ${R} .shooting-boss.shooting-hit-sustained,${R} .shooting-mini-enemy.shooting-hit-sustained{animation:mlHit .13s steps(2,jump-none) infinite!important}
+      ${R} .shooting-mini-enemy-hp,${R} .shooting-mini-enemy-hp *{animation:none!important;filter:none!important}
+      ${R} .chihaya-inked.chihaya-inked{filter:drop-shadow(0 0 4px rgba(120,190,235,.95))}
+      ${R}.zs-lite .shooting-boss.shooting-hit-sustained,${R}.zs-lite .shooting-mini-enemy.shooting-hit-sustained{animation:none!important;filter:none!important}
+      ${R}.zs-lite .ml-after,${R}.zs-lite .ml-para svg{display:none!important}
+      @keyframes mlHit{0%,100%{filter:none}50%{filter:brightness(1.55)}}
       /* build2557: 遮蔽壁の飾りの動きを止める（10個の無限アニメが毎フレームの重さになっていた。壁そのものは揺れる） */
       ${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier::before,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier::after,
       ${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *::before,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *::after{animation:none!important}
@@ -209,8 +216,8 @@
   }
   // 予告：地面を熱が走る。やわらかく光る道に、火の粉が進む向きへ流れ、直前に白く明滅する
   function heatRoute(segs){
-    const { w, h } = api.size(), cv = document.createElement('canvas'), q = Math.min(1.5, window.devicePixelRatio || 1); cv.className = 'ml-route'; cv.width = Math.round(w * q); cv.height = Math.round(h * q); cv.style.setProperty('width', w + 'px', 'important'); cv.style.setProperty('height', h + 'px', 'important'); api.arena()?.appendChild(cv); G.el.add(cv);
-    const L = segs.reduce((a, s) => a + s.len, 0), n = Math.min(190, Math.round(L / 6.5));
+    const { w, h } = api.size(), cv = document.createElement('canvas'), q = 1; cv.className = 'ml-route'; cv.width = Math.round(w * q); cv.height = Math.round(h * q); cv.style.setProperty('width', w + 'px', 'important'); cv.style.setProperty('height', h + 'px', 'important'); api.arena()?.appendChild(cv); G.el.add(cv);
+    const L = segs.reduce((a, s) => a + s.len, 0), n = Math.min(90, Math.round(L / 12));
     return { cv, g: cv.getContext('2d'), q, w, h, segs, L, dust: Array.from({ length: n }, () => ({ s: Math.random(), o: (Math.random() + Math.random() - 1) * 50, v: .5 + Math.random() * .9, l: 9 + Math.random() * 24, a: .35 + Math.random() * .65 })) };
   }
   function pointAt(segs, d){ for(const s of segs){ if(d <= s.len) return { x: s.x + s.ux * d, y: s.y + s.uy * d, ux: s.ux, uy: s.uy }; d -= s.len; } const s = segs[segs.length - 1]; return { x: s.x + s.ux * s.len, y: s.y + s.uy * s.len, ux: s.ux, uy: s.uy }; }

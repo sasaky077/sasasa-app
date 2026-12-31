@@ -2441,7 +2441,7 @@
     wrap.setAttribute('aria-hidden', visible ? 'false' : 'true');
     if (!visible) return;
     const left = getBattleTimeLeft(now);
-    value.textContent = formatBattleTimer(left);
+    hudText(value, formatBattleTimer(left));
     wrap.classList.toggle('is-warning', left <= 30 && left > 10);
     wrap.classList.toggle('is-danger', left <= 10);
   }
@@ -6996,7 +6996,7 @@
       btn.classList.toggle('cooling', cooling && !dead);
       btn.classList.toggle('locked', ch104Locked && !dead);
       const status = btn.querySelector('.shooting-switch-status');
-      if (status) status.textContent = dead ? 'DOWN' : ch104Locked ? 'LOCK' : cooling ? `${(remain / 1000).toFixed(1)}s` : 'CHANGE';
+      if (status) hudText(status, dead ? 'DOWN' : ch104Locked ? 'LOCK' : cooling ? `${(remain / 1000).toFixed(1)}s` : 'CHANGE');
 
       // ミモザの恩恵アイテム効果は、控え中でも「まだ効いているか」が
       // 見た目で分かるよう小さいバッジで表示する(交代しても他人には移らない)。
@@ -7006,7 +7006,7 @@
       btn.classList.toggle('has-atk-buff', !isInvincible && hasAtkBuff);
       const buffBadge = btn.querySelector('.shooting-switch-buff-badge');
       if (buffBadge) {
-        buffBadge.textContent = isInvincible ? '無敵' : hasAtkBuff ? 'ATK' : '';
+        hudText(buffBadge, isInvincible ? '無敵' : hasAtkBuff ? 'ATK' : '');
       }
     });
   }
@@ -8255,6 +8255,8 @@
     };
   }
 
+  // build2561: 同じ文字なら書き直さない。毎フレーム書いていたため、文字が変わらなくても画面上部・交代ボタンの描き直しが毎フレーム起きて重かった
+  function hudText(el, v) { const t = String(v); if (el.textContent !== t) el.textContent = t; }
   function renderHud() {
     ensureRaidBreakBadge();
     if (!state) return;
@@ -8366,88 +8368,87 @@
 
       if (stageLabel) {
         if (isDailyQuestStage()) {
-          stageLabel.textContent = 'DAILY QUEST';
+          hudText(stageLabel, 'DAILY QUEST');
         } else if (isRaidStage()) {
-          stageLabel.textContent = 'RAID BATTLE';
+          hudText(stageLabel, 'RAID BATTLE');
         } else if (isScoreAttackStage()) {
-          stageLabel.textContent = 'SCORE ATTACK';
+          hudText(stageLabel, 'SCORE ATTACK');
         } else if (isAmbushStage()) {
-          stageLabel.textContent = 'ENCOUNTER';
+          hudText(stageLabel, 'ENCOUNTER');
         } else if (selectedStage.eventId) {
-          stageLabel.textContent = 'SPECIAL EVENT';
+          hudText(stageLabel, 'SPECIAL EVENT');
         } else {
           // build1438: 章・ステージ番号は上のステージ名プレートに出ているため、帯は種別だけにして本文の幅を確保する。
-          stageLabel.textContent = 'STORY';
+          hudText(stageLabel, 'STORY');
         }
       }
 
       const subLabMission = isSubShotLabStage() ? getSubShotLabMission() : null; // build2382: 双星律はPHASEごとのミッション
-      if (missionText) missionText.textContent = subLabMission ? subLabMission.text : (m.text || '敵を撃破');
+      if (missionText) hudText(missionText, subLabMission ? subLabMission.text : (m.text || '敵を撃破'));
 
       if (missionProgress) {
         if (subLabMission) {
-          missionProgress.textContent = subLabMission.progress;
+          hudText(missionProgress, subLabMission.progress);
         } else if (isChapter43MemoryBossStage()) {
           const count = Math.max(0, Number(state.chapter43MemoryFragmentsCollected || 0));
-          missionProgress.textContent = `MEMORY ${count} / 3`;
+          hudText(missionProgress, `MEMORY ${count} / 3`);
         } else if (isChapter43BossStage()) {
           const now43 = nowMission;
           if (state.chapter43AttackSealed && !state.chapter43RestoreItemSpawned) {
-            missionProgress.textContent = `DODGE ${Math.max(0, Math.ceil((state.chapter43DodgeEndsAt - now43) / 1000))}s`;
+            hudText(missionProgress, `DODGE ${Math.max(0, Math.ceil((state.chapter43DodgeEndsAt - now43) / 1000))}s`);
           } else if (state.chapter43AttackSealed) {
-            missionProgress.textContent = 'ITEM';
+            hudText(missionProgress, 'ITEM');
           } else if (state.chapter43Wave2CountdownTriggered) {
-            missionProgress.textContent = `LIMIT ${Math.max(0, Math.ceil((state.chapter43CollapseDeadlineAt - now43) / 1000))}s`;
+            hudText(missionProgress, `LIMIT ${Math.max(0, Math.ceil((state.chapter43CollapseDeadlineAt - now43) / 1000))}s`);
           } else {
-            missionProgress.textContent = `WAVE ${state.boss.phase || 1} / 2`;
+            hudText(missionProgress, `WAVE ${state.boss.phase || 1} / 2`);
           }
         } else if (isFacelessStage()) {
-          missionProgress.textContent = `WAVE ${state.facelessWave || 1} / 2`;
+          hudText(missionProgress, `WAVE ${state.facelessWave || 1} / 2`);
         } else if (isAmbushStage()) {
-          missionProgress.textContent = `WAVE ${state.ambushWave || 1} / 2`;
+          hudText(missionProgress, `WAVE ${state.ambushWave || 1} / 2`);
         } else if (isRaidStage()) {
-          missionProgress.textContent = `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`;
+          hudText(missionProgress, `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`);
         } else if (isScoreAttackStage()) {
-          missionProgress.textContent = `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`;
+          hudText(missionProgress, `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`);
         } else if (isSwarmBattle()) {
-          missionProgress.textContent = `ENEMY ${getSwarmObjectiveDefeated()}/${getSwarmObjectiveTotal()}`;
+          hudText(missionProgress, `ENEMY ${getSwarmObjectiveDefeated()}/${getSwarmObjectiveTotal()}`);
         } else if (m.type === SHOOTING_MISSION_TYPE.COLLECT_ITEM) {
-          missionProgress.textContent = `ITEM ${state.collectedItems}/${Number(m.target || 3)}`;
+          hudText(missionProgress, `ITEM ${state.collectedItems}/${Number(m.target || 3)}`);
         } else if (m.type === SHOOTING_MISSION_TYPE.CLEAR_TIME) {
           const total = Number(getNormalBattleConfig().totalEnemies || 0);
-          missionProgress.textContent = `ENEMY ${state.normalDefeated}/${total}`;
+          hudText(missionProgress, `ENEMY ${state.normalDefeated}/${total}`);
         } else if (m.type === SHOOTING_MISSION_TYPE.SURVIVE_TIME) {
           if (isChapter04Stage() && state.chapter4ItemPhase) {
             const itemLeft = Math.max(0, Number(state.chapter4ItemDeadlineAt || 0) - nowMission);
-            missionProgress.textContent = `ITEM ${Math.max(1, Math.ceil(itemLeft / 1000))}`;
+            hudText(missionProgress, `ITEM ${Math.max(1, Math.ceil(itemLeft / 1000))}`);
           } else {
-            missionProgress.textContent = `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`;
+            hudText(missionProgress, `TIME ${formatBattleTimer(getBattleTimeLeft(nowMission))}`);
           }
         } else if (m.type === SHOOTING_MISSION_TYPE.MAX_HITS_TAKEN) {
           const total = Number(getNormalBattleConfig().totalEnemies || 0);
-          missionProgress.textContent = `被弾 ${state.totalHitsTaken}/${Number(m.maxHits || 3)}　ENEMY ${state.normalDefeated}/${total}`;
+          hudText(missionProgress, `被弾 ${state.totalHitsTaken}/${Number(m.maxHits || 3)}　ENEMY ${state.normalDefeated}/${total}`);
         } else if (m.type === SHOOTING_MISSION_TYPE.BOSS_CLEAR || !isNormalBattle()) {
           const gauges = Math.max(1, Number(state.boss?.gauges || 1));
-          missionProgress.textContent = gauges > 1
+          hudText(missionProgress, gauges > 1
             ? `PHASE ${state.boss?.phase || 1} / ${gauges}`
-            : 'BOSS';
+            : 'BOSS');
         } else {
           const total = Number(getNormalBattleConfig().totalEnemies || 0);
-          missionProgress.textContent = `ENEMY ${state.normalDefeated}/${total}`;
+          hudText(missionProgress, `ENEMY ${state.normalDefeated}/${total}`);
         }
       }
     }
-    if (comboCount) comboCount.textContent = String(state.combo || 0);
+    if (comboCount) hudText(comboCount, String(state.combo || 0));
     renderComboBonusBadge();
     const member = getActiveMember();
     const chara = getCurrentCharacter();
     // build1255: CH04でも通常どおりULTゲージを保持する。
     if (member) {
-      if (hpText) hpText.textContent = `${Math.ceil(member.hp)} / ${member.hpMax}`;
       if (hpBar) hpBar.style.width = `${clamp(member.hp / member.hpMax, 0, 1) * 100}%`;
       // build1436: 縦HPゲージ（ULTゲージの対向側）
       const hpRatio = clamp(member.hp / Math.max(1, member.hpMax), 0, 1);
-      if (hpText) hpText.textContent = String(Math.max(0, Math.ceil(member.hp)));
+      if (hpText) hudText(hpText, String(Math.max(0, Math.ceil(member.hp))));
       const hpSide = document.getElementById('shooting-hp-side');
       const hpSideGauge = document.getElementById('shooting-hp-side-gauge');
       if (hpSideGauge) hpSideGauge.style.setProperty('--hp-fill', String(hpRatio));
@@ -51533,7 +51534,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (ink && !ink.ending && ink.until - now <= 900) { ink.ending = true; ink.el && ink.el.classList.add('is-ending'); }
     const arena = document.getElementById('shooting-arena');
     if ((ink || state.chihayaInkHeld) && arena && !paused) {
-      const w = arena.clientWidth, h = arena.clientHeight;
+      const { w, h } = getCachedArenaSize(arena); // build2561: 毎フレームの強制レイアウトをやめる
       let anyHeld = false, killed = false;
       const move = (u, r, boss) => {
         const memo = u.inkMemo || (u.inkMemo = { id: 0 });
@@ -51747,7 +51748,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       Object.entries({ position: 'absolute', inset: '0', width: '100%', height: '100%', 'z-index': String(z), visibility: 'visible', opacity: '1', 'pointer-events': 'none', background: 'transparent', filter: 'none', transform: 'none' }).forEach(([k, v]) => cv.style.setProperty(k, v, 'important'));
       arena.appendChild(cv);
     }
-    const sz = getCachedArenaSize(arena), q = Math.min(max, Math.max(1, Number(window.devicePixelRatio || 1))), W = Math.max(1, Math.round(sz.w * q)), H = Math.max(1, Math.round(sz.h * q));
+    const sz = getCachedArenaSize(arena), q = isLiteMode() ? 1 : Math.min(max, Math.max(1, Number(window.devicePixelRatio || 1))), W = Math.max(1, Math.round(sz.w * q)), H = Math.max(1, Math.round(sz.h * q));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     if (!cv.__dirty) cv.style.setProperty('display', 'block', 'important');
     cv.__dirty = true;
