@@ -8070,6 +8070,7 @@
       state.camillaWebUlt?.overlay?.remove();state.camillaWebUlt=null;
       state.nerisaTorrent=null;
       clearWisteriaField();
+      clearChihayaInk();
       state.wolfAtkField = null;
       state.suiTimeDomainEl = null;
       state.bossDangerWarningEl = null;
@@ -13056,7 +13057,7 @@
 
   // build2361: アジュラの髑髏の盾の間は、ボスへの1回のダメージを「1HIT＝100」にそろえる
   function applyElementDamage(amount, attackElement, targetElement, options) {
-    const v = applyElementDamageBase(amount, attackElement, targetElement, options) * getNerisaSoakMultiplier(attackElement, options); // build2468: ネリサの「水浸し」
+    const v = applyElementDamageBase(amount, attackElement, targetElement, options) * getNerisaSoakMultiplier(attackElement, options) * getInkWeakMultiplier(options); // build2468: ネリサの「水浸し」／build2531: チハヤの弱体化
     if (BOSS && BOSS.originMechanics) return capOriginBodyDamage(v, options); // build2373: オリジンはコア以外25%
     if (BOSS && BOSS.cosmosMechanics) return capCosmosArmorDamage(v, options); // build2420: 星降ル夜・星座の装甲
     return (BOSS && BOSS.azuraMechanics) ? capAzuraOrbDamage(v, options) : v;
@@ -19588,6 +19589,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (isGachaTrialStage() && gachaTrialCharacterId === 58) {
         def = Object.assign({}, def, { element: 'wood' });
       }
+      if (isGachaTrialStage() && gachaTrialCharacterId === 61) def = Object.assign({}, def, { element: 'fire' }); // build2531: チハヤ（水）
       // build2388: ウィステリア（闇）試遊は光属性の敵にして、属性有利（Weak）とコンボの伸びが見えるようにする。
       if (isGachaTrialStage() && gachaTrialCharacterId === 59) {
         def = Object.assign({}, def, { element: 'light' });
@@ -26975,6 +26977,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     applyBarrierKnock(dt, minY, maxY);
     state.player.x = clamp(state.player.x, dynamicMinX, Math.max(dynamicMinX, dynamicMaxX));
     state.player.y = clamp(state.player.y, minY, maxY);
+    resolveInkPlayer(dt, dynamicMinX, dynamicMaxX, minY, maxY); // build2531: チハヤの墨は通り抜けられない
     resolveCosmosPlayerBlock(dynamicMinX, dynamicMaxX, minY, maxY); // build2409: 積もった図形の中には入れない
     // build1592: カミラの罠に捕縛されている間はその場から動けない。
     if (state.camillaBindPos && Number(now) < Number(state.camillaBindUntil || 0)) {
@@ -27304,6 +27307,16 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       // build2122 RAID ネリサ「雫のヴェール」：貫通しない自機弾は粒に触れると吸い寄せられて消える（爆発弾はその場で破裂）。
       if (state.nerisa && absorbNerisaDropProjectile(p, now)) {
         p.el.remove(); // 見た目は粒へ吸い寄せられる光（nerisa-canvas）が引き継ぐ
+        return false;
+      }
+
+      // build2531: チハヤの墨。貫通しない自機弾はここで止まる（CLUSTER・BOMB は墨の上で破裂）
+      if (state.chihayaInk && inkBlocksPlayerBullet(p, projectilePrevX, projectilePrevY)) {
+        const ix = Number(p.x || 0), iy = Number(p.y || 0);
+        if (p.kind === 'generic_splash') splitBombAtImpact(p, ix, iy, now, spawnedPlayerBullets, null);
+        else if (p.kind === 'generic_bomb') createGenericBombExplosionEffect(ix, iy, p.attackElement, p.splashRadius, p.bombSize);
+        else if (p.kind === 'charge_wave') createChargeWaveBurst(ix, iy, p);
+        p.el.remove();
         return false;
       }
 
@@ -27679,6 +27692,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (state.wisteriaField && tryWisteriaFieldReflect(p, now)) return false;
       // build2468: ネリサのULT「濁流」の流れに入った敵弾は消える
       if (state.nerisaTorrent && washNerisaTorrentBullet(p)) return false;
+      if (state.chihayaInk && inkBlocksEnemyBullet(p)) return false; // build2531: チハヤの墨
       // 1フレームで箱をすり抜ける高速弾も遮蔽するため始点を保存。
       const smileBulletStartX = Number(p.x || 0);
       const smileBulletStartY = Number(p.y || 0);
@@ -38571,6 +38585,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateDeinovaMechanics(dt, ts);
     updateDeinovaUltCores(ts); // build2060: ディノヴァULTの放電コア（どのステージでも）
 
+    updateChihayaInk(dt, ts); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
+
     // 敵の位置更新後、当たり判定で使うDOM矩形を一度だけまとめて取得。
     // contact/projectileの間でDOM read/writeを往復させない。
     const frameLayout = captureCombatFrameLayout();
@@ -44647,7 +44663,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       console.warn('[shooting trial] start rejected:', reason, { characterId:id });
       return false;
     };
-    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 59 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア／build2388: 59=ウィステリア
+    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 59 && id !== 61 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア／build2388: 59=ウィステリア
     if (!SHOOTING_CHARACTERS[id]) return rejectTrial('character-definition-missing');
     const existing = document.getElementById(ROOT_ID);
     if (existing && existing.classList.contains('open')) return rejectTrial('another-battle-open');
@@ -50948,9 +50964,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   // 出血中の敵からの攻撃は半減。どの敵の攻撃かは、弾なら発射位置、接触なら自機に一番近いザコ、それ以外はボスとみなす。
   function getShienBleedAttackMultiplier(attackType, hitSource, now) {
     if (!state || (attackType || 'raw') === 'lethal') return 1;
-    if (!(Number(state.shienBleedAnyUntil || 0) > now)) return 1;
+    if (!(Number(state.shienBleedAnyUntil || 0) > now) && !(Number(state.inkWeakAnyUntil || 0) > now)) return 1; // build2531: チハヤの弱体化も同じ所で計算
     const bleeding = t => !!(t && Number(t.shienBleedUntil || 0) > now);
-    const mulOf = t => bleeding(t) ? Math.max(0, Number(t.shienBleedAtkMul ?? 0.5)) : 1;
+    const mulOf = t => (bleeding(t) ? Math.max(0, Number(t.shienBleedAtkMul ?? 0.5)) : 1) * (t && Number(t.inkWeakUntil || 0) > now ? Number(t.inkWeakAtkMul || 1) : 1);
     const boss = state.boss && state.boss.hp > 0 && !isNormalBattle() ? state.boss : null;
     const nearestZako = (x, y, r) => {
       let best = null, bd = r;
@@ -51173,6 +51189,526 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     (state.normalEnemies || []).forEach(tick);
     tick(state.boss);
     if (now >= state.nerisaSoakAnyUntil) state.nerisaSoakAnyUntil = 0;
+  }
+
+  // ============================================================
+  // build2531: チハヤ（ID61）ULT「水墨・具現の儀」
+  //  時間を止めて5秒間、指でなぞった所に墨を引く。墨の量は画面の横幅の2/3（使い切るか「描き終える」で終了）。
+  //  時間が動き出すと、墨はその場に残る壁になる（3/4/5秒。共鳴で変動）。
+  //   ・敵の通常弾だけを消す。即死弾・流星・レーザー・斬撃などは素通り（判定はウィステリアの結界と同じ isWisteriaReflectable）
+  //   ・自機も敵もボスも通り抜けられない。上から塗られた時は近い方の外側へ押し出される
+  //   ・触れた敵に0.5秒ごとにATK×0.6。さらに5秒間、受けるダメージ+25%・攻撃力-25%
+  //   ・自機の弾は、貫通弾だけが通る
+  // ============================================================
+  const INK_HALF = 11;          // 墨の太さの半分（当たり判定）
+  const INK_PLAYER_R = 13;      // 自機（赤い点のまわり）
+  function ensureChihayaInkStyle() {
+    if (document.getElementById('shooting-chihaya-ink-style-v1')) return;
+    const st = document.createElement('style');
+    st.id = 'shooting-chihaya-ink-style-v1';
+    st.textContent = `
+      #shooting-event-root .chihaya-ink-overlay{background:var(--ink-washi,none) 0 0/256px 256px,rgba(236,231,218,.74)!important;touch-action:none}
+      #shooting-event-root .chihaya-ink-overlay .ink-end{position:absolute;right:12px;bottom:16px;z-index:5;padding:12px 14px;border-radius:99px;border:1px solid #8fb9d8;
+        background:rgba(18,24,34,.9);color:#fff;font:700 13px/1 "Noto Serif JP",serif;letter-spacing:.08em}
+      #shooting-event-root .chihaya-ink-overlay .paint-ink i{background:linear-gradient(90deg,#131316,#4a4a50)!important}
+      #shooting-event-root .chihaya-ink-overlay .paint-hud{left:12px;bottom:12px;transform:none;width:calc(100% - 132px)}
+      #shooting-event-root .chihaya-ink-overlay .paint-brush{width:132px;margin:0;transform-origin:0 0}
+      #shooting-event-root .chihaya-ink-overlay .paint-plaque{transition:opacity .2s ease}
+      #shooting-event-root .chihaya-ink-overlay.is-drawing .paint-plaque{opacity:0}
+      #shooting-arena canvas.chihaya-ink-wall{display:block!important;position:absolute;left:0;top:0;width:100%;height:100%;z-index:7;pointer-events:none;will-change:opacity;transition:opacity .35s ease}
+      #shooting-arena canvas.chihaya-ink-wall.is-ending{animation:chihayaInkBlink .45s ease-in-out infinite}
+      #shooting-arena canvas.chihaya-ink-wall.is-gone{animation:none;opacity:0}
+      @keyframes chihayaInkBlink{50%{opacity:.55}}
+      #shooting-arena .chihaya-ink-splash{position:absolute;left:0;top:0;width:0;height:0;z-index:8;pointer-events:none}
+      #shooting-arena .chihaya-ink-splash i{position:absolute;width:7px;height:5px;margin:-3px;border-radius:60% 40% 55% 45%;background:#131316;box-shadow:0 0 0 1px rgba(243,239,228,.55);animation:chihayaInkSplash .4s ease-out forwards}
+      #shooting-arena .chihaya-ink-splash i:nth-child(1){--dx:15px;--dy:4px}
+      #shooting-arena .chihaya-ink-splash i:nth-child(2){--dx:-8px;--dy:13px;width:5px;height:5px}
+      #shooting-arena .chihaya-ink-splash i:nth-child(3){--dx:-9px;--dy:-14px;width:4px;height:3px}
+      @keyframes chihayaInkSplash{0%{translate:0 0;scale:.5;opacity:1}100%{translate:var(--dx) var(--dy);scale:.35;opacity:0}}
+      #shooting-arena .chihaya-ink-weak{position:absolute;left:0;top:0;z-index:33;pointer-events:none;white-space:nowrap;margin:-46px 0 0 -26px;padding:2px 8px;border-radius:99px;
+        background:rgba(14,18,28,.88);border:1px solid #8fc4ea;color:#dff1ff;font:700 11px/1.3 "Noto Serif JP",serif;animation:chihayaInkWeak 1s ease-out forwards}
+      @keyframes chihayaInkWeak{0%{opacity:0;translate:0 8px}15%{opacity:1;translate:0 0}70%{opacity:1}100%{opacity:0;translate:0 -12px}}
+      #shooting-event-root .chihaya-inked{filter:drop-shadow(0 0 3px rgba(12,18,30,.95)) drop-shadow(0 0 3px rgba(120,190,235,.95))}
+    `;
+    document.head.appendChild(st);
+  }
+
+  // 点から墨までの最短距離と、その向き。{ d, x, y }（x,y は墨の線上のいちばん近い点）
+  function inkNearest(segs, px, py) {
+    let best = null;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i], dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / l2)) : 0;
+      const x = s.ax + dx * t, y = s.ay + dy * t, d = Math.hypot(px - x, py - y);
+      if (!best || d < best.d) best = { d, x, y, s };
+    }
+    return best;
+  }
+  // 墨に重なっている時、いちばん近い空いた場所を探す
+  function inkFreeSpot(ink, x, y, r, box) {
+    const need = INK_HALF + r + .5;
+    for (let rad = 3; rad <= 420; rad += 3) {
+      let hit = null, hd = -1;
+      for (let i = 0; i < 48; i++) {
+        const a = Math.PI * 2 * i / 48, nx = x + Math.cos(a) * rad, ny = y + Math.sin(a) * rad;
+        if (nx < box.x0 || nx > box.x1 || ny < box.y0 || ny > box.y1) continue;
+        const n = inkNearest(ink.segs, nx, ny);
+        if (n.d >= need && n.d > hd) { hd = n.d; hit = { x: nx, y: ny }; }
+      }
+      if (hit) return hit;
+    }
+    return null;
+  }
+  // (ax,ay)→(bx,by) へ動く時、墨を飛び越えないように細かく進めて、ぶつかったら面に沿って滑らせる
+  function inkSweep(ink, ax, ay, bx, by, r, box) {
+    const need = INK_HALF + r, dist = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.min(160, Math.ceil(dist / 5)));
+    let x = ax, y = ay, touched = false;
+    for (let i = 1; i <= n; i++) {
+      let nx = x + (bx - ax) / n, ny = y + (by - ay) / n;
+      for (let it = 0; it < 4; it++) {
+        const q = inkNearest(ink.segs, nx, ny);
+        if (q.d >= need) break;
+        touched = true;
+        const ux = q.d > .01 ? (nx - q.x) / q.d : 0, uy = q.d > .01 ? (ny - q.y) / q.d : -1;
+        nx = q.x + ux * need; ny = q.y + uy * need;
+      }
+      nx = clamp(nx, box.x0, box.x1); ny = clamp(ny, box.y0, box.y1);
+      if (inkNearest(ink.segs, nx, ny).d < need - 1.5) { touched = true; continue; } // 行き止まり
+      x = nx; y = ny;
+    }
+    return { x, y, touched };
+  }
+  // 墨があるあいだの1体ぶんの移動。memo に前のコマの位置を持つ。
+  //  押し出し中（eject）→ 近い外側へ滑らせる／壁で止まっていて本来の位置と離れた時は、瞬間移動せずに追いつかせる
+  function inkMoveUnit(ink, memo, x, y, r, box, dt, speed) {
+    if (memo.id !== (ink ? ink.id : memo.id)) { memo.id = ink.id; memo.x = x; memo.y = y; memo.eject = null; memo.held = false; }
+    const px = memo.x, py = memo.y;
+    if (ink) {
+      if (!memo.eject && inkNearest(ink.segs, px, py).d < INK_HALF + r - 1.5) memo.eject = inkFreeSpot(ink, px, py, r, box);
+      if (memo.eject) {
+        const dx = memo.eject.x - px, dy = memo.eject.y - py, d = Math.hypot(dx, dy), st = 620 * dt;
+        memo.held = true;
+        if (d <= st) { memo.x = memo.eject.x; memo.y = memo.eject.y; memo.eject = null; }
+        else { memo.x = px + dx / d * st; memo.y = py + dy / d * st; }
+        return { x: memo.x, y: memo.y, touched: true };
+      }
+    }
+    let tx = x, ty = y;
+    if (memo.held) {
+      const dx = x - px, dy = y - py, d = Math.hypot(dx, dy), st = Math.max(speed * dt, d * .12);
+      if (d > st) { tx = px + dx / d * st; ty = py + dy / d * st; } else if (!ink || inkNearest(ink.segs, x, y).d > INK_HALF + r + 4) memo.held = false;
+    }
+    if (!ink) { memo.x = tx; memo.y = ty; return { x: tx, y: ty, touched: false }; }
+    const q = inkSweep(ink, px, py, tx, ty, r, box);
+    if (q.touched) memo.held = true;
+    memo.x = q.x; memo.y = q.y;
+    return q;
+  }
+
+  // 自機（updateMovement の位置決めの最後から呼ぶ）。赤い点の位置で判定する
+  function resolveInkPlayer(dt, minX, maxX, minY, maxY) {
+    if (!state || !state.player) return;
+    const ink = state.chihayaInk, m = state.chihayaInkPlayer;
+    if (!ink && !(m && m.held)) { state.chihayaInkPlayer = null; return; }
+    const oy = Number(playerCoreDy || 0), memo = m || (state.chihayaInkPlayer = { id: 0 });
+    const q = inkMoveUnit(ink, memo, state.player.x, state.player.y + oy, INK_PLAYER_R, { x0: minX, x1: Math.max(minX, maxX), y0: minY + oy, y1: maxY + oy }, dt, 1500);
+    state.player.x = q.x; state.player.y = q.y - oy;
+  }
+
+  // 敵弾：通常弾が墨に触れたら消す（前のコマからの線で判定するので、速い弾もすり抜けない）
+  function inkBlocksEnemyBullet(p) {
+    const ink = state.chihayaInk;
+    if (!ink || !p) return false;
+    const x = Number(p.x || 0), y = Number(p.y || 0);
+    const ox = p._inkId === ink.id ? p._inkX : x, oy = p._inkId === ink.id ? p._inkY : y;
+    p._inkId = ink.id; p._inkX = x; p._inkY = y;
+    if (!inkSegmentHit(ink, ox, oy, x, y, 5)) return false;
+    if (!isWisteriaReflectable(p)) return false;
+    try { p.el && p.el.remove(); } catch (_) {}
+    inkSplash(x, y);
+    return true;
+  }
+  function inkSegmentHit(ink, ax, ay, bx, by, r) {
+    const b = ink.box, pad = INK_HALF + r;
+    if (Math.max(ax, bx) < b.x0 - pad || Math.min(ax, bx) > b.x1 + pad || Math.max(ay, by) < b.y0 - pad || Math.min(ay, by) > b.y1 + pad) return false;
+    const n = Math.max(1, Math.min(40, Math.ceil(Math.hypot(bx - ax, by - ay) / 8)));
+    for (let i = 0; i <= n; i++) if (inkNearest(ink.segs, ax + (bx - ax) * i / n, ay + (by - ay) * i / n).d <= pad) return true;
+    return false;
+  }
+  // 自機の弾：貫通しない弾は墨で止まる
+  function inkBlocksPlayerBullet(p, ax, ay) {
+    const ink = state.chihayaInk;
+    if (!ink || !p || p.pierce || p.kind === 'inori_boomerang' || p.kind === 'remna_trap' || p.kind === 'bomb_fragment') return false;
+    return inkSegmentHit(ink, ax, ay, Number(p.x || 0), Number(p.y || 0), 3);
+  }
+
+  // 弱体化：受けるダメージ（applyElementDamage から）
+  function getInkWeakMultiplier(options) {
+    if (!state || !(Number(state.inkWeakAnyUntil || 0) > 0) || (options && options.incoming)) return 1;
+    const t = combatElementTarget;
+    return t && Number(t.inkWeakUntil || 0) > performance.now() ? Math.max(1, Number(t.inkWeakTakenMul || 1)) : 1;
+  }
+
+  function applyInkWeak(target, now, ink) {
+    const fresh = !(Number(target.inkWeakUntil || 0) > now);
+    target.inkWeakUntil = now + ink.weakMs;
+    target.inkWeakTakenMul = ink.takenMul;
+    target.inkWeakAtkMul = ink.atkMul;
+    state.inkWeakAnyUntil = Math.max(Number(state.inkWeakAnyUntil || 0), target.inkWeakUntil);
+    getNerisaSoakElement(target)?.classList.add('chihaya-inked');
+    if (!fresh) return;
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    const tag = document.createElement('div');
+    tag.className = 'chihaya-ink-weak'; tag.textContent = '弱体化';
+    arena.appendChild(tag);
+    tag.style.transform = `translate3d(${Number(target.x)}px,${Number(target.y)}px,0)`;
+    setTimeout(() => tag.remove(), 1050);
+  }
+
+  // 敵・ボスの移動と攻撃がすべて終わったあと、当たり判定の前に呼ぶ
+  function updateChihayaInk(dt, now) {
+    if (!state) return;
+    const paused = state.ended || state.finishing || state.koTransition || state.phaseTransition;
+    let ink = state.chihayaInk;
+    if (ink && (state.ended || now >= ink.until)) {
+      const cv = ink.el; if (cv) { cv.classList.add('is-gone'); setTimeout(() => cv.remove(), 380); }
+      state.chihayaInk = ink = null;
+    }
+    if (ink && !ink.ending && ink.until - now <= 900) { ink.ending = true; ink.el && ink.el.classList.add('is-ending'); }
+    const arena = document.getElementById('shooting-arena');
+    if ((ink || state.chihayaInkHeld) && arena && !paused) {
+      const w = arena.clientWidth, h = arena.clientHeight;
+      let anyHeld = false, killed = false;
+      const move = (u, r, boss) => {
+        const memo = u.inkMemo || (u.inkMemo = { id: 0 });
+        if (!ink && !memo.held) return false;
+        const q = inkMoveUnit(ink, memo, Number(u.x), Number(u.y), r, { x0: Math.min(r, 30), x1: w - Math.min(r, 30), y0: 34, y1: h - 40 }, dt, 330);
+        if (Math.abs(q.x - u.x) > .05 || Math.abs(q.y - u.y) > .05) {
+          u.x = q.x; u.y = q.y;
+          const el = boss ? document.getElementById(BOSS_ID) : u.el;
+          if (el) positionUnit(el, u.x, u.y);
+        }
+        if (memo.held) anyHeld = true;
+        return true;
+      };
+      const touch = (kind, u, r) => {
+        if (!ink || inkNearest(ink.segs, Number(u.x), Number(u.y)).d > INK_HALF + r + 5) return;
+        if (u.inkHitId !== ink.id) { u.inkHitId = ink.id; u.inkHitNextAt = now; }
+        if (now < Number(u.inkHitNextAt || 0)) return;
+        u.inkHitNextAt = now + ink.tickMs;
+        const hp = Number(u.hp);
+        nerisaTorrentStrike(kind, u, now, ink);
+        if (Number(u.hp) < hp && Number(u.hp) > 0 && kind !== 'faceless') applyInkWeak(u, now, ink);
+        if (kind === 'enemy' && u.hp <= 0) killed = true;
+      };
+      const enemies = isNormalTargetMode() ? (state.normalEnemies || []) : getBossAddUltTargets();
+      enemies.forEach(e => {
+        if (!e || !e.el || e.hp <= 0) return;
+        const r = clamp(Number(e._hw || 20) * .8, 12, 30);
+        if (canNerisaTorrentPush(e)) move(e, r, false); // 位置が決まっている敵は動かさず、ダメージだけ
+        touch('enemy', e, r);
+      });
+      (state.facelessObjects || []).forEach(o => { if (o && o.el && o.hp > 0) touch('faceless', o, 20); });
+      const B = state.boss;
+      if (!isNormalTargetMode() && B && B.hp > 0 && !isBossPassThrough()) {
+        const r = clamp(getBossHalfWidthFast(now) * .8, 26, 46);
+        if (!isNoahPatternStage()) move(B, r, true);
+        touch('boss', B, r);
+      }
+      if (killed) { state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0); if (isNormalTargetMode()) evaluateNormalMission(now); }
+      state.chihayaInkHeld = anyHeld;
+    }
+    // 弱体化の残り時間
+    if (!(Number(state.inkWeakAnyUntil || 0) > 0)) return;
+    const end = t => { if (t && t.inkWeakUntil && (now >= t.inkWeakUntil || !(t.hp > 0))) { t.inkWeakUntil = 0; getNerisaSoakElement(t)?.classList.remove('chihaya-inked'); } };
+    (state.normalEnemies || []).forEach(end); end(state.boss);
+    if (now >= state.inkWeakAnyUntil) state.inkWeakAnyUntil = 0;
+  }
+
+  function clearChihayaInk() {
+    if (!state) return;
+    state.chihayaInk?.el?.remove();
+    state.chihayaInk = null; state.chihayaInkHeld = false; state.chihayaInkPlayer = null;
+    document.querySelectorAll('#shooting-arena .chihaya-ink-wall,#shooting-arena .chihaya-ink-weak').forEach(el => el.remove());
+  }
+
+  // build2532: 墨の質感。筆の毛を1本ずつ描き、墨が減るほど・速く引くほど毛が切れて「かすれ」になる。
+  //  下の層（under）＝にじんだ和紙の白。暗い背景でも墨が見え、かすれの隙間から白が覗く（飛白）
+  //  上の層（over）＝墨。濃い毛・薄い毛・にじみ・はね
+  const INK_BRISTLES = 46;
+  const inkHash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  // なめらかな揺らぎ（0〜1）。x は道のり
+  function inkNoise(row, x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return inkHash(row, i) * (1 - u) + inkHash(row, i + 1) * u; }
+  function newInkBrush(p, seed, prog) {
+    const br = { x: p.x, y: p.y, dx: 0, dy: 0, dist: 0, seed, prev: null, prog0: prog, bristles: [] };
+    for (let i = 0; i < INK_BRISTLES; i++) {
+      const u = (i + .5) / INK_BRISTLES * 2 - 1;
+      br.bristles.push({ o: u + (inkHash(i, seed) - .5) * .05, w: .7 + inkHash(i, seed + 3) * 1.25, wet: inkHash(i, seed + 7), tone: inkHash(i, seed + 11) });
+    }
+    return br;
+  }
+  // 筆を置いた所の墨だまり。縁をでこぼこにして、外へ薄くにじませる
+  function inkBlot(under, over, x, y, r, seed) {
+    const blob = (g, rad, rough, col) => {
+      g.fillStyle = col; g.beginPath();
+      for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, k = rad * (1 + (inkNoise(seed, (i % 40) * .45) - .5) * rough); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k); }
+      g.closePath(); g.fill();
+    };
+    blob(under, r + 2, .26, '#f3efe4');
+    blob(over, r + 2, .36, 'rgba(40,41,45,.22)'); blob(over, r + .5, .28, 'rgba(26,27,31,.5)'); blob(over, r * .9, .24, 'rgba(13,13,16,.96)');
+  }
+  function inkDrop(over, x, y, r, a, dirx, diry, st) {
+    over.fillStyle = `rgba(15,15,18,${a})`; over.beginPath();
+    over.ellipse(x, y, r * st, r, Math.atan2(diry, dirx), 0, 7); over.fill();
+  }
+  // 1歩（約2px）ぶん。prog＝使った墨の割合 0〜1、speed＝筆の速さ（px/ms の目安）
+  function inkBrushStep(under, over, br, q, prog, speed) {
+    const mx = q.x - br.x, my = q.y - br.y, len = Math.hypot(mx, my);
+    if (len < .01) return;
+    const k = br.prev ? .22 : 1; // 向きはゆっくり変える（曲がり角で毛が折れない）
+    br.dx += (mx / len - br.dx) * k; br.dy += (my / len - br.dy) * k;
+    const dl = Math.hypot(br.dx, br.dy) || 1, ux = br.dx / dl, uy = br.dy / dl, nx = -uy, ny = ux;
+    br.dist += len;
+    const s = br.dist, sd = br.seed;
+    // 筆圧：置いた所はふっくら、墨が減ると細る
+    const press = 1 - .30 * Math.exp(-s / 5) + .10 * Math.exp(-s / 40) - .18 * Math.max(0, prog - .72) / .28 + (inkNoise(sd + 40, s / 26) - .5) * .16;
+    const half = INK_HALF * press;
+    const dry = clamp((prog - .10) * .78 + Math.min(.28, speed * .11) + .06 - .34 * Math.exp(-s / 34), 0, .84);
+    const line = (g, ax, ay, bx, by, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); };
+    const cur = [], on = [];
+    // 和紙の白：縁を揺らす
+    const eL = half + 1 + (inkNoise(sd + 50, s / 7) - .5) * 4, eR = half + 1 + (inkNoise(sd + 51, s / 7) - .5) * 4;
+    if (br.prev) { // 不透明で塗り、重ねる時にまとめて薄くする（1歩ごとの継ぎ目を出さない）
+      const o = (eL - eR) / 2;
+      line(under, br.x - ux + nx * o, br.y - uy + ny * o, q.x + nx * o, q.y + ny * o, (eL + eR) * (1 - .22 * Math.max(0, prog - .8) / .2), '#f3efe4');
+    }
+    // にじみ（薄墨）
+    if (br.prev) line(over, br.x, br.y, q.x, q.y, half * 1.7, `rgba(34,35,39,${(.05 * (1 - dry)).toFixed(3)})`);
+    for (let i = 0; i < br.bristles.length; i++) {
+      const b = br.bristles[i], wob = (inkNoise(i + sd * 3, s / 34) - .5) * 1.5;
+      const x = q.x + nx * (b.o * half + wob), y = q.y + ny * (b.o * half + wob);
+      cur.push(x, y);
+      if (!br.prev) continue;
+      // 毛ごとの墨切れ：長い筋（s/46）と細かい紙目（s/5）。両端の毛ほど早く切れる
+      const n = .62 * inkNoise(i * 1.31 + sd, s / 46) + .23 * inkNoise(Math.floor(i / 4) + sd + 90, s / 28) + .15 * inkNoise(i + sd + 200, s / 5);
+      const cut = dry * (.72 + .30 * Math.abs(b.o)) * (.82 + .36 * b.wet);
+      if (n < cut) continue;
+      const edge = clamp((n - cut) * 7, .25, 1), t = b.tone; on[i] = 1;
+      const c = t > .86 ? [66, 66, 70] : t > .62 ? [34, 34, 38] : [13, 13, 16];
+      line(over, br.prev[i * 2], br.prev[i * 2 + 1], x, y, b.w * (.7 + .55 * edge), `rgba(${c[0]},${c[1]},${c[2]},${(.55 + .43 * edge).toFixed(2)})`);
+    }
+    // はね：まれに、進む向きへ少し伸びた滴
+    if (inkHash(Math.floor(s / 2), sd + 5) > .975 - Math.min(.02, speed * .008)) {
+      const side = inkHash(s, sd) > .5 ? 1 : -1, d = half + 3 + Math.pow(inkHash(s, sd + 1), 2) * 15;
+      const r = .6 + Math.pow(inkHash(s, sd + 2), 3) * 2.6, x = q.x + nx * d * side, y = q.y + ny * d * side;
+      if (r > 1.7) { under.fillStyle = '#f3efe4'; under.beginPath(); under.arc(x, y, r + .5, 0, 7); under.fill(); }
+      inkDrop(over, x, y, r, .9, ux, uy, 1 + Math.min(1, speed * .5));
+    }
+    br.prev = cur; br.on = on; br.x = q.x; br.y = q.y;
+  }
+  // 筆を離す：毛ごとにばらけた長さで抜ける
+  function inkBrushLift(under, over, br, prog) {
+    if (!br || !br.prev) return;
+    const dl = Math.hypot(br.dx, br.dy) || 1, ux = br.dx / dl, uy = br.dy / dl;
+    for (let i = 0; i < br.bristles.length; i++) {
+      const b = br.bristles[i], l = Math.pow(inkHash(i, br.seed + 21), 2) * 13 * (1 - b.o * b.o * .6), x = br.prev[i * 2], y = br.prev[i * 2 + 1];
+      under.strokeStyle = '#f3efe4'; under.lineWidth = 2.4; under.beginPath(); under.moveTo(x, y); under.lineTo(x + ux * (l + 1), y + uy * (l + 1)); under.stroke();
+      if (!br.on || !br.on[i]) continue; // もう墨の切れている毛は描かない
+      over.strokeStyle = 'rgba(16,16,19,.85)'; over.lineWidth = b.w * .8; over.beginPath(); over.moveTo(x, y); over.lineTo(x + ux * l, y + uy * l); over.stroke();
+    }
+  }
+  // 下の層を、縁をぼかしながら重ねる（Safari は canvas の filter が使えないので、少しずつずらして重ねる）
+  function drawInkPaper(g, img, w, h) {
+    g.globalAlpha = .07;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 2 ? 4 : 2.2; g.drawImage(img, Math.cos(a) * r, Math.sin(a) * r, w, h); }
+    g.globalAlpha = .82; g.drawImage(img, 0, 0, w, h); g.globalAlpha = 1;
+  }
+
+  // 描く画面の下地：和紙。細かい繊維を入れた模様を1回だけ作って使い回す
+  let inkWashiUrl = '';
+  function getInkWashiUrl() {
+    if (inkWashiUrl) return inkWashiUrl;
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const g = cv.getContext('2d'); g.lineCap = 'round';
+      for (let i = 0; i < 520; i++) { const k = inkHash(i, 1); g.fillStyle = k > .5 ? 'rgba(255,255,255,.20)' : 'rgba(120,108,86,.10)'; g.fillRect(inkHash(i, 2) * 256, inkHash(i, 3) * 256, 1 + k * 1.4, 1); }
+      for (let i = 0; i < 60; i++) {
+        const x = 14 + inkHash(i, 4) * 228, y = 14 + inkHash(i, 5) * 228, t = inkHash(i, 6) * 6.28, l = 5 + inkHash(i, 7) * 9;
+        g.strokeStyle = inkHash(i, 8) > .4 ? 'rgba(255,255,255,.42)' : 'rgba(128,114,90,.17)'; g.lineWidth = .7;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(t) * l * .5 + 3, y + Math.sin(t) * l * .5 - 3, x + Math.cos(t) * l, y + Math.sin(t) * l); g.stroke();
+      }
+      inkWashiUrl = cv.toDataURL('image/png');
+    } catch (_) {}
+    return inkWashiUrl;
+  }
+
+  // 墨が弾を受け止めた時の小さなしぶき（同時に8個まで。見た目だけ）
+  function inkSplash(x, y) {
+    const arena = document.getElementById('shooting-arena'), ink = state.chihayaInk;
+    if (!arena || !ink || Number(ink.splash || 0) >= 8) return;
+    ink.splash = Number(ink.splash || 0) + 1;
+    const el = document.createElement('div');
+    el.className = 'chihaya-ink-splash';
+    el.style.transform = `translate3d(${x}px,${y}px,0) rotate(${Math.round(Math.random() * 360)}deg)`;
+    el.innerHTML = '<i></i><i></i><i></i>';
+    arena.appendChild(el);
+    setTimeout(() => { el.remove(); ink.splash--; }, 420);
+  }
+
+  function useChihayaInkUlt(c) {
+    if (!state || state.arnoSlashActive || state.ended || state.finishing) return;
+    const root = document.getElementById(ROOT_ID), arena = document.getElementById('shooting-arena');
+    if (!root || !arena) return;
+    ensureArnoSlashStyle();
+    ensureChihayaInkStyle();
+    clearEnemyBulletsOnly();
+    clearChihayaInk();
+    showUltCut(c.ultName, c.effectKey, c);
+
+    const drawMs = Math.max(1500, Number(c.inkDrawMs || 5000)), introMs = 120; // カットイン（playUltCutin）が終わってから呼ばれるので、すぐ描き始める
+    const now = performance.now(), W = arena.clientWidth, H = arena.clientHeight;
+    const inkMax = W * Number(c.inkWidthRate || 2 / 3);
+    state.arnoSlashActive = true;
+    state.arnoSlashStartedAt = now;
+    state.arnoSlashUntil = now + introMs + drawMs + 900;
+    state.arnoSlashOriginX = Number(state.player?.x || 0);
+    state.arnoSlashOriginY = Number(state.player?.y || 0);
+    state.ultLockUntil = Math.max(Number(state.ultLockUntil || 0), state.arnoSlashUntil);
+    state.playerShotLockUntil = Math.max(Number(state.playerShotLockUntil || 0), state.arnoSlashUntil);
+    deferAllEnemyAttackResume(state.arnoSlashUntil);
+    root.classList.add('arno-slash-time-stop');
+    root.querySelectorAll('.shooting-arno-slash-overlay').forEach(el => el.remove());
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineCap = g.lineJoin = 'round'; return [cv, g]; };
+    const [cu, gu] = mk(), [co, go] = mk(); // 縁と墨を分けて描き、線が重なっても縁が墨の上に乗らないようにする
+    const icon = getCombatElementIcon('aqua');
+    const ov = document.createElement('div');
+    ov.className = 'shooting-arno-slash-overlay shooting-paint-overlay chihaya-ink-overlay element-aqua';
+    ov.style.setProperty('--pal-rgb', getBombElementVisual('aqua').rgb);
+    ov.innerHTML =
+      `<div class="paint-hud"><div class="paint-plaque"><span class="paint-chip">${icon ? `<img src="${icon}" alt="">` : ''}</span>` +
+      '<span class="paint-plaque-text"><small>INK WALL</small><b>なぞって墨の壁を描く</b></span></div>' +
+      `<div class="paint-meter"><span class="paint-time"><small>残り</small><em>${(drawMs / 1000).toFixed(1)}</em><small>秒</small></span>` +
+      '<span class="paint-ink-label">INK</span><div class="paint-ink"><i></i></div></div></div>' +
+      `<img class="paint-brush is-idle" src="${c.inkBrushImage || 'images/chloe_ult_brush.webp'}" alt="" draggable="false">` +
+      '<button type="button" class="ink-end">描き終える</button>';
+    ov.style.visibility = 'hidden';
+    cu.className = co.className = 'paint-canvas';
+    cu.style.opacity = '.82';
+    const washi = getInkWashiUrl();
+    if (washi) ov.style.setProperty('--ink-washi', `url(${washi})`);
+    ov.prepend(cu, co);
+    arena.appendChild(ov);
+    const brushEl = ov.querySelector('.paint-brush'), bar = ov.querySelector('.paint-ink i'), timeEl = ov.querySelector('.paint-time em');
+    let bx = W * .5, by = H * .5, tilt = 0, ink = inkMax, last = null, ended = false, ready = false, seed = 1;
+    const segs = [];
+    let br = null, seg0 = null, lastAt = 0, speed = .5;
+    const prog = () => clamp(1 - ink / inkMax, 0, 1);
+    const place = () => { if (brushEl) brushEl.style.transform = `translate3d(${bx}px,${by}px,0) rotate(${tilt}deg)`; };
+    place();
+    const add = (a, b) => segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y });
+    const putBrush = p => { liftBrush(); inkBlot(gu, go, p.x, p.y, INK_HALF, seed); br = newInkBrush(p, seed++, prog()); };
+    const liftBrush = () => { if (br) inkBrushLift(gu, go, br, prog()); br = null; };
+    const stroke = p => {
+      if (ended || !ready) return;
+      tilt = tilt * .7 + clamp((p.x - bx) * .9, -18, 18) * .3; bx = p.x; by = p.y;
+      brushEl?.classList.remove('is-idle'); ov.classList.add('is-drawing'); place();
+      const at = performance.now();
+      if (!last) { last = p; ink -= 8; add(p, p); putBrush(p); lastAt = at; speed = .5; }  // 筆を置いただけでも墨を少し使う
+      else {
+        let len = Math.hypot(p.x - last.x, p.y - last.y), b = p;
+        if (len < 4) return;
+        speed = speed * .7 + Math.min(3, len / Math.max(4, at - lastAt)) * .3; lastAt = at;
+        if (len > ink) { b = { x: last.x + (p.x - last.x) * ink / len, y: last.y + (p.y - last.y) * ink / len }; len = ink; }
+        const from = last, at2 = i => ({ x: from.x + (b.x - from.x) * i, y: from.y + (b.y - from.y) * i });
+        const m = Math.max(1, Math.ceil(len / 2)); // 見た目は約2pxずつ
+        for (let i = 1; i <= m; i++) { ink -= len / m; inkBrushStep(gu, go, br, at2(i / m), prog(), speed); }
+        const n = Math.max(1, Math.ceil(len / 14)); let a = from;
+        for (let i = 1; i <= n; i++) { const q = at2(i / n); add(a, q); a = q; }
+        last = b;
+      }
+      if (bar) bar.style.transform = `scaleX(${Math.max(0, ink / inkMax)})`;
+      if (ink <= .5) end();
+    };
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(state && state.arnoSlashTimerId);
+      if (!segs.length) { // 何も描かなかった時は、自機の前に弧を引く
+        const ox = clamp(Number(state?.player?.x || W / 2), W * .34, W * .66), oy = Math.max(120, Number(state?.player?.y || H * .8) - 78);
+        let a = null; for (let i = 0; i <= 14; i++) { const u = i / 7 - 1, q = { x: ox + u * inkMax * .47, y: oy + u * u * 22 }; if (a) { add(a, q); const d = Math.hypot(q.x - a.x, q.y - a.y), m = Math.ceil(d / 2); for (let j = 1; j <= m; j++) { ink -= d / m; inkBrushStep(gu, go, br, { x: a.x + (q.x - a.x) * j / m, y: a.y + (q.y - a.y) * j / m }, prog(), .6); } } else putBrush(q); a = q; }
+      }
+      liftBrush();
+      brushEl?.classList.add('is-gone');
+      const wall = makeChihayaInkCanvas(cu, co, W, H, dpr); // 描いた線が途切れて見えないよう、先に壁の絵を置いてから画面を戻す
+      ov.classList.add('is-done', 'hide');
+      const charId = c.id;
+      setTimeout(() => {
+        ov.remove();
+        if (!state || !state.arnoSlashActive) return;
+        finishArnoUlt();
+        if (!state || state.ended || state.finishing) return;
+        placeChihayaInk(getBattleCharacter(charId) || c, segs, wall);
+      }, 260);
+    };
+    const toLocal = ev => { const r = arena.getBoundingClientRect(); return { x: clamp((ev.clientX - r.left) * W / Math.max(1, r.width), 0, W), y: clamp((ev.clientY - r.top) * H / Math.max(1, r.height), 0, H) }; };
+    let pid = null;
+    ov.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (ev.target.closest('.ink-end')) { if (ready) end(); return; }
+      if (pid !== null) return; // 2本目の指では描かない
+      pid = ev.pointerId;
+      try { ov.setPointerCapture(ev.pointerId); } catch (_) {}
+      last = null; stroke(toLocal(ev));
+    }, { passive: false });
+    ov.addEventListener('pointermove', ev => { if (ev.pointerId !== pid) return; ev.preventDefault(); if (!last) last = null; stroke(toLocal(ev)); }, { passive: false });
+    ['pointerup', 'pointercancel'].forEach(t => ov.addEventListener(t, ev => { if (ev.pointerId === pid) { pid = null; last = null; if (!ended) liftBrush(); } }));
+
+    prevTs = now;
+    renderHud();
+    // カットインが終わってから描き始める
+    state.arnoSlashTimerId = setTimeout(() => {
+      if (!state || !state.arnoSlashActive || !ov.isConnected) return;
+      ov.style.visibility = ''; ready = true;
+      const t0 = performance.now();
+      state.arnoSlashTimerId = setTimeout(end, drawMs);
+      const tick = () => {
+        if (ended || !ov.isConnected) return;
+        const left = Math.max(0, drawMs - (performance.now() - t0));
+        if (timeEl) timeEl.textContent = (left / 1000).toFixed(1);
+        ov.classList.toggle('is-hurry', left <= 1000);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, introMs);
+  }
+
+  function makeChihayaInkCanvas(cu, co, W, H, dpr) {
+    const arena = document.getElementById('shooting-arena');
+    const cv = document.createElement('canvas');
+    cv.width = cu.width; cv.height = cu.height; cv.className = 'chihaya-ink-wall';
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); drawInkPaper(g, cu, W, H); g.drawImage(co, 0, 0, W, H);
+    cu.width = co.width = 1; // 描画用の2枚はすぐ解放する
+    arena.appendChild(cv);
+    return cv;
+  }
+
+  function placeChihayaInk(c, segs, cv) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena || !segs.length) return;
+    const now = performance.now(), box = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+    segs.forEach(s => { box.x0 = Math.min(box.x0, s.ax, s.bx); box.x1 = Math.max(box.x1, s.ax, s.bx); box.y0 = Math.min(box.y0, s.ay, s.by); box.y1 = Math.max(box.y1, s.ay, s.by); });
+    // 解除直後の1秒の硬直が終わってから、残り時間を数える
+    const from = Math.max(now, Number(state.ultLockUntil || 0));
+    state.chihayaInkSeq = Number(state.chihayaInkSeq || 0) + 1;
+    state.chihayaInk = {
+      id: state.chihayaInkSeq, el: cv, segs, box, startAt: now, until: from + Math.max(500, Number(c.inkWallMs || 3000)), ending: false,
+      charId: c.id, element: getUltAttackElement(c), damage: Math.max(0, Number(c.atk || 0) * Number(c.inkDamageAtkMultiplier || .6)), tickMs: 500, soakMs: 0,
+      weakMs: Number(c.inkWeakMs || 5000), takenMul: Number(c.inkWeakTakenMultiplier || 1.25), atkMul: Number(c.inkWeakAttackMultiplier || .75),
+    };
+    renderHud();
   }
 
   function updateCamillaCrimsonWeb(now) {
@@ -51911,6 +52447,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'nerisa_torrent') useNerisaTorrentUlt(c); // build2468
+    else if (c.ultType === 'chihaya_ink') useChihayaInkUlt(c); // build2531: チハヤ
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
     else if (c.ultType === 'wisteria_field') useWisteriaField(c);
     else if (c.ultType === 'lexia_full_burst') useLexiaFullBurstUlt(c); // build2283

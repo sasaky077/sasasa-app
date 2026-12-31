@@ -295,6 +295,21 @@
         { type:'profileSet', field:'nerisaSoakMs', value:9000 }
       ])
     }),
+    // build2531: チハヤ（ID61）— Lv.2・Lv.4 で墨の残る時間を伸ばす
+    61: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', 'チハヤの基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('濃墨', '墨の壁 3秒 → 4秒', '「水墨・具現の儀」の墨が残る時間を4秒に延ばす。', [
+        { type:'profileSet', field:'inkWallMs', value:4000 }
+      ]),
+      3: bonus('筆勢', '通常射撃ダメージ +10%', '墨の一筆の1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
+      ]),
+      4: bonus('墨痕淋漓', '墨の壁 4秒 → 5秒', '「水墨・具現の儀」の墨が残る時間を5秒に延ばす。', [
+        { type:'profileSet', field:'inkWallMs', value:5000 }
+      ])
+    }),
     // build2283: レクシア（ID58）— コンボ最強をさらに伸ばす共鳴
     58: Object.freeze({
       1: bonus('紅晶の共鳴', 'HP・ATK +5%', 'レクシアの基礎HPとATKが5%上昇する。', [

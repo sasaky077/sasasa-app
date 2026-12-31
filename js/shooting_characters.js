@@ -8,7 +8,7 @@
   'use strict';
 
   const CHARACTER_ID = Object.freeze({
-    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
+    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, CHIHAYA: 61, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
     NINA: 36,
     ERI: 1,
     NEM: 26,
@@ -111,6 +111,7 @@
     102: 'sr', // カミラ
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
     60: 'sr',  // ネリサ（build2468・レイド欠片で交換）
+    61: 'sr',  // チハヤ（build2531・新年の限定SR）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
     47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 59: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
@@ -1082,6 +1083,17 @@
     "portraitImage": "images/chara_60.webp", "homeImage": "images/chara_60_cut.webp",
     "upImage": "images/chara_60_up.webp", "homeScale": 0.86,
     "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false
+  },
+  // build2531: チハヤ。publishAt（日本時間 12/31 15:00）までは、DEV（管理者）だけに出る
+  "61": {
+    "id": 61, "name": "チハヤ", "element": "aqua", "hp": 600, "atk": 285,
+    "image": "images/chara_61_battle_back.webp",
+    "panelImage": "images/chara_61_panel.webp",
+    "cutinImage": "images/chara_61_cutin.webp",
+    "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
+    "portraitImage": "images/chara_61.webp", "homeImage": "images/chara_61_cut.webp",
+    "upImage": "images/chara_61_up.webp", "homeScale": 0.86,
+    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2026-12-31T15:00:00+09:00"
   },
   "41": {
     "id": 41,
@@ -3200,6 +3212,15 @@
     deinovaBindDurationMs:3000, burstNeed:32, burstDamage:36, ultGainPerHit:0.5,
   });
 
+  // build2535: 公開日時つきのキャラ（master.publishAt）。その時刻になると、読み込み直さなくても自動で出る。DEV（管理者）には先に見せる
+  function isCharacterPublished(id) {
+    const m = SHOOTING_CHARACTER_MASTER[String(id)] || SHOOTING_CHARACTER_MASTER[id];
+    if (!m) return false;
+    if (!m.publishAt || Date.now() >= Date.parse(m.publishAt)) return true;
+    try { return localStorage.getItem('sasaphia_admin_mode_v1') === '1'; } catch (_) { return false; }
+  }
+  window.isCharacterPublished = isCharacterPublished;
+
   // 別マスターではない。SHOOTING_CHARACTER_MASTERから毎回生成する読み取り用配列。
   const CHARACTER_CATALOG = Object.freeze(
     Object.values(SHOOTING_CHARACTER_MASTER)
@@ -3230,7 +3251,7 @@
         favScale: Number(master.homeScale ?? 1),
         favOffsetX: Number(master.homeOffsetX ?? 0),
         favOffsetY: Number(master.homeOffsetY ?? 0),
-        hidden: master.hidden === true,
+        get hidden() { return master.hidden === true || !isCharacterPublished(master.id); },
       }))
   );
 
@@ -3394,6 +3415,24 @@
     nerisaSoakAquaMultiplier: 1.2,
   });
 
+  // build2531: チハヤ（61）。若くして水墨画を極めた絵師。新年の限定SR。処理は shooting_core.js useChihayaInkUlt / updateChihayaInk。
+  SHOOTING_CHARACTERS[CHARACTER_ID.CHIHAYA] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
+    id: CHARACTER_ID.CHIHAYA,
+    effectKey: 'chihaya',
+    label: 'PIERCING / INK',
+    description: '敵を貫く墨の一筆を放つ。ULTは時間を止めて、なぞった所に墨の壁を描く。墨は敵の通常弾を消し、触れた敵を弱らせる。',
+    shotType: 'piercing', shotCount: 1, shotSpacing: 0, fireRate: 260, bulletSpeed: 820, shotPowerRate: 0.29,
+    burstNeed: 32, ultGainPerHit: 1.0,
+    ultName: '水墨・具現の儀',
+    ultBaseType: 'support', ultAddons: ['damage', 'bullet_clear'], ultType: 'chihaya_ink',
+    inkBrushImage: 'images/chihaya_brush.webp',
+    inkDrawMs: 5000, inkWidthRate: 2 / 3,       // 描ける時間と、墨の量（画面の横幅に対する長さ）
+    inkWallMs: 3000,                            // 共鳴Lv.2で4秒、Lv.4で5秒（js/shooting_resonance.js）
+    inkDamageAtkMultiplier: 0.6,                // 0.5秒ごと
+    inkWeakMs: 5000, inkWeakTakenMultiplier: 1.25, inkWeakAttackMultiplier: 0.75,
+  });
+
   // build1326: ULT説明の共通テンプレート。個別の固有名・他キャラへの参照を入れず、
   // 同じultTypeなら基本文言を同じにして性能パラメータだけを差し替える。
   // 戦闘処理・数値そのものは変更しない。
@@ -3495,6 +3534,8 @@
       // --- 行動妨害・防御 ---
       case 'shien_purple_smoke':
         return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
+      case 'chihaya_ink':
+        return '時間停止（射出・移動・攻撃・効果発動）。' + sec(c.inkDrawMs, 5000) + '間、指でなぞった所に墨の壁を描く（墨の量は画面の横幅の2/3まで）。墨は' + sec(c.inkWallMs, 3000) + '間その場に残り、敵の通常弾を消し、敵も自分も通り抜けられない。触れた敵に0.5秒ごとに' + atk(c.inkDamageAtkMultiplier, 0.6) + 'のダメージと、弱体化：' + sec(c.inkWeakMs, 5000) + '間、受けるダメージ25%アップ・攻撃力25%ダウン。' + note('即死弾・流星・レーザーなどは防げない。自分の弾は貫通するものだけ墨を通る');
       case 'nerisa_torrent':
         return '画面の下から上へ、横幅いっぱいの濁流が' + sec(c.nerisaTorrentDurationMs, 3000) + '間流れる。流れに触れた敵弾は消え、敵を上へ押し流して合計' + atk(c.nerisaTorrentAtkMultiplier, 3.5) + 'のダメージ。当たった敵は水浸し：' + sec(c.nerisaSoakMs, 6000) + '間、水属性から受けるダメージが' + mul(c.nerisaSoakAquaMultiplier, 1.2) + '。' + note('ボスは押し流せない');
       case 'camilla_crimson_web':

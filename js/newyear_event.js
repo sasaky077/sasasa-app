@@ -304,12 +304,13 @@
     const on = window.CharacterSkins?.getEquippedSkinId?.(8) === 'limited_01', on2 = window.CharacterSkins?.getEquippedSkinId?.(28) === 'limited_01', b = (k, t, x) => '<button type="button" data-ny-dev="' + k + '"' + (x ? ' class="is-on"' : '') + '>' + t + '</button>';
     const server = b('server', '本番のサーバーで試す：' + (devServer() ? 'ON' : 'OFF'), devServer());
     if(devServer()) return '<b>DEVモード（本番のサーバー）</b>' + (st.mode === 'server' ? '本物の記録が残り、報酬も付きます' : 'サーバーがまだできていません') + '<span class="ny-dev">' + server + '</span>';
-    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + server + b('fuda', 'お年玉チャレンジ') + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('lucky', '次で超大吉') + b('pick', '厳選ガチャ') + b('reset', '最初から') + '</span>';
+    return '<b>DEVモード</b>記録はこの端末だけ。報酬は付きません<span class="ny-dev">' + server + b('fuda', 'お年玉チャレンジ') + b('pt', '+5000pt') + b('open', 'パネル全開放') + b('skin', '黒椿を試着：' + (on ? 'ON' : 'OFF'), on) + b('skin2', '晴れの日を試着：' + (on2 ? 'ON' : 'OFF'), on2) + b('lucky', '次で超大吉') + b('pick', '厳選ガチャ') + b('chihaya', 'チハヤを試す') + b('reset', '最初から') + '</span>';
   }
   function onDev(k){
     if(k === 'server'){ try{ localStorage.setItem(DEV_SERVER_KEY, devServer() ? '0' : '1'); }catch(_){} st.mode = ''; void load(true).then(render); return; }
     if(st.mode !== 'local') return;
     if(k === 'fuda'){ local.dev('fuda'); render(); openFuda(); return; }
+    if(k === 'chihaya'){ close(); void window.ZeraphiaGachaTrial?.start(61); return; } // build2531: 新キャラの試遊
     if(k === 'pick'){ window.SelectGacha?.open({ dev:true }); return; }
     else if(k === 'skin') window.CharacterSkins?.devTry?.(8, 'limited_01');
     else if(k === 'skin2') window.CharacterSkins?.devTry?.(28, 'limited_01');
