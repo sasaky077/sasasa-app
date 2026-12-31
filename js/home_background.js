@@ -12,6 +12,8 @@
     { id:'azure',      name:'蒼天の水都',   tone:'cool',  bg:'images/home_bg_azure.webp' },
     { id:'snow',       name:'銀雪の廃都',   tone:'cool',  bg:'images/home_bg_snow.webp' },
     { id:'starnight',  name:'星月夜の都',   tone:'cool',  bg:'images/home_bg_starnight.webp' },
+    { id:'twilight',   name:'宵闇の庭',     tone:'cool',  bg:'images/home_bg_twilight.webp' }, // build2577
+    { id:'yozakura',   name:'夜桜の庭',     tone:'cool',  bg:'images/home_bg_yozakura.webp' }, // build2578
     { id:'moonshadow', name:'月影の都',     tone:'dark',  bg:'images/home_bg_moonshadow.webp' },
     { id:'crimson',    name:'紅蓮の谷',     tone:'dark',  bg:'images/home_bg_crimson.webp' }
   ];
