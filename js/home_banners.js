@@ -32,7 +32,7 @@ window.NEWYEAR_EVENT_PERIOD = Object.freeze({
 // build2488: 一般公開のスイッチはサーバーが持つ（設定値 public_open → get_newyear_event_state の open）。
 //  js/newyear_event.js が起動時に確かめて、開いていれば true にする。それまでは DEV（管理者）だけに出る。
 window.NEWYEAR_SERVER_OPEN = false;
-window.NEWYEAR_OMIKUJI_START = '2026-12-31T12:00:00+09:00'; // おみくじの解放
+window.NEWYEAR_OMIKUJI_START = '2027-01-01T00:00:00+09:00'; // おみくじの解放
 window.isNewYearEventOpenNow = function(){
   try{
     if(window.NEWYEAR_SERVER_OPEN !== true) return false;

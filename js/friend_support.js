@@ -95,7 +95,7 @@
     58:  A('atk',   'オーバーヒート',   { mul:1.3, ms:5000 }),   // build2283: レクシア
     59:  A('field', '紫紺の帳',         { ms:5000 }),   // build2405: ウィステリア。反射の結界を設置
     60:  A('ult',   '水翠',             { rate:.5 }),   // build2468: ネリサ
-    61:  A('clear', '墨染めの帳',       { ms:1500 }),   // build2535: チハヤ
+    61:  A('ink',   '水墨・友善の儀',   { ms:5000 }),   // build2537: チハヤ。ULTと同じ墨の壁を描く
     101: A('inv',   '常闇の帳',         { ms:3000 }),
     102: P('p_atk', '緋糸の契り', { mul:1.1 }),
     111: A('shield','祈りの帳',         { hits:1 }),
@@ -130,6 +130,7 @@
       case 'cleanse': return '操作中キャラの状態異常をすべて解除';
       case 'stealth': return sec(s.ms) + '間、隠密状態（敵に狙われない）';
       case 'field':  return '発動位置に' + sec(s.ms) + '間、結界を設置。入った敵の通常弾を跳ね返す（ATK×0.5）。即死弾や特殊な攻撃は防げない';
+      case 'ink':    return '時間を止めて、なぞった所に墨の壁を描く（' + sec(s.ms) + '間）。通常弾を消し、触れた敵にダメージ＋弱体化。即死弾や特殊な攻撃は防げない';
       case 'smilebox': return 'びっくり箱を設置。' + sec(s.ms) + '後に爆発＋アイテム出現';
       case 'p_atk':  return scopeText(s) + 'ATK×' + s.mul;
       case 'p_cut':  return scopeText(s) + '被ダメージ' + pct(1 - s.mul) + '軽減（即死は対象外）';

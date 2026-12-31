@@ -324,7 +324,7 @@
       '<button type="button" class="ny-next" data-ny-ex' + (on ? '' : ' disabled') + '>' + (on ? '挑戦する' : EX_LINES + ' LINEで解放（いま ' + n + ' LINE）') + '</button></section>';
   }
   function omikujiHTML(){
-    if(!omikujiOpen()) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">12月31日 12:00 から引けます。<br>集めたptは、それまで貯めておけます。</p><div class="ny-wait"><div><span>累計pt</span><b>' + st.progress.pt_total.toLocaleString('ja-JP') + '</b><small>pt</small></div><div><span>所持pt</span><b>' + st.progress.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div></div></section>';
+    if(!omikujiOpen()) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">1月1日 0:00 から引けます。<br>集めたptは、それまで貯めておけます。</p><div class="ny-wait"><div><span>累計pt</span><b>' + st.progress.pt_total.toLocaleString('ja-JP') + '</b><small>pt</small></div><div><span>所持pt</span><b>' + st.progress.pt.toLocaleString('ja-JP') + '</b><small>pt</small></div></div></section>';
     const b = st.box, p = st.progress, n = left(), got = !b.remaining.outfit;
     if(b.old) return '<section class="pe-section ny-omi"><h3 class="pe-h"><small>OMIKUJI</small>おみくじ</h3><p class="pe-lead">準備中です。もう少しお待ちください。</p></section>';
     const ten = Math.min(10, n), sum = (g, f) => LOTS.filter(x => x.grade === g).reduce((a, x) => a + f(x), 0);

@@ -4084,6 +4084,10 @@
       // build2405: ウィステリアのフレンドスキル。発動位置に紫紺の結界（通常弾だけを跳ね返す）を s.ms 間設置
       const w = SHOOTING_CHARACTERS[59] || {};
       useWisteriaField(w, { friend: true, ms: Math.min(5000, Math.max(500, Number(s.ms || 5000))) });
+    } else if (s.kind === 'ink') {
+      // build2537: チハヤのフレンドスキル「水墨・友善の儀」。ULTと同じく時間を止めて墨の壁を描く。威力は操作中キャラのATK
+      const ch = SHOOTING_CHARACTERS[CHARACTER_ID.CHIHAYA] || {};
+      if (c) useChihayaInkUlt(Object.assign({}, ch, { id: c.id, atk: c.atk, inkWallMs: Math.min(5000, Math.max(500, Number(s.ms || 5000))) }), { friend: true });
     } else if (s.kind === 'cleanse') {
       // build2245: 操作中キャラのすべての状態異常を解除（アンジェ・オリオンのフレンドスキル）
       cleanseActiveMemberAilments(now);
@@ -17120,7 +17124,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
     // build1877: トワ（光）RAY — 近い敵へ駆け抜ける閃光＋1秒後に刻印が爆発
     if (c.shotType === 'ray') {
-      fireTowaRay(c, effectivePower, now);
+      if (Number(c.id) === CHARACTER_ID.CHIHAYA) fireChihayaRay(c, effectivePower, now); // build2537: 墨のRAY
+      else fireTowaRay(c, effectivePower, now);
       return;
     }
 
@@ -19589,7 +19594,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (isGachaTrialStage() && gachaTrialCharacterId === 58) {
         def = Object.assign({}, def, { element: 'wood' });
       }
-      if (isGachaTrialStage() && gachaTrialCharacterId === 61) def = Object.assign({}, def, { element: 'fire' }); // build2531: チハヤ（水）
+      // build2538: 特別邂逅の6人。それぞれが有利な属性の敵にする（61チハヤ・33レイ＝水→火／9ロゼ＝木→水／8マグダレーナ＝闇→光／4ハヤテ＝光→闇／41シャオラン＝火→木）
+      const trialWeakElement = isGachaTrialStage() ? { 61: 'fire', 33: 'fire', 9: 'aqua', 8: 'light', 4: 'dark', 41: 'wood' }[gachaTrialCharacterId] : null;
+      if (trialWeakElement) def = Object.assign({}, def, { element: trialWeakElement });
       // build2388: ウィステリア（闇）試遊は光属性の敵にして、属性有利（Weak）とコンボの伸びが見えるようにする。
       if (isGachaTrialStage() && gachaTrialCharacterId === 59) {
         def = Object.assign({}, def, { element: 'light' });
@@ -44663,7 +44670,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       console.warn('[shooting trial] start rejected:', reason, { characterId:id });
       return false;
     };
-    if (id !== 36 && id !== 40 && id !== 56 && id !== 57 && id !== 58 && id !== 59 && id !== 61 && id !== 101) return rejectTrial('unsupported-character'); // build2283: 58=レクシア／build2388: 59=ウィステリア
+    if (![36, 40, 56, 57, 58, 59, 61, 33, 9, 8, 4, 41, 101].includes(id)) return rejectTrial('unsupported-character'); // js/gacha_trial.js の TRIAL_IDS とそろえる
     if (!SHOOTING_CHARACTERS[id]) return rejectTrial('character-definition-missing');
     const existing = document.getElementById(ROOT_ID);
     if (existing && existing.classList.contains('open')) return rejectTrial('another-battle-open');
@@ -51193,7 +51200,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   // ============================================================
   // build2531: チハヤ（ID61）ULT「水墨・具現の儀」
-  //  時間を止めて5秒間、指でなぞった所に墨を引く。墨の量は画面の横幅の2/3（使い切るか「描き終える」で終了）。
+  //  時間を止めて5秒間、指でなぞった所に墨を引く。墨の量は画面の横幅いっぱい（使い切るか「描き終える」で終了）。
   //  時間が動き出すと、墨はその場に残る壁になる（3/4/5秒。共鳴で変動）。
   //   ・敵の通常弾だけを消す。即死弾・流星・レーザー・斬撃などは素通り（判定はウィステリアの結界と同じ isWisteriaReflectable）
   //   ・自機も敵もボスも通り抜けられない。上から塗られた時は近い方の外側へ押し出される
@@ -51556,7 +51563,68 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     setTimeout(() => { el.remove(); ink.splash--; }, 420);
   }
 
-  function useChihayaInkUlt(c) {
+  // build2537: チハヤのショット「RAY」。仕組みはトワ（光）と同じ（貫く閃光→1秒後に爆発）。見た目だけ墨にする
+  let inkRayStyleReady = false;
+  function ensureInkRayStyle() {
+    if (inkRayStyleReady) return;
+    inkRayStyleReady = true;
+    const make = (w, h, draw) => {
+      const f = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round'; return [cv, g]; };
+      const [u, gu] = f(), [o, go] = f(), [r, gr] = f();
+      draw(gu, go);
+      drawInkPaper(gr, u, w, h); gr.drawImage(o, 0, 0);
+      return r.toDataURL('image/png');
+    };
+    let stroke = '', splat = '';
+    try {
+      stroke = make(560, 40, (gu, go) => {
+        const br = newInkBrush({ x: 14, y: 20 }, 5, 0);
+        inkBlot(gu, go, 14, 20, INK_HALF * .8, 5);
+        for (let x = 16; x <= 540; x += 2) inkBrushStep(gu, go, br, { x, y: 20 + Math.sin(x / 90) * 2 }, (x - 14) / 540, 1.5);
+        inkBrushLift(gu, go, br, 1);
+      });
+      splat = make(180, 180, (gu, go) => {
+        inkBlot(gu, go, 90, 90, 40, 9);
+        for (let i = 0; i < 22; i++) {
+          const a = inkHash(i, 3) * 6.283, d = 40 + inkHash(i, 4) * 40, r = 1.5 + Math.pow(inkHash(i, 6), 2) * 7;
+          inkBlot(gu, go, 90 + Math.cos(a) * d, 90 + Math.sin(a) * d, r, 20 + i);
+        }
+      });
+    } catch (_) {}
+    const st = document.createElement('style');
+    st.id = 'shooting-ink-ray-style-v1';
+    const R = '#shooting-event-root .ink-ray';
+    st.textContent = `
+      ${R}.towa-ray .tr-bloom{background:linear-gradient(90deg,rgba(150,214,246,.55),rgba(150,214,246,.12))!important;top:-9px!important;height:18px!important;filter:none!important}
+      ${R}.towa-ray .tr-core{top:-9px!important;height:18px!important;border-radius:0!important;box-shadow:none!important;background:url(${stroke}) 0 0/100% 100% no-repeat!important}
+      ${R}.towa-ray .tr-trail{background:linear-gradient(90deg,rgba(20,20,24,.75),rgba(20,20,24,.2))!important}
+      ${R}.towa-ray b{background:#141417!important;box-shadow:0 0 0 1px rgba(243,239,228,.6)!important}
+      ${R}.towa-ray-muzzle i,${R}.towa-ray-muzzle u{display:none!important}
+      ${R}.towa-ray-muzzle b{background:radial-gradient(circle,#141417 0 45%,rgba(243,239,228,.75) 50% 58%,rgba(243,239,228,0) 66%)!important;box-shadow:none!important}
+      ${R}.towa-ray-pierce i{background:#141417!important;box-shadow:0 0 0 1px rgba(243,239,228,.7),0 0 8px rgba(150,214,246,.8)!important}
+      ${R}.towa-ray-mark .trm-seed{background:#141417!important;box-shadow:0 0 0 2px rgba(243,239,228,.85),0 0 9px rgba(140,210,246,.95)!important}
+      ${R}.towa-ray-mark .trm-ring{border-color:rgba(160,220,248,.9)!important;box-shadow:none!important}
+      ${R}.towa-ray-mark .trm-leak{background:linear-gradient(180deg,transparent,#141417 40%,#141417 60%,transparent)!important;box-shadow:none!important}
+      ${R}.towa-ray-blast .trb-area{background:radial-gradient(circle,rgba(150,214,246,.42),rgba(150,214,246,.14) 60%,transparent 72%)!important;box-shadow:none!important}
+      ${R}.towa-ray-blast .trb-flash{left:calc(var(--rb) * -.5)!important;top:calc(var(--rb) * -.5)!important;width:var(--rb)!important;height:var(--rb)!important;border-radius:0!important;box-shadow:none!important;background:url(${splat}) 0 0/100% 100% no-repeat!important}
+      ${R}.towa-ray-blast .trb-star{display:none!important}
+      ${R}.towa-ray-blast b s{background:linear-gradient(180deg,#141417,rgba(20,20,24,0))!important;box-shadow:none!important}
+      ${R}.towa-ray-blast b s::after{background:#141417!important;box-shadow:none!important}
+    `;
+    document.head.appendChild(st);
+  }
+  function fireChihayaRay(c, power, now) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    ensureInkRayStyle();
+    const last = arena.lastElementChild, had = Array.isArray(state.towaRayMarks) ? new Set(state.towaRayMarks) : new Set();
+    fireTowaRay(c, power, now);
+    for (let el = last ? last.nextElementSibling : arena.firstElementChild; el; el = el.nextElementSibling) if (/\btowa-ray/.test(el.className)) el.classList.add('ink-ray');
+    (state && state.towaRayMarks || []).forEach(m => { if (!had.has(m)) { m.subTint = 'ink-ray'; if (m.el) m.el.classList.add('ink-ray'); } });
+  }
+
+  // opts.friend … チハヤのフレンドスキル（c は「チハヤの定義＋操作中キャラのID・ATK」）
+  function useChihayaInkUlt(c, opts) {
     if (!state || state.arnoSlashActive || state.ended || state.finishing) return;
     const root = document.getElementById(ROOT_ID), arena = document.getElementById('shooting-arena');
     if (!root || !arena) return;
@@ -51564,7 +51632,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     ensureChihayaInkStyle();
     clearEnemyBulletsOnly();
     clearChihayaInk();
-    showUltCut(c.ultName, c.effectKey, c);
+    const friend = !!(opts && opts.friend);
+    if (!friend) showUltCut(c.ultName, c.effectKey, c);
 
     const drawMs = Math.max(1500, Number(c.inkDrawMs || 5000)), introMs = 120; // カットイン（playUltCutin）が終わってから呼ばれるので、すぐ描き始める
     const now = performance.now(), W = arena.clientWidth, H = arena.clientHeight;
@@ -51616,7 +51685,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       tilt = tilt * .7 + clamp((p.x - bx) * .9, -18, 18) * .3; bx = p.x; by = p.y;
       brushEl?.classList.remove('is-idle'); ov.classList.add('is-drawing'); place();
       const at = performance.now();
-      if (!last) { last = p; ink -= 8; add(p, p); putBrush(p); lastAt = at; speed = .5; }  // 筆を置いただけでも墨を少し使う
+      if (!last) { last = p; if (segs.length) ink -= 8; add(p, p); putBrush(p); lastAt = at; speed = .5; }  // 2筆目からは、筆を置くだけでも墨を少し使う
       else {
         let len = Math.hypot(p.x - last.x, p.y - last.y), b = p;
         if (len < 4) return;
@@ -51638,7 +51707,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       clearTimeout(state && state.arnoSlashTimerId);
       if (!segs.length) { // 何も描かなかった時は、自機の前に弧を引く
         const ox = clamp(Number(state?.player?.x || W / 2), W * .34, W * .66), oy = Math.max(120, Number(state?.player?.y || H * .8) - 78);
-        let a = null; for (let i = 0; i <= 14; i++) { const u = i / 7 - 1, q = { x: ox + u * inkMax * .47, y: oy + u * u * 22 }; if (a) { add(a, q); const d = Math.hypot(q.x - a.x, q.y - a.y), m = Math.ceil(d / 2); for (let j = 1; j <= m; j++) { ink -= d / m; inkBrushStep(gu, go, br, { x: a.x + (q.x - a.x) * j / m, y: a.y + (q.y - a.y) * j / m }, prog(), .6); } } else putBrush(q); a = q; }
+        let a = null; for (let i = 0; i <= 14; i++) { const u = i / 7 - 1, q = { x: clamp(ox, W * .42, W * .58) + u * Math.min(inkMax * .47, W * .4), y: oy + u * u * 22 }; if (a) { add(a, q); const d = Math.hypot(q.x - a.x, q.y - a.y), m = Math.ceil(d / 2); for (let j = 1; j <= m; j++) { ink -= d / m; inkBrushStep(gu, go, br, { x: a.x + (q.x - a.x) * j / m, y: a.y + (q.y - a.y) * j / m }, prog(), .6); } } else putBrush(q); a = q; }
       }
       liftBrush();
       brushEl?.classList.add('is-gone');
@@ -51650,7 +51719,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         if (!state || !state.arnoSlashActive) return;
         finishArnoUlt();
         if (!state || state.ended || state.finishing) return;
-        placeChihayaInk(getBattleCharacter(charId) || c, segs, wall);
+        placeChihayaInk(friend ? c : (getBattleCharacter(charId) || c), segs, wall);
       }, 260);
     };
     const toLocal = ev => { const r = arena.getBoundingClientRect(); return { x: clamp((ev.clientX - r.left) * W / Math.max(1, r.width), 0, W), y: clamp((ev.clientY - r.top) * H / Math.max(1, r.height), 0, H) }; };
@@ -51705,7 +51774,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     state.chihayaInkSeq = Number(state.chihayaInkSeq || 0) + 1;
     state.chihayaInk = {
       id: state.chihayaInkSeq, el: cv, segs, box, startAt: now, until: from + Math.max(500, Number(c.inkWallMs || 3000)), ending: false,
-      charId: c.id, element: getUltAttackElement(c), damage: Math.max(0, Number(c.atk || 0) * Number(c.inkDamageAtkMultiplier || .6)), tickMs: 500, soakMs: 0,
+      charId: c.id, element: 'aqua', damage: Math.max(0, Number(c.atk || 0) * Number(c.inkDamageAtkMultiplier || .6)), tickMs: 500, soakMs: 0,
       weakMs: Number(c.inkWeakMs || 5000), takenMul: Number(c.inkWeakTakenMultiplier || 1.25), atkMul: Number(c.inkWeakAttackMultiplier || .75),
     };
     renderHud();

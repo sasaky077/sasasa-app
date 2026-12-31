@@ -303,7 +303,7 @@
       2: bonus('濃墨', '墨の壁 3秒 → 4秒', '「水墨・具現の儀」の墨が残る時間を4秒に延ばす。', [
         { type:'profileSet', field:'inkWallMs', value:4000 }
       ]),
-      3: bonus('筆勢', '通常射撃ダメージ +10%', '墨の一筆の1Hitダメージを10%強化する。', [
+      3: bonus('筆勢', '通常射撃ダメージ +10%', '墨のRAY（一閃と爆発）のダメージを10%強化する。', [
         { type:'profileMultiply', field:'shotPowerRate', multiplier:1.10 }
       ]),
       4: bonus('墨痕淋漓', '墨の壁 4秒 → 5秒', '「水墨・具現の儀」の墨が残る時間を5秒に延ばす。', [
