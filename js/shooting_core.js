@@ -51334,7 +51334,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   // ============================================================
   // build2531: チハヤ（ID61）ULT「水墨・具現の儀」
-  //  時間を止めて5秒間、指でなぞった所に墨を引く。墨の量は画面の横幅いっぱい（使い切るか「描き終える」で終了）。
+  //  時間を止めて3.5秒間、指でなぞった所に墨を引く。墨の量は画面の横幅いっぱい（使い切るか「描き終える」で終了）。
   //  時間が動き出すと、墨はその場に残る壁になる（3/4/5秒。共鳴で変動）。
   //   ・敵の通常弾だけを消す。即死弾・流星・レーザー・斬撃などは素通り（判定はウィステリアの結界と同じ isWisteriaReflectable）
   //   ・自機も敵もボスも通り抜けられない。上から塗られた時は近い方の外側へ押し出される
@@ -51769,7 +51769,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const friend = !!(opts && opts.friend);
     if (!friend) showUltCut(c.ultName, c.effectKey, c);
 
-    const drawMs = Math.max(1500, Number(c.inkDrawMs || 5000)), introMs = 120; // カットイン（playUltCutin）が終わってから呼ばれるので、すぐ描き始める
+    const drawMs = Math.max(1500, Number(c.inkDrawMs || 3500)), introMs = 120; // カットイン（playUltCutin）が終わってから呼ばれるので、すぐ描き始める
     const now = performance.now(), W = arena.clientWidth, H = arena.clientHeight;
     const inkMax = W * Number(c.inkWidthRate || 2 / 3);
     state.arnoSlashActive = true;

@@ -3429,7 +3429,7 @@
     ultName: '水墨・具現の儀',
     ultBaseType: 'support', ultAddons: ['damage', 'bullet_clear'], ultType: 'chihaya_ink',
     inkBrushImage: 'images/chihaya_brush.webp',
-    inkDrawMs: 5000, inkWidthRate: 1.03,        // 描ける時間と、墨の量（画面の横幅に対する長さ。横一直線に引ける）
+    inkDrawMs: 3500, inkWidthRate: 1.03,        // 描ける時間と、墨の量（画面の横幅に対する長さ。横一直線に引ける）
     inkWallMs: 3000,                            // 共鳴Lv.2で4秒、Lv.4で5秒（js/shooting_resonance.js）
     inkDamageAtkMultiplier: 0.6,                // 0.5秒ごと
     inkWeakMs: 5000, inkWeakTakenMultiplier: 1.25, inkWeakAttackMultiplier: 0.75,
@@ -3537,7 +3537,7 @@
       case 'shien_purple_smoke':
         return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
       case 'chihaya_ink':
-        return '時間停止（射出・移動・攻撃・効果発動）。' + sec(c.inkDrawMs, 5000) + '間、指でなぞった所に墨の壁を描く（墨の量は、画面を横一直線に引けるまで）。墨は' + sec(c.inkWallMs, 3000) + '間その場に残り、敵の通常弾を消し、敵も自分も通り抜けられない。触れた敵に0.5秒ごとに' + atk(c.inkDamageAtkMultiplier, 0.6) + 'のダメージと、弱体化：' + sec(c.inkWeakMs, 5000) + '間、受けるダメージ25%アップ・攻撃力25%ダウン。' + note('即死弾・流星・レーザーなどは防げない。自分の弾は貫通するものだけ墨を通る');
+        return '時間停止（射出・移動・攻撃・効果発動）。' + sec(c.inkDrawMs, 3500) + '間、指でなぞった所に墨の壁を描く（墨の量は、画面を横一直線に引けるまで）。墨は' + sec(c.inkWallMs, 3000) + '間その場に残り、敵の通常弾を消し、敵も自分も通り抜けられない。触れた敵に0.5秒ごとに' + atk(c.inkDamageAtkMultiplier, 0.6) + 'のダメージと、弱体化：' + sec(c.inkWeakMs, 5000) + '間、受けるダメージ25%アップ・攻撃力25%ダウン。' + note('即死弾・流星・レーザーなどは防げない。自分の弾は貫通するものだけ墨を通る');
       case 'nerisa_torrent':
         return '画面の下から上へ、横幅いっぱいの濁流が' + sec(c.nerisaTorrentDurationMs, 3000) + '間流れる。流れに触れた敵弾は消え、敵を上へ押し流して合計' + atk(c.nerisaTorrentAtkMultiplier, 3.5) + 'のダメージ。当たった敵は水浸し：' + sec(c.nerisaSoakMs, 6000) + '間、水属性から受けるダメージが' + mul(c.nerisaSoakAquaMultiplier, 1.2) + '。' + note('ボスは押し流せない');
       case 'camilla_crimson_web':
