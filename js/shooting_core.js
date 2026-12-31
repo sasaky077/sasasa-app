@@ -12913,6 +12913,7 @@
     if (BOSS && BOSS.nerisaMechanics) return ['aqua']; // build2119: ネリサは水の属性バリア（木属性のみ有効）
     if (BOSS && BOSS.meilinMechanics) return ['fire']; // build2542: メイリンは火の属性バリア（水属性のみ有効）
     if (BOSS && BOSS.azuraMechanics) return ['light']; // build2361: アジュラは光の属性結界（闇属性のみ有効）
+    if (isCosmosStage()) { const be = COSMOS_SIGN_BARRIER[cosmosSign()]; return be ? [be] : []; } // build2566: 星座の結界（出撃ごとに変わるのでキャッシュしない）
     if (weaknessBarrierElementCacheStage === selectedStage) {
       return weaknessBarrierElementCache;
     }
@@ -16922,13 +16923,18 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     arena.appendChild(el);
     // 常に右45°へ射出 → 頭上で弧を描いて左側へ回り込み → 左上から手元へ戻る（1パターンのみ）。
     const angleRad = Number(c.boomerangAngleDeg ?? 45) * Math.PI / 180;
-    const reach = Number(c.boomerangReach || 230);
+    // build2565: 届く距離を敵に合わせて伸ばす（230px固定だと、画面の下からはボスに届いていなかった）。横にも少しだけ敵へ寄る
+    const base = Number(c.boomerangReach || 230);
+    let aim = !isNormalBattle() && state.boss && state.boss.hp > 0 && !isTowaDawnPhantom() && !isSubShotLabBossHidden() ? state.boss : null;
+    if (!aim) { let best = Infinity; for (const t of getNinaConductiveTargets()) { const d = Math.hypot(t.x - startX, t.y - y); if (t.y < y && d < best) { best = d; aim = t; } } }
+    const reach = aim ? clamp(y - Number(aim.y || 0) + 6, base, Math.max(base, y - 46)) : base;
+    const lean = aim ? clamp(Number(aim.x || 0) - startX, -90, 90) : 0;
     const p = {el, ownerId:c.id, kind:'inori_boomerang', x:startX, y, vx:0, vy:0,
       damage,
       attackElement:normalizeCombatElement(c.element) || 'light', pierce:true,
       piercedTargets:new WeakSet(), boomAge:0, boomDuration:Math.max(.65,Number(c.boomerangDurationMs || 1050)/1000),
       // 縦の到達高さ boomReach、横の振れ幅は射出角から算出（出だしの接線が真上から angle になる）
-      boomReach:reach, boomWidth:reach * Math.tan(angleRad) / 2,
+      boomReach:reach, boomWidth:Math.min(reach * Math.tan(angleRad) / 2, 130), boomLean:lean,
       boomReturned:false,
       boomOriginX:startX,boomOriginY:y, _hw:16,_hh:16};
     positionUnit(el,p.x,p.y);
@@ -19250,6 +19256,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isAzuraBattle()) return true; // build2361: アジュラの召喚する骸骨パペット
     if (isPartyEventStage()) return true; // build2150: 夜会の客
     if (isMeilinStage()) return true; // build2541: メイリンの子羊
+    if (isCosmosStage()) return cosmosSign() === 'scorpio'; // build2566: さそり座の子蜘蛛
     if (isSubShotLabStage()) return true; // build2382: 双星律の雑魚・中ボス（updateSubShotLab が出す）
     return !!(cfg && Array.isArray(cfg.enemyIds) && cfg.enemyIds.length);
   }
@@ -27296,7 +27303,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         const t = Math.min(1, p.boomAge / p.boomDuration);
         // x = W·sin(2πt)（前半は右・後半は左）、y = -H·sin(πt)（上がって下りる）。
         //  t=0 の接線は右上45°、t=1 は左上から45°で手元へ戻る。
-        const offX = p.boomWidth * Math.sin(2 * Math.PI * t);
+        const offX = p.boomWidth * Math.sin(2 * Math.PI * t) + Number(p.boomLean || 0) * Math.pow(Math.sin(Math.PI * t), 2);
         const offY = -p.boomReach * Math.sin(Math.PI * t);
         // 戻り先は最新の自機座標。発射位置とのずれを後半ほど強く補正する。
         const homeX = Number(state.player.x || p.boomOriginX);
@@ -34093,7 +34100,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const before = Number(state.boss.hp);
       // build1782: 記憶決戦は掟の healPerTick（リヴィアは半分の125）
       const memGuardRule = isMemoryBattleStage() ? getMemoryGuardianRule() : null;
-      const healPerTick = memGuardRule && Number(memGuardRule.healPerTick) > 0 ? Number(memGuardRule.healPerTick) : CAMILLA_HEAL_PER_TICK;
+      const healPerTick = memGuardRule && Number(memGuardRule.healPerTick) > 0 ? Number(memGuardRule.healPerTick) : (isCosmosStage() ? COSMOS_SIGN.spiderHeal : CAMILLA_HEAL_PER_TICK);
       const healRatio = Math.max(0, Math.min(1, dmg / baseDrain));
       // build1911: 回復は「今のゲージの上限」まで。総HPまで回復させると前のゲージに戻り、
       //   次の被弾で PHASE が逆戻りしていた（記憶決戦リヴィアで 3ゲージ目に入れない不具合）。
@@ -36025,6 +36032,84 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function isCosmosStage() {
     return !!(selectedStage && selectedStage.eventId === 'cosmos_test');
   }
+  // ============================================================
+  // build2566: 星座ごとの個性（12星座に1つずつ）。どの星座かは js/cosmos_zodiac.js（サーバーの next_star）が決める。黄道の門には付かない。
+  //  おひつじ＝火の結界／おうし＝図形が大きく速い／ふたご＝図形が2つずつ／かに＝水の結界／しし＝星震が多い／おとめ＝光の結界
+  //  てんびん＝重力が左右に傾く／さそり＝子蜘蛛／いて＝即死の流星／やぎ＝木の結界／みずがめ＝弾の雨／うお＝重力が弱く、よく跳ねる
+  // ============================================================
+  const COSMOS_SIGN_BARRIER = Object.freeze({ aries:'fire', cancer:'aqua', virgo:'light', capricorn:'wood' });
+  const COSMOS_SIGN = Object.freeze({
+    taurusScale: 1.3, taurusSpeed: 1.25,
+    geminiInterval: 1.4, geminiGap: 62,
+    leoQuake: 0.5, leoFirstMs: 6000,
+    libraEveryMs: 5200, libraTilt: 0.5,
+    spiderFirstMs: 4500, spiderEveryMs: 9000, spiderCount: 3, spiderMax: 6, spiderHeal: 60,
+    arrowFirstMs: 5000, arrowEveryMs: 5200, arrowWarnMs: 1100,
+    rainFirstMs: 3500, rainEveryMs: [3400, 3000, 3000], rainCols: 9, rainGap: 3, rainSpeed: 125, rainDamage: 120,
+    piscesGravity: 0.45, piscesBounce: 0.6, piscesLandedSpeed: 0.4,
+  });
+  function cosmosSign() {
+    if (!isCosmosStage() || (selectedStage && selectedStage.cosmosGate)) return '';
+    if (state && state.cosmos && state.cosmos.sign != null) return state.cosmos.sign;
+    const z = window.CosmosZodiac && window.CosmosZodiac.getSign && window.CosmosZodiac.getSign();
+    return z ? z.id : '';
+  }
+  function spawnCosmosSignSpiders(now) {
+    const e = state.cosmos, def = getShootingEnemy('camilla_spiderling');
+    if (!def) return;
+    try { ensureCamillaStyle(); } catch (_) {}
+    const alive = state.normalEnemies.filter(x => x && x.camSpider && x.hp > 0).length;
+    for (let i = 0; i < Math.min(COSMOS_SIGN.spiderCount, COSMOS_SIGN.spiderMax - alive); i++) {
+      const enemy = createNormalEnemy(def, now, { noElementIcon: true });
+      if (!enemy) return;
+      const side = i % 2 === 0 ? -1 : 1;
+      enemy.camSpider = true; enemy.camState = 'crawl';
+      enemy.el.classList.add('camilla-spiderling');
+      enemy.x = state.boss.x + (i - 1) * 30; enemy.y = state.boss.y + 26;
+      enemy.camSpeed = CAMILLA_SPIDER_SPEED * (0.85 + Math.random() * 0.3);
+      enemy.camSeed = Math.random() * Math.PI * 2;
+      enemy.camWaypoint = { x: side < 0 ? 26 + Math.random() * 30 : e.w - 26 - Math.random() * 30 };
+      positionUnit(enemy.el, enemy.x, enemy.y); positionMiniEnemyHp(enemy);
+      state.normalEnemies.push(enemy);
+      state.normalSpawned = Number(state.normalSpawned || 0) + 1;
+    }
+  }
+  function fireCosmosRain() {
+    const e = state.cosmos, n = COSMOS_SIGN.rainCols, gap = Math.floor(Math.random() * (n - COSMOS_SIGN.rainGap + 1));
+    for (let i = 0; i < n; i++) {
+      if (i >= gap && i < gap + COSMOS_SIGN.rainGap) continue;
+      const p = makeProjectile('shooting-enemy-bullet', e.w * (i + .5) / n, -10 - (i % 3) * 14, 0, COSMOS_SIGN.rainSpeed, COSMOS_SIGN.rainDamage);
+      if (p) { p.attackElement = 'neutral'; p.element = 'neutral'; appendEnemyProjectile(p); }
+    }
+  }
+  function updateCosmosSign(now, dtMs, phase) {
+    const e = state.cosmos, S = COSMOS_SIGN, sign = e.sign;
+    if (!sign || !e.engine) return;
+    if (sign === 'libra') {
+      if (!e.nextSignAt) e.nextSignAt = now + S.libraEveryMs;
+      if (now >= e.nextSignAt) {
+        e.nextSignAt = now + S.libraEveryMs;
+        e.tilt = e.tilt > 0 ? -1 : 1;
+        cosmosPopText(e.tilt > 0 ? '右へ傾く →' : '← 左へ傾く', e.w / 2, e.h * .4, '');
+      }
+      const g = e.engine.gravity, want = Number(e.tilt || 0) * S.libraTilt;
+      if (Math.abs(g.x - want) > .005) {
+        g.x += (want - g.x) * Math.min(1, dtMs / 350);
+        e.shapes.forEach(sh => { if (sh.inWorld && sh.body.isSleeping) { try { e.Matter.Sleeping.set(sh.body, false); } catch (_) {} } });
+      }
+    } else if (sign === 'scorpio') {
+      if (!e.nextSignAt) e.nextSignAt = now + S.spiderFirstMs;
+      if (now >= e.nextSignAt) { e.nextSignAt = now + S.spiderEveryMs; spawnCosmosSignSpiders(now); }
+      updateCamillaDrain(now, e.spiderCm || (e.spiderCm = { activeId: state.activeCharacterId }), document.getElementById('shooting-arena'));
+    } else if (sign === 'sagittarius') {
+      if (!e.nextSignAt) e.nextSignAt = now + S.arrowFirstMs;
+      if (now >= e.nextSignAt) { e.nextSignAt = now + S.arrowEveryMs; spawnCosmosMeteor(now, true); }
+      if (phase < 3) updateCosmosMeteors(now, dtMs); // 3ゲージ目は updateCosmosPhase3 が動かす
+    } else if (sign === 'aquarius') {
+      if (!e.nextSignAt) e.nextSignAt = now + S.rainFirstMs;
+      if (now >= e.nextSignAt) { e.nextSignAt = now + S.rainEveryMs[phase - 1]; fireCosmosRain(); }
+    }
+  }
   // build2435: 隠しステージ「黄道の門」は図形・弾幕の間隔を0.75倍に（速く）
   function cosmosGateRate() { return selectedStage && selectedStage.cosmosGate ? 0.75 : 1; }
   function isCosmosBattle() {
@@ -36094,6 +36179,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         background:linear-gradient(90deg,rgba(255,226,160,0),rgba(255,226,160,.7) 60%,#fff)}
       #shooting-arena .cosmos-meteor b{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;
         background:radial-gradient(circle,#fff 0 30%,rgba(255,226,160,.95) 48%,rgba(255,226,160,0) 72%)}
+      #shooting-arena .cosmos-meteor-warn.is-lethal{height:5px;top:-2.5px;background:linear-gradient(90deg,rgba(255,40,70,.9),rgba(255,40,70,.55));box-shadow:0 0 10px rgba(255,30,60,.9);animation:csRed .18s ease-in-out infinite alternate}
+      #shooting-arena .cosmos-meteor.is-lethal i{background:linear-gradient(90deg,transparent,#ff2d50)}
+      #shooting-arena .cosmos-meteor.is-lethal b{background:#ff2d50;box-shadow:0 0 16px 6px rgba(255,30,60,.9)}
       #shooting-arena .cosmos-absorb{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;pointer-events:none;z-index:29;
         border:1.5px solid rgba(235,240,255,.9);box-shadow:0 0 8px rgba(200,214,255,.8);animation:csAbsorb .35s ease-in forwards}
       @keyframes csAbsorb{from{scale:1.4;opacity:1}to{scale:.1;opacity:0}}
@@ -36124,7 +36212,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function cosmosSetupWorld(e, w, h) {
     const M = e.Matter;
     const engine = M.Engine.create({ enableSleeping: true });
-    engine.gravity.y = 1; engine.gravity.scale = COSMOS.gravity;
+    engine.gravity.y = 1; engine.gravity.scale = COSMOS.gravity * (e.sign === 'pisces' ? COSMOS_SIGN.piscesGravity : 1);
     engine.positionIterations = 8; engine.velocityIterations = 6;
     const opt = { isStatic: true, friction: 0.9, restitution: 0.05 };
     const floor = M.Bodies.rectangle(w / 2, h + 30, w * 3, 60, opt);
@@ -36176,7 +36264,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const x = sh.inWorld ? b.position.x : sh.x, y = sh.inWorld ? b.position.y : sh.y, a = sh.inWorld ? b.angle : sh.angle;
     sh.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${a.toFixed(3)}rad)`;
   }
-  function spawnCosmosShape(now, phase) {
+  function spawnCosmosShape(now, phase, dx = 0) {
     const e = state.cosmos, arena = document.getElementById('shooting-arena'), P = state.player, boss = state.boss;
     if (!arena || !P || !boss || !e.Matter) return;
     ensureCosmosStyle();
@@ -36186,12 +36274,12 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const kind = big ? 'bigrect' : COSMOS_KINDS[Math.floor(Math.random() * COSMOS_KINDS.length)];
     const red = Math.random() < COSMOS.redChance[pi] + (selectedStage && selectedStage.cosmosGate ? 0.12 : 0); // build2435: 黄道の門は赤が多い
     // build2410: 大きさ 1〜sizeMax 倍（小さいほど出やすい）
-    const scale = big ? 1 : COSMOS.sizeMin[pi] + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - COSMOS.sizeMin[pi]);
+    const scale = big ? 1 : (COSMOS.sizeMin[pi] + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - COSMOS.sizeMin[pi])) * (e.sign === 'taurus' && phase < 3 ? COSMOS_SIGN.taurusScale : 1);
     const { body, verts } = cosmosMakeBody(e.Matter, kind, scale);
     // 狙い：描き始めた瞬間の自機の位置（ここで固定）
-    const tx = Number(P.x || 0), ty = Number(P.y || 0);
+    const tx = Number(P.x || 0) + dx, ty = Number(P.y || 0);
     const ang0 = Math.atan2(ty - boss.y, tx - boss.x);
-    const x = clamp(boss.x + Math.cos(ang0) * COSMOS.frontPx, 50, e.w - 50), y = boss.y + Math.max(40, Math.sin(ang0) * COSMOS.frontPx);
+    const x = clamp(boss.x + Math.cos(ang0) * COSMOS.frontPx + dx, 50, e.w - 50), y = boss.y + Math.max(40, Math.sin(ang0) * COSMOS.frontPx);
     const drawMs = Math.round(COSMOS.drawMs[pi] * (big ? 1.3 : (1 + (scale - 1) * 0.35))); // 大きいほど描くのに時間がかかる
     const el = document.createElement('div');
     el.className = 'cosmos-shape is-drawing' + (red ? ' is-red' : '');
@@ -36200,6 +36288,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const sh = { id: ++e.seq, kind, red, big, scale, body, el, x, y, angle: (Math.random() - 0.5) * 0.5, tx, ty, t0: now, drawMs,
       state: 'draw', inWorld: false, landed: false, hitDone: false, slowSince: 0 };
     body.cosmosShape = sh;
+    if (e.sign === 'pisces') body.restitution = COSMOS_SIGN.piscesBounce;
     cosmosPlaceEl(sh);
     e.shapes.push(sh);
   }
@@ -36208,7 +36297,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     M.Body.setPosition(sh.body, { x: sh.x, y: sh.y });
     M.Body.setAngle(sh.body, sh.angle);
     const dx = sh.tx - sh.x, dy = sh.ty - sh.y, d = Math.hypot(dx, dy) || 1;
-    const sp = COSMOS.throwSpeed[phase - 1] * (sh.big ? 0.8 : 1) / Math.sqrt(sh.scale || 1); // 大きいほど遅い
+    const sp = COSMOS.throwSpeed[phase - 1] * (sh.big ? 0.8 : 1) * (e.sign === 'taurus' ? COSMOS_SIGN.taurusSpeed : 1) / Math.sqrt(sh.scale || 1); // 大きいほど遅い
     M.Body.setVelocity(sh.body, { x: dx / d * sp, y: dy / d * sp });
     M.Body.setAngularVelocity(sh.body, (Math.random() < 0.5 ? -1 : 1) * (sh.big ? 0.03 : 0.08));
     M.Composite.add(e.engine.world, sh.body);
@@ -36453,7 +36542,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     arena.appendChild(warn);
     e.shapes.forEach(sh => { if (sh.landed && !sh.clearing) sh.el.classList.add('is-trembling'); });
     e.quake = { warnEl: warn, jumpAt: now + COSMOS.quakeWarnMs, endAt: now + COSMOS.quakeWarnMs + COSMOS.quakeShakeMs, jumped: false };
-    try { showFacelessBattleCut('星震', '積もった星が、跳ねる'); } catch (_) {}
+    try { showFacelessBattleCut(e.sign === 'leo' ? '獅子の咆哮' : '星震', '積もった星が、跳ねる'); } catch (_) {}
   }
   function cosmosQuakeJump(now) {
     const e = state.cosmos, M = e.Matter;
@@ -36765,15 +36854,15 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     ar.tag.style.transform = `translate3d(${state.boss.x.toFixed(1)}px,${(state.boss.y + size * .46).toFixed(1)}px,0) translateX(-50%)`;
   }
   // ---- 流星レーザー ----
-  function spawnCosmosMeteor(now) {
+  function spawnCosmosMeteor(now, lethal = false) {
     const e = state.cosmos, arena = document.getElementById('shooting-arena'), P = state.player;
     if (!arena || !P) return;
     const sx = e.w * (0.06 + Math.random() * 0.88), sy = -30;
     const ang = Math.atan2(Number(P.y) - sy, Number(P.x) - sx);
-    const warn = document.createElement('div'); warn.className = 'cosmos-meteor-warn';
+    const warn = document.createElement('div'); warn.className = 'cosmos-meteor-warn' + (lethal ? ' is-lethal' : '');
     warn.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) rotate(${ang}rad)`;
     arena.appendChild(warn);
-    (e.meteors || (e.meteors = [])).push({ x: sx, y: sy, ang, warn, el: null, fireAt: now + COSMOS_P3.meteorWarnMs, hit: false });
+    (e.meteors || (e.meteors = [])).push({ x: sx, y: sy, ang, warn, el: null, fireAt: now + (lethal ? COSMOS_SIGN.arrowWarnMs : COSMOS_P3.meteorWarnMs), hit: false, lethal });
   }
   function updateCosmosMeteors(now, dtMs) {
     const e = state.cosmos;
@@ -36784,7 +36873,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         if (now < m.fireAt) return true;
         try { m.warn.remove(); } catch (_) {}
         if (!arena) return false;
-        m.el = document.createElement('div'); m.el.className = 'cosmos-meteor';
+        m.el = document.createElement('div'); m.el.className = 'cosmos-meteor' + (m.lethal ? ' is-lethal' : '');
         m.el.innerHTML = '<i></i><b></b>';
         arena.appendChild(m.el);
       }
@@ -36798,7 +36887,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         const t = Math.max(0, Math.min(1, ((P.x - px0) * vx + (P.y - py0) * vy) / l2));
         if (Math.hypot(P.x - (px0 + vx * t), P.y - (py0 + vy * t)) <= 10) {
           m.hit = true;
-          damagePlayer(now, COSMOS_P3.meteorDamage, 'raw', 'neutral', 'enemy-bullet');
+          if (m.lethal) damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet');
+          else damagePlayer(now, COSMOS_P3.meteorDamage, 'raw', 'neutral', 'enemy-bullet');
         }
       }
       if (m.x < -260 || m.x > e.w + 260 || m.y > e.h + 260) { try { m.el.remove(); } catch (_) {} return false; }
@@ -36943,6 +37033,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const { w, h } = getShienArenaSize();
     const halted = state.ended || state.finishing || state.koTransition || state.phaseTransition || !(state.boss.hp > 0);
     const bossEl = document.getElementById(BOSS_ID);
+    if (e.sign == null) e.sign = cosmosSign();
     if (!e.Matter && window.Matter) e.Matter = window.Matter;
     if (!e.Matter) {
       if (!e.loading) {
@@ -36955,7 +37046,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!e.startedAt) {
       e.startedAt = now;
       e.nextShapeAt = now + COSMOS.firstMs; e.nextFanAt = now + 1400; e.nextRingAt = now + 3000;
-      try { showFacelessBattleCut('星降ル夜', '描かれた星は、落ちて積もる。'); } catch (_) {} // build2413
+      const z = e.sign && window.CosmosZodiac && window.CosmosZodiac.BY_ID[e.sign]; // build2566: 星座の個性
+      if (COSMOS_SIGN_BARRIER[e.sign]) state.boss.element = COSMOS_SIGN_BARRIER[e.sign];
+      try { showFacelessBattleCut(z ? z.name : '星降ル夜', z ? z.rule : '描かれた星は、落ちて積もる。'); } catch (_) {} // build2413
     }
     const phase = Math.max(1, Math.min(3, Number(state.boss.phase || 1)));
     if (phase > e.lastPhase) { e.lastPhase = phase; cosmosClearAll(now, true); }
@@ -36978,6 +37071,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (e.nextQuakeAt) e.nextQuakeAt += dtMs;
       if (e.quake) { e.quake.jumpAt += dtMs; e.quake.endAt += dtMs; }
       if (e.nextMeteorAt) e.nextMeteorAt += dtMs;
+      if (e.nextSignAt) e.nextSignAt += dtMs;
       if (e.diag && !e.diag.active) e.diag.t0 += dtMs;
       if (e.diag && e.diag.vanishAt) e.diag.vanishAt += dtMs;
       if (e.p3 && e.p3.at) e.p3.at += dtMs;
@@ -36985,15 +37079,16 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       return;
     }
     const pi = phase - 1;
-    if (e.engine && now >= e.nextShapeAt && (phase < 3 || cosmosPhase3AllowsSpawn())) { e.nextShapeAt = now + COSMOS.intervalMs[pi] * cosmosGateRate(); spawnCosmosShape(now, phase); }
+    if (e.engine && now >= e.nextShapeAt && (phase < 3 || cosmosPhase3AllowsSpawn())) { e.nextShapeAt = now + COSMOS.intervalMs[pi] * cosmosGateRate() * (e.sign === 'gemini' ? COSMOS_SIGN.geminiInterval : 1);
+      if (e.sign === 'gemini') { spawnCosmosShape(now, phase, -COSMOS_SIGN.geminiGap); spawnCosmosShape(now, phase, COSMOS_SIGN.geminiGap); } else spawnCosmosShape(now, phase); }
     if (now >= e.nextFanAt) { e.nextFanAt = now + COSMOS.fanEveryMs[pi] * cosmosGateRate(); fireCosmosFan(now, phase); }
     if (phase >= COSMOS.ringFromPhase && now >= e.nextRingAt) { e.nextRingAt = now + COSMOS.ringEveryMs[pi] * cosmosGateRate(); fireCosmosRing(now, phase); }
     if (!e.engine) return;
     // build2410: 星震。積もった図形が quakeMinLanded 個以上ある時だけ
-    if (!e.nextQuakeAt || e.quakePhase !== phase) { e.quakePhase = phase; e.nextQuakeAt = Math.max(Number(e.nextQuakeAt || 0), now + COSMOS.quakeFirstMs[pi]); }
+    if (!e.nextQuakeAt || e.quakePhase !== phase) { e.quakePhase = phase; e.nextQuakeAt = Math.max(Number(e.nextQuakeAt || 0), now + (e.sign === 'leo' ? Math.min(COSMOS_SIGN.leoFirstMs, COSMOS.quakeFirstMs[pi]) : COSMOS.quakeFirstMs[pi])); }
     if (!e.quake && now >= e.nextQuakeAt) {
       const n = e.shapes.filter(s => s.landed && !s.clearing).length;
-      if (n >= COSMOS.quakeMinLanded) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi] * cosmosGateRate(); }
+      if (n >= (e.sign === 'leo' ? 1 : COSMOS.quakeMinLanded)) { startCosmosQuake(now); e.nextQuakeAt = now + COSMOS.quakeEveryMs[pi] * cosmosGateRate() * (e.sign === 'leo' ? COSMOS_SIGN.leoQuake : 1); }
       else e.nextQuakeAt = now + 1500;
     }
     updateCosmosQuake(now);
@@ -37001,6 +37096,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     let left = dtMs;
     updateCosmosWindmill(now, dtMs, phase); // build2416: 星の風車（2ゲージ目）
     syncCosmosInk(e); // build2562: チハヤの墨
+    updateCosmosSign(now, dtMs, phase); // build2566: 星座ごとの個性
     updateCosmosPhase3(now, dtMs, phase); // build2420: 装甲・流星レーザー・斜めの棒（3ゲージ目）
     for (let k = 0; k < 3 && left > 0.5; k++) {
       const step = Math.min(1000 / 60, left); e.Matter.Engine.update(e.engine, step); left -= step;
@@ -37031,7 +37127,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const b = sh.body;
       // 着地：床か、着地済みの図形に触れて遅くなった
       if (!sh.landed) {
-        const slow = b.speed < COSMOS.landedSpeed || b.isSleeping;
+        const slow = b.speed < (e.sign === 'pisces' ? COSMOS_SIGN.piscesLandedSpeed : COSMOS.landedSpeed) || b.isSleeping;
         // build2416: 風車の羽の上に乗っている間は「積もった」扱いにしない（宙で壁にならないよう）
         const onMill = !!(e.windmill && e.windmill.active && Math.hypot(b.position.x - e.windmill.cx, b.position.y - e.windmill.cy) < e.windmill.L + 46);
         const onInk = slow && cosmosOnInk(e, sh); // build2562
@@ -39378,6 +39474,13 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       gimmicks.push({ id:'verdantCharge', label:'突進' });
       gimmicks.push({ id:'verdantGrowth', label:'動くと成長' });
       if (stage.verdant.seeds) gimmicks.push({ id:'verdantSeed', label:'成長の実' }); // build1663
+    }
+    if (stage.eventId === 'cosmos_test' && !stage.cosmosGate) { // build2566: 今夜の星座
+      const z = window.CosmosZodiac && window.CosmosZodiac.getSign && window.CosmosZodiac.getSign();
+      if (z) {
+        if (COSMOS_SIGN_BARRIER[z.id]) gimmicks.push({ id:'elementBarrier', label:`${z.name}：バリア`, elements:[COSMOS_SIGN_BARRIER[z.id]] });
+        else gimmicks.push({ id:'raidGimmick', label:`${z.name}：${z.rule}` });
+      }
     }
     const barrierElements = getStageBarrierPreviewElements(stage);
     const isDailyAdvanced = !!(
