@@ -1084,7 +1084,7 @@
     "upImage": "images/chara_60_up.webp", "homeScale": 0.86,
     "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false
   },
-  // build2531: チハヤ。publishAt（日本時間 12/31 17:00）までは、DEV（管理者）だけに出る
+  // build2531: チハヤ。12/31 に即時公開（publishAt は過去の時刻）
   "61": {
     "id": 61, "name": "チハヤ", "element": "aqua", "hp": 600, "atk": 285,
     "image": "images/chara_61_battle_back.webp",
@@ -1093,7 +1093,7 @@
     "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
     "portraitImage": "images/chara_61.webp", "homeImage": "images/chara_61_cut.webp",
     "upImage": "images/chara_61_up.webp", "homeScale": 0.86,
-    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2026-12-31T17:00:00+09:00"
+    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2026-12-31T15:00:00+09:00"
   },
   "41": {
     "id": 41,
