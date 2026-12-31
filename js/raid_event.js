@@ -2574,7 +2574,7 @@
         {name:'骸骨パペット',desc:'ゲージごとに1体ずつ増える従者（最大3体）。属性バリアなし（どの属性でも倒せる）。呪詛（移動速度50%・4秒）と、自機を狙う高速レーザー。出現から10秒で消滅する。10秒以内に倒すとレイドの制限時間が20秒延びる（1回の挑戦で最大＋120秒）。消滅しても倒しても、30秒後に蘇生。'},
       ]},
     // build2542: 正月特別降臨「焔羊の眠り姫 メイリン」（火・12/31〜1/4・通常レイドとは別枠）。戦い方は js/meilin_battle.js、おみくじは js/meilin_omikuji.js
-    meilin:{name:'メイリン',line:'羊が一匹……ふふ、おやすみなさい。',lobbyBg:'images/bg_raid_06.webp',lobbyImage:'images/raid_enemy_06_battle.webp',banner:'images/raid_banner_meilin.webp',enemyId:'shooting_raid_meilin',
+    meilin:{name:'メイリン',line:'羊が一匹……ふふ、おやすみなさい。',lobbyBg:'images/bg_raid_06b.webp',lobbyImage:'images/raid_enemy_06_battle.webp',banner:'images/raid_banner_meilin.webp',enemyId:'shooting_raid_meilin',
       gimmicks:[
         {name:'属性バリア',desc:'水属性の攻撃だけが通る。剥がしても、灯の子羊が5秒ごとに駆けつけて張り直す。'},
         {name:'プレッシャー',desc:'メイリンは中央から動かない。近づくと突き飛ばされる。'},

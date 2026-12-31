@@ -11228,11 +11228,16 @@
   //  ・当たった敵に光の刻印が残り、rayBlastDelayMs 後に爆発。半径 rayBlastRadius 内の敵すべてにダメージ。
   //  ・閃光の命中で1HIT（コンボ＋ULTゲージ）。爆発はコンボのみ加算（ゲージは増やさない）。
   // ============================================================
+  const inkFx = []; let inkFxOn = false; // build2557: 墨のRAYの演出（drawInkRayFx）
+  let rayBossRadius = { el: null, at: 0, r: 48 };
   function getRayTargetRadius(t) {
     if (!t || !t.ref) return 20;
     if (t.kind === 'boss') {
       const el = document.getElementById(BOSS_ID);
-      if (el) { const r = el.getBoundingClientRect(); if (r.width > 0) return Math.max(28, Math.min(r.width, r.height) * 0.36); }
+      // build2557: RAYと爆発のたびに測り直していたのを、0.3秒使い回す（強制レイアウト対策）
+      const n = performance.now(), c = rayBossRadius;
+      if (el && c.el === el && n - c.at < 300) return c.r;
+      if (el) { const r = el.getBoundingClientRect(); if (r.width > 0) { rayBossRadius = { el, at: n, r: Math.max(28, Math.min(r.width, r.height) * 0.36) }; return rayBossRadius.r; } }
       return 48;
     }
     let hw = Number(t.ref._hw || 0), hh = Number(t.ref._hh || 0);
@@ -11243,7 +11248,7 @@
     if (!state || !c || !state.player) return;
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
-    const w = arena.clientWidth || 390, h = arena.clientHeight || 700;
+    const asz = getCachedArenaSize(arena), w = asz.w || 390, h = asz.h || 700; // build2557
     const ox = Number(state.player.x || 0);
     const oy = Number(state.player.y || 0) - Number(c.shotOffsetY || 44);
     const targets = getNinaConductiveTargets();
@@ -11291,6 +11296,7 @@
   }
   // build1972: RAYの演出を刷新。発射口の光の星 → 一瞬で走る閃光 → 太い光が細い一線へ収束 → 金の残光と光の粒
   function spawnTowaRayVisual(arena, ox, oy, ang, len) {
+    if (inkFxOn) { inkFx.push({ k: 'ray', at: performance.now(), x: ox, y: oy, a: ang, len, m: [0, 1, 2, 3].map(() => [.08 + Math.random() * .8, Math.random() < .5 ? -1 : 1, 40 + Math.random() * 120]) }); return; }
     const muzzle = document.createElement('div');
     muzzle.className = 'towa-ray-muzzle';
     muzzle.setAttribute('aria-hidden', 'true');
@@ -11314,6 +11320,7 @@
   }
   function spawnTowaRayPierce(arena, x, y, deg) {
     if (!arena) return;
+    if (inkFxOn) { inkFx.push({ k: 'cut', at: performance.now(), x: Number(x), y: Number(y), a: Number(deg) * Math.PI / 180 }); return; }
     const p = document.createElement('div');
     p.className = 'towa-ray-pierce';
     p.setAttribute('aria-hidden', 'true');
@@ -11333,7 +11340,7 @@
     }
     const arena = document.getElementById('shooting-arena');
     let el = null;
-    if (arena) {
+    if (arena && !inkFxOn) {
       el = document.createElement('div');
       el.className = 'towa-ray-mark';
       el.setAttribute('aria-hidden', 'true');
@@ -11349,6 +11356,7 @@
       blastAt: now + Math.max(100, Number(c.rayBlastDelayMs || 1000)),
       radius: Math.max(20, Number(c.rayBlastRadius || 70)),
       damage: blastDamage, element, ownerId: c.id, el,
+      ink: inkFxOn, bornAt: now, // build2557: 墨のRAYは canvas で描く
     });
   }
   function updateTowaRayMarks(now) {
@@ -11370,7 +11378,8 @@
     if (!state || state.ended) return;
     const arena = document.getElementById('shooting-arena');
     const cx = m.x + m.ox, cy = m.y + m.oy;
-    if (arena) {
+    if (m.ink) inkFx.push({ k: 'blast', at: performance.now(), x: cx, y: cy, r: m.radius, o: Math.random() * .35 });
+    else if (arena) {
       const fx = document.createElement('div');
       fx.className = 'towa-ray-blast' + (m.subTint ? ' ' + m.subTint : ''); // build2382: サブのRAYは属性の色
       fx.setAttribute('aria-hidden', 'true');
@@ -11398,6 +11407,7 @@
   function clearTowaRayMarks() {
     if (state && Array.isArray(state.towaRayMarks)) state.towaRayMarks.forEach(m => m.el && m.el.remove());
     if (state) state.towaRayMarks = [];
+    inkFx.length = 0; drawInkRayFx(0);
     document.querySelectorAll('.towa-ray,.towa-ray-mark,.towa-ray-blast,.towa-ray-muzzle,.towa-ray-pierce').forEach(el => el.remove());
   }
 
@@ -20993,8 +21003,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!barriers.length) return;
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
-    const w = Number(arena.clientWidth || 0);
-    const h = Number(arena.clientHeight || 0);
+    const size = getCachedArenaSize(arena); // build2557: 毎フレームの強制レイアウトをやめる（大きさは captureCombatFrameLayout が毎フレーム更新している）
+    const w = Number(size.w || 0);
+    const h = Number(size.h || 0);
     const t = Math.max(0, Number(now || performance.now()) - Number(state.startedAt || now)) / 1000;
 
     barriers.forEach((barrier, index) => {
@@ -38581,6 +38592,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateHaoTrigger(ts);
     updateSmileBoxes(ts);
     updateTowaRayMarks(ts); // build1877
+    drawInkRayFx(ts); // build2557
     updateTowaDawn(ts); // build1877
     updateMagaEyeAttack(ts); // build1974: 禍眼（magaEye 設定のある敵・ステージだけ）
     updateOverseerGaze(ts);  // build1982: 記憶決戦オーバーシアの凝視と安全地帯
@@ -51700,63 +51712,96 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   // build2537: チハヤのショット「RAY」。仕組みはトワ（光）と同じ（貫く閃光→1秒後に爆発）。見た目だけ墨にする
-  let inkRayStyleReady = false;
-  function ensureInkRayStyle() {
-    if (inkRayStyleReady) return;
-    inkRayStyleReady = true;
-    const make = (w, h, draw) => {
-      const f = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round'; return [cv, g]; };
-      const [u, gu] = f(), [o, go] = f(), [r, gr] = f();
-      draw(gu, go);
-      drawInkPaper(gr, u, w, h); gr.drawImage(o, 0, 0);
-      return r.toDataURL('image/png');
-    };
-    let stroke = '', splat = '';
-    try {
-      stroke = make(560, 40, (gu, go) => {
-        const br = newInkBrush({ x: 14, y: 20 }, 5, 0);
-        inkBlot(gu, go, 14, 20, INK_HALF * .8, 5);
-        for (let x = 16; x <= 540; x += 2) inkBrushStep(gu, go, br, { x, y: 20 + Math.sin(x / 90) * 2 }, (x - 14) / 540, 1.5);
-        inkBrushLift(gu, go, br, 1);
-      });
-      splat = make(180, 180, (gu, go) => {
-        inkBlot(gu, go, 90, 90, 40, 9);
-        for (let i = 0; i < 22; i++) {
-          const a = inkHash(i, 3) * 6.283, d = 40 + inkHash(i, 4) * 40, r = 1.5 + Math.pow(inkHash(i, 6), 2) * 7;
-          inkBlot(gu, go, 90 + Math.cos(a) * d, 90 + Math.sin(a) * d, r, 20 + i);
+  let inkRaySprites = null;
+  // build2557: 墨のRAYは、1発ごとに十数個の要素を作らず、1枚の canvas にまとめて描く（重さ対策。見た目は同じ）
+  function getInkRaySprites() {
+    if (inkRaySprites) return inkRaySprites;
+    const f = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round'; return [cv, g]; };
+    const make = (w, h, draw) => { const [u, gu] = f(w, h), [o, go] = f(w, h), [r, gr] = f(w, h); draw(gu, go); drawInkPaper(gr, u, w, h); gr.drawImage(o, 0, 0); return r; };
+    const S = {};
+    S.stroke = make(560, 40, (gu, go) => {
+      const br = newInkBrush({ x: 14, y: 20 }, 5, 0);
+      inkBlot(gu, go, 14, 20, INK_HALF * .8, 5);
+      for (let x = 16; x <= 540; x += 2) inkBrushStep(gu, go, br, { x, y: 20 + Math.sin(x / 90) * 2 }, (x - 14) / 540, 1.5);
+      inkBrushLift(gu, go, br, 1);
+    });
+    S.splat = make(180, 180, (gu, go) => {
+      inkBlot(gu, go, 90, 90, 40, 9);
+      for (let i = 0; i < 22; i++) {
+        const a = inkHash(i, 3) * 6.283, d = 40 + inkHash(i, 4) * 40, r = 1.5 + Math.pow(inkHash(i, 6), 2) * 7;
+        inkBlot(gu, go, 90 + Math.cos(a) * d, 90 + Math.sin(a) * d, r, 20 + i);
+      }
+    });
+    { const [cv, g] = f(128, 4), z = g.createLinearGradient(0, 0, 128, 0); z.addColorStop(0, 'rgba(150,214,246,.55)'); z.addColorStop(1, 'rgba(150,214,246,.12)'); g.fillStyle = z; g.fillRect(0, 0, 128, 4); S.bloom = cv; }
+    { const [cv, g] = f(96, 96), z = g.createRadialGradient(48, 48, 0, 48, 48, 48); z.addColorStop(0, 'rgba(150,214,246,.42)'); z.addColorStop(.6, 'rgba(150,214,246,.14)'); z.addColorStop(1, 'rgba(150,214,246,0)'); g.fillStyle = z; g.fillRect(0, 0, 96, 96); S.area = cv; }
+    return inkRaySprites = S;
+  }
+  // 閃光と爆発は敵の下（16）、刻印は敵の上（35）。使っていない間は表示しない
+  function getInkRayCanvas(id, z, on, max) {
+    let cv = document.getElementById(id);
+    if (!on) { if (cv && cv.__dirty) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); cv.__dirty = false; cv.style.setProperty('display', 'none', 'important'); } return null; }
+    const arena = document.getElementById('shooting-arena'); if (!arena) return null;
+    if (!cv || cv.parentNode !== arena) {
+      if (cv) cv.remove();
+      cv = document.createElement('canvas'); cv.id = id; cv.setAttribute('aria-hidden', 'true');
+      Object.entries({ position: 'absolute', inset: '0', width: '100%', height: '100%', 'z-index': String(z), visibility: 'visible', opacity: '1', 'pointer-events': 'none', background: 'transparent', filter: 'none', transform: 'none' }).forEach(([k, v]) => cv.style.setProperty(k, v, 'important'));
+      arena.appendChild(cv);
+    }
+    const sz = getCachedArenaSize(arena), q = Math.min(max, Math.max(1, Number(window.devicePixelRatio || 1))), W = Math.max(1, Math.round(sz.w * q)), H = Math.max(1, Math.round(sz.h * q));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (!cv.__dirty) cv.style.setProperty('display', 'block', 'important');
+    cv.__dirty = true;
+    const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    return { g, q };
+  }
+  function drawInkRayFx(ts) {
+    const marks = (state && state.towaRayMarks || []).filter(m => m.ink);
+    const A = getInkRayCanvas('shooting-ink-ray-canvas', 16, inkFx.length > 0, 1.25), B = getInkRayCanvas('shooting-ink-mark-canvas', 35, marks.length > 0, 1);
+    if (!A && !B) return;
+    let { g, q } = A || B;
+    const S = getInkRaySprites(), now = performance.now(), INK = '#141417', PAPER = 'rgba(243,239,228,.85)', C = v => v < 0 ? 0 : v > 1 ? 1 : v;
+    const at = (x, y, a, k) => { const c = Math.cos(a) * q * k, n = Math.sin(a) * q * k; g.setTransform(c, n, -n, c, x * q, y * q); };
+    const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+    let n = 0;
+    if (A) for (const e of inkFx) {
+      const t = now - e.at; let live = true;
+      if (e.k === 'ray') {
+        live = t < 640; if (live) {
+          at(e.x, e.y, e.a, 1);
+          const sw = 1 - Math.pow(1 - C(t / 70), 3), L = e.len * sw, b = C((t - 60) / 300), c = C((t - 150) / 240);
+          if (b < 1) { g.globalAlpha = 1 - b; const h = 18 * (1 - .92 * b); g.drawImage(S.bloom, 0, -h / 2, L, h); }
+          if (t > 80) { const k = C((t - 80) / 550); g.globalAlpha = .75 * (k < .15 ? k / .15 : 1 - (k - .15) / .85); g.fillStyle = INK; g.fillRect(e.len * k, -.5, e.len * (1 - k), 1); }
+          if (c < 1) { g.globalAlpha = 1 - c; const h = 18 * (1 - .7 * c); g.drawImage(S.stroke, 0, -h / 2, L, h); }
+          g.fillStyle = INK; for (const m of e.m) { const k = (t - m[2]) / 480; if (k > 0 && k < 1) { g.globalAlpha = k < .2 ? k / .2 : 1 - (k - .2) / .8; dot(e.len * m[0], m[1] * 11 * k, 2 * (1 - .6 * k)); } }
+          if (t < 160) { const k = t / 160; g.globalAlpha = k < .4 ? 1 : 1 - (k - .4) / .6; g.fillStyle = PAPER; const r = 5.5 * (k < .4 ? .3 + 2.1 * k : 1.15 - 1.08 * (k - .4)); dot(0, 0, r); g.fillStyle = INK; dot(0, 0, r * .8); }
         }
-      });
-    } catch (_) {}
-    const st = document.createElement('style');
-    st.id = 'shooting-ink-ray-style-v1';
-    const R = '#shooting-event-root .ink-ray';
-    st.textContent = `
-      ${R}.towa-ray .tr-bloom{background:linear-gradient(90deg,rgba(150,214,246,.55),rgba(150,214,246,.12))!important;top:-9px!important;height:18px!important;filter:none!important}
-      ${R}.towa-ray .tr-core{top:-9px!important;height:18px!important;border-radius:0!important;box-shadow:none!important;background:url(${stroke}) 0 0/100% 100% no-repeat!important}
-      ${R}.towa-ray .tr-trail{background:linear-gradient(90deg,rgba(20,20,24,.75),rgba(20,20,24,.2))!important}
-      ${R}.towa-ray b{background:#141417!important;box-shadow:0 0 0 1px rgba(243,239,228,.6)!important}
-      ${R}.towa-ray-muzzle i,${R}.towa-ray-muzzle u{display:none!important}
-      ${R}.towa-ray-muzzle b{background:radial-gradient(circle,#141417 0 45%,rgba(243,239,228,.75) 50% 58%,rgba(243,239,228,0) 66%)!important;box-shadow:none!important}
-      ${R}.towa-ray-pierce i{background:#141417!important;box-shadow:0 0 0 1px rgba(243,239,228,.7),0 0 8px rgba(150,214,246,.8)!important}
-      ${R}.towa-ray-mark .trm-seed{background:#141417!important;box-shadow:0 0 0 2px rgba(243,239,228,.85),0 0 9px rgba(140,210,246,.95)!important}
-      ${R}.towa-ray-mark .trm-ring{border-color:rgba(160,220,248,.9)!important;box-shadow:none!important}
-      ${R}.towa-ray-mark .trm-leak{background:linear-gradient(180deg,transparent,#141417 40%,#141417 60%,transparent)!important;box-shadow:none!important}
-      ${R}.towa-ray-blast .trb-area{background:radial-gradient(circle,rgba(150,214,246,.42),rgba(150,214,246,.14) 60%,transparent 72%)!important;box-shadow:none!important}
-      ${R}.towa-ray-blast .trb-flash{left:calc(var(--rb) * -.5)!important;top:calc(var(--rb) * -.5)!important;width:var(--rb)!important;height:var(--rb)!important;border-radius:0!important;box-shadow:none!important;background:url(${splat}) 0 0/100% 100% no-repeat!important}
-      ${R}.towa-ray-blast .trb-star{display:none!important}
-      ${R}.towa-ray-blast b s{background:linear-gradient(180deg,#141417,rgba(20,20,24,0))!important;box-shadow:none!important}
-      ${R}.towa-ray-blast b s::after{background:#141417!important;box-shadow:none!important}
-    `;
-    document.head.appendChild(st);
+      } else if (e.k === 'cut') {
+        live = t < 220; if (live) { const k = t / 220, sy = k < .35 ? .2 + 2.86 * k : 1.2 - 1.69 * (k - .35); at(e.x, e.y, e.a, 1); g.globalAlpha = k < .35 ? 1 : 1 - (k - .35) / .65; g.fillStyle = 'rgba(190,226,244,.75)'; g.fillRect(-3.5, -23 * sy, 7, 46 * sy); g.fillStyle = INK; g.fillRect(-2, -22 * sy, 4, 44 * sy); }
+      } else {
+        live = t < 500; if (live) {
+          at(e.x, e.y, e.o, 1); const k = t / 500, r = e.r * (.3 + .7 * (1 - Math.pow(1 - k, 2)));
+          g.globalAlpha = k < .25 ? k * 4 : 1 - (k - .25) / .75; g.drawImage(S.area, -r, -r, r * 2, r * 2);
+          if (t < 200) { const f = t / 200, w = e.r * 2 * (.3 + .95 * (1 - Math.pow(1 - f, 2))); g.globalAlpha = 1 - f; g.drawImage(S.splat, -w / 2, -w / 2, w, w); }
+          if (t < 420) { const f = t / 420, d = e.r * 1.1 * (1 - Math.pow(1 - f, 3)), l = 12 * (1.4 - 1.1 * f); g.globalAlpha = 1 - f; g.fillStyle = INK; for (let i = 0; i < 8; i++) { const a = i * .7854, c = Math.cos(a), z = Math.sin(a); g.lineWidth = 3; g.strokeStyle = INK; g.beginPath(); g.moveTo(c * d, z * d); g.lineTo(c * (d + l), z * (d + l)); g.stroke(); } }
+        }
+      }
+      if (live) inkFx[n++] = e;
+    }
+    inkFx.length = n;
+    if (!B) return;
+    g = B.g; q = B.q;
+    // 刻印：墨の種が膨らみ、輪が締まる。最後に漏れて脈打つ
+    for (const m of marks) {
+      const k = C((ts - m.bornAt) / Math.max(1, m.blastAt - m.bornAt)); at(m.x + m.ox, m.y + m.oy, 0, 1);
+      g.globalAlpha = k < .1 ? k * 9 : .9; g.strokeStyle = 'rgba(160,220,248,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 22 * (1.3 - .95 * k * k), 0, 6.2832); g.stroke();
+      if (k > .72) { const u = (k - .72) / .28; g.globalAlpha = u; g.strokeStyle = INK; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = 1.5708 + i * 1.0472, h = 14 * (.3 + 1.3 * u); g.beginPath(); g.moveTo(-Math.cos(a) * h, -Math.sin(a) * h); g.lineTo(Math.cos(a) * h, Math.sin(a) * h); g.stroke(); } }
+      const r = 5 * (k < .7 ? .4 + .857 * k : 1 + .5 * Math.abs(Math.sin((k - .7) * 26)) + (k > .95 ? .4 : 0));
+      g.globalAlpha = .45; g.fillStyle = 'rgb(140,210,246)'; dot(0, 0, r + 5); g.globalAlpha = 1; g.fillStyle = PAPER; dot(0, 0, r + 2); g.fillStyle = INK; dot(0, 0, r);
+    }
   }
   function fireChihayaRay(c, power, now) {
-    const arena = document.getElementById('shooting-arena');
-    if (!arena) return;
-    ensureInkRayStyle();
-    const last = arena.lastElementChild, had = Array.isArray(state.towaRayMarks) ? new Set(state.towaRayMarks) : new Set();
-    fireTowaRay(c, power, now);
-    for (let el = last ? last.nextElementSibling : arena.firstElementChild; el; el = el.nextElementSibling) if (/\btowa-ray/.test(el.className)) el.classList.add('ink-ray');
-    (state && state.towaRayMarks || []).forEach(m => { if (!had.has(m)) { m.subTint = 'ink-ray'; if (m.el) m.el.classList.add('ink-ray'); } });
+    inkFxOn = true;
+    try { fireTowaRay(c, power, now); } finally { inkFxOn = false; }
   }
 
   // opts.friend … チハヤのフレンドスキル（c は「チハヤの定義＋操作中キャラのID・ATK」）

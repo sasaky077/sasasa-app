@@ -41,6 +41,9 @@
       ${R} .shooting-bg{background:url('images/meilin_bg.webp') center center/cover no-repeat,linear-gradient(180deg,#2b2145,#7b4a5c 60%,#c98a62) !important}
       ${R} .shooting-wash{background:none !important}
       ${R} .shooting-boss.eltena-pulled,${R} .shooting-boss.nem-stunned,${R} .shooting-boss.gojo-purple-pulled{filter:none !important}
+      /* build2557: 遮蔽壁の飾りの動きを止める（10個の無限アニメが毎フレームの重さになっていた。壁そのものは揺れる） */
+      ${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier::before,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier::after,
+      ${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *::before,${R} .shooting-ch06-barrier.shooting-ch06-barrier.shooting-ch06-barrier *::after{animation:none!important}
       #shooting-arena .ml-route{position:absolute!important;left:0!important;top:0!important;z-index:9;pointer-events:none;display:block!important;visibility:visible!important}
       #shooting-arena .ml-warn{position:absolute;left:0;right:0;top:34%;z-index:34;pointer-events:none;text-align:center;color:#fff;padding:12px 0 13px;background:linear-gradient(90deg,transparent,rgba(120,0,16,.86) 22%,rgba(120,0,16,.86) 78%,transparent);animation:mlWarn 1.5s ease-out both}
       #shooting-arena .ml-warn::before,#shooting-arena .ml-warn::after{content:"";position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#ff5a4a 20%,#ffd9a0 50%,#ff5a4a 80%,transparent)}
