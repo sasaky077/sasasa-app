@@ -4881,7 +4881,7 @@
 
   // build2145: 称号の効果。装備中の1つだけ・バトル開始時に固定（途中で付け替えても変わらない）。
   function readTitleBattleMultipliers() {
-    // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.4（build2252）
+    // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.3（build2567）
     // build2252: titleId・level も持つ（発動時にどの称号の効果かを表示するため）
     const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, titleId: '', level: 0 };
     try {
