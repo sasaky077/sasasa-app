@@ -9,6 +9,8 @@
 //   炎の羊 … 自機へ向かって歩いてくる。当たると3秒眠る（連打か被弾で早く起きる）。撃てば消える・墨の壁で止まる
 //   炎の輪 … 切れ目のある輪が広がる。切れ目を通って避ける
 //   流星   … 炎の弾を8個まわりにためて、1発ずつ高速で自機へ撃ち出す。通常弾なのでチハヤの墨で防げる
+//   弾の量は、通常レイドだけ1.3倍（DENSE。超レイドは双子の弾で増えるのでそのまま。10連メテオと炎の羊の数は変えない）
+//   突進に当たると3秒麻痺（動けない・通常弾を撃てない。ULTは使える）
 //   燃える突進   … 帯で予告してから、大きな羊になってまっすぐ突っ込む。墨の壁に当たると4秒、画面の端なら1.5秒ふらつく
 //   3ゲージ目（目覚め）… 流星が WARNING つきの「10連メテオ」（1発1000ダメージ）になる。輪は3重。3回跳ね返る「跳弾突進」と、空へ跳んで4回降ってくる「踏みつけ」を使う
 //  戦闘中に技名やセリフの文字は出さない（WARNING・拘束無効・眠りの残り時間だけ）
@@ -26,7 +28,8 @@
   const METEOR = { stock: 8, stockMs: 150, holdMs: 420, shotMs: 105, v: 640, r: 96 }, DOOM = { stock: 10, stockMs: 120, holdMs: 700, shotMs: 150, v: 660, r: 104 }; // DOOM：3ゲージ目の10連メテオ
   const SLEEP_MS = 3000, TAP_MS = 350;
   const WARN_MS = 1050, SPEED = 880, HIT_R = 50, STUN_INK = 4000, STUN_EDGE = 1500, CHARGE_DAMAGE = 380, STOMP_DAMAGE = 340, STOMP_R = 64, KEEP_MS = 5000;
-  const LAMB_HP = 420;
+  const LAMB_HP = 420, DENSE = 1.3, PARA_MS = 3000, PARA_SAFE = 1500;
+  const more = n => Math.round(n * (G ? G.dense : 1));
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function ensureStyle(){
@@ -62,6 +65,12 @@
       @keyframes mlOrb{from{transform:scale(2);opacity:0}to{transform:scale(1);opacity:1}}
       #shooting-arena .ml-sleep{position:absolute;left:0;top:0;z-index:33;pointer-events:none}
       #shooting-arena .ml-sleep span{position:absolute;left:0;top:-62px;transform:translateX(-50%);padding:4px 12px;border-radius:4px;background:rgba(40,24,70,.92);color:#fff;font:700 13px/1.35 "Noto Serif JP",serif;white-space:nowrap;text-align:center}
+      #shooting-arena .ml-para{position:absolute;left:0;top:0;z-index:33;pointer-events:none}
+      #shooting-arena .ml-para svg{position:absolute;left:-50px;top:-50px;width:100px;height:100px;overflow:visible;fill:none;stroke:#fff6b8;stroke-width:2.4;stroke-linejoin:bevel;filter:drop-shadow(0 0 3px #ffd21f) drop-shadow(0 0 8px #ff9d00)}
+      #shooting-arena .ml-para path{animation:mlPara .16s steps(2,end) infinite}
+      #shooting-arena .ml-para path+path{animation-delay:-.08s;stroke:#ffe04a}
+      #shooting-arena .ml-para span{position:absolute;left:0;top:-66px;transform:translateX(-50%);padding:4px 12px;border-radius:4px;background:rgba(84,52,0,.94);color:#fff3b0;font:700 13px/1.35 "Noto Serif JP",serif;white-space:nowrap}
+      @keyframes mlPara{0%{opacity:1}50%{opacity:0;transform:scale(1.08) rotate(9deg)}100%{opacity:1}}
       #shooting-arena .ml-dim{position:absolute;inset:0;z-index:8;pointer-events:none;background:radial-gradient(circle at 50% 70%,rgba(30,20,70,.1),rgba(20,14,54,.62));animation:mlIn .4s both}
       #shooting-arena .ml-dizzy{position:absolute;left:0;top:0;z-index:31;pointer-events:none}
       #shooting-arena .ml-dizzy b{position:absolute;left:0;top:-76px;width:0;height:0;transform:scaleY(.36)}
@@ -97,13 +106,13 @@
   function start(a){
     stop(); api = a; ensureStyle();
     ['images/meilin_beast.webp', 'images/meilin_lamb_front.webp', 'images/meilin_lamb.webp', 'images/meilin_lamb_l.webp'].forEach(s => { const i = new Image(); i.src = s; });
-    G = { T: 0, phase: 1, step: 0, next: 3400, nextPuff: 1500, nextLethal: 3000, puffs: [], lambs: [], wave: null, orbs: [], meteor: null, rings: [], spin: 0, press: null, safe: 0, charge: null, stomp: null, afterAt: 0, keepAt: KEEP_MS, keeper: null, kept: 0, stun: 0, dizzy: null, away: false,
+    G = { T: 0, dense: api.isSuper() ? 1 : DENSE, puffRest: 0, para: 0, paraEl: null, paraSafe: 0, phase: 1, step: 0, next: 3400, nextPuff: 1500, nextLethal: 3000, puffs: [], lambs: [], wave: null, orbs: [], meteor: null, rings: [], spin: 0, press: null, safe: 0, charge: null, stomp: null, afterAt: 0, keepAt: KEEP_MS, keeper: null, kept: 0, stun: 0, dizzy: null, away: false,
       sleep: 0, sleepEl: null, dim: null, hitsAt: 0, resistAt: 0, el: new Set(), stats: { lambs: 0, rings: 0, meteors: 0, pushes: 0, charges: 0, ink: 0, edge: 0, hit: 0, sleeps: 0 } };
     api.root()?.addEventListener('pointerdown', onTap, true);
   }
   function stop(){
     if(!G) return;
-    if(api){ api.root()?.removeEventListener('pointerdown', onTap, true); if(G.sleep > 0) api.unlock(); api.hide(false); api.form(false); }
+    if(api){ api.root()?.removeEventListener('pointerdown', onTap, true); if(G.sleep > 0 || G.para > 0) api.unlock(); api.hide(false); api.form(false); }
     G.el.forEach(e => e.remove()); G = null;
   }
   function add(cls, html){ const e = document.createElement('div'); e.className = cls; if(html) e.innerHTML = html; api.arena()?.appendChild(e); G.el.add(e); return e; }
@@ -114,8 +123,9 @@
   // ---------------- 火の粉の綿毛 ----------------
   function puff(){
     const c = PHASE[G.phase], b = api.boss();
-    for(let i = 0; i < c.puffs; i++){
-      const a = Math.PI * (.06 + .88 * (i + rnd(.1, .9)) / c.puffs), v = rnd(58, 104), p = api.shoot(b.x + Math.cos(a) * 26, b.y + 14 + Math.sin(a) * 14, Math.cos(a) * v, Math.sin(a) * v, false);
+    const want = c.puffs * G.dense + G.puffRest, cnt = Math.floor(want + 1e-6); G.puffRest = want - cnt; // 端数は次の回へ
+    for(let i = 0; i < cnt; i++){
+      const a = Math.PI * (.06 + .88 * (i + rnd(.1, .9)) / cnt), v = rnd(58, 104), p = api.shoot(b.x + Math.cos(a) * 26, b.y + 14 + Math.sin(a) * 14, Math.cos(a) * v, Math.sin(a) * v, false);
       if(p) G.puffs.push({ p, vx: Math.cos(a) * v * .72, w: rnd(16, 34), o: Math.random() * 6.28 });
     }
   }
@@ -126,7 +136,7 @@
     const c = PHASE[G.phase];
     if(G.T >= G.nextPuff){ G.nextPuff = G.T + c.puffMs; puff(); }
     if(c.lethalMs && G.T >= G.nextLethal){
-      G.nextLethal = G.T + c.lethalMs; const b = api.boss(), p = api.player(), a = Math.atan2(p.y - b.y, p.x - b.x);
+      G.nextLethal = G.T + c.lethalMs / G.dense; const b = api.boss(), p = api.player(), a = Math.atan2(p.y - b.y, p.x - b.x);
       for(let i = 0; i < c.lethal; i++){ const k = (i - (c.lethal - 1) / 2) * .27; api.shoot(b.x, b.y, Math.cos(a + k) * 192, Math.sin(a + k) * 192, true); }
     }
   }
@@ -168,6 +178,20 @@
     if(G.sleep <= 0 || api.hits() > G.hitsAt || !api.isLocked()){ wake(); return; }
     const p = api.player(), t = '連打！　' + Math.max(.1, G.sleep / 1000).toFixed(1); at(G.sleepEl, p.x, p.y);
     if(G.sleepEl._t !== t){ G.sleepEl._t = t; G.sleepEl.firstChild.innerHTML = t; }
+  }
+  function paralyze(){ // 突進に当たった時。連打では短くならない
+    if(!api.canTouch() || G.para > 0 || G.T < G.paraSafe) return;
+    if(G.sleepEl) wake();
+    if(api.isLocked()) return;
+    G.para = PARA_MS; G.stats.paras = (G.stats.paras || 0) + 1; api.lock(); api.stopShot(PARA_MS);
+    G.paraEl = add('ml-para', '<svg viewBox="-50 -50 100 100"><path d="M-34 -20 -20 -8 -30 4 -14 16M34 -22 20 -10 31 2 15 15M-16 -36 -4 -27 6 -38 18 -28"/><path d="M-36 8 -22 14 -28 28 -10 32M36 6 24 16 29 28 10 34M-24 -30 -12 -20 -20 -10"/></svg><span></span>');
+  }
+  function endPara(){ if(!G.paraEl) return; G.para = 0; G.paraSafe = G.T + PARA_SAFE; G.safe = Math.max(G.safe, G.T + PARA_SAFE); api.unlock(); api.stopShot(0); del(G.paraEl); G.paraEl = null; }
+  function updatePara(ms){
+    if(!G.paraEl) return;
+    G.para -= ms; if(G.para <= 0 || !api.isLocked()){ endPara(); return; }
+    const p = api.player(), t = '麻痺　' + Math.max(.1, G.para / 1000).toFixed(1); at(G.paraEl, p.x, p.y);
+    if(G.paraEl._t !== t){ G.paraEl._t = t; G.paraEl.lastChild.textContent = t; }
   }
   function wake(){ G.sleep = 0; G.safe = G.T + 1800; api.unlock(); del(G.sleepEl); del(G.dim); G.sleepEl = G.dim = null; }
 
@@ -226,7 +250,7 @@
       const s = c.segs[c.i], d = Math.min(s.len, c.d + left), x0 = s.x + s.ux * c.d, y0 = s.y + s.uy * c.d, x1 = s.x + s.ux * d, y1 = s.y + s.uy * d; left -= Math.max(.01, d - c.d);
       if(api.inkHit(x0, y0, x1, y1, 34)){ G.stats.ink++; crash(STUN_INK); return; }
       const k = Math.max(0, Math.min(1, ((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / Math.max(1, (x1 - x0) ** 2 + (y1 - y0) ** 2)));
-      if(!c.hit && Math.hypot(p.x - x0 - (x1 - x0) * k, p.y - y0 - (y1 - y0) * k) < HIT_R && !api.isInvincible()){ c.hit = true; G.stats.hit++; api.hurt(now, CHARGE_DAMAGE); }
+      if(!c.hit && Math.hypot(p.x - x0 - (x1 - x0) * k, p.y - y0 - (y1 - y0) * k) < HIT_R && !api.isInvincible()){ c.hit = true; G.stats.hit++; api.hurt(now, CHARGE_DAMAGE); paralyze(); }
       c.d = d; api.setBoss(x1, y1); after();
       if(d >= s.len){
         if(c.i >= c.segs.length - 1){ G.stats.edge++; crash(STUN_EDGE); return; }
@@ -245,21 +269,21 @@
   }
 
   // ---------------- 弾の輪・残像 ----------------
-  function ring(n, v, o){ const b = api.boss(), a0 = o == null ? Math.random() * 6.28 : o; for(let i = 0; i < n; i++){ const a = a0 + i / n * 6.283, p = api.shoot(b.x + Math.cos(a) * 20, b.y + Math.sin(a) * 20, Math.cos(a) * v, Math.sin(a) * v, false); if(p) G.puffs.push({ p, vx: Math.cos(a) * v, w: 0, o: 0 }); } }
+  function ring(n, v, o){ n = more(n); const b = api.boss(), a0 = o == null ? Math.random() * 6.28 : o; for(let i = 0; i < n; i++){ const a = a0 + i / n * 6.283, p = api.shoot(b.x + Math.cos(a) * 20, b.y + Math.sin(a) * 20, Math.cos(a) * v, Math.sin(a) * v, false); if(p) G.puffs.push({ p, vx: Math.cos(a) * v, w: 0, o: 0 }); } }
   function after(){ if(G.T - G.afterAt < 45) return; G.afterAt = G.T; const g = api.ghost(); if(!g) return; const e = add('ml-after', '<img src="' + g.src + '" alt="" style="width:' + g.w + 'px;margin:' + (-g.w / 2) + 'px 0 0 ' + (-g.w / 2) + 'px">'), b = api.boss(); at(e, b.x, b.y); flash(e, 350); }
   // ---------------- 炎の輪：切れ目を通って避ける ----------------
   function startRing(){ const n = PHASE[G.phase].rings, p = api.player(), b = api.boss(), a = Math.atan2(p.y - b.y, p.x - b.x); let s = Math.random() < .5 ? 1 : -1; for(let i = 0; i < n; i++){ G.rings.push({ at: G.T + 450 + i * 720, gap: a + s * rnd(.35, .75) }); s = -s; } return 450 + n * 720; }
   function updateRings(){
     G.rings = G.rings.filter(q => {
       if(G.T < q.at) return true;
-      const b = api.boss(), n = 44, half = .3; G.stats.rings++;
+      const b = api.boss(), n = more(44), half = .3; G.stats.rings++;
       for(let i = 0; i < n; i++){ const a = i / n * 6.283, d = Math.abs(Math.atan2(Math.sin(a - q.gap), Math.cos(a - q.gap))); if(d < half) continue; const p = api.shoot(b.x + Math.cos(a) * 46, b.y + Math.sin(a) * 46, Math.cos(a) * 138, Math.sin(a) * 138, false); if(p) G.puffs.push({ p, vx: Math.cos(a) * 138, w: 0, o: 0 }); }
       return false;
     });
   }
   // ---------------- 流星：8個ためて、1発ずつ高速で撃ち出す。3ゲージ目は WARNING → 10連メテオ（1発1000ダメージ） ----------------
   function startMeteor(){
-    const c = PHASE[G.phase], K = c.doom ? DOOM : METEOR; G.meteor = { K, doom: !!c.doom, left: c.volleys, stocked: 0, next: G.T + (c.doom ? 900 : 250), st: 'stock' };
+    const c = PHASE[G.phase], K = c.doom ? DOOM : { ...METEOR, stock: more(METEOR.stock) }; G.meteor = { K, doom: !!c.doom, left: c.volleys, stocked: 0, next: G.T + (c.doom ? 900 : 250), st: 'stock' };
     if(c.doom){ flash(add('ml-warn', '<b>WARNING</b><span>10連メテオ</span>'), 1500); G.meteor.edge = add('ml-edge'); }
     return (c.doom ? 900 : 0) + c.volleys * (K.stock * (K.stockMs + K.shotMs) + K.holdMs + 250);
   }
@@ -323,7 +347,7 @@
     tag('拘束無効');
   }
   function clearActs(){
-    if(G.sleep > 0 || G.sleepEl) wake();
+    if(G.sleep > 0 || G.sleepEl) wake(); endPara();
     if(G.charge){ del(G.charge.view.cv); G.charge = null; } if(G.stomp){ del(G.stomp.mark); G.stomp = null; } G.orbs.forEach(o => del(o.el)); G.orbs = []; if(G.meteor) del(G.meteor.edge); G.meteor = null; G.rings = []; if(G.keeper){ del(G.keeper.el); G.keeper = null; } api.hide(false);
     G.stun = 0; del(G.dizzy); G.dizzy = null; api.form(false);
     G.lambs.forEach(L => api.remove(L.e)); G.lambs = []; G.wave = null; G.puffs = [];
@@ -334,7 +358,7 @@
     const ms = dt * 1000;
     if(!api.canAct()){ clearActs(); G.next = G.T + 2200; G.nextPuff = G.T + 1000; return; }
     if(api.frozen(now)) return;
-    updateSleep(ms);
+    updateSleep(ms); updatePara(ms);
     G.T += ms;
     const ph = Math.max(1, Math.min(3, api.phase()));
     if(ph !== G.phase){ clearActs(); G.phase = ph; G.step = 0; G.next = G.T + 2200; G.nextPuff = G.T + 1000;  }

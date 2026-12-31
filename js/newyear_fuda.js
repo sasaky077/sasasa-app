@@ -180,11 +180,11 @@
   const se = (k, v) => { const a = SOUNDS[k]; if(!a || !soundOn()) return; try{ a.muted = false; a.volume = v; a.currentTime = 0; a.play()?.catch(() => {}); }catch(_){} };
 
   // 引き方の決まり（本番はサーバー。練習とDEVはここ）
-  //  1枚引くたびに5%で「交換チャンス +1回」。出たら交換が1回増え、その場所だけ引き直す（1戦で3回まで）
-  const PLUS = .05, PLUS_MAX = 3;
+  //  1枚引くたびに5%（build2556：1/1 0:00から10%）で「交換チャンス +1回」。出たら交換が1回増え、その場所だけ引き直す（1戦で3回まで）
+  const PLUS_UP_AT = Date.parse('2027-01-01T00:00:00+09:00'), plusRate = () => Date.now() >= PLUS_UP_AT ? .1 : .05, PLUS_MAX = 3;
   const rules = {
     draw(s, pos){
-      while(s.plus < PLUS_MAX && Math.random() < PLUS){ s.plus++; s.left++; s.last.push(pos); }
+      while(s.plus < PLUS_MAX && Math.random() < plusRate()){ s.plus++; s.left++; s.last.push(pos); }
       let r = Math.random() * 99.8; for(const [n, w] of RATE){ r -= w; if(r < 0) return n; } return 100;
     },
     start(){ const s = { cards:[], left:3, turn:0, plus:0, last:[], done:false }; for(let i = 1; i <= 5; i++) s.cards.push(rules.draw(s, i)); return s; },
@@ -242,7 +242,7 @@
     const s = me.server, st = s && s.status, tk = Math.max(0, Math.floor(Number(me.host.ticket ? me.host.ticket() : 0) || 0));
     if(!me.host.canPlay || st === 'ng'){ dialog('本番は、ただいま準備中です', [['no', 'OK', 'go']]); return; }
     if(!s){ me.host.toast('読み込み中です。少し待ってからもう一度押してください'); return; }
-    if(st === 'playing'){ resume(s); return; } if(st === 'done'){ result(s, false); return; }
+    if(st === 'playing'){ resume(s); return; } if(st === 'done' && !tk){ result(s, false); return; } // build2556: 終わった後も、チケットがあればもう1回遊べる
     if(tk) dialog('チケットを消費します<small>持っているチケット：' + tk + '枚</small>', [['start', 'はい', 'go'], ['no', 'いいえ', 'sub']]);
     else dialog('チケットが必要です<small>ビンゴを8 LINEそろえると、もらえます</small>', [['no', 'OK', 'go']]);
   }

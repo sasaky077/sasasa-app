@@ -1,7 +1,7 @@
 // =========================================================
 // ZERAPHIA build2542 — 正月特別降臨「焔羊の眠り姫」のおみくじ（券1枚で1回。景品は結晶）
 // ---------------------------------------------------------
-// ・券はレイドのSランク討伐報酬（1日1回。通常1枚・超レイド2枚）。付与・抽選・結晶の加算はすべてサーバー
+// ・券は正月特別降臨の討伐報酬（1日1回。Aで1枚・Sで2枚）。付与・抽選・結晶の加算はすべてサーバー
 //     get_meilin_omikuji_status()            → { ok, tickets, chihaya_rate }
 //     draw_meilin_omikuji(p_request_id uuid) → { ok, grade, qty, tickets, gem, is_new }
 // ・開発者モードでサーバーがまだ無い間は、端末の中だけで試せる（結晶は増えない）
@@ -278,10 +278,12 @@
     `;
     document.head.appendChild(s);
   }
+  const rule2 = () => typeof window.isMeilinRaidRule2 === 'function' && window.isMeilinRaidRule2();
+  const howTo = () => rule2() ? 'A討伐で券1枚、Sなら2枚' : 'S討伐で券1枚（超は2枚）';
   function html(){
     return '<div class="mo-card" role="dialog" aria-modal="true" aria-label="焔羊のおみくじ"><img src="' + IMG + '" alt=""><h3>焔羊のおみくじ</h3><p class="mo-have">おみくじ券 <b>' + st.tickets + '</b>枚</p>' +
       '<table>' + lots().map(x => '<tr' + (x.grade === 'chihaya' ? ' class="is-chi"' : '') + '><td>' + x.name + '</td><td>' + (x.grade === 'chihaya' ? 'SRキャラクター' : '結晶 ×' + x.qty) + '</td><td>' + x.w + '%</td></tr>').join('') + '</table>' +
-      '<p class="mo-note">券は正月特別降臨のS討伐で1枚（超レイドは2枚）</p>' +
+      '<p class="mo-note">正月特別降臨：' + howTo() + '</p>' +
       '<button type="button" class="mo-draw"' + (busy || st.tickets < 1 ? ' disabled' : '') + '>' + (st.tickets < 1 ? '券がありません' : '1枚使って引く') + '</button><button type="button" class="mo-close">閉じる</button>' + (isAdmin() ? '<p class="mo-dev">DEV：演出だけ試す<span>' + [CHIHAYA].concat(LOTS).map((x, i) => '<button type="button" data-mo-demo="' + i + '">' + x.name + '</button>').join('') + '</span></p>' : '') + '</div>';
   }
   function open(){
@@ -302,12 +304,12 @@
       c.hidden = !(isMeilin || st.tickets > 0); c.classList.toggle('has-ticket', st.tickets > 0); c.querySelector('b').textContent = '×' + st.tickets; c.setAttribute('aria-label', '焔羊のおみくじ　券' + st.tickets + '枚');
     }
     const b = document.querySelector('#daily-raid-root .meilin-omi'); if(!b) return;
-    b.hidden = !(isMeilin || st.tickets > 0); b.querySelector('small').textContent = 'S討伐で券1枚（超は2枚）。' + (st.chihaya > 0 ? '結晶、' + st.chihaya + '%でチハヤ！' : '結晶が最大100個'); b.querySelector('b').textContent = st.tickets > 0 ? st.tickets + '枚' : '確率';
+    b.hidden = !(isMeilin || st.tickets > 0); b.querySelector('small').textContent = howTo() + '。' + (st.chihaya > 0 ? '結晶、' + st.chihaya + '%でチハヤ！' : '結晶が最大100個'); b.querySelector('b').textContent = st.tickets > 0 ? st.tickets + '枚' : '確率';
   }
   function mount(root, bossKey){
     const page = root?.querySelector('.daily-raid-info-page'); if(!page) return; style(); isMeilin = bossKey === 'meilin';
     let b = page.querySelector('.meilin-omi');
-    if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'meilin-omi'; b.innerHTML = '<img src="' + IMG + '" alt=""><span>焔羊のおみくじ<small>S討伐で券1枚（超は2枚）。結晶が最大100個</small></span><b></b>'; b.addEventListener('click', open); }
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'meilin-omi'; b.innerHTML = '<img src="' + IMG + '" alt=""><span>焔羊のおみくじ<small></small></span><b></b>'; b.addEventListener('click', open); }
     if(page.firstChild !== b) page.insertBefore(b, page.firstChild);
     paint(); if(!st.ready || !st.local) void load();
   }

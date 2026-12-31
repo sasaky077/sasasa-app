@@ -26,6 +26,18 @@
   });
   let raidSlot='daily';
   const isSpecial=()=>raidSlot==='special';
+  // build2554: 特別降臨の新ルール（12/31の夜から）。超レイドなし・HP15万・A 15万（討伐）で券1枚／S 18万で券2枚。
+  //  サーバーが special_rule:2 を返した時だけ新ルールで表示する。まだ何も読んでいない間も新ルールの文を出す
+  let specialRuleSeen=0;
+  const isRule2=()=>specialRuleSeen?specialRuleSeen>=2:true;
+  const isSpecialRule2=()=>isSpecial()&&isRule2();
+  window.isMeilinRaidRule2=isRule2;
+  function readSpecialRule(name,data){
+    if(typeof data==='string'){ try{ data=JSON.parse(data); }catch(_){ return; } }
+    if(!data||typeof data!=='object'||Array.isArray(data)) return;
+    if(data.special_rule!=null) specialRuleSeen=Number(data.special_rule)||1;
+    else if(name==='get_my_special_raid_room') specialRuleSeen=1;
+  }
   const isSpecialOpenNow=()=>{ const t=Date.now(); return t>=SPECIAL_START&&t<SPECIAL_END; };
   // S討伐でもらえる物（確認文・説明に使う）
   const sRewardText=(k)=>isSpecial()?'おみくじ券 ×'+k:'ボスの欠片 ×'+k;
@@ -142,11 +154,12 @@
     const res=await client.rpc(name,args||{});
     // 開発者モード：サーバーがまだ無い間も、ロビーと試遊を確認できるようにする
     if(special&&res&&res.error&&isAdmin()&&isMissingRpc(res.error)){
-      if(name==='get_my_special_raid_room') return {raid_id:'admin-special',status:'active',current_hp:180000,max_hp:180000,boss:SPECIAL_BOSS,is_host:true,members:[],me:{},raid_mode:'normal'};
+      if(name==='get_my_special_raid_room') return {raid_id:'admin-special',status:'active',current_hp:isRule2()?150000:180000,max_hp:isRule2()?150000:180000,boss:SPECIAL_BOSS,is_host:true,members:[],me:{},raid_mode:'normal'};
       return null;
     }
     if(special&&res&&res.error&&isMissingRpc(res.error)) throw Object.assign(new Error('正月特別降臨は、ただいま準備中です。少し待ってからもう一度お試しください'),{code:'PGRST202'});
     if(res && res.error) throw res.error;
+    if(special&&res) readSpecialRule(name,res.data);
     return res ? res.data : null;
   }
   // build1563: 新RPCが未適用（SQL適用前）の環境では旧RPCへ切り替える。
@@ -1684,7 +1697,7 @@
               <div><b>03</b><span>3回目終了時にBESTを共有HPへ反映</span></div>
               <div data-raid-rule-break hidden><b>04</b><span>BREAK：全員の全挑戦の合計ダメージで溜まる。満タンで以降の挑戦は全員ダメージ1.5倍</span></div>
               <div><b data-raid-rule-no>04</b><span data-raid-rule-rank>討伐ランク（チーム合計ダメージ）：B 15万（討伐）/ A 16.5万 / S 18万</span></div>
-              <div data-rule-special hidden><b>05</b><span>報酬はS討伐だけ。おみくじ券を、通常は1枚、超レイドは2枚もらえる（A・Bは報酬なし）</span></div>
+              <div data-rule-special hidden><b>05</b><span data-rule-special-reward></span></div>
               <div data-rule-special hidden><b>06</b><span>挑戦回数・募集は通常レイドと別。レイドリセット券も使える</span></div>
               <div data-rule-daily><b>05</b><span>討伐後、挑戦したメンバーは報酬を受け取れる。S ボスの欠片<i data-raid-rule-piece></i>／A 聖霊花(R)／B 進化素材ランダム2つ。一覧はRAID INFOの「報酬一覧」</span></div>
               <div data-rule-daily><b>06</b><span>累計討伐ボーナス：討伐した日数が節目に届くと結晶。30回ごとにくり返し、累計50回・100回は結晶100</span></div>
@@ -2085,7 +2098,7 @@
         const hp=n(room.current_hp), max=Math.max(1,n(room.max_hp)||100000);
         const pct=Math.max(0,Math.min(100,Math.round(hp/max*100)));
         // build2346: 募集しているモード（通常／超レイド）を参加前に表示。サーバーが raid_mode を返す時だけ
-        const hasMode=supportsSuperRaid(room), sup=isSuperRaid(room);
+        const hasMode=supportsSuperRaid(room)&&!isSpecialRule2(), sup=isSuperRaid(room);
         const modeTag=hasMode?(sup?`<em class="drr-mode is-super">${superWord()}</em>`:'<em class="drr-mode">通常</em>'):'';
         return `<button type="button" class="daily-raid-room-card raid-surface${sup?' is-super':''}" data-room-id="${esc(room.raid_id)}" data-room-mode="${sup?'super':'normal'}">
           <div class="daily-raid-room-card-top"><span>HOST</span><strong>${modeTag}${esc(room.host_display_name||room.host_user_id||'PLAYER')}</strong><b>${count} / 4</b></div>
@@ -2110,7 +2123,7 @@
     const btn=document.getElementById('daily-raid-recruit-btn');
     // build2348: サーバーが超レイドに対応していれば、募集する時に通常／超を選ぶ
     let mode='normal';
-    if((superRaidAvailable||isSpecial())&&!isAdmin()){
+    if((superRaidAvailable||isSpecial())&&!isSpecialRule2()&&!isAdmin()){
       // build2349: 選んだあと、もう一度確認する（募集後はその日のモードを変えられないため）
       for(;;){
         mode=await pickRecruitMode();
@@ -2257,13 +2270,14 @@
   // build2176: 2026-11-25 0:00（日本時間）からBREAK廃止・A 16.5万 / S 18万。それより前は旧ルール（サーバーの切り替えと同時）
   const RAID_RULE_2176_AT=Date.parse('2026-11-25T00:00:00+09:00');
   function isRaidRule2176(){ return Date.now()>=RAID_RULE_2176_AT; }
-  const RAID_RANK_OLD={B:150000,A:200000,S:250000}, RAID_RANK_NEW={B:150000,A:165000,S:180000};
-  function curRankCuts(){ const c=isRaidRule2176()?RAID_RANK_NEW:RAID_RANK_OLD; const k=raidRankScale||1; return k===1?c:{B:c.B*k,A:c.A*k,S:c.S*k}; }
+  const RAID_RANK_OLD={B:150000,A:200000,S:250000}, RAID_RANK_NEW={B:150000,A:165000,S:180000}, RAID_RANK_SPECIAL2={B:150000,A:150000,S:180000};
+  function curRankCuts(){ if(isSpecialRule2()) return RAID_RANK_SPECIAL2; const c=isRaidRule2176()?RAID_RANK_NEW:RAID_RANK_OLD; const k=raidRankScale||1; return k===1?c:{B:c.B*k,A:c.A*k,S:c.S*k}; }
   const RAID_RANK_DAMAGE={get B(){return curRankCuts().B;},get A(){return curRankCuts().A;},get S(){return curRankCuts().S;}};
   function manText(v){ return (v/10000).toString()+'万'; }
-  const RANK_NOTE={get S(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.S)+'ダメージ';},get A(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.A)+'ダメージ';},get B(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.B)+'ダメージ（討伐）';},C:'討伐（旧基準）'};
-  function rankCutsText(sep){ const c=RAID_RANK_DAMAGE; return 'B'+sep[0]+manText(c.B)+'（討伐）'+sep[1]+'A'+sep[0]+manText(c.A)+sep[1]+'S'+sep[0]+manText(c.S); }
+  const RANK_NOTE={get S(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.S)+'ダメージ';},get A(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.A)+'ダメージ'+(isSpecialRule2()?'（討伐）':'');},get B(){return 'チーム合計'+manText(RAID_RANK_DAMAGE.B)+'ダメージ（討伐）';},C:'討伐（旧基準）'};
+  function rankCutsText(sep){ const c=RAID_RANK_DAMAGE; if(isSpecialRule2()) return 'A'+sep[0]+manText(c.A)+'（討伐）'+sep[1]+'S'+sep[0]+manText(c.S); return 'B'+sep[0]+manText(c.B)+'（討伐）'+sep[1]+'A'+sep[0]+manText(c.A)+sep[1]+'S'+sep[0]+manText(c.S); }
   function syncRaidRuleText(root){
+    if(isSpecial()&&(root||document).querySelector('.daily-raid-entry-hero')) syncSlotTexts(ensureRoot());
     const r=root||document; const on=isRaidRule2176();
     const br=r.querySelector('[data-raid-rule-break]'); if(br) br.hidden=on;
     const no=r.querySelector('[data-raid-rule-no]'); if(no) no.textContent=on?'04':'05';
@@ -2399,9 +2413,10 @@
     const confirmed=!!(status&&status.status==='cleared');
     const pending=confirmed?0:Math.min(total,getPendingRaidDamage(status));
     const done=Math.max(0,total-pending);
-    const steps=['B','A','S'];
+    const two=isSpecialRule2(), steps=two?['A','S']:['B','A','S']; // 特別降臨の新ルールはAとSだけ
+    card.querySelectorAll('[data-g4-tick="B"],[data-g4-mark="B"],[data-g4-state="B"]').forEach(el=>{ if(two) el.style.setProperty('display','none','important'); else el.style.removeProperty('display'); });
     // 目盛りは B・A・S を見やすい間隔で置く（0〜Bは左端の短い区間、B〜A・A〜Sは同じ幅）
-    const P={B:.15,A:.55,S:.95};
+    const P=two?{B:.5,A:.5,S:.95}:{B:.15,A:.55,S:.95};
     const pos=v=>{
       v=Math.max(0,Number(v)||0);
       if(v<=cuts.B) return P.B*v/Math.max(1,cuts.B);
@@ -2438,7 +2453,7 @@
     });
     // 状態の帯は、隣り合う目盛りの中間で区切る
     const m1=(P.B+P.A)/2, m2=(P.A+P.S)/2;
-    card.querySelector('.g4-states').style.gridTemplateColumns=`${m1}fr ${m2-m1}fr ${1-m2}fr`;
+    card.querySelector('.g4-states').style.gridTemplateColumns=two?`${m2}fr ${1-m2}fr`:`${m1}fr ${m2-m1}fr ${1-m2}fr`;
     card.querySelector('[data-g4-total]').textContent=fmt(total);
     const pend=card.querySelector('[data-g4-pending]');
     pend.hidden=!(pending>0);
@@ -3307,6 +3322,7 @@
     set('.daily-raid-hero-copy small',sp?'正月特別降臨　期間限定レイド':'RAID ENEMY');
     root.querySelectorAll('[data-rule-daily]').forEach(el=>{ el.hidden=sp; });
     root.querySelectorAll('[data-rule-special]').forEach(el=>{ el.hidden=!sp; });
+    set('[data-rule-special-reward]',isRule2()?'報酬はおみくじ券。Aランクで1枚、Sランクで2枚もらえる':'報酬はS討伐だけ。おみくじ券を、通常は1枚、超レイドは2枚もらえる（A・Bは報酬なし）');
     let b=root.querySelector('.raid-slot-switch');
     if(!b){
       if(!document.getElementById('raid-slot-style')){ const st=document.createElement('style'); st.id='raid-slot-style'; st.textContent=`

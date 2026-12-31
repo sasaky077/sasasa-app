@@ -140,7 +140,7 @@
     },
     // 札の引き方は js/newyear_fuda.js の rules（練習と同じ）
     get_newyear_fuda(){ return window.NewYearFuda.rules.view(this.read().fuda); },
-    start_newyear_fuda(){ const v = this.read(); if(!v.fuda){ if(!v.progress.fuda_ticket) return { ok:false, error:'no_ticket' }; v.progress.fuda_ticket = 0; v.fuda = window.NewYearFuda.rules.start(); this.save(v); } return this.get_newyear_fuda(); },
+    start_newyear_fuda(){ const v = this.read(); if(!v.fuda || (v.fuda.done && v.progress.fuda_ticket)){ if(!v.progress.fuda_ticket) return { ok:false, error:'no_ticket' }; v.progress.fuda_ticket--; v.fuda = window.NewYearFuda.rules.start(); this.save(v); } return this.get_newyear_fuda(); },
     redraw_newyear_fuda({ p_positions, p_turn }){ const v = this.read(); if(v.fuda){ window.NewYearFuda.rules.redraw(v.fuda, p_positions, p_turn); this.save(v); } return this.get_newyear_fuda(); },
     claim_newyear_fuda(){ const v = this.read(); if(v.fuda){ v.fuda.done = true; this.save(v); } return this.get_newyear_fuda(); }
   };
@@ -367,6 +367,11 @@
   }
   // ---------- お年玉チャレンジ ----------
   // 画面と演出は js/newyear_fuda.js。練習は誰でも、本番はチケットを持っている人だけ
+  // build2556: お知らせから、お年玉チャレンジを直接開く
+  window.openNewYearFudaFromNotice = async function(){
+    if(!canEnter()){ toast('お正月イベントは開催期間外です'); return; }
+    await load(true); openFuda();
+  };
   function openFuda(){
     if(!window.NewYearFuda){ toast('読み込み中です。少し待ってからもう一度押してください'); return; }
     const local1 = st.mode === 'local';

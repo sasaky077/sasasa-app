@@ -37598,6 +37598,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (!state || !window.MeilinBattle) return;
     const bossEl = () => state.boss.el || document.getElementById(BOSS_ID);
     window.MeilinBattle.start({
+      isSuper: () => isSuperRaidBattle(),
+      stopShot: ms => { if (!state) return; const n = performance.now(); if (ms > 0) { state.meilinShotStop = n + ms; state.playerShotLockUntil = Math.max(Number(state.playerShotLockUntil || 0), n + ms); } else if (state.meilinShotStop && state.playerShotLockUntil === state.meilinShotStop) { state.playerShotLockUntil = n; } },
       root: () => document.getElementById(ROOT_ID), arena: () => document.getElementById('shooting-arena'),
       size: () => getCachedArenaSize(document.getElementById('shooting-arena')),
       player: () => ({ x: Number(state.player.x || 0), y: getPlayerCoreY() }),
