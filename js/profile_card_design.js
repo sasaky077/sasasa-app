@@ -13,7 +13,9 @@
     { id:'dusk',    name:'宵闇',         sub:'TWILIGHT', tone:'dark',  bg:'images/profile_card_dusk.webp' },
     // build2221: 聖霊花交換所で交換して手に入れるデザイン（聖霊花(R)×5、各1回）
     { id:'study',    name:'陽だまりの書斎', sub:'ATELIER',  tone:'light', bg:'images/profile_card_study.webp',    exchange:true, how:'聖霊花交換所' },
-    { id:'festival', name:'星夜の祝祭',     sub:'FESTIVAL', tone:'dark',  bg:'images/profile_card_festival.webp', exchange:true, how:'聖霊花交換所' }
+    { id:'festival', name:'星夜の祝祭',     sub:'FESTIVAL', tone:'dark',  bg:'images/profile_card_festival.webp', exchange:true, how:'聖霊花交換所' },
+    // build2569: お正月限定
+    { id:'gasho', name:'賀正', sub:'NEW YEAR 2027', tone:'dark', bg:'images/profile_card_gasho.webp', limited:true, how:'お正月限定' }
     // 限定デザインの例：{ id:'soiree', name:'夜会', sub:'SOIREE', tone:'dark', bg:'images/profile_card_soiree.webp', limited:true, how:'パラレル・ソワレ報酬' }
   ];
   const DEFAULT_OWNED = ['classic','flower','dusk'];
