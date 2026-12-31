@@ -3093,15 +3093,15 @@
     ...ERI_BASE_PROFILE,
     id: CHARACTER_ID.INORI, effectKey: 'inori',
     label: 'BOOMERANG / TORII',
-    description: '3枚刃の光属性ブーメランを右45°へ投げ、頭上で弧を描いて左側から手元へ戻す。往路・復路で敵に命中する。ULTは左右に鳥居を建てて敵弾を防ぎ、無敵と神罰を発動する。',
+    description: '3枚刃の光属性ブーメランを投げ、敵に届く所まで大きく弧を描いて手元へ戻す。往路・復路で命中し、敵も遮蔽壁も貫通する。ULTは左右に鳥居を建てて敵弾を防ぎ、無敵と神罰を発動する。',
     shotType: 'boomerang', fireRate: 460, shotCount: 1,
     boomerangDurationMs: 1050, boomerangReach: 230, boomerangAngleDeg: 45,
-    boomerangDamageRate: 0.11,
+    boomerangDamageRate: 0.22, // build2565: 0.11→0.22（1投で行き・帰りの2回当たる。届く距離は敵に合わせて伸びる）
     ultName: '双鳥居・祈りの帳',
     ultDescription: '自機の左右に鳥居を2基設置する。鳥居は敵弾を受け止め（0～4凸で各20/25/30/35/40HIT）、2基とも崩れるか3/4/5/6/7秒経つまで自分は無敵。鳥居からは真上へ光属性レーザーを照射し続ける（0.15秒ごとにATK×0.08）。鳥居が消えた時、建っていた間のコンボ数×6/7/8/9/10の「神罰」が盤面の敵1体に降り注ぐ。',
     ultType: 'inori_torii_guard', ultBaseType: 'summon', ultAddons: ['invincible', 'bullet_block', 'damage'],
     inoriToriiDurationMs: 3000, inoriToriiOffsetX: 64, inoriToriiOffsetY: -6, inoriToriiHits: 20, inoriJudgmentPerCombo: 6,
-    inoriToriiLaserTickMs: 150, inoriToriiLaserAtkRate: 0.08, inoriToriiLaserWidth: 14, inoriToriiLaserHitWidth: 30,
+    inoriToriiLaserTickMs: 150, inoriToriiLaserAtkRate: 0.08, inoriToriiLaserWidth: 24, inoriToriiLaserHitWidth: 60, // build2565: 14→24・30→60（正面のボスに2本とも当たらず、すり抜けていた）
     burstNeed: 32, ultGainPerHit: 0.6,
     coreTop: '38%', shotOffsetY: 42,
   });
