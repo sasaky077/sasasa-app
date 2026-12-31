@@ -1,7 +1,7 @@
 /* =========================================================
    build2068 — お助けフレンド
    ・STORY（RPGエンカウント含む）・スコアアタック・位相回遊・ガチャ試遊を除く全ての戦闘で使える
-   ・フレンドが「ホームに設定したお気に入りキャラ」（user_profiles.favorite_char_id。未設定はエリ）を連れていく
+   ・フレンドの「フレンド使用キャラ」（user_profiles.support_char_id。無ければホームのキャラ favorite_char_id、未設定はエリ）を連れていく
    ・連れていったキャラは盤面には出ず、固有の「フレンドスキル」だけを使える
        ACTIVE（アクティブ）… 戦闘中のボタンで1回だけ発動
        PASSIVE（パッシブ）… 戦闘中、常時効く
@@ -164,12 +164,13 @@
         (b && b.data || []).forEach(r => ids.push(r.requester_id));
         const uniq = Array.from(new Set(ids.filter(Boolean)));
         if(!uniq.length){ cache = []; cacheAt = performance.now(); return cache; }
-        const prof = await sb.from('user_profiles').select('user_id,display_name,favorite_char_id,last_played').in('user_id', uniq);
+        let prof = await sb.from('user_profiles').select('user_id,display_name,favorite_char_id,support_char_id,last_played').in('user_id', uniq);
+        if(prof && prof.error) prof = await sb.from('user_profiles').select('user_id,display_name,favorite_char_id,last_played').in('user_id', uniq); // build2574: 列が無い間は今までどおり
         const rows = (prof && prof.data) || [];
         const C = chars();
         const list = uniq.map(uid => {
           const p = rows.find(r => String(r.user_id) === String(uid)) || {};
-          let cid = Number(p.favorite_char_id);
+          let cid = Number(p.support_char_id || p.favorite_char_id);
           if(!C[cid]) cid = 1; // 未設定・未知のキャラはエリ（ホーム画面と同じ扱い）
           const c = C[cid] || {};
           return { userId: String(uid), name: String(p.display_name || 'フレンド'), charId: cid,
@@ -469,10 +470,13 @@
   }
 
   // build2077: フレンド画面のカード用。「フレンドスキル：スキル名　効果」の1行
-  function cardSkillHtml(charId){
+  //  build2575: 貸すキャラがホームのキャラ（homeId）と違う時は、キャラ名と小さい絵も出す
+  function cardSkillHtml(charId, homeId){
     ensureStyle();
-    const s = getSkill(Number(charId) || 1);
-    return `<span class="zfs-card-skill"><span class="zfs-cs-head"><span>フレンドスキル：</span>${skillLine(s)}</span><small>${esc(describeSkill(s))}</small></span>`;
+    const id = Number(charId) || 1, s = getSkill(id), c = chars()[id] || {};
+    const other = homeId != null && id !== Number(homeId) && c.name;
+    const face = other ? `<img src="images/thumb/chara_${String(id).padStart(2, '0')}_panel.webp" onerror="this.onerror=null;this.src='images/chara_${String(id).padStart(2, '0')}_panel.webp'" alt="" style="flex:0 0 26px;width:26px;height:26px;border-radius:5px;object-fit:cover;background:#efe6d4">` : '';
+    return `<span class="zfs-card-skill"><span class="zfs-cs-head">${face}<span>${other ? esc(c.name) + '：' : 'フレンドスキル：'}</span>${skillLine(s)}</span><small>${esc(describeSkill(s))}</small></span>`;
   }
 
   // build2083: キャラ詳細の「フレンドスキル」欄（ULT欄の下）
@@ -484,7 +488,7 @@
       <div class="detail-shooting-card detail-shooting-ult">
         <div class="detail-shooting-ult-head">${skillLine(s)}</div>
         <div class="detail-shooting-desc">${esc(describeSkill(s))}</div>
-        <div class="zfs-detail-note">ホームに設定すると、フレンドがお助けで使えます${s.type === 'passive' ? '（PASSIVE：戦闘中、常時効く）' : '（ACTIVE：戦闘中1回だけ）'}</div>
+        <div class="zfs-detail-note">フレンド使用キャラに設定すると、フレンドがお助けで使えます${s.type === 'passive' ? '（PASSIVE：戦闘中、常時効く）' : '（ACTIVE：戦闘中1回だけ）'}</div>
       </div>
     </div>`;
   }
