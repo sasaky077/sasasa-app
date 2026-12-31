@@ -9095,14 +9095,16 @@
     return canvas;
   }
 
-  let meteorSprite = null;
-  function getMeteorSprite() {
-    if (meteorSprite) return meteorSprite;
+  const meteorSprites = {};
+  function getMeteorSprite(doom) {
+    const key = doom ? 'doom' : 'fire';
+    if (meteorSprites[key]) return meteorSprites[key];
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 360; c.height = 120; g.scale(3, 3);
     const tail = (w, a, b) => { const q = g.createLinearGradient(0, 0, 98, 0); q.addColorStop(0, 'rgba(255,90,20,0)'); q.addColorStop(.55, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.moveTo(0, 20); g.quadraticCurveTo(60, 20 - w * .5, 98, 20 - w); g.arc(98, 20, w, -Math.PI / 2, Math.PI / 2); g.quadraticCurveTo(60, 20 + w * .5, 0, 20); g.fill(); };
-    tail(17, 'rgba(240,60,20,.28)', 'rgba(240,60,20,.6)'); tail(12, 'rgba(255,120,30,.5)', '#ff7a22'); tail(8, 'rgba(255,200,90,.7)', '#ffd261');
+    if (doom) { tail(18, 'rgba(120,0,60,.4)', 'rgba(170,0,50,.8)'); tail(13, 'rgba(230,20,40,.6)', '#ff2d2d'); tail(8, 'rgba(255,170,150,.8)', '#ffc9b8'); }
+    else { tail(17, 'rgba(240,60,20,.28)', 'rgba(240,60,20,.6)'); tail(12, 'rgba(255,120,30,.5)', '#ff7a22'); tail(8, 'rgba(255,200,90,.7)', '#ffd261'); }
     g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(98, 20, 6.5, 0, Math.PI * 2); g.fill();
-    return (meteorSprite = c);
+    return (meteorSprites[key] = c);
   }
   // build2541: 火の粉の綿毛（1回だけ描いて貼る）
   let fluffSprite = null;
@@ -9229,7 +9231,7 @@
     if (fluffs.length) { const f = getFluffSprite(); for (const p of fluffs) {
       const v = Math.hypot(p.vx || 0, p.vy || 0), x = Number(p.x || 0), y = Number(p.y || 0);
       if (v > 400) { // build2546: 流星（尾を引く炎の弾）
-        const m = getMeteorSprite(); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(p.vy, p.vx)); ctx.drawImage(m, -96, -20, 120, 40); ctx.restore();
+        const m = getMeteorSprite(isMeilinDoom(p)); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(p.vy, p.vx)); if (isMeilinDoom(p)) ctx.drawImage(m, -134, -28, 168, 56); else ctx.drawImage(m, -96, -20, 120, 40); ctx.restore();
       } else ctx.drawImage(f, x - 17, y - 17, 34, 34);
     } }
     // --- RAID弾（専用スプライト。回転なしの静止画を貼るだけなので負荷は通常弾と同じ） ---
@@ -25897,7 +25899,11 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     LETHAL: 999999,
   });
 
+  // build2551: メイリンの10連メテオ（1発1000ダメージ。属性で増減しない。通常弾扱いなので墨で防げる）
+  const MEILIN_DOOM_DAMAGE = 1000;
+  function isMeilinDoom(p) { return !!p && Number(p.damage) === MEILIN_DOOM_DAMAGE && isMeilinStage(); }
   function classifyIncomingAttack(projectile) {
+    if (isMeilinDoom(projectile)) return 'raw';
     const el = projectile && projectile.el;
     if (!el) return 'raw';
     if (el.classList.contains('shooting-danger-bullet')) return 'lethal';
@@ -25913,6 +25919,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   }
 
   function getIncomingAttackElement(projectile) {
+    if (isMeilinDoom(projectile)) return 'neutral';
     const direct = normalizeCombatElement(projectile && (projectile.attackElement || projectile.element));
     if (direct) return direct;
 
@@ -37611,7 +37618,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       },
       shoot: (x, y, vx, vy, lethal, meteor) => {
         if (getEnemyStopCapabilities(performance.now()).shot) return null;
-        const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : 165);
+        const b = makeProjectile(lethal ? 'shooting-enemy-bullet shooting-danger-bullet' : 'shooting-enemy-bullet shooting-mini-enemy-bullet', x, y, vx, vy, lethal ? ENEMY_FIXED_DAMAGE.LETHAL : meteor === 'doom' ? MEILIN_DOOM_DAMAGE : 165);
         if (!b) return null;
         const r = lethal ? 8 : meteor ? 12 : 9; b.canvasRadius = r; b.canvasHalfWidth = b.canvasHalfHeight = b._hw = b._hh = lethal ? 8 : meteor ? 10 : 7;
         appendEnemyProjectile(b);

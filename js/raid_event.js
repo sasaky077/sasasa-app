@@ -2569,7 +2569,8 @@
         {name:'流星',desc:'炎の弾を8個まわりにため、自機めがけて次々に高速で撃ち出す。チハヤの墨で防げる。'},
         {name:'炎の輪',desc:'切れ目のある炎の輪が広がる。PHASEが進むほど輪が増える。'},
         {name:'燃える突進',desc:'帯の予告のあと、大きな羊になって突っ込む。PHASE2からは画面の端で跳ね返る。チハヤの墨の壁にぶつけると4秒ふらつく。'},
-        {name:'目覚め',desc:'PHASE3から。流星が2連続になり、3回跳ね返る「跳弾突進」と、影を追って4回降ってくる「空から踏みつけ」を使う。'},
+        {name:'10連メテオ',desc:'PHASE3から。WARNINGのあと、10個の炎を次々に撃ち込む。1発1000ダメージ。横に動き続けて避けるか、チハヤの墨で防ぐ。'},
+        {name:'目覚め',desc:'PHASE3から。3回跳ね返る「跳弾突進」と、影を追って4回降ってくる「空から踏みつけ」を使う。'},
       ]},
     // boss3:{name:'',line:'',lobbyBg:'images/bg_raid_03.webp',lobbyImage:'images/raid_enemy_03_battle.webp',enemyId:'shooting_raid_boss3',pieceImage:'images/raid_piece_boss3.webp'},
   };
