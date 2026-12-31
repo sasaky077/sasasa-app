@@ -258,7 +258,7 @@
     // "_b_home" is the new home-v2 portrait; "_b_cut" is the existing skin asset.
     var candidates = [];
     if (hasSkin) {
-      if (skinId === 'limited_01') candidates.push(['images/chara_' + number + '_b_home.webp', true]);
+      if (skinId === 'limited_01') candidates.push(['images/chara_' + number + '_b_home.webp?v=2571', true]);
       if (skin.home) candidates.push([skin.home, false]);
       if (skin.img) candidates.push([skin.img, false]);
     }

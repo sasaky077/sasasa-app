@@ -102,7 +102,16 @@
     // build2219: ボタンらしさを消し、下の飾り線の下に添える細い英字（✦ CARD DESIGN ✦）に
     btn.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4Z" fill="currentColor"/></svg><span>CARD DESIGN</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L11.6 8.4 L20 10 L11.6 11.6 L10 20 L8.4 11.6 L0 10 L8.4 8.4Z" fill="currentColor"/></svg>';
     btn.addEventListener('click',openPicker);
-    c.appendChild(btn);
+    // build2571: ホームの背景の着せ替え（js/home_background.js）を並べる
+    const row=document.createElement('div'); row.className='zpp-design-row';
+    row.appendChild(btn);
+    const home=document.createElement('button');
+    home.type='button'; home.className='zpp-design-btn zpp-home-btn';
+    home.setAttribute('aria-label','ホームの背景を変更');
+    home.innerHTML='<span>HOME DESIGN</span>'+btn.querySelector('svg').outerHTML;
+    home.addEventListener('click',()=>{ if(window.HomeBackground) window.HomeBackground.open(); });
+    row.appendChild(home);
+    c.appendChild(row);
   }
 
   function pickerHTML(){

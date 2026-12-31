@@ -429,19 +429,19 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
   <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2568-newyear">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2573-newyear">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2568-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2573-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2568-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2573-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2568-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2573-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -5093,7 +5093,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2568-newyear"></script>
+<script src="js/home_banners.js?v=2573-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -5104,6 +5104,24 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 // =========================================================
 
 window.NOTICE_ITEMS = [
+  {
+    // build2571: ホームの背景の着せ替え
+    id: 'notice_home_background_2571',
+    date: '2027.01.01',
+    title: 'ホームの背景とキャラを、プロフィールから変えられるようになりました！',
+    body: 'ご要望にお応えして、ホームの背景を選べるようにしました！\n新しい背景を6枚追加しています。\n\n【選べる背景】\n・暁の浮遊都市（今までの背景）\n・黄昏の鐘楼\n・蒼天の水都\n・銀雪の廃都\n・星月夜の都\n・月影の都\n・紅蓮の谷\n\n【変え方】\n1. ホームの左上のアイコンを押して、プロフィールを開く\n2. いちばん下の「HOME DESIGN」を押す\n3. 好きな背景を選ぶ\n\nどれも最初から使えます。\n\n【ホームのキャラも変えられます】\nプロフィールのキャラアイコンを押すと、ホームに出すキャラをすぐに選べます。\n\nお気に入りのキャラに似合う背景を見つけてください！',
+    link: { label: '背景を選ぶ', target: 'home_background' },
+    hidden: false
+  },
+  {
+    // build2569: プロフィールのカードデザイン「賀正」を全員にプレゼント（1/6 23:59まで）
+    id: 'notice_gasho_card_2569',
+    date: '2027.01.01',
+    title: 'お正月限定カードデザイン「賀正」プレゼント！',
+    body: 'プロフィールのカードデザイン「賀正」を、全員にプレゼントします！\n\n初日の出と富士山、門松、寄り添って眠る2匹の羊を描いた、お正月だけの特別なデザインです。\n\n【受け取り期間】\n1月6日 23:59まで\n\n【設定のしかた】\n1. 下の「受け取る」を押す\n2. プロフィールを開いて、いちばん下の「CARD DESIGN」を押す\n3. 「賀正」を選ぶ\n\n受け取ったデザインは、期間が終わったあともずっと使えます。',
+    reward: { type: 'profile_card', designId: 'gasho', name: 'カードデザイン「賀正」', image: 'images/profile_card_gasho.webp', claimId: 'notice_gasho_card_2569', rpcName: 'claim_gasho_profile_card_2027' },
+    get hidden(){ return Date.now() >= Date.parse('2027-01-07T00:00:00+09:00'); }
+  },
   {
     // build2556: 新年のごあいさつ。1/1 0:00 に自動で出る。お年玉チャレンジの挑戦チケットを1枚プレゼント
     id: 'notice_newyear_2027',
@@ -5488,6 +5506,8 @@ window.NOTICE_ITEMS = [
   // Older players retain the original complete notice list, regardless of device.
   const NOTICE_NEW_USER_CUTOFF = Date.parse('2026-11-14T03:00:00Z');
   const NOTICE_STARTER_IDS = new Set([
+    'notice_home_background_2571',
+    'notice_gasho_card_2569',
     'notice_newyear_2027',
     'notice_cosmos_remake_2564',
     'notice_special_raid_meilin_2553',
@@ -6221,6 +6241,7 @@ window.NOTICE_ITEMS = [
          item.reward.type === 'phase_silver_ticket' ||
          item.reward.type === 'inori_challenge_ticket' ||
          item.reward.type === 'newyear_fuda_ticket' ||
+         item.reward.type === 'profile_card' ||
          item.reward.type === 'inori_playable_gift' ||
          item.reward.type === 'nerisa_release_bundle');
     });
@@ -6508,6 +6529,22 @@ window.NOTICE_ITEMS = [
       `;
     }
 
+    if (reward.type === 'profile_card') { // build2569: プロフィールのカードデザイン
+      return `
+        <div class="notice-reward">
+          <div class="notice-reward-main">
+            <img src="${escapeHtml(reward.image || '')}" alt="" style="flex:0 0 46px;width:46px;height:70px;object-fit:cover;border-radius:5px;border:1px solid #c9ad73">
+            <div class="notice-reward-copy">
+              <span class="notice-reward-label">お正月プレゼント</span>
+              <strong>${escapeHtml(reward.name || 'カードデザイン')}</strong>
+            </div>
+          </div>
+          <button type="button" class="notice-reward-btn${claimed ? ' claimed' : ''}"
+            data-notice-claim="${escapeHtml(item.id || '')}" ${claimed ? 'disabled' : ''}>
+            ${claimed ? '受け取り済み' : '受け取る'}</button>
+        </div>`;
+    }
+
     if (reward.type === 'newyear_fuda_ticket') {
       return `
         <div class="notice-reward">
@@ -6610,6 +6647,7 @@ window.NOTICE_ITEMS = [
     // build2480: 正月イベント「百八ノ鐘」
     newyear_108: function () { if (typeof window.openNewYearEventFromHome === 'function') window.openNewYearEventFromHome(); },
     cosmos_zodiac: function () { if (typeof window.openCosmosZodiac === 'function') window.openCosmosZodiac(); }, // build2564
+    home_background: function () { if (window.HomeBackground) window.HomeBackground.open(); }, // build2570
     newyear_fuda: function () { if (typeof window.openNewYearFudaFromNotice === 'function') window.openNewYearFudaFromNotice(); }, // build2556
     party_soiree: function () {
       if (typeof window.openPartyEventFromHome === 'function') window.openPartyEventFromHome();
@@ -6796,6 +6834,30 @@ window.NOTICE_ITEMS = [
     }
 
     // build1706: 衣装プレゼント。付与はサーバー（rpcName）が行い、成功したら衣装の所持状態を更新する。
+    if (reward.type === 'profile_card') { // build2569: プロフィールのカードデザイン
+      if (button) { button.disabled = true; button.textContent = '受取中...'; }
+      try {
+        const client = window.zsSupabase;
+        if (!client || typeof client.rpc !== 'function') throw new Error('Supabaseへ接続できません');
+        const res = await client.rpc(String(reward.rpcName));
+        if (res.error) throw res.error;
+        const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+        if (!data || data.ok !== true) throw new Error((data && data.message) || '受取に失敗しました'); 
+        try { window.ProfileCardDesign && window.ProfileCardDesign.markOwned(reward.designId); } catch (_) {}
+        reward.claimed = true;
+        markNoticeRewardClaimedLocally(reward.claimId);
+        writeNoticeDbStatus(reward.claimId, true);
+        if (!noticeBulkClaimActive && typeof window.showToast === 'function')
+          window.showToast(data.already_claimed ? '受け取り済みです' : 'カードデザイン「賀正」を受け取りました！ プロフィールの CARD DESIGN から設定できます');
+        renderNoticeList(); updateNoticeBadge(); return;
+      } catch (err) {
+        console.error('[NoticeReward] profile card:', err);
+        if (!noticeBulkClaimActive && typeof window.showToast === 'function') window.showToast('受け取りに失敗しました。少し待ってからもう一度お試しください');
+        if (button) { button.disabled = false; button.textContent = '受け取る'; }
+        return;
+      }
+    }
+
     if (reward.type === 'newyear_fuda_ticket') { // build2556: お年玉チャレンジの挑戦チケット
       if (button) { button.disabled = true; button.textContent = '受取中...'; }
       try {
@@ -7524,7 +7586,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2568-newyear"></script>
+<script src="js/shooting_resonance.js?v=2573-newyear"></script>
 <script src="js/resonance_system.js?v=1877-towa-dawn"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=1559-lb-flow"></script>
@@ -22117,7 +22179,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2568-newyear"></script>
+<script src="js/shooting_characters.js?v=2573-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2247-rank-emblem"></script>
@@ -22381,27 +22443,27 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2568-newyear"></script>
+<script src="js/shooting_event.js?v=2573-newyear"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2568-newyear"></script>
-<script src="js/raid_event.js?v=2568-newyear"></script>
-<script src="js/skin_system.js?v=2568-newyear"></script>
+<script src="js/admin_mode.js?v=2573-newyear"></script>
+<script src="js/raid_event.js?v=2573-newyear"></script>
+<script src="js/skin_system.js?v=2573-newyear"></script>
 <script src="js/skin_everywhere.js?v=2234-allowlist"></script>
-<script src="js/title_system.js?v=2568-newyear"></script>
-<script src="js/item_tickets.js?v=2568-newyear"></script>
+<script src="js/title_system.js?v=2573-newyear"></script>
+<script src="js/item_tickets.js?v=2573-newyear"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2568-newyear"></script>
+<script src="js/item_management.js?v=2573-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2568-newyear"></script>
-<script src="js/newyear_ex.js?v=2568-newyear"></script>
-<script src="js/meilin_battle.js?v=2568-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2568-newyear"></script>
-<script src="js/select_gacha.js?v=2568-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2568-newyear"></script>
-<script src="js/newyear_fuda.js?v=2568-newyear"></script>
-<script src="js/newyear_event.js?v=2568-newyear"></script>
+<script src="js/newyear_battle.js?v=2573-newyear"></script>
+<script src="js/newyear_ex.js?v=2573-newyear"></script>
+<script src="js/meilin_battle.js?v=2573-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2573-newyear"></script>
+<script src="js/select_gacha.js?v=2573-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2573-newyear"></script>
+<script src="js/newyear_fuda.js?v=2573-newyear"></script>
+<script src="js/newyear_event.js?v=2573-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
@@ -22430,9 +22492,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2568-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2573-newyear"></script>
 <script src="js/towa_encounter.js?v=1748-towa-flash"></script>
-<script src="js/towa_dawn.js?v=2568-newyear"></script>
+<script src="js/towa_dawn.js?v=2573-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -23972,10 +24034,12 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/global_user_frame_shared.css?v=2469-perf">
 <link rel="stylesheet" href="css/chara_favorites.css?v=1914-fav">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2568-newyear"></script>
-<script src="js/home_v2.js?v=2142-exp-ring"></script>
+<script src="js/home_lines.js?v=2573-newyear"></script>
+<script src="js/home_v2.js?v=2571"></script>
+<script src="js/home_background.js?v=2571"></script>
+<script src="js/home_chara_picker.js?v=2572" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2568-newyear"></script>
+<script src="js/friend_support.js?v=2573-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24144,7 +24208,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2568-newyear"></script>
+<script src="js/gacha_trial.js?v=2573-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>
@@ -24286,7 +24350,7 @@ html:not(.hv2-home) body #global-user-frame .hud-resource {
 })();
 </script>
 
-<link rel="stylesheet" href="css/profile_card_design.css?v=2221-exchange-designs">
+<link rel="stylesheet" href="css/profile_card_design.css?v=2571">
 <div id="zs-player-profile" aria-hidden="true">
  <div class="zpp-card" role="dialog" aria-modal="true" aria-labelledby="zpp-heading">
   <i class="zpp-corner tl" aria-hidden="true"></i><i class="zpp-corner tr" aria-hidden="true"></i><i class="zpp-corner bl" aria-hidden="true"></i><i class="zpp-corner br" aria-hidden="true"></i>
@@ -24473,7 +24537,7 @@ function handleProfileTap(e){
 document.addEventListener('click',handleProfileTap,true);
 })();
 </script>
-<script src="js/profile_card_design.js?v=2222-owned-only"></script>
+<script src="js/profile_card_design.js?v=2571"></script>
 <style id="zs-rank-reward-style-2191">
 #zs-player-profile #zpp-rank.zrr-entry{cursor:pointer;position:relative;padding-right:32px;-webkit-tap-highlight-color:transparent}
 #zs-player-profile #zpp-rank.zrr-entry::after{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-55%);font:18px Georgia,serif;color:#a58a61}

@@ -16507,7 +16507,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     st.id = 'sub-shot-style-v2382';
     st.textContent = `
       #shooting-arena .sub-shot-orbit{width:9px!important;height:9px!important;border-radius:50%}
-      #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:30px!important;height:30px!important}
+      #shooting-arena .shooting-bullet.inori-boomerang-shot.sub-shot-bullet{width:34px!important;height:34px!important}
       #shooting-arena .shooting-ignis-laser.sub-shot-laser{opacity:0}
       #shooting-arena .shooting-ignis-laser.sub-shot-laser.active{opacity:.8}
       /* build2478: サブのレーザーは、まっすぐな光の帯。線や模様は入れず、中心から外へなめらかに薄くして主レーザーに溶け込ませる。
@@ -16868,58 +16868,149 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isNormalBattle()) evaluateNormalMission(now);
   }
 
+  // ============================================================
+  // build2573: BOOMERANG の絵。属性ごとに1回だけ canvas に描いて画像にし、あとは回すだけ（毎フレームは描かない）
+  //  刃：根元の深い色 → 属性色 → 切っ先の白、外側の縁に光、内側に影の面。刃の後ろに回転の光跡、中心に宝石
+  //  光の尾：通った道をつなぐ帯 BOOM_TRAIL 本（軽量モードでは出さない）
+  // ============================================================
+  const BOOM_TRAIL = 6;
+  const BOOM_COLORS = {
+    light: { hi: '#fffdf0', lt: '#fff0b4', mid: '#ffc53a', deep: '#c07a0c', glow: '255,200,72' },
+    fire:  { hi: '#fff6ea', lt: '#ffc08a', mid: '#ff5a30', deep: '#a81c0c', glow: '255,96,48' },
+    aqua:  { hi: '#f4fdff', lt: '#9fe2ff', mid: '#2f9dff', deep: '#0f4cab', glow: '58,165,255' },
+    wood:  { hi: '#f7fff0', lt: '#b8f3a4', mid: '#3cc060', deep: '#146b33', glow: '80,205,110' },
+    dark:  { hi: '#fbf4ff', lt: '#d5b2ff', mid: '#9450f5', deep: '#431a90', glow: '160,96,250' },
+  };
+  const boomArtCache = {};
+  function isBoomerangTrailOn() {
+    const root = document.getElementById(ROOT_ID);
+    return !(root && root.classList.contains('zs-lite')) && !document.documentElement.classList.contains('zs-lite');
+  }
+  function ensureBoomerangStyle() {
+    if (document.getElementById('inori-boomerang-style-v2573')) return;
+    const style = document.createElement('style');
+    style.id = 'inori-boomerang-style-v2573';
+    style.textContent = `
+      #shooting-arena .shooting-bullet.inori-boomerang-shot{width:46px!important;height:46px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;pointer-events:none;z-index:21}
+      #shooting-arena .shooting-bullet.inori-boomerang-shot::before,#shooting-arena .shooting-bullet.inori-boomerang-shot::after{content:none!important;display:none!important}
+      #shooting-arena .inori-boomerang-shot>.bm-sp{position:absolute;left:-15%;top:-15%;width:130%;height:130%;max-width:none;animation:inoriBoomSpin .34s linear infinite}
+      #shooting-arena .inori-boomerang-shot>.bm-tr{position:absolute;left:50%;top:50%;width:100px;height:20px;margin:-10px 0 0 0;transform-origin:0 50%;background:center/100% 100% no-repeat;opacity:0}
+      @keyframes inoriBoomSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    `;
+    document.head.appendChild(style);
+  }
+  function getBoomerangArt(element) {
+    if (boomArtCache[element]) return boomArtCache[element];
+    const C = BOOM_COLORS[element] || BOOM_COLORS.light;
+    const S = 288, k = S / 136; // -68〜68 の座標
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d');
+    g.translate(S / 2, S / 2); g.scale(k, k); g.lineJoin = 'round'; g.lineCap = 'round';
+    const TAU = Math.PI * 2;
+    const blade = new Path2D('M-8 -6 C-17 -24 -8 -43 14 -49 C29 -53 45 -48 55 -34 C41 -43 24 -42 12 -31 C4 -23 2 -14 6 -5 Z');
+    const outer = new Path2D('M-8 -6 C-17 -24 -8 -43 14 -49 C29 -53 45 -48 55 -34');
+    const inner = new Path2D('M55 -34 C41 -43 24 -42 12 -31 C4 -23 2 -14 6 -5');
+    const ridge = new Path2D('M-2 -9 C-8 -24 0 -39 17 -45 C31 -49 44 -44 55 -34'); // 刃の峰（面の境目）
+    // 後ろの光
+    let gr = g.createRadialGradient(0, 0, 6, 0, 0, 66);
+    gr.addColorStop(0, `rgba(${C.glow},.5)`); gr.addColorStop(.5, `rgba(${C.glow},.2)`); gr.addColorStop(1, `rgba(${C.glow},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.fill();
+    // 回転の光跡：切っ先から後ろへ細く消える弧
+    const tip = Math.atan2(-34, 55);
+    const wisp = new Path2D('M4 -10 C2 -22 11 -31 25 -32 C35 -32 42 -27 46 -18 C38 -26 27 -28 18 -23 C11 -19 9 -15 9 -8 Z'); // 刃の間の、透けた光の刃
+    for (let b = 0; b < 3; b++) {
+      for (let q = 0; q < 34; q++) {
+        const f = 1 - q / 34, a = tip + b * TAU / 3 - q * .036;
+        g.strokeStyle = `rgba(${q < 7 ? '255,255,255' : C.glow},${(f * f * .8).toFixed(3)})`; g.lineWidth = .5 + 5.4 * f;
+        g.beginPath(); g.arc(0, 0, 63 - 4 * (1 - f), a - .042, a); g.stroke();
+      }
+    }
+    for (let b = 0; b < 3; b++) {
+      g.save(); g.rotate(b * TAU / 3);
+      // 透けた光の刃（60°ずらす）
+      g.save(); g.rotate(TAU / 6); g.shadowColor = `rgba(${C.glow},.9)`; g.shadowBlur = 5 * k;
+      gr = g.createLinearGradient(4, -10, 46, -20);
+      gr.addColorStop(0, `rgba(${C.glow},.15)`); gr.addColorStop(.55, `rgba(${C.glow},.6)`); gr.addColorStop(1, '#fff');
+      g.fillStyle = gr; g.fill(wisp); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = .7; g.stroke(wisp); g.restore();
+      // 縁の外のにじみ
+      g.save(); g.shadowColor = `rgba(${C.glow},1)`; g.shadowBlur = 9 * k; g.fillStyle = C.mid; g.fill(blade); g.restore();
+      // 地の色
+      gr = g.createLinearGradient(-4, -4, 52, -40);
+      gr.addColorStop(0, C.mid); gr.addColorStop(.34, C.lt); gr.addColorStop(.62, C.mid); gr.addColorStop(.86, C.lt); gr.addColorStop(1, '#fff');
+      g.fillStyle = gr; g.fill(blade);
+      g.save(); g.clip(blade);
+      // 内側の面は暗く、外側の面は明るく
+      gr = g.createRadialGradient(32, -8, 20, 32, -8, 42);
+      gr.addColorStop(0, C.deep); gr.addColorStop(.5, C.mid); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.globalAlpha = .62; g.fillStyle = gr; g.fill(blade); g.globalAlpha = 1;
+      g.shadowColor = '#fff'; g.shadowBlur = 5 * k; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4.2; g.stroke(outer);
+      g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = .9; g.stroke(ridge);
+      g.restore();
+      // 縁取り：内側は深い色、外側は白
+      g.strokeStyle = C.deep; g.lineWidth = 1.1; g.globalAlpha = .8; g.stroke(inner); g.globalAlpha = 1;
+      g.save(); g.shadowColor = `rgba(${C.glow},1)`; g.shadowBlur = 4 * k; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(outer); g.restore();
+      g.restore();
+    }
+    // 中心：金の輪と宝石
+    g.save(); g.shadowColor = `rgba(${C.glow},1)`; g.shadowBlur = 7 * k;
+    gr = g.createLinearGradient(-13, -13, 13, 13);
+    gr.addColorStop(0, '#fffbe6'); gr.addColorStop(.4, '#e9c469'); gr.addColorStop(.62, '#8d6420'); gr.addColorStop(1, '#fff0bd');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 10.6, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = C.deep; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.fill();
+    gr = g.createRadialGradient(-2.6, -3, .5, 0, 0, 9);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.28, C.lt); gr.addColorStop(.68, C.mid); gr.addColorStop(1, C.deep);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 7.1, 0, TAU); g.fill();
+    // きらめき：切っ先と宝石に十字の光
+    const star = (x, y, r, w) => {
+      g.save(); g.translate(x, y); g.shadowColor = `rgba(${C.glow},1)`; g.shadowBlur = 5 * k; g.fillStyle = '#fff'; g.beginPath();
+      for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4, d = n % 2 ? w : r; g.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+      g.closePath(); g.fill(); g.restore();
+    };
+    for (let b = 0; b < 3; b++) { const a = tip + b * TAU / 3; star(Math.cos(a) * 60, Math.sin(a) * 60, 7.5, 1.3); }
+    star(-2.4, -2.8, 5, .8);
+    // 光の尾（1本ぶん。横にのばして使う）
+    const tv = document.createElement('canvas'); tv.width = 64; tv.height = 40;
+    const t = tv.getContext('2d');
+    gr = t.createLinearGradient(0, 0, 0, 40);
+    gr.addColorStop(0, `rgba(${C.glow},0)`); gr.addColorStop(.3, `rgba(${C.glow},.32)`); gr.addColorStop(.44, `rgba(${C.glow},.85)`);
+    gr.addColorStop(.5, 'rgba(255,255,255,.95)'); gr.addColorStop(.56, `rgba(${C.glow},.85)`); gr.addColorStop(.7, `rgba(${C.glow},.32)`); gr.addColorStop(1, `rgba(${C.glow},0)`);
+    t.fillStyle = gr; t.fillRect(0, 0, 64, 40);
+    // 両端をぼかし、前後の帯と重ねてつなぎ目を消す
+    t.globalCompositeOperation = 'destination-in'; gr = t.createLinearGradient(0, 0, 64, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.2, '#000'); gr.addColorStop(.8, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    t.fillStyle = gr; t.fillRect(0, 0, 64, 40);
+    return (boomArtCache[element] = { blade: cv.toDataURL('image/png'), trail: tv.toDataURL('image/png') });
+  }
+  // 通った点を1フレームおきに残し、点と点を帯でつなぐ。後ろほど細く薄く
+  function updateBoomerangTrail(p) {
+    const h = p.boomHist;
+    p.boomTick = (p.boomTick || 0) + 1;
+    if (p.boomTick % 2 === 0) { h.unshift(p.x, p.y); if (h.length > BOOM_TRAIL * 2) h.length = BOOM_TRAIL * 2; }
+    let x = p.x, y = p.y;
+    for (let i = 0; i < BOOM_TRAIL; i++) {
+      const b = p.boomTrail[i];
+      if (i * 2 + 1 >= h.length) break;
+      const nx = h[i * 2], ny = h[i * 2 + 1], dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy), f = 1 - i / BOOM_TRAIL;
+      b.style.transform = `translate(${(x - p.x - dx * .125).toFixed(1)}px,${(y - p.y - dy * .125).toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) scale(${(d * 1.25 / 100).toFixed(3)},${(1.5 * f).toFixed(2)})`;
+      b.style.opacity = (.72 * f).toFixed(2);
+      x = nx; y = ny;
+    }
+  }
+
   // build2382: イノリのBOOMERANG を関数に（サブショットでも使う）。damage は1ヒットの威力。
   function fireBoomerangProjectile(c, damage, y, bulletClass, startX) {
     const arena = document.getElementById('shooting-arena');
     if (!arena) return null;
-    if (!document.getElementById('inori-boomerang-style-v2095')) {
-      ['inori-boomerang-style-v2092','inori-boomerang-style-v2094'].forEach(id => { const o = document.getElementById(id); if (o) o.remove(); });
-      const style = document.createElement('style');
-      style.id = 'inori-boomerang-style-v2095';
-      style.textContent = `
-        #shooting-arena .shooting-bullet.inori-boomerang-shot{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36);width:42px!important;height:42px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;pointer-events:none;z-index:21}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot::before,#shooting-arena .shooting-bullet.inori-boomerang-shot::after{content:none!important;display:none!important}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-fire{--bm-hi:#ffe9d6;--bm-mid:#ff6b3d;--bm-deep:#b02a14;--bm-glow:rgba(255,107,61,.36)}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-aqua{--bm-hi:#e3f7ff;--bm-mid:#38a8ff;--bm-deep:#1556a8;--bm-glow:rgba(56,168,255,.36)}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-wood{--bm-hi:#ecffe2;--bm-mid:#46c25e;--bm-deep:#1f7432;--bm-glow:rgba(70,194,94,.36)}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-dark{--bm-hi:#f3e8ff;--bm-mid:#9b5cf0;--bm-deep:#4f2394;--bm-glow:rgba(155,92,240,.36)}
-        #shooting-arena .shooting-bullet.inori-boomerang-shot.shooting-bullet-light{--bm-hi:#fffbe0;--bm-mid:#ffc42e;--bm-deep:#a8770a;--bm-glow:rgba(255,196,46,.36)}
-        #shooting-arena .inori-boomerang-shot>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;animation:inoriBoomSpin .3s linear infinite}
-        @keyframes inoriBoomSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-      `;
-      document.head.appendChild(style);
-    }
-    if (!document.getElementById('inori-bm-sym')) {
-      // 刃1枚：ハブから立ち上がり、時計回りへ湾曲して鋭い切っ先へ。外縁は凸・内縁は凹の三日月形。
-      const blade = 'M-10 -3 C-14 -20 -4 -35 14 -42 C25 -46 36 -46 46 -42 C33 -39 21 -33 13 -23 C8 -16 7 -10 10 -3 Z';
-      // 刃の帯（2本）は刃の形で切り抜く
-      const bands = '<g clip-path="url(#inori-bm-clip)" style="stroke:var(--bm-hi)" stroke-width="2.6" stroke-linecap="butt">'
-        + '<path d="M-18 -27 L18 -15"/><path d="M-12 -34 L24 -22"/></g>';
-      let glow = '', edge = '', body = '';
-      [0, 120, 240].forEach(r => {
-        glow += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
-        edge += '<use href="#inori-bm-blade" transform="rotate(' + r + ')"/>';
-        body += '<g transform="rotate(' + r + ')"><use href="#inori-bm-blade"/>' + bands + '</g>';
-      });
-      const sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      sprite.setAttribute('aria-hidden', 'true');
-      sprite.setAttribute('width', '0'); sprite.setAttribute('height', '0');
-      sprite.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-      sprite.innerHTML = '<defs>'
-        + '<path id="inori-bm-blade" d="' + blade + '"/>'
-        + '<clipPath id="inori-bm-clip"><use href="#inori-bm-blade"/></clipPath>'
-        + '<symbol id="inori-bm-sym" viewBox="-52 -52 104 104" overflow="visible">'
-        + '<g style="fill:var(--bm-glow);stroke:var(--bm-glow)" stroke-width="8" stroke-linejoin="round">' + glow + '<circle r="15"/></g>'
-        + '<g style="fill:var(--bm-deep);stroke:var(--bm-deep)" stroke-width="3.6" stroke-linejoin="round">' + edge + '<circle r="14"/></g>'
-        + '<g style="fill:var(--bm-mid)">' + body + '<circle r="12.5"/></g>'
-        + '<circle r="8" fill="none" style="stroke:var(--bm-hi)" stroke-width="2.6"/>'
-        + '<circle r="4.6" style="fill:var(--bm-mid)"/>'
-        + '</symbol></defs>';
-      document.body.appendChild(sprite);
-    }
+    ensureBoomerangStyle();
+    const boomElement = (String(bulletClass).match(/shooting-bullet-(fire|aqua|wood|dark|light)\b/) || [])[1] || 'light';
     const el = document.createElement('i');
     el.className = bulletClass + ' inori-boomerang-shot';
-    el.innerHTML = '<svg viewBox="-52 -52 104 104" aria-hidden="true" overflow="visible"><use href="#inori-bm-sym" x="-52" y="-52" width="104" height="104"/></svg>';
+    const trail = isBoomerangTrailOn() ? '<b class="bm-tr"></b>'.repeat(BOOM_TRAIL) : '';
+    el.innerHTML = trail + '<img class="bm-sp" alt="" draggable="false">';
+    const art = getBoomerangArt(boomElement);
+    el.lastChild.src = art.blade;
+    const trailEls = trail ? Array.from(el.querySelectorAll('.bm-tr')) : null;
+    if (trailEls) trailEls.forEach(b => { b.style.backgroundImage = 'url(' + art.trail + ')'; });
     arena.appendChild(el);
     // 常に右45°へ射出 → 頭上で弧を描いて左側へ回り込み → 左上から手元へ戻る（1パターンのみ）。
     const angleRad = Number(c.boomerangAngleDeg ?? 45) * Math.PI / 180;
@@ -16936,7 +17027,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       // 縦の到達高さ boomReach、横の振れ幅は射出角から算出（出だしの接線が真上から angle になる）
       boomReach:reach, boomWidth:Math.min(reach * Math.tan(angleRad) / 2, 130), boomLean:lean,
       boomReturned:false,
-      boomOriginX:startX,boomOriginY:y, _hw:16,_hh:16};
+      boomOriginX:startX,boomOriginY:y, _hw:16,_hh:16,
+      boomTrail:trailEls, boomHist:trailEls ? [startX, y] : null};
     positionUnit(el,p.x,p.y);
     state.bullets.push(p);
     return p;
@@ -27314,6 +27406,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         // 折り返し後は復路として同じ敵にも再ヒットできる。
         if (!p.boomReturned && t >= .5) { p.boomReturned = true; p.piercedTargets = new WeakSet(); }
         if (t >= 1) { p.el.remove(); return false; }
+        if (p.boomTrail) updateBoomerangTrail(p);
       } else if (p.kind === 'wolf_j_homing') {
         updateWolfJHomingProjectile(p, dt, now);
       } else if (p.kind === 'generic_homing') {
