@@ -2,12 +2,12 @@
 // ZERAPHIA build2435 — 「星降ル夜」星図（12星座あつめ）
 // ---------------------------------------------------------
 // ・ホームのバナー「星降ル夜」→ この星図の画面 →「出撃する」でパーティ編成（ステージ shooting_test_cosmos）。
-// ・クリアするたびに、まだ持っていない星座が1つランダムで降ってくる（結晶 ×10 つき）。12回のクリアで必ずそろう。
+// ・挑む星座を12星座から選ぶ。クリアすると選んだ星座が手に入る（結晶 ×10、各1回）。星座ごとに戦い方が変わる（build2568）。
 // ・12星座がそろうと：称号「星図の継承者」（title_system.js の stellar_heir）と、隠しステージ「黄道の門」が開く。
 //   黄道の門（shooting_cosmos_gate）は星図の創造主の真の姿（HP1.5倍・図形と弾幕が速い・赤い図形が多い）。初回クリアで結晶 ×50。
 // ・抽選・付与・記録はサーバー（cosmos_zodiac_gpt_prompt.txt）：
 //     get_cosmos_status(p_user_id)                                   → { ok, stars:[id…], gate_open, gate_cleared }
-//     begin_cosmos_run(p_user_id, p_mode 'normal'|'gate', p_party_ids) → { ok, run_token }
+//     begin_cosmos_run(p_user_id, p_mode 'normal'|'gate', p_party_ids, p_star 選んだ星座) → { ok, run_token }
 //     finish_cosmos_run(p_user_id, p_run_token, p_win, p_elapsed_ms) → { ok, star, granted_gem, stars, completed, title_granted, gate_open, gate_first_clear, gate_gem }
 //   サーバー未作成の間は、管理者だけ端末の中で試せる（記録は端末だけ・報酬なし）。
 // ・戦闘は shooting_core.js（isCosmosStage）。そこから window.CosmosZodiac.beginRun / finishRun を呼ぶ。
@@ -39,25 +39,19 @@
 
   let status = { ok:false, stars:[], gate_open:false, gate_cleared:false, local:false };
   let run = null;          // { token, mode, local }
-  // build2566: 今夜の星座（次にクリアすると手に入る星座＝戦闘の個性）。サーバーの next_star が正。
-  //  サーバーがまだ返さない間と、12星座がそろった後は、端末で1つ選んでクリアまで固定する。
-  const TONIGHT_KEY = 'zeraphia_cosmos_tonight_v1';
-  let tonightId = '';
+  // build2568: 挑む星座は12星座から自由に選ぶ（星図のマスをタップ）。クリアすると、選んだ星座が手に入る。
+  //  選んでいない時は、まだ持っていない最初の星座。クリアしたら次の未獲得へ進む。
+  const PICK_KEY = 'zeraphia_cosmos_pick_v1';
+  let pickId = null;
   function tonight(){
+    if(pickId === null){ try{ pickId = localStorage.getItem(PICK_KEY) || ''; }catch(_){ pickId = ''; } }
+    if(BY_ID[pickId]) return BY_ID[pickId];
     const have = owned();
-    if(!status.local && BY_ID[status.next_star] && !have.has(status.next_star)) return BY_ID[status.next_star];
-    if(!tonightId){ try{ tonightId = localStorage.getItem(TONIGHT_KEY) || ''; }catch(_){} }
-    if(!BY_ID[tonightId] || (have.has(tonightId) && have.size < 12)){
-      const pool = ZODIAC.filter(z => have.size >= 12 ? z.id !== tonightId : !have.has(z.id));
-      tonightId = pool[Math.floor(Math.random() * pool.length)].id;
-      try{ localStorage.setItem(TONIGHT_KEY, tonightId); }catch(_){}
-    }
-    return BY_ID[tonightId];
+    return ZODIAC.find(z => !have.has(z.id)) || ZODIAC[0];
   }
-  function rerollTonight(){
-    const pool = ZODIAC.filter(z => z.id !== tonightId);
-    tonightId = pool[Math.floor(Math.random() * pool.length)].id;
-    try{ localStorage.setItem(TONIGHT_KEY, tonightId); }catch(_){}
+  function setPick(id){
+    pickId = BY_ID[id] ? id : '';
+    try{ if(pickId) localStorage.setItem(PICK_KEY, pickId); else localStorage.removeItem(PICK_KEY); }catch(_){}
   }
   function getSign(){ return run && run.sign ? BY_ID[run.sign] : tonight(); }
   let lastResult = null;   // 戦闘から戻った時に見せる
@@ -93,7 +87,7 @@
   async function fetchStatus(){
     try{
       const d = await rpc('get_cosmos_status', { p_user_id: uid() });
-      if(d && d.ok !== false) status = { ok:true, stars:Array.isArray(d.stars) ? d.stars : [], gate_open:!!d.gate_open, gate_cleared:!!d.gate_cleared, next_star:d.next_star || null, local:false };
+      if(d && d.ok !== false) status = { ok:true, stars:Array.isArray(d.stars) ? d.stars : [], gate_open:!!d.gate_open, gate_cleared:!!d.gate_cleared, local:false };
     }catch(err){
       if(isMissingRpc(err) || !sb()){ status = isAdmin() ? localStatus() : { ok:false, stars:[], gate_open:false, gate_cleared:false, local:false, missing:true }; }
       else console.warn('[cosmos] status failed', err && (err.message || err));
@@ -106,12 +100,15 @@
     if(mode === 'gate' && !status.gate_open){ toast('黄道の門は、12星座をそろえると開きます'); return null; }
     if(status.local){ run = { token:'', mode, local:true, sign:tonight().id }; toast('管理者の試し：星座は端末にだけ記録します（報酬なし）'); return { ok:true }; }
     try{
-      const d = await rpc('begin_cosmos_run', { p_user_id: uid(), p_mode: mode, p_party_ids: ((opts && opts.partyIds) || []).map(Number).filter(Boolean) });
+      const sign = tonight().id;
+      const args = { p_user_id: uid(), p_mode: mode, p_party_ids: ((opts && opts.partyIds) || []).map(Number).filter(Boolean) };
+      let d;
+      try{ d = await rpc('begin_cosmos_run', Object.assign({ p_star: mode === 'normal' ? sign : null }, args)); }
+      catch(err){ if(!isMissingRpc(err)) throw err; d = await rpc('begin_cosmos_run', args); } // サーバーが星座の指定にまだ対応していない間も遊べるように
       if(d.ok === false){ toast(d.message || '出撃を記録できませんでした'); return null; }
       const token = String(d.run_token || '').trim();
       if(!token) throw new Error('run token missing');
-      if(BY_ID[d.next_star]) status.next_star = d.next_star;
-      run = { token, mode, local:false, sign:tonight().id };
+      run = { token, mode, local:false, sign };
       return { ok:true };
     }catch(err){
       console.warn('[cosmos] begin failed', err && (err.message || err));
@@ -129,8 +126,8 @@
       const l = loadLocal(), have = new Set(l.stars);
       d = { ok:true, star:null, granted_gem:0, completed:false, title_granted:false, gate_first_clear:false, gate_gem:0 };
       if(win && r.mode === 'normal'){
-        const left = ZODIAC.filter(z => !have.has(z.id));
-        if(left.length){ const z = left.find(q => q.id === r.sign) || left[Math.floor(Math.random() * left.length)]; l.stars.push(z.id); d.star = z.id; d.completed = l.stars.length >= 12; d.title_granted = d.completed; }
+        const z = BY_ID[r.sign];
+        if(z && !have.has(z.id)){ l.stars.push(z.id); d.star = z.id; d.completed = l.stars.length >= 12; d.title_granted = d.completed; }
       }else if(win && r.mode === 'gate' && !l.gate_cleared){ l.gate_cleared = true; d.gate_first_clear = true; }
       saveLocal(l); d.stars = l.stars; d.gate_open = l.stars.length >= 12; d.local = true;
     }else{
@@ -141,8 +138,8 @@
       if(!d) return null;
     }
     if(d.ok === false){ toast(d.message || '記録できませんでした'); return d; }
-    if(win && r.mode === 'normal' && owned().size >= 12) rerollTonight();
-    status = Object.assign({}, status, { next_star:d.next_star || null, stars:Array.isArray(d.stars) ? d.stars : status.stars, gate_open:!!d.gate_open || status.gate_open,
+    if(d.star) setPick(''); // 手に入れたら、次の未獲得の星座へ
+    status = Object.assign({}, status, { stars:Array.isArray(d.stars) ? d.stars : status.stars, gate_open:!!d.gate_open || status.gate_open,
       gate_cleared: status.gate_cleared || !!d.gate_first_clear });
     if((Number(d.granted_gem) || 0) + (Number(d.gate_gem) || 0) > 0){ try{ if(typeof window.syncWalletFromServer === 'function') void window.syncWalletFromServer(true); }catch(_){} }
     if(d.title_granted && !d.local){ try{ if(window.ZeraphiaTitles && typeof window.ZeraphiaTitles.notifyAcquired === 'function') window.ZeraphiaTitles.notifyAcquired('stellar_heir', 1); }catch(_){} }
@@ -155,6 +152,7 @@
     if(d.star && BY_ID[d.star]){ const z = BY_ID[d.star]; return `${z.sym} ${z.name}` + (Number(d.granted_gem) > 0 ? `（結晶 +${d.granted_gem}）` : ''); }
     if(d.gate_first_clear) return '黄道の門 初回クリア' + (Number(d.gate_gem) > 0 ? `（結晶 +${d.gate_gem}）` : '');
     if(d.mode === 'normal' && d.win && (d.stars || []).length >= 12) return '星図は完成しています';
+    if(d.mode === 'normal' && d.win) return '獲得済みの星座です';
     return '―';
   }
 
@@ -187,7 +185,7 @@
 #${ROOT_ID} .cz-cell svg{width:100%;flex:1;min-height:0}
 #${ROOT_ID} .cz-cell .ln polyline{fill:none;stroke:rgba(170,185,255,.18);stroke-width:1.3;stroke-dasharray:2 3;stroke-linecap:round;stroke-linejoin:round}
 #${ROOT_ID} .cz-cell .st circle{fill:rgba(200,210,255,.35)}
-#${ROOT_ID} .cz-cell em{font-style:normal;font-size:9.5px;letter-spacing:.04em;color:#7e88b4;white-space:nowrap}
+#${ROOT_ID} .cz-cell em{font-style:normal;font-size:9.5px;letter-spacing:.04em;color:#b4bcdf;white-space:nowrap}
 #${ROOT_ID} .cz-cell i{position:absolute;left:5px;top:3px;font-style:normal;font-size:11px;color:rgba(170,185,255,.35)}
 #${ROOT_ID} .cz-cell.on{border-color:rgba(255,220,140,.7);background:radial-gradient(circle at 50% 40%,rgba(120,140,255,.22),rgba(10,16,40,.6) 70%);box-shadow:0 0 14px rgba(140,160,255,.3),inset 0 0 12px rgba(255,220,140,.12)}
 #${ROOT_ID} .cz-cell.on .ln polyline{stroke:#ffe3a0;stroke-width:1.6;stroke-dasharray:none;filter:drop-shadow(0 0 2px rgba(255,220,140,.9))}
@@ -201,8 +199,10 @@
 #${ROOT_ID} .cz-tonight small{display:block;font-size:11px;color:#b9c4ff;margin-bottom:4px}
 #${ROOT_ID} .cz-tonight b{display:block;font-size:18px;letter-spacing:.08em;color:#ffe9a8;font-weight:600}
 #${ROOT_ID} .cz-tonight p{margin:4px 0 0;font-size:13px;line-height:1.6;color:#e9ecf8}
-#${ROOT_ID} .cz-cell.next{border-color:rgba(255,220,140,.7)}
-#${ROOT_ID} .cz-cell.next em{color:#ffe9a8}
+#${ROOT_ID} button.cz-cell{font:inherit;color:inherit;margin:0;min-width:0;-webkit-appearance:none;appearance:none;border-radius:0;touch-action:manipulation}
+#${ROOT_ID} .cz-cell.sel{outline:2px solid #ffe3a0;outline-offset:1px;background:rgba(60,72,140,.75)}
+#${ROOT_ID} .cz-cell.sel em{color:#ffe9a8}
+#${ROOT_ID} .cz-hint{margin:12px 0 -4px;text-align:center;font-size:12px;color:#c8cfee}
 #${ROOT_ID} .cz-card{border:1px solid rgba(170,185,255,.25);background:rgba(10,16,40,.6);padding:12px 14px;margin-bottom:10px;font-size:12px;line-height:1.75;color:#d6dbf3}
 #${ROOT_ID} .cz-card small{display:block;font:400 9px/1 "Cinzel",serif;letter-spacing:.3em;color:#aab3d8;margin-bottom:8px}
 #${ROOT_ID} .cz-card b{color:#ffe9a8;font-weight:600}
@@ -233,17 +233,18 @@
   function render(root){
     const have = owned(), n = have.size, done = n >= 12;
     const tn = tonight();
-    const cells = ZODIAC.map(z => `<div class="cz-cell${have.has(z.id) ? ' on' : z.id === tn.id ? ' next' : ''}"><i>${z.sym}</i>${svgOf(z, have.has(z.id))}<em>${have.has(z.id) || z.id === tn.id ? esc(z.name) : '？？？'}</em></div>`).join('');
+    const cells = ZODIAC.map(z => `<button type="button" data-pick="${z.id}" aria-pressed="${z.id === tn.id}" class="cz-cell${have.has(z.id) ? ' on' : ''}${z.id === tn.id ? ' sel' : ''}"><i>${z.sym}</i>${svgOf(z, have.has(z.id))}<em>${esc(z.name)}</em></button>`).join('');
     const gateLabel = status.gate_open ? (status.gate_cleared ? '黄道の門（クリア済み）' : '黄道の門') : '🔒 12星座で開く';
-    const note = status.missing ? '準備中です' : status.local ? '管理者の試し（端末だけ・報酬なし）' : (done ? '星図は完成した。黄道の門へ' : 'クリアすると、今夜の星座が降ってくる');
+    const note = status.missing ? '準備中です' : status.local ? '管理者の試し（端末だけ・報酬なし）' : (done ? '星図は完成した。黄道の門へ' : '選んだ星座：' + tn.name);
     root.innerHTML = `<button type="button" class="cz-close" aria-label="閉じる" data-close></button>
       <div class="cz-in">
         <div class="cz-head"><small>STAR CHART</small><h2>星降ル夜</h2><p>描かれた星は、落ちて積もる。</p>
           <div class="cz-count"><b>${n}</b><span>/ 12</span></div></div>
-        <section class="cz-tonight">${svgOf(tn, true)}<div><small>今夜の星座</small><b>${tn.sym} ${esc(tn.name)}</b><p>${esc(tn.rule)}</p></div></section>
+        <section class="cz-tonight">${svgOf(tn, true)}<div><small>${have.has(tn.id) ? '選択中（獲得済み・報酬なし）' : `選択中・クリアで結晶 ×${GEM_PER_STAR}`}</small><b>${tn.sym} ${esc(tn.name)}</b><p>${esc(tn.rule)}</p></div></section>
+        <p class="cz-hint">挑む星座をタップして選べます</p>
         <div class="cz-grid">${cells}</div>
         <section class="cz-card"><small>REWARD</small><ul>
-          <li>クリアすると<b>今夜の星座</b>が手に入り、次の星座に変わる</li>
+          <li>12星座から、好きな順番で挑める。クリアすると<b>選んだ星座</b>が手に入る</li>
           <li>星座ごとに、戦い方がひとつ変わる</li>
           <li>星座ひとつにつき <b>結晶 ×${GEM_PER_STAR}</b></li>
           <li>12星座がそろうと、称号「<b>星図の継承者</b>」と、隠しステージ「<b>黄道の門</b>」</li>
@@ -298,6 +299,7 @@
       root.addEventListener('click', e => {
         if(e.target.closest('.cz-reveal')) return;
         if(e.target.closest('[data-close]')) close();
+        else if(e.target.closest('[data-pick]')){ const y = root.scrollTop; setPick(e.target.closest('[data-pick]').dataset.pick); render(root); root.scrollTop = y; }
         else if(e.target.closest('[data-go]')) startBattle(false);
         else if(e.target.closest('[data-gate]')) startBattle(true);
       });

@@ -36033,7 +36033,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     return !!(selectedStage && selectedStage.eventId === 'cosmos_test');
   }
   // ============================================================
-  // build2566: 星座ごとの個性（12星座に1つずつ）。どの星座かは js/cosmos_zodiac.js（サーバーの next_star）が決める。黄道の門には付かない。
+  // build2566: 星座ごとの個性（12星座に1つずつ）。どの星座かは js/cosmos_zodiac.js（星図で選んだ星座）が決める。黄道の門には付かない。
   //  おひつじ＝火の結界／おうし＝図形が大きく速い／ふたご＝図形が2つずつ／かに＝水の結界／しし＝星震が多い／おとめ＝光の結界
   //  てんびん＝重力が左右に傾く／さそり＝子蜘蛛／いて＝即死の流星／やぎ＝木の結界／みずがめ＝弾の雨／うお＝重力が弱く、よく跳ねる
   // ============================================================
@@ -39475,7 +39475,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       gimmicks.push({ id:'verdantGrowth', label:'動くと成長' });
       if (stage.verdant.seeds) gimmicks.push({ id:'verdantSeed', label:'成長の実' }); // build1663
     }
-    if (stage.eventId === 'cosmos_test' && !stage.cosmosGate) { // build2566: 今夜の星座
+    if (stage.eventId === 'cosmos_test' && !stage.cosmosGate) { // build2568: 選んだ星座
       const z = window.CosmosZodiac && window.CosmosZodiac.getSign && window.CosmosZodiac.getSign();
       if (z) {
         if (COSMOS_SIGN_BARRIER[z.id]) gimmicks.push({ id:'elementBarrier', label:`${z.name}：バリア`, elements:[COSMOS_SIGN_BARRIER[z.id]] });
@@ -42589,7 +42589,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (czLabel) czLabel.textContent = (selectedStage && selectedStage.cosmosGate) ? 'ZODIAC GATE' : 'CONSTELLATION';
       if (raidRow) raidRow.style.display = win ? '' : 'none';
       if (raidDamageEl) raidDamageEl.textContent = '…';
-      if (retryBtn) retryBtn.style.display = 'none';
+      if (retryBtn) retryBtn.style.setProperty('display', 'none', 'important');
       if (!state.cosmosFinished) {
         state.cosmosFinished = true;
         state.cosmosFinishPromise = Promise.resolve(window.CosmosZodiac.finishRun({ win: !!win, elapsedMs: Math.round(Number(state.clearTimeMs || 0)) }))
