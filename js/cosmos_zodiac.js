@@ -4,7 +4,7 @@
 // ・ホームのバナー「星降ル夜」→ この星図の画面 →「出撃する」でパーティ編成（ステージ shooting_test_cosmos）。
 // ・クリアするたびに、まだ持っていない星座が1つランダムで降ってくる（結晶 ×10 つき）。12回のクリアで必ずそろう。
 // ・12星座がそろうと：称号「星図の継承者」（title_system.js の stellar_heir）と、隠しステージ「黄道の門」が開く。
-//   黄道の門（shooting_cosmos_gate）は星図の創造主の真の姿（HP1.5倍・図形と弾幕が速い・赤い図形が多い）。初回クリアで結晶 ×100。
+//   黄道の門（shooting_cosmos_gate）は星図の創造主の真の姿（HP1.5倍・図形と弾幕が速い・赤い図形が多い）。初回クリアで結晶 ×50。
 // ・抽選・付与・記録はサーバー（cosmos_zodiac_gpt_prompt.txt）：
 //     get_cosmos_status(p_user_id)                                   → { ok, stars:[id…], gate_open, gate_cleared }
 //     begin_cosmos_run(p_user_id, p_mode 'normal'|'gate', p_party_ids) → { ok, run_token }
@@ -18,7 +18,7 @@
   const STAGE_NORMAL = 'shooting_test_cosmos';
   const STAGE_GATE = 'shooting_cosmos_gate';
   const ROOT_ID = 'cosmos-zodiac-root';
-  const GEM_PER_STAR = 10, GATE_GEM = 100;
+  const GEM_PER_STAR = 10, GATE_GEM = 50; // build2564: 黄道の門は 100→50
   const LOCAL_KEY = 'zeraphia_cosmos_zodiac_local_v1';
   // 12星座（線画は 0〜100 の枠の中の折れ線）
   const ZODIAC = Object.freeze([
@@ -213,6 +213,10 @@
           <li>星座ひとつにつき <b>結晶 ×${GEM_PER_STAR}</b></li>
           <li>12星座がそろうと、称号「<b>星図の継承者</b>」と、隠しステージ「<b>黄道の門</b>」</li>
           <li>黄道の門の初回クリアで <b>結晶 ×${GATE_GEM}</b></li>
+        </ul></section>
+        <section class="cz-card"><small>BATTLE</small><ul>
+          <li>貫通しない弾は、<b>図形と斜めの棒で止まる</b></li>
+          <li>貫通弾・LASER・RAY・BOOMERANGは抜ける</li>
         </ul></section>
       </div>
       <div class="cz-foot"><div class="row"><button type="button" class="cz-go" data-go${status.ok || isAdmin() ? '' : ' disabled'}>出撃する</button>
