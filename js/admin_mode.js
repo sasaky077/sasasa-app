@@ -95,7 +95,7 @@
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-meilin>テスト：正月特別降臨</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-cosmos-test>テスト：星降ル夜</button>
-          <button type="button" class="sasaphia-admin-friend-btn" data-admin-multi>テスト：マルチ通信（2台用）</button>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-multi>テスト：マルチバトル（2人用）</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-disc-passion>テスト：ディスク・パッション</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-noz>テスト：ノーツ・オブ・ゼラフィア</button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
