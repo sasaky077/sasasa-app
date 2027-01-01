@@ -28982,6 +28982,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const c = character || getCurrentCharacter();
     if (!c) return '';
     const base = c.cutinImage || `images/chara_${String(c.id).padStart(2, '0')}_cutin.webp`;
+    if (c.cutinFixed) return base; // build2623: マルチの仲間の絵。自分の衣装に置き換えない
     // build1705: 衣装を装備中なら衣装版のカットイン（試遊は除く）
     try {
       const skins = window.CharacterSkins;
@@ -36262,7 +36263,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   const COSMOS = Object.freeze({
     matterSrc: 'js/vendor/matter.min.js?v=0.20.0',
     gravity: 0.0012,
-    playerR: 8,
+    playerR: 5, // build2624: 8 → 5。壁・風車に触れたとみなす大きさを、見えている赤い点に合わせる
     clearAt: 12, clearHeightRate: 0.42, clearMs: 650,
     drawMs: [760, 660, 900], holdMs: 160, intervalMs: [2700, 2200, 2500], firstMs: 2000, // build2420: 3ゲージ目は大きい図形を、ゆっくり
     throwSpeed: [11, 12.5, 7.5], // px / 1ステップ（1/60秒）
@@ -36360,6 +36361,26 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const [x, y] = libraUnrotate(cx - r.left - r.width / 2, cy - r.top - r.height / 2);
     return { x: x + r.width / 2, y: y + r.height / 2 };
   }
+  // build2624: 戦場の中の部品（自機の赤い点・ボス・敵など）の位置も、回していない時の座標に直して返す。
+  //  以前は枠だけが「回す前」、部品は「回した後の画面上」の位置だったため、上下が逆の間は弾がボスをすり抜け、
+  //  自機は反対側にある弾で被弾していた（7〜9度の傾きでも、端では40pxほどずれていた）
+  let libraRectOriginal = null;
+  function installLibraRects() {
+    if (libraRectOriginal) return;
+    const org = libraRectOriginal = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      const r = org.call(this), v = libraView;
+      if (!v || (!v.a && v.s === 1) || this === v.arena || !v.arena.contains(this)) return r;
+      for (let p = this; p && p !== v.arena; p = p.parentElement) if (p.dataset && p.dataset.libraFull !== 'wide' && (v.full.has(p) || v.fixed.includes(p))) return r; // 画面に固定している部品は、そのまま
+      const q = libraToLocal(r.left + r.width / 2, r.top + r.height / 2, v.rect), x = v.rect.left + q.x, y = v.rect.top + q.y;
+      const t = v.a * Math.PI / 180, c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)), d = c * c - n * n;
+      let w = Math.abs(d) > .5 ? (r.width * c - r.height * n) / d / v.s : 0, h = Math.abs(d) > .5 ? (r.height * c - r.width * n) / d / v.s : 0;
+      if (!(w > 0 && h > 0)) { w = Number(this.offsetWidth) || r.width; h = Number(this.offsetHeight) || r.height; }
+      const L = x - w / 2, T = y - h / 2;
+      return { left: L, top: T, right: L + w, bottom: T + h, x: L, y: T, width: w, height: h, toJSON() { return this; } };
+    };
+  }
+  function uninstallLibraRects() { if (libraRectOriginal) { Element.prototype.getBoundingClientRect = libraRectOriginal; libraRectOriginal = null; } }
   function startLibraView() {
     const arena = document.getElementById('shooting-arena');
     if (!arena || libraView) return;
@@ -36369,6 +36390,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       fixed: ['shooting-combo', 'shooting-ult-side', 'shooting-hp-side'].map(id => document.getElementById(id)).filter(Boolean) };
     arena.style.setProperty('overflow', 'visible', 'important'); // 傾いた枠の端でゲージが欠けないように（外側は #shooting-stage が切る）
     arena.getBoundingClientRect = () => rect; // 大きさを測る処理には、回していない時の枠を返す
+    installLibraRects();
     refreshArenaInputRect(true);
     arena.classList.add('is-libra');
     libraView.full = new Set(LIBRA_STATIC.map(id => document.getElementById(id)).filter(Boolean));
@@ -36450,6 +36472,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     pinned.forEach(el => el.style.removeProperty('translate'));
     ['overflow', '--libra-back', '--libra-full'].forEach(k => v.arena.style.removeProperty(k)); v.arena.classList.remove('is-libra');
     try { delete v.arena.getBoundingClientRect; } catch (_) {}
+    uninstallLibraRects();
     document.getElementById('cosmos-libra-warn')?.remove();
     refreshArenaInputRect(true);
   }
@@ -36695,7 +36718,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const scale = big ? 1 : (COSMOS.sizeMin[pi] + Math.pow(Math.random(), COSMOS.sizePow) * (COSMOS.sizeMax[pi] - COSMOS.sizeMin[pi])) * (e.sign === 'taurus' && phase < 3 ? COSMOS_SIGN.taurusScale : 1);
     const { body, verts } = cosmosMakeBody(e.Matter, kind, scale);
     // 狙い：描き始めた瞬間の自機の位置（ここで固定）
-    const tx = Number(P.x || 0) + dx, ty = Number(P.y || 0);
+    const tx = Number(P.x || 0) + dx, ty = getPlayerCoreY();
     const ang0 = Math.atan2(ty - boss.y, tx - boss.x);
     const x = clamp(boss.x + Math.cos(ang0) * COSMOS.frontPx + dx, 50, e.w - 50), y = boss.y + Math.max(40, Math.sin(ang0) * COSMOS.frontPx);
     const drawMs = Math.round(COSMOS.drawMs[pi] * (big ? 1.3 : (1 + (scale - 1) * 0.35))); // 大きいほど描くのに時間がかかる
@@ -36758,19 +36781,20 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // build2423: すり抜け対策。指で大きく動かすと、1コマで図形や羽を飛び越えてしまっていた。
     //  前のコマの位置から今回の位置まで、細かく（sweepStepPx ずつ）進みながら毎回押し出す。壁に当たればそこで止まり、面に沿って滑る
     const tx = P.x, ty = P.y;
+    const oy = Number(playerCoreDy || 0); // build2624: 図形・風車・棒に触れたかは、体の中心ではなく赤い点で見る
     let touched = false;
     const resolveHere = () => {
       for (let it = 0; it < 4; it++) {
         let moved = false;
         // build2420: 斜めの棒（3ゲージ目）。描き終えた時にいた側から出られない
         if (e.diag && e.diag.active) {
-          const o = cosmosDiagPush(e.diag, P.x, P.y, COSMOS.playerR);
+          const o = cosmosDiagPush(e.diag, P.x, P.y + oy, COSMOS.playerR);
           if (o) { P.x += o.x; P.y += o.y; P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY); moved = true; touched = true; }
         }
         // build2418: 星の風車も図形の一部なので壁。羽の中には入れず、回る羽に押される
         const wm = e.windmill;
         if (wm && wm.active && !wm.removing) {
-          const o = cosmosWindmillPush(wm, P.x, P.y, COSMOS.playerR);
+          const o = cosmosWindmillPush(wm, P.x, P.y + oy, COSMOS.playerR);
           if (o) {
             P.x += o.x; P.y += o.y;
             P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
@@ -36779,7 +36803,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         }
         for (const sh of e.shapes) {
           if (!sh.inWorld || !sh.landed || sh.red || sh.clearing) continue;
-          const o = cosmosOverlap(e, sh, P.x, P.y);
+          const o = cosmosOverlap(e, sh, P.x, P.y + oy);
           if (!o) continue;
           P.x += o.nx * (o.depth + 0.5); P.y += o.ny * (o.depth + 0.5);
           P.x = clamp(P.x, minX, Math.max(minX, maxX)); P.y = clamp(P.y, minY, maxY);
@@ -37123,7 +37147,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const a = wm.angle + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
       const along = dx * c + dy * s;
       if (along < 0 || along > wm.L + r * .5) continue;
-      const perp = -dx * s + dy * c, depth = wm.hw + r - Math.abs(perp);
+      const perp = -dx * s + dy * c, depth = (wm.hw + 2) * (1 - .4 * clamp((along - 18) / (wm.L - 18), 0, 1)) + r - Math.abs(perp); // build2624: 羽の絵と同じで、先ほど細い
       if (depth <= 0) continue;
       const side = perp >= 0 ? 1 : -1;
       if (!best || depth < best.depth) best = { x: -s * side * (depth + .5), y: c * side * (depth + .5), depth };
@@ -37277,7 +37301,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const e = state.cosmos, arena = document.getElementById('shooting-arena'), P = state.player;
     if (!arena || !P) return;
     const sx = e.w * (0.06 + Math.random() * 0.88), sy = -30;
-    const ang = Math.atan2(Number(P.y) - sy, Number(P.x) - sx);
+    const ang = Math.atan2(getPlayerCoreY() - sy, Number(P.x) - sx);
     const warn = document.createElement('div'); warn.className = 'cosmos-meteor-warn' + (lethal ? ' is-lethal' : '');
     warn.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) rotate(${ang}rad)`;
     arena.appendChild(warn);
@@ -37302,9 +37326,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       m.el.style.transform = `translate3d(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px,0) rotate(${m.ang}rad)`;
       if (!m.hit && P && now >= Number(P.invulnUntil || 0)) {
         // 進んだ線分と自機の距離（すり抜け防止）
-        const vx = m.x - px0, vy = m.y - py0, l2 = vx * vx + vy * vy || 1;
-        const t = Math.max(0, Math.min(1, ((P.x - px0) * vx + (P.y - py0) * vy) / l2));
-        if (Math.hypot(P.x - (px0 + vx * t), P.y - (py0 + vy * t)) <= 10) {
+        const cy = getPlayerCoreY(), vx = m.x - px0, vy = m.y - py0, l2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((P.x - px0) * vx + (cy - py0) * vy) / l2));
+        if (Math.hypot(P.x - (px0 + vx * t), cy - (py0 + vy * t)) <= 10) {
           m.hit = true;
           if (m.lethal) damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet');
           else damagePlayer(now, COSMOS_P3.meteorDamage, 'raw', 'neutral', 'enemy-bullet');
@@ -37366,7 +37390,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     d.active = true; d.el.classList.remove('is-drawing');
     // 描き終えた瞬間に自機がいる側で決まる
     const P = state.player, ux = Math.cos(d.ang), uy = Math.sin(d.ang);
-    const perp = P ? (Number(P.x) - d.cx) * -uy + (Number(P.y) - d.cy) * ux : 1;
+    const perp = P ? (Number(P.x) - d.cx) * -uy + (getPlayerCoreY() - d.cy) * ux : 1;
     d.side = perp >= 0 ? 1 : -1;
     e.Matter.Composite.add(e.engine.world, d.segs);
   }
@@ -37560,7 +37584,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       cosmosPlaceEl(sh);
       // 当たり：赤はいつでも即死。白は飛んでいる間だけダメージ（1個につき1回）
       if (P && canHit && (sh.red || (!sh.landed && !sh.hitDone))) {
-        const o = cosmosOverlap(e, sh, Number(P.x), Number(P.y), true);
+        const o = cosmosOverlap(e, sh, Number(P.x), getPlayerCoreY(), true) /* build2624: 赤い点 */;
         if (o) {
           cosmosFlashHitter(sh); // build2424: どの図形に当たったか分かるように光らせる
           if (sh.red) { damagePlayer(now, 999999, 'lethal', 'neutral', 'enemy-bullet'); }

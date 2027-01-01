@@ -125,6 +125,7 @@
     modal.innerHTML=`<div class="dr-party-sheet"><div class="dr-party-top"><div><div class="dr-party-kicker">DAILY RAID / BEST PARTY</div><div class="dr-party-owner">${esc(member&&member.display_name||memberId)}</div></div><button type="button" class="dr-party-close" aria-label="閉じる">×</button></div><div class="dr-party-score"><small>BEST DAMAGE</small>${fmt(member&&member.best_damage)}</div>${saved&&cards?`<div class="dr-party-units">${cards}</div><p class="dr-party-note">このスコアを記録した時点の編成です。キャラをタップすると、キャラ詳細が見られます。</p>`:`<p class="dr-party-note">編成記録はありません。新機能導入後のBEST更新から表示されます。</p>`}</div>`;
     const close=()=>modal.remove();modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.dr-party-close'))close();});
     document.body.appendChild(modal);
+    try{void window.CharacterSkins.dressPublic([...modal.querySelectorAll('.dr-party-unit')].map(u=>[u.querySelector('img'),memberId,u.dataset.partyChara]));}catch(_){} // build2623: その人の衣装で出す
     try{if(window.SubShotLab&&typeof window.SubShotLab.fillSubLines==='function')void window.SubShotLab.fillSubLines(modal);}catch(_){}
   }
   document.addEventListener('click',e=>{const btn=e.target.closest&&e.target.closest('#daily-raid-root [data-raid-best-party]');if(!btn)return;e.preventDefault();e.stopPropagation();showBestParty(String(btn.dataset.raidBestParty));},true);

@@ -15,7 +15,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const VER = 2621, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
+  const VER = 2623, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
   const BOSSES = [{ id:'shooting_multi_eclipse', n:'エクリプス', img:'images/multi_eclipse.webp' }];
   const SIGNS = { thx:'ありがと！', sorry:'ごめん！', nice:'ナイス！', dm:'ドンマイ！', l:'左やる！', r:'右やる！', two:'一緒に！', h:'助けて！' };
   const COLOR = { fire:'#ff7a52', aqua:'#63c2ff', wood:'#74dc93', light:'#ffe189', dark:'#b995ff', neutral:'#e9e6f5' };
@@ -42,7 +42,9 @@
   }
   function sendTo(p, type, d){ const m = wire(type, d); m.to = p.id || p; viaServer(m); }
   const card = () => ({ v:VER, name:S.name, c:S.card });
-  function cardOf(d){ const c = d.c || {}; return { name:String(d.name || '仲間').slice(0, 10), c:{ id:num(c.id, 1, 9999, 1), n:String(c.n || '').slice(0, 20), lv:num(c.lv, 1, 99, 1), el:COLOR[c.el] ? c.el : 'neutral', img:pic(c.img, 'images/chara_01_battle_back.webp'), cut:pic(c.cut, 'images/chara_01_cutin.webp'), ult:String(c.ult || 'ULT').slice(0, 40), type:String(c.type || 'parallel'), lb:num(c.lb, 0, 4, 0) } }; }
+  function cardOf(d){ const c = d.c || {}; return { name:String(d.name || '仲間').slice(0, 10), c:{ id:num(c.id, 1, 9999, 1), n:String(c.n || '').slice(0, 20), lv:num(c.lv, 1, 99, 1), el:COLOR[c.el] ? c.el : 'neutral', img:pic(c.img, 'images/chara_01_battle_back.webp'), cut:pic(c.cut, 'images/chara_01_cutin.webp'), ult:String(c.ult || 'ULT').slice(0, 40), type:String(c.type || 'parallel'), lb:num(c.lb, 0, 4, 0), sk:/^\w{1,24}$/.test(String(c.sk || '')) ? String(c.sk) : '' } }; }
+  // 装備中の衣装（ふつうの衣装なら空）
+  const mySkin = id => { try{ const k = window.CharacterSkins, s = k.getEquippedSkinId(id); return s && s !== 'default' && k.isOwned(id, s) ? s : ''; }catch(_){ return ''; } };
   function addPeer(id, slot, d){
     const o = cardOf(d), P = { id, slot, name:o.name, c:o.c, seen:now(), x:.5, y:.8, buf:[], hp:1, ug:0, rtt:{ direct:[], server:[] }, ice:[], tries:0, tryAt:0 };
     P.ghost = K().ghost(P.c.id, P.c.lb); P.pic = new Image(); P.pic.src = P.c.img; new Image().src = P.c.cut; S.peers.set(id, P); return P;
@@ -117,7 +119,7 @@
   }
   function onUlt(P, seed){
     const G = P.ghost, g = S.g;
-    K().peerCut({ id:P.c.id, name:P.c.n, element:P.c.el, ultName:P.c.ult, cutinImage:P.c.cut }, () => {
+    K().peerCut({ id:P.c.id, name:P.c.n, element:P.c.el, ultName:P.c.ult, cutinImage:P.c.cut, cutinFixed:true }, () => {
       if(!S || S.g !== g || !S.playing) return;
       if(SELF.has(G.ultType)) P.aura = now() + (Number(G.berserkDurationMs || G.ultInvincibleDurationMs || G.ainaStealthDurationMs || G.ninaOutputMaxDurationMs || G.alignSyncDurationMs) || 7000);
       else if(!STOP.has(G.ultType)) K().peerUlt(P.slot, G, seed);
@@ -178,7 +180,7 @@
     S.handEl = document.createElement('div'); S.handEl.className = 'coop-x coop-hands'; S.handEl.hidden = true; S.handEl.innerHTML = HAND_IMG.map(u => `<img src="${u}" alt="" decoding="async">`).join(''); arena.appendChild(S.handEl);
     S.sayEl = document.createElement('div'); S.sayEl.className = 'coop-x mt-say'; arena.appendChild(S.sayEl);
     // 仲間のHPとULT：弾の下の面に、透かして置く（弾が隠れない）
-    const box = document.createElement('div'); box.className = 'coop-x coop-peers'; all().sort((a, b) => a.slot - b.slot).forEach(P => { const pn = P.panel = document.createElement('div'); pn.className = 'coop-peer'; pn.innerHTML = `<span class="fc"><img data-zcc="${P.c.id}" alt=""></span><div><p>${esc(P.name)}</p><i class="h"><u></u></i><i class="g"><u></u></i></div>`; box.appendChild(pn); }); arena.appendChild(box); S.box = box; faces(box);
+    const box = document.createElement('div'); box.className = 'coop-x coop-peers'; all().sort((a, b) => a.slot - b.slot).forEach(P => { const pn = P.panel = document.createElement('div'); pn.className = 'coop-peer'; pn.innerHTML = `<span class="fc"><img data-zcc="${P.c.id}" data-sk="${P.c.sk}" alt=""></span><div><p>${esc(P.name)}</p><i class="h"><u></u></i><i class="g"><u></u></i></div>`; box.appendChild(pn); }); arena.appendChild(box); S.box = box; faces(box);
     S.holdEl = document.createElement('div'); S.holdEl.className = 'coop-x coop-hold'; S.holdEl.hidden = true; root.appendChild(S.holdEl);
   }
   function undress(root, keep){ root.querySelectorAll('.coop-shot').forEach(e => e.remove()); root.querySelectorAll('.coop-x').forEach(e => { if(!keep || !e.closest('#shooting-result')) e.remove(); }); if(!keep){ const r = root.querySelector('#shooting-result'); if(r) r.classList.remove('is-coop-result'); } }
@@ -570,7 +572,7 @@
     let b = box.querySelector('.coop-res'); if(!b){ b = document.createElement('div'); b.className = 'coop-x coop-res'; box.appendChild(b); b.addEventListener('click', e => { if(e.target.closest('[data-close]')) quit(); else if(e.target.closest('[data-again]') && S && !S.again && live().length){ S.again = true; send('again', { g:S.g }); result(); againCheck(); } }); }
     const L = live(), dn = (S.again ? 1 : 0) + L.filter(p => p.again).length;
     b.innerHTML = `<div class="shooting-result-stats"><div><span>TOTAL SCORE</span><strong>${total.toLocaleString()}</strong></div><div><span>${S.win ? 'CLEAR TIME' : 'TIME'}</span><strong>${t}</strong></div></div>
-      ${rows.map(x => `<article class="${x.me ? 'me' : ''}${x.left ? ' left' : ''}"><img data-zcc="${x.c.id}" alt=""><div><p><b>${esc(x.name)}</b><small>${x.left ? '途中で退出' : S.over && (x.me ? S.again : x.again) ? 'もう一度！' : esc(x.c.n)}</small></p><strong>${x.r.score.toLocaleString()}</strong><dl><div><dt>コンボ</dt><dd>${v(x, 'combo')}</dd></div><div><dt>ダウン</dt><dd>${v(x, 'down')}</dd></div><div><dt>救助</dt><dd>${v(x, 'help')}</dd></div></dl></div></article>`).join('')}
+      ${rows.map(x => `<article class="${x.me ? 'me' : ''}${x.left ? ' left' : ''}"><img data-zcc="${x.c.id}" data-sk="${x.c.sk}" alt=""><div><p><b>${esc(x.name)}</b><small>${x.left ? '途中で退出' : S.over && (x.me ? S.again : x.again) ? 'もう一度！' : esc(x.c.n)}</small></p><strong>${x.r.score.toLocaleString()}</strong><dl><div><dt>コンボ</dt><dd>${v(x, 'combo')}</dd></div><div><dt>ダウン</dt><dd>${v(x, 'down')}</dd></div><div><dt>救助</dt><dd>${v(x, 'help')}</dd></div></dl></div></article>`).join('')}
       <div class="shooting-result-actions"><button type="button" class="sub" data-again${S.again || !L.length ? ' disabled' : ''}>${!L.length ? '仲間が部屋を出ました' : S.again ? `待っています ${dn}/${L.length + 1}` : 'もう一度'}</button><button type="button" class="sub" data-close>戻る</button></div>`;
     faces(b); el.classList.add('is-coop-result', 'show'); el.setAttribute('aria-hidden', 'false');
   }
@@ -580,7 +582,7 @@
   // ---------- 待機の画面 ----------
   function status(t){ const e = S && S.root.querySelector('.mt-status'); if(e && e.textContent !== t){ e.textContent = t; e.classList.toggle('dots', /ています$/.test(t)); } }
   function room(){
-    if(!S || S.g) return; const r = S.root, L = live(), n = L.length + 1, face = (c, name, me, slot) => `<figure class="${me ? 'me' : ''}"><span class="fc"><img data-zcc="${c.id}" alt=""></span>${slot === 1 ? '<span class="hs">HOST</span>' : ''}<figcaption><span>${esc(name)}</span><small>${esc(c.n)}</small><small>Lv.${c.lv}　${c.lb}凸</small></figcaption></figure>`;
+    if(!S || S.g) return; const r = S.root, L = live(), n = L.length + 1, face = (c, name, me, slot) => `<figure class="${me ? 'me' : ''}"><span class="fc"><img data-zcc="${c.id}" data-sk="${c.sk}" alt=""></span>${slot === 1 ? '<span class="hs">HOST</span>' : ''}<figcaption><span>${esc(name)}</span><small>${esc(c.n)}</small><small>Lv.${c.lv}　${c.lb}凸</small></figcaption></figure>`;
     const list = [{ s:S.slot || 9, h:face(S.card, S.name, true, S.slot) }, ...L.map(p => ({ s:p.slot, h:face(p.c, p.name, false, p.slot) }))].sort((a, b) => a.s - b.s).map(x => x.h); while(list.length < MAX) list.push('<figure class="wait"><span></span><figcaption>募集中</figcaption></figure>');
     r.querySelector('.mt-pn h3 b').textContent = `${n} / ${MAX}`; const box = r.querySelector('.mt-vs'); box.innerHTML = list.join(''); faces(box); const go = r.querySelector('[data-start]'); if(go) go.disabled = n < 2;
     if(S.refused || S.hostGone) return; status(S.host ? (n < 2 ? '参加する人を待っています' : n < MAX ? 'もう1人待つことも、このまま始めることもできます' : '3人そろいました') : S.slot ? '募集した人が始めるのを待っています' : '部屋に入っています');
@@ -641,7 +643,7 @@ html body #shooting-event-root #shooting-result.is-coop-result .coop-res{width:1
       <section class="mt-pn"><h3><i></i>参加メンバー<b></b><i></i></h3><div class="mt-vs"></div><p class="mt-status" aria-live="polite"></p></section>
       <div class="mt-bt">${opts.host ? '<button type="button" class="go" data-start disabled>バトル開始</button><button type="button" class="ln" data-line><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3f9a35" d="M12 2.500c5.500 0 10 3.600 10 8.100 0 4.600-5.500 8.600-10.400 11.100-.7.300-.9 0-.8-.6l.3-2.300C5.900 18.300 2 14.900 2 10.600c0-4.500 4.500-8.100 10-8.100z"/><g fill="#fff"><circle cx="7.800" cy="10.700" r="1.300"/><circle cx="12" cy="10.700" r="1.300"/><circle cx="16.200" cy="10.700" r="1.300"/></g></svg>LINEで呼ぶ</button>' : ''}<button type="button" class="ex" data-close>部屋を出る</button></div></div>`;
     document.body.appendChild(root);
-    S = { root, opts, peers:new Map(), id:Math.random().toString(36).slice(2, 10), seq:0, name, host:!!opts.host, slot:opts.host ? 1 : 0, boss:BOSSES[0].id, code:String(opts.room), g:'', openedAt:now(), card:{ lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), id, n:p.name, lv, el:p.element, img:pic(K().image(p), ''), cut:pic(K().cutin(p), ''), ult:p.ultName, type:p.shotType } };
+    S = { root, opts, peers:new Map(), id:Math.random().toString(36).slice(2, 10), seq:0, name, host:!!opts.host, slot:opts.host ? 1 : 0, boss:BOSSES[0].id, code:String(opts.room), g:'', openedAt:now(), card:{ lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), id, n:p.name, lv, el:p.element, img:pic(K().image(p), ''), cut:pic(K().cutin(p), ''), ult:p.ultName, type:p.shotType, sk:mySkin(id) } };
     root.addEventListener('click', e => { const q = s => e.target.closest(s); if(q('[data-close]')) quit(); else if(q('[data-start]')) hostStart(); else if(q('[data-line]')) window.open('https://line.me/R/share?text=' + encodeURIComponent('ゼラフィアで待ってるよ！「巡行」→「マルチプレイ」→「エクリプス」→「参加する」から来てね'), '_blank'); });
     document.addEventListener('visibilitychange', onVisible); room(); connect(); S.lobbyT = setInterval(lobbyTick, 2000); loop(); return true;
   }

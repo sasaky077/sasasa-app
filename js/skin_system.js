@@ -24,7 +24,7 @@
         home:'images/chara_08_b_cut.webp?v=2571',
         panel:'images/chara_08_b_panel.webp',
         battle:'images/chara_08_b_battle_back.webp',
-        cutin:'images/chara_08_b_cutin.webp?v=2622',
+        cutin:'images/chara_08_b_cutin.webp?v=2624',
         hidden:true
       }
     },
@@ -537,6 +537,21 @@
     return skin ? (skin.img || skin.home) : String(fallback||'');
   }
 
+  // build2623: 表示済みの顔の絵を、持ち主がいま着ている衣装に着せ替える（ランキング・レイドの編成など）
+  //  list = [[<img>, ユーザーID, キャラID], …]。まとめて1回だけ問い合わせ、取れなければ通常の絵のまま
+  async function dressPublic(list){
+    const all=(list||[]).filter(x=>x && x[0] && x[1] && Number(x[2])), me=currentUserId(), low=v=>String(v).trim().toLowerCase();
+    const others=all.filter(x=>low(x[1])!==me);
+    if(others.length) await preloadPublicEquipped(others.map(x=>x[1]));
+    all.forEach(([img,user,cid])=>{
+      const id=Number(cid), u=low(user), sid=u===me ? getEquippedSkinId(id) : state.publicEquipped.get(u+':'+id), skin=sid && getSkin(id,sid);
+      if(!skin || !skin.panel || !img.isConnected) return;
+      const base=img.getAttribute('src');
+      img.onerror=()=>{ img.onerror=null; img.src=base; };
+      img.src=window.zsPanelThumb ? window.zsPanelThumb(skin.panel) : skin.panel;
+    });
+  }
+
   function notifySkinAcquired(characterId, skinId){
     const charId=Number(characterId||0);
     const id=String(skinId||'');
@@ -567,6 +582,7 @@
     getPublicPortraitImage,
     getPublicEquippedSkinId,
     preloadPublicEquipped,
+    dressPublic,
     buildSelectorHTML,
     buildFullscreenControlsHTML,
     equip,

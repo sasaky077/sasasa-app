@@ -87,6 +87,8 @@ function panelSrc(id){
  return PANEL_MAP[id]||('images/chara_'+String(id).padStart(2,'0')+'_panel.webp');
 }
 function partyHtml(ids,large){const a=Array.isArray(ids)?ids.slice(0,3):[];while(a.length<3)a.push(0);return '<div class="score-attack-party'+(large?' is-large':'')+'">'+a.map(id=>{const src=panelSrc(id);return src?'<span><img src="'+esc(src)+'" alt="" draggable="false"></span>':'<span class="empty"></span>';}).join('')+'</div>';}
+// build2623: 各プレイヤーが着ている衣装の絵にする
+function dress(list){try{const k=window.CharacterSkins;if(k&&k.dressPublic)void k.dressPublic(list);}catch(_){}}
 function ensureRoot(){
  if(root && root.isConnected && root.dataset.scoreAttackUi==='1447')return root;
  // build694: if an older SCORE ATTACK DOM survived an asset update/BFCache restore,
@@ -222,6 +224,7 @@ function openRankingRecord(row,rankNo){
  document.addEventListener('keydown',onKey);
  document.body.appendChild(overlay);
  overlay.querySelector('.sa-record-close').focus({preventScroll:true});
+ dress([...overlay.querySelectorAll('.sa-record-members')].flatMap(box=>[...box.querySelectorAll('img')].map((im,i)=>[im,row.user_id,members[i]&&members[i].id])).concat([...overlay.querySelectorAll('.score-attack-party span')].map((s,i)=>[s.querySelector('img'),row.user_id,ids[i]])));
 }
 function updateRankingScopeUi(){
  const r=ensureRoot();
@@ -289,6 +292,7 @@ function openRankingCharacter(row,idx){
  overlay.querySelector('.score-attack-character-close').addEventListener('click',close);
  document.body.appendChild(overlay);
  overlay.querySelector('.score-attack-character-close').focus();
+ dress([[overlay.querySelector('.score-attack-character-picture img'),row.user_id,id]]);
  try{if(window.SubShotLab&&typeof window.SubShotLab.fillSubLines==='function')void window.SubShotLab.fillSubLines(overlay);}catch(_){}
 }
 function renderRows(rows,scope){
@@ -346,6 +350,7 @@ function renderRows(rows,scope){
      slot.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open(ev);}});
    });
  });
+ dress([...list.querySelectorAll('[data-score-party]')].flatMap(el=>{const row=rows[Number(el.getAttribute('data-score-party'))]||{};return [...el.querySelectorAll('span')].map((s,i)=>[s.querySelector('img'),row.user_id,(row.party_ids||[])[i]]);}));
  try{ if(window.ZeraphiaTitles) void window.ZeraphiaTitles.decorate(list); }catch(_){}
 }
 async function prefetchRanking(scope){

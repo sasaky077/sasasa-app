@@ -13,7 +13,7 @@
 (function(){
   'use strict';
   const ELEMENTS = [['fire','火'],['aqua','水'],['wood','木'],['light','光'],['dark','闇']];
-  const VER = { 60:'?v=2576', 8:'?v=2622' }; // 絵を差し替えたキャラ
+  const VER = { 60:'?v=2576', 8:'?v=2624' }; // 絵を差し替えたキャラ
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
   const elementOf = c => String((Array.isArray(c.element) ? c.element[0] : c.element) || 'neutral').toLowerCase();
@@ -69,10 +69,12 @@
     return !f.word || [c.name].concat(words || []).some(w => kana(w).includes(kana(f.word)));
   }
   // 他の人のキャラ：自分の着せ替えは使わず、ふつうの絵を入れる
+  // build2623: その人が着ている衣装が分かる時は data-sk="衣装ID" を付けておくと、その絵になる
   function fillBase(root){ fillImages(root, true); }
+  function skinPanel(id, sk){ try{ const k = sk && window.CharacterSkins.getSkin(id, sk); return k && k.panel ? (window.zsPanelThumb ? window.zsPanelThumb(k.panel) : k.panel) : ''; }catch(_){ return ''; } }
   function fillImages(root, base){
     root.querySelectorAll('img[data-zcc]').forEach(im => {
-      const q = panels(Number(im.dataset.zcc)); if(base) while(q.length > 2) q.shift(); im.removeAttribute('data-zcc');
+      const q = panels(Number(im.dataset.zcc)); if(base){ while(q.length > 2) q.shift(); const s = skinPanel(Number(im.dataset.zcc), im.dataset.sk); if(s) q.unshift(s); im.setAttribute('data-skin-ignore', ''); } im.removeAttribute('data-zcc');
       im.onerror = () => { const n = q.shift(); if(n) im.src = n; else im.onerror = null; };
       im.src = q.shift();
     });

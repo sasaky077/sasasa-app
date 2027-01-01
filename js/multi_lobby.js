@@ -10,12 +10,13 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2621, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2623, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const now = () => Date.now(), int = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v)) || a));
   const MAN = ['<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="none" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>', '<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="#b88a3c" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>']; // 参加人数の人型
   const badge = r => r.ti && window.ZeraphiaTitles ? window.ZeraphiaTitles.badgeHTML(r.ti, r.tl) : ''; // 称号は共通の札
   const myName = () => String((window.userProfile && window.userProfile.display_name) || 'プレイヤー');
+  const skinOf = id => { try{ const k = window.CharacterSkins, s = k.getEquippedSkinId(id); return s && s !== 'default' && k.isOwned(id, s) ? s : ''; }catch(_){ return ''; } };
   const nameOf = id => ((window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || {}).name || '';
   const key = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -37,7 +38,7 @@
   // 募集中であることを、聞かれた時と人数が変わった時に知らせる
   function advertise(room, chara){
     const C = window.ShootingCharacters, own = (C && C.getOwnedShootingInstance(Number(chara))) || {}, Z = window.ZeraphiaTitles, ti = Z ? String(Z.getEquipped() || '') : '';
-    let n = 1, last = 0, wait = 0; const info = () => ({ k:room, v:VER, n:myName().slice(0, 10), c:Number(chara), m:n, lv:Math.max(1, Number(own.characterLevel || own.character_level) || 1), lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), ti, tl:ti ? Z.getLevel(ti) : 0 });
+    let n = 1, last = 0, wait = 0; const info = () => ({ k:room, v:VER, n:myName().slice(0, 10), c:Number(chara), m:n, lv:Math.max(1, Number(own.characterLevel || own.character_level) || 1), lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), ti, tl:ti ? Z.getLevel(ti) : 0, sk:skinOf(Number(chara)) });
     const tell = () => { last = Date.now(); b.send('open', info()); };
     const b = board(m => { if(m.t !== 'who' || wait) return; const d = Math.max(0, 900 - (Date.now() - last)); wait = setTimeout(() => { wait = 0; tell(); }, d + Math.random() * 250); }, ok => { if(ok) tell(); });
     return { count(v){ n = v; tell(); }, renew(){ void b.renew(); }, stop(){ clearTimeout(wait); wait = 1; b.send('end', { k:room }); return new Promise(r => setTimeout(r, 120)).then(() => b.close()); } };
@@ -92,14 +93,14 @@ P.root.innerHTML = '<div class="bg"></div><div class="hd"><button type="button" 
       if(!P || P.view !== 'list' || P.b) return;
       P.b = board(m => {
         if(!P || !/^[0-9a-f]{24}$/.test(String(m.k || ''))) return;
-        if(m.t === 'end') P.list.delete(m.k); else if(m.t === 'open' && P.list.size < 60) P.list.set(m.k, { k:m.k, v:Number(m.v), n:String(m.n || '').slice(0, 10) || 'プレイヤー', c:Math.max(1, Math.min(9999, Math.floor(Number(m.c)) || 1)), m:Math.max(1, Math.min(MAX, Math.floor(Number(m.m)) || 1)), lv:int(m.lv, 1, 99), lb:int(m.lb, 0, 4), ti:String(m.ti || '').slice(0, 60), tl:int(m.tl, 0, 9999), at:Date.now() }); else return; draw();
+        if(m.t === 'end') P.list.delete(m.k); else if(m.t === 'open' && P.list.size < 60) P.list.set(m.k, { k:m.k, v:Number(m.v), n:String(m.n || '').slice(0, 10) || 'プレイヤー', c:Math.max(1, Math.min(9999, Math.floor(Number(m.c)) || 1)), m:Math.max(1, Math.min(MAX, Math.floor(Number(m.m)) || 1)), lv:int(m.lv, 1, 99), lb:int(m.lb, 0, 4), ti:String(m.ti || '').slice(0, 60), tl:int(m.tl, 0, 9999), sk:/^\w{1,24}$/.test(String(m.sk || '')) ? String(m.sk) : '', at:Date.now() }); else return; draw();
       }, ok => { if(!P) return; P.error = !ok; if(ok) ask(); draw(); });
       clearInterval(P.timer); P.timer = setInterval(() => { if(!P) return; ask(); const t = Date.now(); let c = 0; P.list.forEach((r, k) => { if(t - r.at > 11000){ P.list.delete(k); c++; } }); if(c || !P.list.size) draw(); }, 3500);
     });
   }
   function draw(){
     const el = P && P.view === 'list' && P.root.querySelector('.ls'); if(!el) return;
-    const h = (now() < P.hold ? [] : [...P.list.values()]).map(r => { const old = r.v !== VER, full = r.m >= MAX; return `<div class="rw"><div class="ph"><img data-zcc="${r.c}" alt=""></div><div class="in"><b>${esc(r.n)}</b>${badge(r)}<span>${esc(nameOf(r.c))}</span><span class="lv"><i>Lv.${r.lv}</i><i>${r.lb}凸</i></span></div><div class="jn"><em>${r.m} / ${MAX}</em><p aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 16 19">${i < r.m ? MAN[1] : MAN[0]}</svg>`).join('')}</p><button type="button" data-join="${r.k}"${old || full ? ' disabled' : ''}>${old ? '版が違います' : full ? '満員' : '参加する'}</button></div></div>`; }).join('')
+    const h = (now() < P.hold ? [] : [...P.list.values()]).map(r => { const old = r.v !== VER, full = r.m >= MAX; return `<div class="rw"><div class="ph"><img data-zcc="${r.c}" data-sk="${r.sk}" alt=""></div><div class="in"><b>${esc(r.n)}</b>${badge(r)}<span>${esc(nameOf(r.c))}</span><span class="lv"><i>Lv.${r.lv}</i><i>${r.lb}凸</i></span></div><div class="jn"><em>${r.m} / ${MAX}</em><p aria-hidden="true">${[0, 1, 2].map(i => `<svg viewBox="0 0 16 19">${i < r.m ? MAN[1] : MAN[0]}</svg>`).join('')}</p><button type="button" data-join="${r.k}"${old || full ? ' disabled' : ''}>${old ? '版が違います' : full ? '満員' : '参加する'}</button></div></div>`; }).join('')
       || (P.error ? '<div class="no">つながりませんでした。<br>通信状態を確認して、更新してください</div>' : '<div class="no"><img class="loading-img" src="images/op_loading.webp" alt=""><p>募集を探しています...</p></div>');
     const ct = P.root.querySelector('.sb b'), c = now() < P.hold ? 0 : P.list.size, tx = c ? c + '件' : ''; if(ct && ct.textContent !== tx){ ct.textContent = tx; ct.hidden = !c; } if(h === P.html && el.firstChild) return; P.html = h; el.innerHTML = h; if(window.CharaCard) window.CharaCard.fillBase(el);
   }
