@@ -108,6 +108,7 @@
     BULLET_HELL_TEST: 'shooting_event_bullet_hell_test',
     INORI_SPECIAL: 'shooting_special_inori',
     COSMOS_GATE: 'shooting_cosmos_gate', // build2435: 隠しステージ「黄道の門」（星降ル夜で12星座をそろえると開く）
+    MULTI_ECLIPSE: 'shooting_multi_eclipse', MULTI_LIVIA: 'shooting_multi_livia', MULTI_OVERSEER: 'shooting_multi_overseer', // build2603: 2人用（js/coop_battle.js から）
     COSMOS_TEST: 'shooting_test_cosmos', // build2409: テスト「星図の創造主」（図形が積もるボス戦。管理者モードから出撃）
     ORIGIN: 'shooting_event_origin', // build2373: 期間限定イベント「― オリジン ―」（ULT禁止・倒れるまでの耐久。削った%で結晶）
 NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
@@ -1994,6 +1995,22 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
 
     // 星降ル夜の弾幕・図形・物理は shooting_core.js の updateCosmosMechanics（Matter.js）。
     // スコア・報酬・中断復帰なし。
+    // build2603: 2人用のステージ。HPは、ソロの同じボスの約2倍
+    [SHOOTING_STAGE_ID.MULTI_ECLIPSE]: Object.freeze({
+      id: SHOOTING_STAGE_ID.MULTI_ECLIPSE, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'エクリプス', stageInfoName: 'エクリプス', difficultyLabel: 'MULTI',
+      type: 'boss', maxPartySize: 1, background: 'images/cosmos_bg.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.MULTI_ECLIPSE]), bossElement: 'dark', enemyElement: 'dark',
+      bossGauges: 3, bossGaugeHps: Object.freeze([18000, 20000, 22000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '光も闇も、彼のもの。' }), introImage: 'images/eclipse_battle_start.webp', introSub: '光も闇も、彼のもの', playable: true,
+    }),
+    [SHOOTING_STAGE_ID.MULTI_LIVIA]: Object.freeze({
+      id: SHOOTING_STAGE_ID.MULTI_LIVIA, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'リヴィア', stageInfoName: 'リヴィア', difficultyLabel: 'MULTI',
+      type: 'boss', maxPartySize: 1, background: 'images/battle_bg_03.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.REMNANT_03]), bossElement: 'aqua', enemyElement: 'aqua',
+      bossGauges: 3, bossGaugeHps: Object.freeze([9000, 9000, 9000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '雨冠の下で。' }), playable: true,
+    }),
+    [SHOOTING_STAGE_ID.MULTI_OVERSEER]: Object.freeze({
+      id: SHOOTING_STAGE_ID.MULTI_OVERSEER, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'オーバーシア', stageInfoName: 'オーバーシア', difficultyLabel: 'MULTI',
+      type: 'boss', maxPartySize: 1, background: 'images/battle_bg_02.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.PO_OVERSEER]), bossElement: 'light', enemyElement: 'light',
+      bossGauges: 2, bossGaugeHps: Object.freeze([19000, 25000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '見られている。' }), playable: true,
+    }),
     [SHOOTING_STAGE_ID.COSMOS_TEST]: Object.freeze({
       id: SHOOTING_STAGE_ID.COSMOS_TEST,
       chapter: 0,

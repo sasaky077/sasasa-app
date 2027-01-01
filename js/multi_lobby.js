@@ -1,120 +1,116 @@
 /* =========================================================
-   build2599: マルチバトルの招待（アプリの中だけで完結。リンクも番号もいらない）
-   ・フレンド一覧のカード「一緒に戦う」→ 使うキャラを選ぶ → 招待を送って、部屋で待つ
-   ・誘われた人：ゲームを開いた時と、開いている間は12秒ごとに確認して、どの画面でも「○○が待っています」を出す
-     （戦闘中は出さない。終わってから出る）
-   ・サーバー：create_multi_invite / get_my_multi_invites / respond_multi_invite / get_my_multi_room
-     まだ無い間は、画面に何も出さない
-   戦闘そのものは js/multi_test.js（openMultiBattle）
+   build2605: 巡行「マルチプレイ」の入口と、募集の一覧
+   ・巡行 → マルチプレイ → エクリプス → 「募集する」か「参加する」を選ぶ
+     募集する：キャラを選ぶ → 部屋で待つ（2人以上そろうと「バトル開始」が押せる。3人まで）
+     参加する：募集している人の一覧 → 選ぶ → キャラを選ぶ → 部屋に入る
+   ・一覧は Supabase Realtime の共通の部屋（BOARD）で、その場で聞いて集める。サーバーに記録は残さない
+     見る側が who を送り、募集中の端末が open で答える。答えが止まった部屋（アプリを閉じた等）は一覧から消える
+   ・フレンド画面の「一緒に戦う」と招待の通知（build2599）はやめた
+   待機の部屋と戦闘は js/coop_battle.js（openMultiBattle）
    ========================================================= */
 (function(){
   'use strict';
-  const EVERY = 12000, LAST = 'zeraphia_multi_chara_v1';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2605, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const say = t => { if(typeof window.showToast === 'function') window.showToast(t); };
-  const charaOf = id => (window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || null;
   const myName = () => String((window.userProfile && window.userProfile.display_name) || 'プレイヤー');
-  const snoozed = new Set();
-  let ready = false, missing = false, busy = false, asking = false, timer = 0;
+  const nameOf = id => ((window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || {}).name || '';
+  const key = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 
-  async function rpc(name, args){
-    const sb = window.zsSupabase; if(!sb || typeof sb.rpc !== 'function') throw new Error('no client');
-    const res = await sb.rpc(name, args);
-    if(res && res.error) throw res.error;
-    return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+  // ---------- 共通の部屋 ----------
+  function board(onMsg, onState){
+    const sb = window.zsSupabase; let ch = null, ready = false, dead = false, no = 0;
+    function open(){
+      if(dead || !sb || typeof sb.channel !== 'function'){ if(onState) onState(false); return; } const mine = ++no; ready = false;
+      ch = sb.channel(BOARD, { config:{ broadcast:{ self:false, ack:false } } });
+      ch.on('broadcast', { event:'b' }, e => { if(!dead && e && e.payload) onMsg(e.payload); }).subscribe(s => { if(dead || mine !== no) return; if(s === 'SUBSCRIBED'){ ready = true; if(onState) onState(true); } else if(s === 'CHANNEL_ERROR' || s === 'TIMED_OUT'){ ready = false; if(onState) onState(false); } });
+    }
+    open();
+    return {
+      send(t, d){ if(ready && !dead) try{ void ch.send({ type:'broadcast', event:'b', payload:{ t, ...d } }); }catch(_){} },
+      async renew(){ const old = ch; no++; ready = false; try{ await Promise.race([sb.removeChannel(old), new Promise(r => setTimeout(r, 400))]); }catch(_){} open(); },
+      async close(){ if(dead) return; dead = true; try{ await Promise.race([sb.removeChannel(ch), new Promise(r => setTimeout(r, 400))]); }catch(_){} }
+    };
   }
+  // 募集中であることを、聞かれた時と人数が変わった時に知らせる
+  function advertise(room, chara){
+    let n = 1, last = 0, wait = 0; const info = () => ({ k:room, v:VER, n:myName().slice(0, 10), c:Number(chara), m:n });
+    const tell = () => { last = Date.now(); b.send('open', info()); };
+    const b = board(m => { if(m.t !== 'who' || wait) return; const d = Math.max(0, 900 - (Date.now() - last)); wait = setTimeout(() => { wait = 0; tell(); }, d + Math.random() * 250); }, ok => { if(ok) tell(); });
+    return { count(v){ n = v; tell(); }, renew(){ void b.renew(); }, stop(){ clearTimeout(wait); wait = 1; b.send('end', { k:room }); return new Promise(r => setTimeout(r, 120)).then(() => b.close()); } };
+  }
+
+  // ---------- 画面 ----------
+  let P = null; // { root, view, b, list, timer }
   function ensureStyle(){
     if(document.getElementById('multi-lobby-style')) return;
-    const st = document.createElement('style'); st.id = 'multi-lobby-style';
+    const st = document.createElement('style'); st.id = 'multi-lobby-style'; const R = '#' + ROOT;
     st.textContent = `
-#screen-friend .ml-go{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;height:42px;margin:9px 0 0;padding:0;border:1px solid #8d6a2c;border-radius:21px!important;background:linear-gradient(180deg,#d3ae60 0,#b88d3d 48%,#a37a2e 100%);box-shadow:inset 0 0 0 2px rgba(255,241,201,.5),0 2px 6px rgba(110,78,26,.25);color:#fffdf4;font:700 15px/1 "Noto Serif JP",serif;letter-spacing:.1em;text-shadow:0 1px 1px rgba(90,62,16,.55);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#screen-friend .ml-go:active{filter:brightness(.94)}#screen-friend .ml-go i{font-style:normal;font-size:13px;color:#fff3cc}
-#ml-pop{position:fixed;inset:0;z-index:2147482400;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(30,22,12,.55);animation:mlIn .25s ease-out both}
-#ml-pop section{box-sizing:border-box;width:min(330px,100%);padding:24px 20px 18px;border:1px solid #b89350;border-radius:6px;background:#f8f3e8 url(images/bg_setting.webp) center/cover;color:#483023;text-align:center;box-shadow:0 14px 34px rgba(40,26,8,.45)}
-#ml-pop .en{margin:0;font:600 10px/1 Cinzel,serif;letter-spacing:.34em;color:#8c6a2f}
-#ml-pop .face{width:132px;margin:14px auto 12px;padding:4px;border:1px solid #b89350;border-radius:5px;background:rgba(255,253,247,.7);box-shadow:0 0 22px rgba(214,170,70,.45)}
-#ml-pop .face img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 16%;border-radius:2px}
-#ml-pop h3{margin:0;font:700 19px/1.55 "Noto Serif JP",serif}#ml-pop h3 b{font-size:22px}
-#ml-pop p{margin:6px 0 18px;font:500 13px/1.7 "Noto Serif JP",serif;color:#5d4322}
-#ml-pop .bt{display:flex;gap:8px}#ml-pop .bt button{flex:1;padding:0}#ml-pop .bt .ok{flex:1.4}
-@keyframes mlIn{from{opacity:0}to{opacity:1}}`;
+${R}{position:fixed;inset:0;z-index:2147481500;display:flex;flex-direction:column;background:#f8f3e8 url(images/bg_setting.webp) center/cover;color:#483023;font-family:"Noto Serif JP",serif;-webkit-user-select:none;user-select:none}${R} *{box-sizing:border-box}${R} :is(h2,p){margin:0}
+${R} button{height:46px;padding:0 14px;border:1px solid #b89350;border-radius:4px;background:#fffdf7;color:#483023;font:700 15px/1 "Noto Serif JP",serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}${R} button:active{filter:brightness(.94)}
+${R} .hero{position:absolute;inset:0;background:url(images/eclipse_battle_start.webp) 50% 0/cover}${R} .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,10,26,.05) 34%,rgba(18,10,26,.82) 74%,rgba(18,10,26,.92))}
+${R} .back{position:absolute;z-index:2;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);height:40px;font-size:14px}
+${R} .top{position:relative;margin-top:auto;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 28px);color:#fff9ea;text-align:center}${R} .top .en{font:600 11px/1 Cinzel,serif;letter-spacing:.34em;color:#e9cf96}${R} .top h2{margin:9px 0 7px;font-size:36px;line-height:1.25;letter-spacing:.06em;text-shadow:0 2px 14px rgba(0,0,0,.7)}${R} .top p.tx{margin-bottom:20px;font-size:14px;line-height:1.8;color:#f0e6d2}
+${R} .bt{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);margin:0 auto}${R} .bt button{height:58px;font-size:18px;letter-spacing:.08em}${R} .bt .ok{border-color:#e4c37a;background:linear-gradient(180deg,#d3ae60,#b88d3d 48%,#a37a2e);color:#fffdf4;text-shadow:0 1px 1px rgba(90,62,16,.55)}
+${R} .hd{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 10px}${R} .hd button{height:40px;font-size:14px}${R} .hd h2{font-size:18px}
+${R} .ls{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 14px calc(env(safe-area-inset-bottom,0px) + 20px)}
+${R} .rw{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px;border:1px solid #c4a062;border-radius:6px;background:rgba(255,253,247,.88)}${R} .rw>img{flex:none;width:66px;height:66px;border:1px solid #b89350;border-radius:4px;object-fit:cover;object-position:50% 16%}${R} .rw>div{flex:1;min-width:0}${R} .rw b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;line-height:1.4}${R} .rw span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.5;color:#6d4f2a}${R} .rw em{font:700 15px/1 Cinzel,serif;color:#8d6420}${R} .rw button{flex:none;border-color:#8d6a2c;background:#8f6b2c;color:#fffdf4}${R} .rw button:disabled{filter:grayscale(1);opacity:.5}
+${R} .no{padding:22vh 20px 0;text-align:center;font-size:15px;line-height:2;color:#5d4322}${R} .no button{display:block;margin:18px auto 0;padding:0 26px}
+#screen-ninmu.junkou-rebuilt[data-junkou-cat="multi"] .junkou-panel-column{overflow-y:auto!important;overflow-x:hidden!important}`;
     document.head.appendChild(st);
   }
+  function stopList(){ if(!P) return Promise.resolve(); clearInterval(P.timer); const b = P.b; P.b = null; return b ? b.close() : Promise.resolve(); }
+  function shut(){ const r = stopList(); document.removeEventListener('visibilitychange', onVisible); if(P){ P.root.remove(); P = null; } return r; }
+  function onVisible(){ if(P && P.b && !document.hidden){ P.list.clear(); setTimeout(() => P && P.b && P.b.renew(), 500); } }
 
-  // ---------- 誘う ----------
-  function decorateCard(card, userId, name){
-    if(!ready || !card || card.querySelector('.ml-go')) return;
-    ensureStyle();
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'ml-go'; b.innerHTML = '<i aria-hidden="true">✦</i>一緒に戦う<i aria-hidden="true">✦</i>';
-    b.addEventListener('click', e => { e.stopPropagation(); invite(String(userId), String(name || 'フレンド')); });
-    card.appendChild(b);
+  function open(view){
+    if(window.__zsBattleRunning || document.getElementById('coop-root')) return; ensureStyle(); void shut();
+    const root = document.createElement('div'); root.id = ROOT; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'マルチプレイ エクリプス'); document.body.appendChild(root);
+    P = { root, list:new Map(), b:null, timer:0 }; document.addEventListener('visibilitychange', onVisible);
+    root.addEventListener('click', e => {
+      const q = s => e.target.closest(s);
+      if(q('[data-close]')) void shut(); else if(q('[data-top]')) top(); else if(q('[data-host]')) recruit(); else if(q('[data-list]')) list();
+      else if(q('[data-join]')) join(q('[data-join]').dataset.join);
+    });
+    view === 'list' ? list() : top();
   }
-  function decorateAll(){ document.querySelectorAll('#friend-list [data-activity-user]').forEach(c => decorateCard(c, c.dataset.activityUser, (c.querySelector('.friend-card-name') || {}).title)); }
+  function top(){
+    void stopList(); P.view = 'top';
+    P.root.innerHTML = `<div class="hero"></div><button type="button" class="back" data-close>〈 戻る</button><div class="top"><p class="en">MULTI BATTLE</p><h2>エクリプス</h2><p class="tx">2〜3人で、同じ戦場に立つ</p><div class="bt"><button type="button" class="ok" data-host>募集する</button><button type="button" data-list>参加する</button></div></div>`;
+  }
+  function list(){
+    P.view = 'list'; P.list.clear(); P.error = false; P.at = Date.now();
+    P.root.innerHTML = '<div class="hd"><button type="button" data-top>〈 戻る</button><h2>募集している人</h2></div><div class="ls" aria-live="polite"></div>'; draw();
+    const ask = () => { if(P && P.b) P.b.send('who', {}); };
+    void stopList().then(() => {
+      if(!P || P.view !== 'list' || P.b) return;
+      P.b = board(m => {
+        if(!P || !/^[0-9a-f]{24}$/.test(String(m.k || ''))) return;
+        if(m.t === 'end') P.list.delete(m.k); else if(m.t === 'open' && P.list.size < 60) P.list.set(m.k, { k:m.k, v:Number(m.v), n:String(m.n || '').slice(0, 10) || 'プレイヤー', c:Math.max(1, Math.min(9999, Math.floor(Number(m.c)) || 1)), m:Math.max(1, Math.min(MAX, Math.floor(Number(m.m)) || 1)), at:Date.now() }); else return; draw();
+      }, ok => { if(!P) return; P.error = !ok; if(ok) ask(); draw(); });
+      clearInterval(P.timer); P.timer = setInterval(() => { if(!P) return; ask(); const t = Date.now(); let c = 0; P.list.forEach((r, k) => { if(t - r.at > 11000){ P.list.delete(k); c++; } }); if(c || !P.list.size) draw(); }, 3500);
+    });
+  }
+  function draw(){
+    const el = P && P.view === 'list' && P.root.querySelector('.ls'); if(!el) return;
+    const h = [...P.list.values()].map(r => { const old = r.v !== VER, full = r.m >= MAX; return `<div class="rw"><img data-zcc="${r.c}" alt=""><div><b>${esc(r.n)}</b><span>${esc(nameOf(r.c))}</span><em>${r.m} / ${MAX}</em></div><button type="button" data-join="${r.k}"${old || full ? ' disabled' : ''}>${old ? '版が違います' : full ? '満員' : '参加する'}</button></div>`; }).join('')
+      || `<div class="no">${P.error ? 'つながりませんでした。<br>通信状態を確認してください' : Date.now() - P.at < 2500 ? '探しています' : 'いま募集している人はいません<button type="button" data-host>自分で募集する</button>'}</div>`;
+    if(h === P.html && el.firstChild) return; P.html = h; el.innerHTML = h; if(window.CharaCard) window.CharaCard.fillBase(el);
+    if(!P.list.size && !P.error) setTimeout(() => draw(), 2600);
+  }
   function pickChara(title, okText, done){
     let last = 0; try{ last = Number(localStorage.getItem(LAST)) || 0; }catch(_){}
     window.HomeCharaPicker.pickFor({ title, okText, current:last, onPick:id => { try{ localStorage.setItem(LAST, String(id)); }catch(_){} done(id); } });
   }
-  function invite(userId, name){
-    if(busy) return;
-    pickChara(name + 'と戦うキャラを選ぶ', 'で誘う', async id => {
-      busy = true; let d = null;
-      try{ d = await rpc('create_multi_invite', { p_friend_user_id:userId }); }catch(err){ console.warn('[multi] invite', err && (err.message || err)); }
-      busy = false;
-      if(!d || d.ok !== true){ say((d && d.message) || '誘えませんでした。通信状態を確認してください'); return; }
-      let poll = 0, joined = false;
-      const stop = close => { clearInterval(poll); if(close) rpc('get_my_multi_room', { p_invite_id:d.invite_id, p_close:true }).catch(() => {}); };
-      const room = window.openMultiBattle({ host:true, room:d.room_key, name:myName(), chara:id, wait:name + 'を待っています',
-        note:'ゲームを開いていれば、すぐに知らせが届きます。<br>いない時は、LINEで呼んでみましょう。', line:'ゼラフィア開いて！ マルチで待ってるよ',
-        onPeer(){ joined = true; clearInterval(poll); }, onClose(){ stop(true); } });
-      poll = setInterval(async () => {
-        if(joined) return;
-        try{
-          const r = await rpc('get_my_multi_room', { p_invite_id:d.invite_id, p_close:false });
-          if(joined || !r) return;
-          if(r.status === 'accepted') room.status(name + 'が来ます！');
-          else if(r.status === 'declined'){ room.status(name + 'は、いまは難しいみたいです'); stop(false); }
-          else if(r.status === 'expired' || r.status === 'closed'){ room.status('時間が過ぎました。もう一度誘ってください'); stop(false); }
-        }catch(_){}
-      }, 3500);
+  function recruit(){
+    pickChara('エクリプスに挑むキャラを選ぶ', 'で募集する', async id => {
+      await shut(); const room = key(); let ad = advertise(room, id); const stop = () => { const a = ad; ad = null; return a ? a.stop() : Promise.resolve(); };
+      const ok = window.openMultiBattle({ host:true, room, name:myName(), chara:id, onRoster(n){ if(ad) ad.count(n); }, onStart(){ void stop(); }, onReconnect(){ if(ad) ad.renew(); }, onClose(started){ void stop(); if(!started) open(); } });
+      if(!ok) void stop();
     });
   }
-
-  // ---------- 誘われる ----------
-  const blocked = () => document.hidden || window.__zsBattleRunning || document.getElementById('multi-test-root') || document.getElementById('ml-pop') || document.getElementById('home-chara-picker') || asking;
-  async function check(){
-    if(missing || busy || blocked() || !window.zsSupabase || window._profileLoadState !== 'ready') return;
-    try{
-      const list = await rpc('get_my_multi_invites');
-      if(!Array.isArray(list)) return;
-      if(!ready){ ready = true; decorateAll(); }
-      const v = list.find(x => x && !snoozed.has(x.invite_id));
-      const shown = document.getElementById('ml-pop');
-      if(v && !shown && !blocked()) pop(v);
-    }catch(err){ if(err && (err.code === 'PGRST202' || err.code === '42883')) missing = true; }
+  function join(k){
+    const r = P && P.list.get(k); if(!r) return;
+    pickChara(r.n + 'と戦うキャラを選ぶ', 'で参加する', async id => { await shut(); window.openMultiBattle({ host:false, room:k, name:myName(), chara:id, onClose(started){ if(!started) open('list'); } }); });
   }
-  function pop(v){
-    ensureStyle();
-    const el = document.createElement('div'); el.id = 'ml-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'マルチバトルの招待');
-    el.innerHTML = `<section><p class="en">INVITATION</p><div class="face"><img data-zcc="${Number(v.host_char_id) || 1}" alt=""></div><h3><b>${esc(v.host_name || 'フレンド')}</b>が<br>待っています</h3><p>マルチバトル、一緒に戦おう！</p>
-      <div class="bt"><button type="button" class="zcc-btn" data-no>いまは無理</button><button type="button" class="zcc-btn ok" data-yes>参加する</button></div></section>`;
-    const left = Date.parse(v.expires_at) - Date.now(), dead = setTimeout(() => el.remove(), left > 0 ? Math.min(left, 600000) : 600000);
-    el.addEventListener('click', e => {
-      if(e.target.closest('[data-no]')){ clearTimeout(dead); el.remove(); snoozed.add(v.invite_id); rpc('respond_multi_invite', { p_invite_id:v.invite_id, p_accept:false }).catch(() => {}); }
-      else if(e.target.closest('[data-yes]')){
-        clearTimeout(dead); el.remove(); snoozed.add(v.invite_id);
-        pickChara((v.host_name || 'フレンド') + 'と戦うキャラを選ぶ', 'で参加する', async id => {
-          asking = true; let d = null;
-          try{ d = await rpc('respond_multi_invite', { p_invite_id:v.invite_id, p_accept:true }); }catch(err){ console.warn('[multi] accept', err && (err.message || err)); }
-          asking = false;
-          if(!d || d.ok !== true){ say((d && d.message) || '参加できませんでした。通信状態を確認してください'); return; }
-          window.openMultiBattle({ host:false, room:d.room_key, name:myName(), chara:id, wait:(d.host_name || v.host_name || 'フレンド') + 'の部屋に入っています', note:'つながるまで、このまま待ってください' });
-        });
-      }
-    });
-    document.body.appendChild(el);
-    if(window.CharaCard) window.CharaCard.fillBase(el);
-  }
-  window.MultiLobby = Object.freeze({ decorateCard, decorateAll, check, ready:() => ready });
-  function start(){ setTimeout(check, 2500); timer = setInterval(check, EVERY); document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(check, 600); }); }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once:true }); else start();
+  window.MultiLobby = Object.freeze({ open:() => open() });
 })();

@@ -429,19 +429,19 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
   <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2599-newyear">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2605-newyear">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2599-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2605-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2599-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2605-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2599-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2605-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -3838,6 +3838,12 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
         <span class="ninmu-cat-jp">ストーリー</span>
         <span class="ninmu-cat-en">STORY</span>
       </button>
+      <!-- build2605: マルチプレイ（2〜3人。js/multi_lobby.js・js/coop_battle.js） -->
+      <button type="button" class="ninmu-cat-item junkou-tab" id="ninmu-cat-multi" onclick="switchNinmuCat('multi')" aria-label="マルチプレイ">
+        <span class="junkou-tab-icon" aria-hidden="true">✢</span>
+        <span class="ninmu-cat-jp">マルチプレイ</span>
+        <span class="ninmu-cat-en">MULTI</span>
+      </button>
       <!-- build1643: 位相回遊は独立コンテンツ。タブを押すと専用画面を開く（右パネルは切り替えない） -->
       <button type="button" class="ninmu-cat-item junkou-tab phase-odyssey-tab" id="ninmu-cat-phase-odyssey" onclick="openPhaseOdyssey()" aria-label="位相回遊を開く">
         <span class="junkou-tab-icon" aria-hidden="true">✵</span>
@@ -3885,6 +3891,22 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
             </div>
           </div>
         </section>
+      </div>
+      <div id="ninmu-panel-multi" class="ninmu-panel" style="display:none">
+        <div class="junkou-special-list" aria-label="マルチプレイ一覧">
+          <button type="button" class="junkou-special-card junkou-special-card-event shooting-entry-card multi-stage-card" onclick="MultiLobby.open()" aria-label="マルチプレイ エクリプス">
+            <span class="junkou-special-copy">
+              <span class="junkou-special-kicker">MULTI BATTLE</span>
+              <span class="junkou-special-rule" aria-hidden="true"></span>
+              <span class="junkou-special-title">エクリプス</span>
+              <span style="display:block;margin-top:5px;font-size:12px;color:#7a5a30">2〜3人で挑戦</span>
+            </span>
+            <span class="junkou-special-art" aria-hidden="true">
+              <img src="images/eclipse_battle_start.webp" alt="">
+            </span>
+            <span class="junkou-special-play" aria-hidden="true"><img src="images/special_play_button.webp" alt=""></span>
+          </button>
+        </div>
       </div>
       <div id="ninmu-panel-special" class="ninmu-panel" style="display:none">
         <div class="junkou-special-list" aria-label="特別巡行ステージ一覧">
@@ -5093,7 +5115,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2599-newyear"></script>
+<script src="js/home_banners.js?v=2605-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -7595,7 +7617,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2599-newyear"></script>
+<script src="js/shooting_resonance.js?v=2605-newyear"></script>
 <script src="js/resonance_system.js?v=1877-towa-dawn"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=1559-lb-flow"></script>
@@ -11784,7 +11806,6 @@ startTitleBgm();
       // build2077: お助けフレンドで借りられるスキル（カードの下に全幅で1行。js/friend_support.js）
       (window.FriendSupport && chara && typeof window.FriendSupport.cardSkillHtml === 'function' ? window.FriendSupport.cardSkillHtml((profile && profile.support_char_id) || chara.id) : '');
     if(window.CharaCard) window.CharaCard.fillBase(div); // build2590
-    if(window.MultiLobby) window.MultiLobby.decorateCard(div, fid, name); // build2599
 
     try{ if(window.ZeraphiaTitles) void window.ZeraphiaTitles.decorate(div); }catch(_){}
     return div;
@@ -12377,14 +12398,14 @@ startTitleBgm();
 
   // 巡行カテゴリ切り替え
   function switchNinmuCat(cat) {
-    if ((cat === 'daily' || cat === 'special') && typeof window.requireChapter03ContentUnlock === 'function') {
+    if ((cat === 'daily' || cat === 'special' || cat === 'multi') && typeof window.requireChapter03ContentUnlock === 'function') {
       if (!window.requireChapter03ContentUnlock()) return false;
     }
 
     var junkouRoot = document.getElementById('screen-ninmu');
     if (junkouRoot) junkouRoot.dataset.junkouCat = cat;
 
-    ['daily','special','story'].forEach(function(c){
+    ['daily','special','story','multi'].forEach(function(c){
       var btn   = document.getElementById('ninmu-cat-' + c);
       var panel = document.getElementById('ninmu-panel-' + c);
       var active = (c === cat);
@@ -22197,7 +22218,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2599-newyear"></script>
+<script src="js/shooting_characters.js?v=2605-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2247-rank-emblem"></script>
@@ -22461,29 +22482,29 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2599-newyear"></script>
+<script src="js/shooting_event.js?v=2605-newyear"></script>
 <script src="js/shooting_party_filter.js?v=2251-limitbreak"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2599-newyear"></script>
-<script src="js/multi_test.js?v=2599" defer></script>
-<script src="js/multi_lobby.js?v=2599" defer></script>
-<script src="js/raid_event.js?v=2599-newyear"></script>
-<script src="js/skin_system.js?v=2599-newyear"></script>
+<script src="js/admin_mode.js?v=2605-newyear"></script>
+<script src="js/coop_battle.js?v=2605" defer></script>
+<script src="js/multi_lobby.js?v=2605" defer></script>
+<script src="js/raid_event.js?v=2605-newyear"></script>
+<script src="js/skin_system.js?v=2605-newyear"></script>
 <script src="js/skin_everywhere.js?v=2234-allowlist"></script>
-<script src="js/title_system.js?v=2599-newyear"></script>
-<script src="js/item_tickets.js?v=2599-newyear"></script>
+<script src="js/title_system.js?v=2605-newyear"></script>
+<script src="js/item_tickets.js?v=2605-newyear"></script>
 <script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2599-newyear"></script>
+<script src="js/item_management.js?v=2605-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2599-newyear"></script>
-<script src="js/newyear_ex.js?v=2599-newyear"></script>
-<script src="js/meilin_battle.js?v=2599-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2599-newyear"></script>
-<script src="js/select_gacha.js?v=2599-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2599-newyear"></script>
-<script src="js/newyear_fuda.js?v=2599-newyear"></script>
-<script src="js/newyear_event.js?v=2599-newyear"></script>
+<script src="js/newyear_battle.js?v=2605-newyear"></script>
+<script src="js/newyear_ex.js?v=2605-newyear"></script>
+<script src="js/meilin_battle.js?v=2605-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2605-newyear"></script>
+<script src="js/select_gacha.js?v=2605-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2605-newyear"></script>
+<script src="js/newyear_fuda.js?v=2605-newyear"></script>
+<script src="js/newyear_event.js?v=2605-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
@@ -22512,9 +22533,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2599-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2605-newyear"></script>
 <script src="js/towa_encounter.js?v=1748-towa-flash"></script>
-<script src="js/towa_dawn.js?v=2599-newyear"></script>
+<script src="js/towa_dawn.js?v=2605-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -24056,14 +24077,14 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/chara_card.css?v=2582">
 <link rel="stylesheet" href="css/oshi_title.css?v=2586">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2599-newyear"></script>
+<script src="js/home_lines.js?v=2605-newyear"></script>
 <script src="js/home_v2.js?v=2576"></script>
 <script src="js/home_background.js?v=2578"></script>
 <script src="js/chara_card.js?v=2592" defer></script>
 <script src="js/oshi_title.js?v=2586" defer></script>
-<script src="js/home_chara_picker.js?v=2599" defer></script>
+<script src="js/home_chara_picker.js?v=2600" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2599-newyear"></script>
+<script src="js/friend_support.js?v=2605-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24232,7 +24253,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2599-newyear"></script>
+<script src="js/gacha_trial.js?v=2605-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>

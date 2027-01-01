@@ -1,51 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex">
-<title>ZERAPHIA｜マルチのお試し</title>
-<!-- build2595: マルチ通信テストに、友達がリンクから入るページ。ゲーム本体は読み込まない・アカウントは作らない -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+JP:wght@500;700&display=swap">
-<style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#070b22 url(images/cosmos_bg.webp) center/cover;color:#eef0fb;font-family:"Noto Serif JP",serif;text-align:center}
-main{width:min(360px,100%);padding:26px 20px;border:1px solid #d8bd84;border-radius:6px;background:rgba(11,17,48,.9)}
-h1{margin:0 0 4px;font:700 24px/1.3 Cinzel,serif;letter-spacing:.14em;color:#ffe6a4}
-p{margin:0;font-size:14.5px;line-height:1.8}
-#form{margin-top:18px}
-label,.lb{display:block;margin:0 0 6px;text-align:left;font-size:13px;color:#efe3c4}
-input{width:100%;height:48px;margin-bottom:18px;padding:0 12px;border:1px solid #d8bd84;border-radius:5px;background:#fffdf7;color:#1c2148;font:700 17px/1 "Noto Serif JP",serif}
-.cs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
-.cs button{min-width:0;padding:3px;border:1px solid rgba(216,189,132,.6);border-radius:5px;background:#fffdf7;color:#483023;font:700 10.5px/1.7 "Noto Serif JP",serif;white-space:nowrap;letter-spacing:-.04em}
-.cs img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 16%;border-radius:3px}
-.cs button[aria-pressed=true]{box-shadow:0 0 0 3px #ffd98a;background:#fff3d2}
-#go{width:100%;height:54px;border:1px solid #e6cb92;border-radius:27px;background:linear-gradient(180deg,#fffdf8,#d3d0e6);color:#1c2148;font:700 19px/1 "Noto Serif JP",serif;letter-spacing:.14em}
-</style></head><body>
-<main><h1>ZERAPHIA</h1><p id="lead">マルチのお試しに誘われています</p>
-<div id="form"><label for="n">名前</label><input id="n" maxlength="10" autocomplete="off" placeholder="名前を入れてください">
-<div class="lb">使うキャラ</div><div class="cs"></div><button id="go" type="button">参加する</button></div></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/multi_test.js?v=2599"></script>
-<script>
-(function(){
-  'use strict';
-  const code = (new URLSearchParams(location.search).get('r') || '').replace(/\D/g, '').slice(0, 4), lead = document.getElementById('lead'), form = document.getElementById('form');
-  if(code.length !== 4){ lead.textContent = 'リンクが正しくないようです。もう一度送ってもらってください'; form.hidden = true; return; }
-  // ゲームと同じ公開用のキー（index.html の SUPABASE_KEY）。ログインはしない
-  window.zsSupabase = supabase.createClient('https://xcchgqgkefnzlchitoey.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjY2hncWdrZWZuemxjaGl0b2V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1Mjk4MDgsImV4cCI6MjA5MzEwNTgwOH0.1MFak8VVSFjo4TFNJp3b17-DR6DhSGop0Q1EB73XxeA', { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'zeraphia-multi-guest' } });
-  const list = [[1,'エリ'],[2,'ウルフ'],[3,'アウラ'],[8,'マグダレーナ'],[11,'アヤネ'],[20,'アルノ'],[61,'チハヤ'],[112,'トワ']];
-  const box = document.querySelector('.cs'), n = document.getElementById('n'); let pick = 1;
-  try{ n.value = localStorage.getItem('zeraphia_multi_guest_name') || ''; }catch(_){}
-  list.forEach(c => {
-    const b = document.createElement('button'), im = document.createElement('img'), id = String(c[0]).padStart(2, '0');
-    b.type = 'button'; b.dataset.c = c[0]; b.setAttribute('aria-pressed', String(c[0] === pick)); im.alt = '';
-    im.onerror = () => { im.onerror = null; im.src = 'images/chara_' + id + '_panel.webp'; }; im.src = 'images/thumb/chara_' + id + '_panel.webp';
-    b.append(im, c[1]); box.append(b);
-  });
-  box.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; pick = Number(b.dataset.c); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-  document.getElementById('go').addEventListener('click', () => {
-    const name = n.value.trim() || 'ともだち';
-    try{ localStorage.setItem('zeraphia_multi_guest_name', name); }catch(_){}
-    window.openMultiTest({ guest:true, code, name, chara:pick, onClose(){ lead.textContent = '遊んでくれてありがとう！'; } });
-  });
-})();
-</script></body></html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>ZERAPHIA｜マルチバトル</title>
+<!-- build2600: お試し用のリンクは終わり。入口はゲームの中（巡行 → マルチプレイ） -->
+<style>body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#f8f3e8;color:#483023;font-family:"Noto Serif JP","Hiragino Mincho ProN",serif;text-align:center;line-height:1.9}</style></head><body>
+<p>マルチバトルは、ゲームの中から<br>参加できるようになりました。<br><br>いつものゼラフィアを開いて<br>「巡行」→「マルチプレイ」へ。</p></body></html>

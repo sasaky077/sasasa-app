@@ -4324,7 +4324,7 @@
     // build1992: 戦闘ヘッダーはコンテンツ名だけ（サブタイトルは見切れるので全ステージ共通で出さない）
     const difficultyLabel = '';
 
-    if (kicker) kicker.textContent = isSpecialEvent ? 'SPECIAL EVENT' : `CHAPTER ${String(selectedStage?.chapter || 1).padStart(2, '0')}`;
+    if (kicker) kicker.textContent = selectedStage?.eventId === 'multi' ? 'MULTI BATTLE' : isSpecialEvent ? 'SPECIAL EVENT' : `CHAPTER ${String(selectedStage?.chapter || 1).padStart(2, '0')}`;
     if (title) {
       // Keep the difficulty badge node while replacing the title text.
       title.childNodes.forEach(node => { if (node.nodeType === Node.TEXT_NODE) node.remove(); });
@@ -5015,6 +5015,7 @@
   }
 
   function getCurrentCharacter() {
+    if (coopGhost) { const g = coop()?.ghostChar(coopGhost); if (g) return g; }
     const id = state && state.activeCharacterId ? state.activeCharacterId : selectedCharacterId;
     return getBattleCharacter(id);
   }
@@ -5033,7 +5034,45 @@
       Number(now == null ? performance.now() : now) < Number(state.friendStealthUntil || 0));
   }
 
+  // build2603: 2人で遊ぶ時（js/coop_battle.js）の差し込み口。遊んでいない時は null で、何も変わらない
+  function coop() { const c = window.CoopBattle; return c && c.active ? c : null; }
+  // build2604: 相方のULT・攻撃を、自分の画面でも同じ処理で動かす。
+  //  asPeer(fn)：fn の間だけ「自機＝相方の位置、キャラ＝相方」に入れ替える。中で予約した setTimeout / requestAnimationFrame も相方として動く。
+  //  ダメージ・コンボ・ゲージ・射撃の封印は元に戻す（ダメージは相方の画面で数えて、合計が届く）。作られた弾も消す（弾は相方から届く絵を描く）
+  // build2605: 3人まで。coopGhost は「いま誰として動かしているか」（0＝自分、1〜3＝仲間の番号）。coopOwned には持ち主の番号が入る
+  let coopGhost = 0;
+  const coopSlotOf = {}, COOP_SLOT = ['lastShotAt', 'shotIndex', 'ignisLaserEl', 'vLaserEls', 'ignisLaserHideAt', 'towaRayMarks', 'ninaLightningAttackToken', 'ninaLightningLastFireAt', 'ninaLightningLockedTarget', 'ninaLightningPendingTarget'];
+  const COOP_KEEP = ['combo', 'comboMax', 'maxCombo', 'lastComboHitAt', 'score', 'shotsHit', 'shotsFired', 'playerShotLockUntil', 'ultLockUntil', 'ultActiveUntil', 'skipNextUltCut', 'lexiaComboHoldUntil'];
+  function coopOwn(before, pid) { // ULTが書き換えた状態の持ち主を覚える
+    const own = state.coopOwned || (state.coopOwned = {});
+    for (const k in state) if (k !== 'coopOwned' && k !== 'player' && before[k] !== state[k] && !COOP_KEEP.includes(k) && !COOP_SLOT.includes(k)) { if (!pid) delete own[k]; else own[k] = pid; }
+  }
+  function asPeer(fn, ult, pid) {
+    if (!state || coopGhost) return fn();
+    const c = coop(), body = c && c.body(pid), coopSlots = coopSlotOf[pid] || (coopSlotOf[pid] = {});
+    if (!body) return;
+    const st = state, me = st.player, mem = getActiveMember(), burst = mem && mem.burst, hp = st.boss && st.boss.hp, keep = COOP_KEEP.map(k => st[k]), slot = COOP_SLOT.map(k => st[k]), n0 = (st.bullets || []).length, before = ult ? { ...st } : null;
+    const T = window.setTimeout, I = window.setInterval, R = window.requestAnimationFrame;
+    window.setTimeout = (f, t, ...a) => T(() => { if (state === st && typeof f === 'function') asPeer(() => f(...a), ult, pid); }, t);
+    window.setInterval = (f, t, ...a) => { const id = I(() => { if (state === st) asPeer(() => f(...a), ult, pid); else clearInterval(id); }, t); return id; };
+    window.requestAnimationFrame = f => R(ts => { if (state === st) asPeer(() => f(ts), ult, pid); });
+    COOP_SLOT.forEach(k => { st[k] = coopSlots[k]; }); st.player = body; coopGhost = pid;
+    try { return fn(); } catch (err) { console.warn('[coop] peer effect skipped', err && (err.stack || err)); } finally {
+      coopGhost = 0; window.setTimeout = T; window.setInterval = I; window.requestAnimationFrame = R;
+      COOP_SLOT.forEach((k, i) => { coopSlots[k] = st[k]; st[k] = slot[i]; }); COOP_KEEP.forEach((k, i) => { st[k] = keep[i]; }); st.player = me;
+      if (mem && mem.burst !== burst) mem.burst = burst; if (hp != null && st.boss && st.boss.hp < hp) st.boss.hp = hp;
+      if (st.bullets && st.bullets.length > n0) st.bullets.splice(n0).forEach(p => { try { p.el && p.el.remove(); } catch (_) {} });
+      if (before && state === st) coopOwn(before, pid);
+    }
+  }
+  const owned = k => (state && state.coopOwned && coop() && state.coopOwned[k]) || 0;
+  const byOwner = (k, fn) => { const pid = owned(k); return pid ? asPeer(fn, false, pid) : fn(); };
+  const ownerBody = k => !coopGhost && owned(k) && coop().body(owned(k)) || state.player;
+  // 2人の画面で、アイテムの出る場所などの乱数をそろえる
+  function seeded(seed, fn) { const M = Math.random; let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = M; } }
+  function execUlt(c) { const k = coop(); if (!k) return executeCharacterUlt(c); const before = { ...state }; seeded(k.seed, () => executeCharacterUlt(c)); coopOwn(before, 0); }
   function getEnemyAimPosition() {
+    { const c = coop(), a = c && c.aim(); if (a) return a; }
     if (isAinaStealthActive()) {
       return { x: state.ainaStealthAimX, y: state.ainaStealthAimY };
     }
@@ -5285,7 +5324,7 @@
   function saveShootingResumeState(reason) {
     if (isPhaseOdysseyTestStage()) return false;
     // Unintentional interruptions keep a checkpoint in all modes including Phase Odyssey.
-    if (isGachaTrialStage() || isRpgEncounterStage() || isSubShotLabStage() || isCosmosStage() || isNewYearAny() || suppressShootingResumeSave) return false;
+    if (isGachaTrialStage() || isRpgEncounterStage() || coop() || isSubShotLabStage() || isCosmosStage() || isNewYearAny() || suppressShootingResumeSave) return false;
     try {
       const noLivingParty = !!(
         state &&
@@ -7927,6 +7966,7 @@
     }
     if (!spec) { p.pbCssRejected = true; return false; }
     const v = createPlayerBulletVirtualElement(cls);
+    if (coop()) p.coopInline = el.style.cssText;
     try { el.remove(); } catch (_) {}
     p.el = v;
     p.playerCanvasKind = 'css';
@@ -7966,7 +8006,7 @@
   }
   function renderPlayerBulletCanvas() {
     if (!PLAYER_BULLET_CANVAS_ENABLED || !state) return;
-    const list = state.bullets || [];
+    const peerShots = coop()?.shotList(), list = peerShots && peerShots.length ? (state.bullets || []).concat(peerShots) : (state.bullets || []);
     let any = false;
     const nowTs = performance.now();
     for (let i = 0; i < list.length; i++) {
@@ -8395,7 +8435,7 @@
         } else if (isAmbushStage()) {
           hudText(stageLabel, 'ENCOUNTER');
         } else if (selectedStage.eventId) {
-          hudText(stageLabel, 'SPECIAL EVENT');
+          hudText(stageLabel, selectedStage?.eventId === 'multi' ? 'MULTI BATTLE' : 'SPECIAL EVENT');
         } else {
           // build1438: 章・ステージ番号は上のステージ名プレートに出ているため、帯は種別だけにして本文の幅を確保する。
           hudText(stageLabel, 'STORY');
@@ -8577,7 +8617,7 @@
   function addLegacyCombatScore(points) {
     // STORYではダメージ量/Hit数/ULT倍率から直接SCOREを増やさない。
     // Special / Daily / Raid等の既存スコア仕様はここでは維持する。
-    if (!state || isStoryShootingStage() || isPartyEventStage()) return; // build2150: 夜会はクリア・時間・生存・夜会スコアだけ
+    if (!state || isStoryShootingStage() || isPartyEventStage() || coop()) return; // build2605: マルチのスコアは与えたダメージから（js/coop_battle.js） build2150: 夜会はクリア・時間・生存・夜会スコアだけ
     state.score += Math.max(0, Math.round(Number(points || 0)));
   }
 
@@ -13695,6 +13735,7 @@
     if (Math.hypot(px - field.x, py - field.y) > field.radius) return false;
     if (!isWisteriaReflectable(p)) return false; // build2491: 通常弾だけ
     try { p.el && p.el.remove(); } catch (_) {}
+    if (owned('wisteriaField')) return true; // build2604: 相方の結界。跳ね返した弾とダメージは相方の画面で作られて届く
     // build2405: キャラと反射弾の数はフレームごとに1回だけ求める（以前は弾1発ごとに全弾を数えていた）
     if (field._cntAt !== now) {
       field._cntAt = now;
@@ -17054,6 +17095,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   }
 
   function firePlayer(now) {
+    if (coop()?.blocked()) return;
     // build1255: CH04は通常戦闘としてSHOTを許可する。
     // CH04-3のストーリー演出で明示的に攻撃封印中の間だけSHOTを止める。
     if (isChapter43BossStage() && state?.chapter43AttackSealed) return;
@@ -26587,6 +26629,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   }
 
   function fireBoss(now) {
+    { const c = coop(); if (c && !c.host) return; } // build2603: 相手の画面が基準
     // BOSSの射撃経路をひとつの入口で抑止。個別ロック中は他のADDを止めない。
     if (!state || !state.boss) return;
     const lockedUntil = getBossLockUntil(now);
@@ -26892,6 +26935,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   }
 
   function showDamageNumber(x, y, amount, kind = 'enemy', big = false, elementReaction = '') {
+    if (coopGhost) return;
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
 
@@ -27163,6 +27207,16 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       state.player.y = state.camillaBindPos.y;
     }
 
+    { // build2603: 2人で遊ぶ時。拘束・戦闘不能の間は動けない。誘われた側のボスの位置は、誘った側から届く
+      const c = coop(), lock = c && c.lockPos();
+      if (lock) { state.player.x = lock.x; state.player.y = lock.y; }
+      const b = c && !c.host && !playerOnly && c.bossPos();
+      if (b) {
+        state.boss.x = b.x; state.boss.y = b.y;
+        positionUnit(boss, b.x, b.y); positionUnit(player, state.player.x, state.player.y); updateMitoCompanion();
+        return;
+      }
+    }
     // カウントダウン中は本当にプレイヤー移動だけ。
     // ボスAIをここで止めることで、START時に周期運動の位相がリセットされても
     // 「カクッ」と位置が飛んだように見えないようにする。
@@ -28627,6 +28681,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       return;
     }
     if (!state || state.ended || state.finishing || state.koTransition) return;
+    { const c = coop(); if (c && c.onDefeat()) { renderHud(); return; } } // build2603: 仲間がいる間は、起こしてもらうのを待つ
     resetScoreAttackComboOnDamage();
     const living = state.party.filter(m => m.hp > 0 && m.id !== state.activeCharacterId);
     if (!living.length) {
@@ -30192,6 +30247,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         applyMimosaItemEffect(item, now);
         spawnSummonItemPickupFx(item);
         item.el.remove();
+        if (item.coopNo) coop()?.picked(item.coopNo);
         return false;
       }
       return true;
@@ -39004,6 +39060,19 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     } catch (_) {}
   }
 
+  // 相方の攻撃のうち、弾にならないもの（レーザー・斬撃・雷・RAY）を、相方の位置から同じ処理で出す
+  function coopPeerFrame(ts) {
+    const k = coop(); k.peers().forEach(pid => { const c = k.ghostChar(pid); if (c) asPeer(() => {
+      updateTowaRayMarks(ts);
+      const type = String(c.shotType || ''), on = k.peerFiring(pid);
+      if (type === 'laser' && (!on || ts >= Number(state.ignisLaserHideAt || 0))) hideIgnisLaser();
+      if (!on || !['laser', 'strike', 'lightning', 'ray'].includes(type) || ts - Number(state.lastShotAt || 0) < Number(c.fireRate || 170)) return;
+      state.lastShotAt = ts; state.shotIndex = (state.shotIndex || 0) + 1;
+      if (type === 'laser') fireIgnisLaser(c, ts); else if (type === 'strike') applyVeronicaSlash(c, 0, ts); else if (type === 'lightning') fireNinaChainLightning(c, 0, ts);
+      else if (Number(c.id) === CHARACTER_ID.CHIHAYA) fireChihayaRay(c, 0, ts); else fireTowaRay(c, 0, ts);
+    }, false, pid); });
+  }
+
   function gameLoop(ts) {
     if (!state || !state.running || state.ended || state.finishing || state.countdown) return;
     syncEnemyMotionFreezeClocks(ts);
@@ -39127,41 +39196,42 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
     if (!state.koTransition) updateMovement(dt, ts);
     updateAinaStealth(ts);
-    updateHaoTrigger(ts);
-    updateSmileBoxes(ts);
+    byOwner('haoTrigger', () => updateHaoTrigger(ts));
+    byOwner('smileBoxes', () => updateSmileBoxes(ts));
     updateTowaRayMarks(ts); // build1877
+    if (coop()) coopPeerFrame(ts);
     drawInkRayFx(ts); // build2557
     updateTowaDawn(ts); // build1877
     updateMagaEyeAttack(ts); // build1974: 禍眼（magaEye 設定のある敵・ステージだけ）
     updateOverseerGaze(ts);  // build1982: 記憶決戦オーバーシアの凝視と安全地帯
-    updateInoriGuard(ts); // build1817
+    byOwner('inoriGuard', () => updateInoriGuard(ts)); // build1817
     updateNightshadeSpinRings(ts);
     updateConjurePlacementPreview(ts);
     updateRemnaTrapPlacementPreview(ts);
     updateConjureDeployments(dt, ts);
     updateConjureTurrets(ts);
     updateSummonQueue(ts);
-    updateCamillaCrimsonWeb(ts);
-    updateShienUlt(ts); // build2267: シエンULT「紫煙」の衝撃波と出血
-    updateNerisaTorrent(dt, ts); // build2468: ネリサULT「濁流」と水浸し
+    byOwner('camillaWebUlt', () => updateCamillaCrimsonWeb(ts));
+    byOwner('shienUltWave', () => updateShienUlt(ts)); // build2267: シエンULT「紫煙」の衝撃波と出血
+    byOwner('nerisaTorrent', () => updateNerisaTorrent(dt, ts)); // build2468: ネリサULT「濁流」と水浸し
     syncCamillaBoundWebVisual(ts);
     rearmConjurePlacementWhileHeld(ts);
     rearmRemnaTrapPlacementWhileHeld(ts);
-    updateConjureUlt(ts);
-    updateLexiaCannons(ts); // build2283
-    updateLexiaUlt(ts);     // build2283
+    byOwner('conjureUlt', () => updateConjureUlt(ts));
+    byOwner('lexiaUlt', () => updateLexiaCannons(ts)); // build2283
+    byOwner('lexiaUlt', () => updateLexiaUlt(ts));     // build2283
     updateChapter6Barriers(ts);
     updateChapter07Mechanics(ts);
-    updateMitoSummon(dt, ts);
-    updateGreshaBurnField(ts);
-    updateClarineDecoys(dt, ts);
-    updateIgnisFireWheel(ts);
-    updateIgnisBurns(ts);
-    updateRoseFortress(ts);
+    byOwner('mitoSummonActive', () => updateMitoSummon(dt, ts));
+    byOwner('greshaBurnField', () => updateGreshaBurnField(ts));
+    byOwner('clarineDecoys', () => updateClarineDecoys(dt, ts));
+    byOwner('ignisFireWheel', () => updateIgnisFireWheel(ts));
+    byOwner('ignisFireWheel', () => updateIgnisBurns(ts));
+    byOwner('roseFortress', () => updateRoseFortress(ts));
     if (state.wisteriaField && ts >= state.wisteriaField.until) clearWisteriaField();
     else if (state.wisteriaField) updateWisteriaFieldTimer(ts);
-    updateWolfAtkField(ts);
-    updateToyfelBlackHoleField(ts);
+    byOwner('wolfAtkField', () => updateWolfAtkField(ts));
+    byOwner('toyfelBlackHoleField', () => updateToyfelBlackHoleField(ts));
     if ((state.ignisLaserEl || (state.vLaserEls && state.vLaserEls.length)) && (
       String(getCurrentCharacter()?.shotType || '') !== 'laser' ||
       ts >= Number(state.ignisLaserHideAt || 0)
@@ -39267,14 +39337,14 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateVerdantSeeds(ts); // build1663: 成長の実
     // エルテナULTは通常の敵移動が終わった後に吸引を適用。
     // これによりAIの横移動よりブラックホールの集敵を優先する。
-    updateEltenaBlackHole(dt, ts);
-    updateGojoPurpleField(dt, ts);
+    byOwner('eltenaBlackHole', () => updateEltenaBlackHole(dt, ts));
+    byOwner('gojoPurpleField', () => updateGojoPurpleField(dt, ts));
 
     // build2057: ディノヴァ（plasmaレール・超放電）
     updateDeinovaMechanics(dt, ts);
     updateDeinovaUltCores(ts); // build2060: ディノヴァULTの放電コア（どのステージでも）
 
-    updateChihayaInk(dt, ts); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
+    byOwner('chihayaInk', () => updateChihayaInk(dt, ts)); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
 
     // 敵の位置更新後、当たり判定で使うDOM矩形を一度だけまとめて取得。
     // contact/projectileの間でDOM read/writeを往復させない。
@@ -39368,6 +39438,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (isNewYearAny()) return isNewYearExStage()
       ? { kicker: '百八ノ鐘　EX【絶望】', title: 'マグダレーナ', sub: '煩悩を狩る黒き鎌', image: selectedStage.introImage }
       : { kicker: '百八ノ鐘', title: 'マグダレーナ', sub: '……様子が、おかしい', image: selectedStage.introImage };
+    if (selectedStage && selectedStage.eventId === 'multi') return selectedStage.introImage ? { kicker: 'MULTI BATTLE', title: selectedStage.eventTitle, sub: selectedStage.introSub || '', image: selectedStage.introImage } : null; // build2605
     if (isMeilinStage()) return { kicker: '正月特別降臨　期間限定レイド', title: 'メイリン', sub: '焔羊の眠り姫', image: 'images/raid_enemy_06_battle_start.webp' };
     if (!selectedStage || selectedStage.type !== 'boss' || !BOSS) return null;
 
@@ -41540,6 +41611,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   function beginBossDefeat() {
     if (!state || state.ended || state.finishing) return;
+    { const c = coop(); if (c && (coopGhost || !c.onBossDown())) { state.boss.hp = Math.max(1, Number(state.boss.hp || 0)); return; } } // build2603: 倒したかどうかは誘った側が決める
     // build1682: エクリプスは光状態の間だけ撃破できる。無敵中に他経路でHPが0になっても戻す。
     if (isEclipseImmune() && state.eclipse && Number(state.eclipse.lockHp) > 0) {
       state.boss.hp = Number(state.eclipse.lockHp);
@@ -42836,6 +42908,13 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
     if (isGachaTrialStage()) return; // 試遊ではRESULT・報酬・履歴処理に絶対に入らない
     if (!state || state.ended) return;
+    { // build2603: 2人で遊ぶ時は、専用の結果画面へ（報酬・記録・ハイスコアには入らない）
+      const c = coop();
+      if (c) {
+        window.__zsBattleRunning = false; state.ended = true; state.running = false; cancelAnimationFrame(rafId);
+        fadeOutShootingBattleBgm(520, true); clearProjectiles(); c.onEnd(!!win); return;
+      }
+    }
     window.__zsBattleRunning = false; // build2439
     if (isRpgEncounterStage()) {
       // build2041: RESULTなしでRPGへ。build2448: 聖夜の幻影に勝った時だけ、ふつうのRESULTを出してから「戻る」でRPGへ
@@ -44371,7 +44450,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   // build1664: ポーズの「最初からやり直す」。サーバーの挑戦権・進行が絡むステージ（残響の塔・位相回遊・デイリー巡行・レイド）では出さない。
   function canRestartShootingStageFromPause() {
-    return !!selectedStage && !(isResonanceTowerStage() || isPhaseOdysseyStage() || isDailyQuestStage() || isRaidStage() || isSubShotLabStage());
+    return !!selectedStage && !coop() && !(isResonanceTowerStage() || isPhaseOdysseyStage() || isDailyQuestStage() || isRaidStage() || isSubShotLabStage());
   }
   function syncShootingPauseMenuActions(menu) {
     if (!menu) return;
@@ -44497,9 +44576,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateShootingBattleBgmMenuUi();
     menu.classList.add('show');
     menu.setAttribute('aria-hidden', 'false');
+    coop()?.onPause();
   };
 
   window.closeShootingPauseMenu = function () {
+    coop()?.onResume();
     const menu = document.getElementById('shooting-pause-menu');
     if (menu) {
       menu.classList.remove('show');
@@ -45622,6 +45703,83 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     });
   };
 
+  // ============================================================
+  // build2603: 2人で遊ぶ時に js/coop_battle.js が使う窓口
+  // ============================================================
+  window.ShootingCoop = {
+    get state() { return state; },
+    root: () => document.getElementById(ROOT_ID),
+    arena: () => document.getElementById('shooting-arena'),
+    size() { const r = getArenaInputRect(); return { w: Number(r?.width || 390), h: Number(r?.height || 700) }; },
+    profile(id) { return applyTitleEffectToProfile(buildResonatedCharacterProfile(Number(id)), readTitleBattleMultipliers(), Number(id)); },
+    image: c => getCharacterBattleImage(c),
+    cutin: c => getShootingUltCutinSrc(c),
+    member: () => getActiveMember(),
+    character: () => getCurrentCharacter(),
+    firing: () => !!(pointerActive && state && state.running && !state.paused),
+    locks() { const now = performance.now(), c = getEnemyStopCapabilities(now); return { move: now < getBossLockUntil(now), shot: !!c.shot || now < Number(state?.bossStunUntil || 0) }; },
+    // 出撃：編成画面は出さず、選んだ1人で始める。準備ができたら ready、go() でカウントダウン
+    async start(stageId, charaId, hpScale) {
+      window.openShootingEvent({ stageId });
+      selectedPartyIds = [Number(charaId)]; selectedCharacterId = Number(charaId); selectedBlessingId = null;
+      clearEltenaBlackHole(); resetState(); clearProjectiles(); applySelectedCharacterToUi();
+      if (hpScale > 1 && state && Array.isArray(state.boss.gaugeHps)) { const b = state.boss; b.gaugeHps = b.gaugeHps.map(v => Math.round(v * hpScale)); b.hp = b.hpMax = b.gaugeHps.reduce((x, y) => x + y, 0); b.gaugeHp = Math.round(Number(b.gaugeHp || 0) * hpScale); } // build2605: 3人の時
+      setCharacterSelectVisible(false); setBattleHudVisible(true); applyShootingUiLayout(shootingUiLayoutType); setShootingHeaderMenuMode(true); ensureShootingPauseMenu();
+      const boss = document.getElementById(BOSS_ID), player = document.getElementById(PLAYER_ID);
+      if (boss) { boss.style.display = ''; boss.classList.remove('defeated'); } if (player) player.classList.remove('defeated', 'damaged');
+      warmSelectedPartyUltCutins();
+      const c = getCurrentCharacter(), list = [getCharacterBattleImage(c), getSelectedBossImage(), getBossIntroMeta()?.image].filter(Boolean);
+      await Promise.all(list.map(u => preloadShootingImage(String(u), 4000).catch(() => false)));
+      await new Promise(f => requestAnimationFrame(f)); if (!state || state.ended) return false;
+      placeInitialUnits(); applySelectedCharacterToUi(); renderHud(); activateShootingBattleBgm(true); return true;
+    },
+    go() { const st = state; void playBossStageIntro(() => { if (!state || state !== st || state.ended || state.running) return; applyTitleUltStart(); runStartCountdown(); }); },
+    setPaused(v) {
+      if (!state || state.ended) return; const root = document.getElementById(ROOT_ID);
+      if (v) { if (state.paused) return; state.paused = true; state.pauseStartedAt = performance.now(); root?.classList.add('is-shooting-paused'); pointerActive = false; pointerIsTouch = false; activePointerId = null; }
+      else { const m = document.getElementById('shooting-pause-menu'); if (m) { m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); } resumeShootingFromPause(true); }
+    },
+    peerCut(c, done) { if (!state || state.ended || state.finishing) return; if (state.arnoSlashActive || state.ultCutinActive) { setTimeout(done, 1120); return; } void playUltCutin(c, () => { if (state) state.skipNextUltCut = false; done(); }); },
+    hitBoss(d) { if (!state || state.ended || state.finishing || !state.boss || !(d > 0)) return; state.boss.hp = Math.max(0, Number(state.boss.hp || 0) - d); if (state.boss.hp <= 0) beginBossDefeat(); else updateBossPhase(); },
+    setBossHp(v) { if (!state || state.ended || state.finishing || !state.boss) return; state.boss.hp = Math.max(1, v); updateBossPhase(); },
+    winNow() { if (state && !state.ended && !state.finishing) { state.phaseTransition = false; state.boss.hp = 0; beginBossDefeat(); } },
+    loseNow() { beginPlayerDefeat(); },
+    stunBoss(ms) { if (state) state.bossStunUntil = Math.max(Number(state.bossStunUntil || 0), performance.now() + ms); },
+    hud: () => renderHud(),
+    addBullet(cls, x, y, vx, vy, d, extra) { const p = makeProjectileBase(cls, x, y, vx, vy, d); if (!p) return null; if (extra) Object.assign(p, extra); state.enemyBullets.push(p); return p; },
+    removeBullet(p) { const i = state ? state.enemyBullets.indexOf(p) : -1; if (i >= 0) { state.enemyBullets.splice(i, 1); try { p.el.remove(); } catch (_) {} } },
+    hitFx: (x, y, big) => createHit(x, y, !!big),
+    // 相方のキャラ（凸の効果だけ乗せ、ATKは0）
+    ghost(id, lb) { const b = SHOOTING_CHARACTERS[Number(id)] || SHOOTING_CHARACTERS[1]; let p = b; try { p = (window.ShootingResonance && window.ShootingResonance.applyToProfile(b, lb)) || b; } catch (_) {} return { ...p, atk: 0, resonanceLevel: lb }; },
+    items: () => (state && state.mimosaItems) || [],
+    dropItem(no) { if (!state || !state.mimosaItems) return; state.mimosaItems = state.mimosaItems.filter(t => { if (!t || t.coopNo !== no) return true; try { t.el.remove(); } catch (_) {} return false; }); },
+    resetPeer() { for (const k in coopSlotOf) delete coopSlotOf[k]; },
+    asPeer, seeded,
+    peerUlt(pid, c, seed) { if (state && !state.ended && !state.finishing) asPeer(() => seeded(seed, () => executeCharacterUlt(c)), true, pid); },
+    peerSlash(pid, n) { asPeer(() => { const t = getArnoSlashTarget(); if (t) createArnoSlashFx(t, n); }, false, pid); },
+    peerPellet(pid, a) { asPeer(() => { createNightshadeMuzzle(a[0], a[1]); spawnNightshadePellet(a[0], a[1], a[2], a[3]); }, false, pid); },
+    // 相方が描いた墨を、同じ筆で描き直して壁にする
+    peerInk(pid, c, segs) {
+      const arena = document.getElementById('shooting-arena'); if (!arena || !state || state.ended || !segs.length) return; ensureChihayaInkStyle(); clearChihayaInk();
+      const W = arena.clientWidth, H = arena.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1), mk = () => { const cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.scale(dpr, dpr); return [cv, g]; }, [cu, gu] = mk(), [co, go] = mk();
+      let br = null, last = null, seed = 1; segs.forEach((q, i) => { const pr = i / segs.length; if (!last || Math.hypot(last.x - q.ax, last.y - q.ay) > 3) { if (br) inkBrushLift(gu, go, br, pr); inkBlot(gu, go, q.ax, q.ay, INK_HALF, seed); br = newInkBrush({ x: q.ax, y: q.ay }, seed++, pr); } const len = Math.hypot(q.bx - q.ax, q.by - q.ay), m = Math.max(1, Math.ceil(len / 2)); for (let k = 1; k <= m; k++) inkBrushStep(gu, go, br, { x: q.ax + (q.bx - q.ax) * k / m, y: q.ay + (q.by - q.ay) * k / m }, pr, .7); last = { x: q.bx, y: q.by }; }); if (br) inkBrushLift(gu, go, br, 1);
+      asPeer(() => placeChihayaInk(c, segs, makeChihayaInkCanvas(cu, co, W, H, dpr)), true, pid);
+    },
+    timeStop: () => !!(state && state.arnoSlashActive),
+    // 自分の弾：相方へ送る位置と見た目
+    shots() { return (state && state.bullets || []).filter(p => p && p.el); },
+    shotDef(p) { return p.playerCanvasKind ? { k: p.playerCanvasKind, e: p.playerCanvasElement || '', c: String(p.el.className || ''), i: p.coopInline || '' } : (p.el instanceof Element ? { d: 1, c: String(p.el.className || ''), i: '', h: p.el.innerHTML.length < 1600 ? p.el.innerHTML : '' } : null); },
+    makeShot(d) {
+      const arena = document.getElementById('shooting-arena'); if (!arena) return null;
+      if (d.d) return { dom: true };
+      const cls = String(d.c || ''), names = new Set(cls.split(/\s+/)), q = { x: -99, y: -99, playerCanvasKind: d.k, playerCanvasElement: d.e, el: { __alive: true, __playerCanvas: true, className: cls, classList: { contains: n => names.has(n) }, _shotFxRot: 0 } };
+      if (d.k === 'css') { const el = document.createElement('i'); el.className = cls; if (d.i) el.style.cssText = d.i; arena.appendChild(el); const t = { el, x: 0, y: 0 }; const ok = tryConvertPlayerBulletCss(t, performance.now()); try { el.remove(); } catch (_) {} if (!ok) return null; q.pbCssSpec = t.pbCssSpec; }
+      return q;
+    },
+    place: (el, x, y) => positionUnit(el, x, y),
+    warn: () => showBossDangerWarning(), unwarn: () => removeBossDangerWarning(),
+  };
+
   // build1643: 位相回遊の状態表示用。共鳴・レベル・神聖樹まで反映した育成値（位相回遊の強化は含めない）。
   window.getShootingCharacterGrowthProfile = function (id) {
     try { return buildResonatedCharacterProfile(Number(id), { skipPhaseOdyssey: true }); }
@@ -45808,6 +45966,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   window.closeShootingEvent = async function () {
     if (rejectShootingBattleAbandon()) return;
+    coop()?.onClose();
     window.__zsBattleRunning = false; // build2439
     try { if (window.OshiTitle) setTimeout(() => window.OshiTitle.refresh(), 1500); } catch (_) {} // build2583
     if (perfSlowPending && !perfPromptShown) schedulePerfReloadPrompt(); // build2439
@@ -48257,8 +48416,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       state.suiTimeDomainVisualX = NaN;
       state.suiTimeDomainVisualY = NaN;
     }
-    const x = Number(state.player?.x || 0);
-    const y = Number(state.player?.y || 0);
+    const x = Number(ownerBody('suiTimeDomainUntil')?.x || 0);
+    const y = Number(ownerBody('suiTimeDomainUntil')?.y || 0);
     if (x !== state.suiTimeDomainVisualX || y !== state.suiTimeDomainVisualY) {
       ring.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
       state.suiTimeDomainVisualX = x;
@@ -48379,6 +48538,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   function createArnoSlashFx(target, slashCount) {
+    if (!coopGhost) coop()?.fx('slash', [slashCount]);
     const arena = document.getElementById('shooting-arena');
     if (!arena || !target) return;
     const fx = document.createElement('div');
@@ -49783,8 +49943,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const shiinaActive = isShiinaLightRingActive(now);
     const suiActive = isSuiTimeDomainActive(now);
     if (!shiinaActive && !suiActive) return 1;
-    const dx = Number(p.x || 0) - Number(state.player?.x || 0);
-    const dy = Number(p.y || 0) - Number(state.player?.y || 0);
+    const dx = Number(p.x || 0) - Number(ownerBody(shiinaActive ? 'shiinaLightRingUntil' : 'suiTimeDomainUntil').x || 0);
+    const dy = Number(p.y || 0) - Number(ownerBody(shiinaActive ? 'shiinaLightRingUntil' : 'suiTimeDomainUntil').y || 0);
     const dist2 = dx * dx + dy * dy;
     let multiplier = 1;
     if (shiinaActive && dist2 <= Number(state.shiinaLightRingRadius || 190) ** 2) {
@@ -49836,8 +49996,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const radius = Math.max(1, Number(state.shiinaLightRingRadius || 190));
     ring.style.width = `${radius * 2}px`;
     ring.style.height = `${radius * 2}px`;
-    ring.style.left = `${Number(state.player?.x || 0)}px`;
-    ring.style.top = `${Number(state.player?.y || 0)}px`;
+    ring.style.left = `${Number(ownerBody('shiinaLightRingUntil')?.x || 0)}px`;
+    ring.style.top = `${Number(ownerBody('shiinaLightRingUntil')?.y || 0)}px`;
   }
 
   function useShiinaLightRingUlt(c) {
@@ -50475,6 +50635,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
 
   function isUltReady() {
+    if (coop()?.blocked()) return false;
     if (!state || state.ended || state.phaseTransition || state.finishing || state.countdown) return false;
     if (isOriginStage()) return false; // build2373: イベント「オリジン」はULT禁止
     // build1255: CH04でも通常どおりULTを使用可能。
@@ -52430,6 +52591,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const liftBrush = () => { if (br) inkBrushLift(gu, go, br, prog()); br = null; };
     const stroke = p => {
       if (ended || !ready) return;
+      coop()?.fx('inkpt', [p.x, p.y, last ? 0 : 1]);
       tilt = tilt * .7 + clamp((p.x - bx) * .9, -18, 18) * .3; bx = p.x; by = p.y;
       brushEl?.classList.remove('is-idle'); ov.classList.add('is-drawing'); place();
       const at = performance.now();
@@ -52513,6 +52675,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   function placeChihayaInk(c, segs, cv) {
+    if (!coopGhost) coop()?.fx('ink', segs.map(q => [q.ax, q.ay, q.bx, q.by]));
     const arena = document.getElementById('shooting-arena');
     if (!arena || !segs.length) return;
     const now = performance.now(), box = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
@@ -53090,6 +53253,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   function spawnNightshadePellet(sx, sy, tx, ty) {
+    if (!coopGhost) coop()?.fx('pellet', [sx, sy, tx, ty]);
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
     const dx = tx - sx, dy = ty - sy;
@@ -53286,6 +53450,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const member = getActiveMember();
     if (!member) return;
 
+    coop()?.onUlt(c);
     // 二重発動防止のため、カットイン開始時点でゲージを消費。
     member.burst = 0;
 
@@ -53318,7 +53483,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     // 約1秒のカットイン → その後にULT効果を発動。
     playUltCutin(c, () => {
-      executeCharacterUlt(c);
+      execUlt(c);
       if (chapter101TutorialUlt) {
         setTimeout(() => defeatChapter101TutorialUltWave(), 520);
       }
