@@ -10,7 +10,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2605, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2613, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const myName = () => String((window.userProfile && window.userProfile.display_name) || 'プレイヤー');
   const nameOf = id => ((window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || {}).name || '';
@@ -48,10 +48,10 @@
 ${R}{position:fixed;inset:0;z-index:2147481500;display:flex;flex-direction:column;background:#f8f3e8 url(images/bg_setting.webp) center/cover;color:#483023;font-family:"Noto Serif JP",serif;-webkit-user-select:none;user-select:none}${R} *{box-sizing:border-box}${R} :is(h2,p){margin:0}
 ${R} button{height:46px;padding:0 14px;border:1px solid #b89350;border-radius:4px;background:#fffdf7;color:#483023;font:700 15px/1 "Noto Serif JP",serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}${R} button:active{filter:brightness(.94)}
 ${R} .hero{position:absolute;inset:0;background:url(images/eclipse_battle_start.webp) 50% 0/cover}${R} .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,10,26,.05) 34%,rgba(18,10,26,.82) 74%,rgba(18,10,26,.92))}
-${R} .back{position:absolute;z-index:2;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);height:40px;font-size:14px}
+${R} .hero+.ml-back{position:absolute;z-index:2;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px)}
 ${R} .top{position:relative;margin-top:auto;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 28px);color:#fff9ea;text-align:center}${R} .top .en{font:600 11px/1 Cinzel,serif;letter-spacing:.34em;color:#e9cf96}${R} .top h2{margin:9px 0 7px;font-size:36px;line-height:1.25;letter-spacing:.06em;text-shadow:0 2px 14px rgba(0,0,0,.7)}${R} .top p.tx{margin-bottom:20px;font-size:14px;line-height:1.8;color:#f0e6d2}
 ${R} .bt{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);margin:0 auto}${R} .bt button{height:58px;font-size:18px;letter-spacing:.08em}${R} .bt .ok{border-color:#e4c37a;background:linear-gradient(180deg,#d3ae60,#b88d3d 48%,#a37a2e);color:#fffdf4;text-shadow:0 1px 1px rgba(90,62,16,.55)}
-${R} .hd{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 10px}${R} .hd button{height:40px;font-size:14px}${R} .hd h2{font-size:18px}
+${R} .hd{display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 10px}${R} .hd h2{font-size:18px}
 ${R} .ls{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 14px calc(env(safe-area-inset-bottom,0px) + 20px)}
 ${R} .rw{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px;border:1px solid #c4a062;border-radius:6px;background:rgba(255,253,247,.88)}${R} .rw>img{flex:none;width:66px;height:66px;border:1px solid #b89350;border-radius:4px;object-fit:cover;object-position:50% 16%}${R} .rw>div{flex:1;min-width:0}${R} .rw b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;line-height:1.4}${R} .rw span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.5;color:#6d4f2a}${R} .rw em{font:700 15px/1 Cinzel,serif;color:#8d6420}${R} .rw button{flex:none;border-color:#8d6a2c;background:#8f6b2c;color:#fffdf4}${R} .rw button:disabled{filter:grayscale(1);opacity:.5}
 ${R} .no{padding:22vh 20px 0;text-align:center;font-size:15px;line-height:2;color:#5d4322}${R} .no button{display:block;margin:18px auto 0;padding:0 26px}
@@ -75,11 +75,11 @@ ${R} .no{padding:22vh 20px 0;text-align:center;font-size:15px;line-height:2;colo
   }
   function top(){
     void stopList(); P.view = 'top';
-    P.root.innerHTML = `<div class="hero"></div><button type="button" class="back" data-close>〈 戻る</button><div class="top"><p class="en">MULTI BATTLE</p><h2>エクリプス</h2><p class="tx">2〜3人で、同じ戦場に立つ</p><div class="bt"><button type="button" class="ok" data-host>募集する</button><button type="button" data-list>参加する</button></div></div>`;
+    P.root.innerHTML = `<div class="hero"></div><button type="button" class="ml-back" data-close>戻る</button><div class="top"><p class="en">MULTI BATTLE</p><h2>エクリプス</h2><p class="tx">最大3名で挑戦可能</p><div class="bt"><button type="button" class="ok" data-host>募集する</button><button type="button" data-list>参加する</button></div></div>`;
   }
   function list(){
     P.view = 'list'; P.list.clear(); P.error = false; P.at = Date.now();
-    P.root.innerHTML = '<div class="hd"><button type="button" data-top>〈 戻る</button><h2>募集している人</h2></div><div class="ls" aria-live="polite"></div>'; draw();
+    P.root.innerHTML = '<div class="hd"><button type="button" class="ml-back" data-top>戻る</button><h2>募集している人</h2></div><div class="ls" aria-live="polite"></div>'; draw();
     const ask = () => { if(P && P.b) P.b.send('who', {}); };
     void stopList().then(() => {
       if(!P || P.view !== 'list' || P.b) return;

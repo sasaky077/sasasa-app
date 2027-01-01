@@ -426,3 +426,10 @@ html body #detail-modal.modal-overlay.is-gacha-pickup-preview > .detail-modal-ba
 @media (max-height:700px){
   html body #detail-modal.modal-overlay.is-gacha-pickup-preview > .detail-modal-back-btn{ top:calc(4vh + 10px) !important; }
 }
+
+/* build2606: マルチプレイの入口・募集の一覧（js/multi_lobby.js） */
+html body #ml-page button.ml-back{
+  box-sizing:border-box !important;flex:0 0 82px !important;width:82px !important;height:35px !important;padding:0 !important;margin:0 !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;
+  background:transparent url('../images/button_back.webp?v=1395-left-edge-fade') center/100% 100% no-repeat !important;
+  font-size:0 !important;color:transparent !important;text-indent:-9999px !important;overflow:hidden !important;
+}

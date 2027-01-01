@@ -26383,6 +26383,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
         }
       } else {
         const dangerOffsets = isFacelessSuperDifficulty() ? [-0.34, 0, 0.34] : [0];
+        // build2606: マルチは即死弾を1.5倍（1発・2発を交互に。2発目は別の人を狙う）
+        if (coop() && (state.coopDangerNo = Number(state.coopDangerNo || 0) + 1) % 2 === 0) { const o = coop().aimOther(); dangerOffsets.push(o ? Math.atan2(o.y - state.boss.y, o.x - state.boss.x) - angle : 0.3); }
         dangerOffsets.forEach(offset => {
           const shotAngle = angle + offset;
           const projectile = makeProjectile(
@@ -27209,6 +27211,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
     { // build2603: 2人で遊ぶ時。拘束・戦闘不能の間は動けない。誘われた側のボスの位置は、誘った側から届く
       const c = coop(), lock = c && c.lockPos();
+      if (c && !lock) { c.solid(state.player); state.player.x = clamp(state.player.x, dynamicMinX, Math.max(dynamicMinX, dynamicMaxX)); state.player.y = clamp(state.player.y, minY, maxY); } // build2612: エクリプスの巨大な手は通り抜けられない
       if (lock) { state.player.x = lock.x; state.player.y = lock.y; }
       const b = c && !c.host && !playerOnly && c.bossPos();
       if (b) {
@@ -45733,7 +45736,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       await new Promise(f => requestAnimationFrame(f)); if (!state || state.ended) return false;
       placeInitialUnits(); applySelectedCharacterToUi(); renderHud(); activateShootingBattleBgm(true); return true;
     },
-    go() { const st = state; void playBossStageIntro(() => { if (!state || state !== st || state.ended || state.running) return; applyTitleUltStart(); runStartCountdown(); }); },
+    go() { const st = state; void playBossStageIntro(() => { if (!state || state !== st || state.ended || state.running) return; applyTitleUltStart(); runStartCountdown(); }, { revealMask: true }); },
+    // 開幕の絵が出るまで、白い幕で戦闘画面を隠す
+    cover(on) { if (on) beginShootingStageTransitionMask(); else clearShootingStageTransitionMask(); },
     setPaused(v) {
       if (!state || state.ended) return; const root = document.getElementById(ROOT_ID);
       if (v) { if (state.paused) return; state.paused = true; state.pauseStartedAt = performance.now(); root?.classList.add('is-shooting-paused'); pointerActive = false; pointerIsTouch = false; activePointerId = null; }
@@ -45746,6 +45751,13 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     loseNow() { beginPlayerDefeat(); },
     stunBoss(ms) { if (state) state.bossStunUntil = Math.max(Number(state.bossStunUntil || 0), performance.now() + ms); },
     hud: () => renderHud(),
+    // build2612: 実体のある物に当たった自分の弾を消す／決まった量のダメージを受ける／画面を揺らす
+    absorb(hit) { if (!state || !state.bullets) return; for (let i = state.bullets.length - 1; i >= 0; i--) { const p = state.bullets[i]; if (!p || !p.el || !hit(Number(p.x), Number(p.y))) continue; state.bullets.splice(i, 1); try { p.el.remove(); } catch (_) {} } },
+    hurt(v) { const now = performance.now(); if (!state || state.ended || state.finishing || now < Number(state.player.invulnUntil || 0)) return false; damagePlayer(now, v, 'raw', 'neutral', 'eclipse-hand'); return true; },
+    shake: () => triggerPlayerHitScreenShake(),
+    coreDy: () => Number(playerCoreDy || 0),
+    // ボスが本当に止められているか（ULTのカットイン中と、メニューでの一時停止は数えない）
+    bossHeld: () => !!(state && state.boss && !state.ultCutinActive && !(state.paused && !state.arnoSlashActive) && isBossMovementSuppressed()),
     addBullet(cls, x, y, vx, vy, d, extra) { const p = makeProjectileBase(cls, x, y, vx, vy, d); if (!p) return null; if (extra) Object.assign(p, extra); state.enemyBullets.push(p); return p; },
     removeBullet(p) { const i = state ? state.enemyBullets.indexOf(p) : -1; if (i >= 0) { state.enemyBullets.splice(i, 1); try { p.el.remove(); } catch (_) {} } },
     hitFx: (x, y, big) => createHit(x, y, !!big),

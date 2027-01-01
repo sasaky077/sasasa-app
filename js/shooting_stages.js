@@ -1995,11 +1995,11 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
 
     // 星降ル夜の弾幕・図形・物理は shooting_core.js の updateCosmosMechanics（Matter.js）。
     // スコア・報酬・中断復帰なし。
-    // build2603: 2人用のステージ。HPは、ソロの同じボスの約2倍
+    // build2606: みんなで遊ぶステージ。エクリプスのHPは2人で120,000、3人だとその1.4倍（js/coop_battle.js の HP3）
     [SHOOTING_STAGE_ID.MULTI_ECLIPSE]: Object.freeze({
       id: SHOOTING_STAGE_ID.MULTI_ECLIPSE, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'エクリプス', stageInfoName: 'エクリプス', difficultyLabel: 'MULTI',
       type: 'boss', maxPartySize: 1, background: 'images/cosmos_bg.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.MULTI_ECLIPSE]), bossElement: 'dark', enemyElement: 'dark',
-      bossGauges: 3, bossGaugeHps: Object.freeze([18000, 20000, 22000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '光も闇も、彼のもの。' }), introImage: 'images/eclipse_battle_start.webp', introSub: '光も闇も、彼のもの', playable: true,
+      bossGauges: 3, bossGaugeHps: Object.freeze([36000, 40000, 44000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '光も闇も、彼のもの。' }), introImage: 'images/eclipse_battle_start.webp', introSub: '光も闇も、彼のもの', playable: true,
     }),
     [SHOOTING_STAGE_ID.MULTI_LIVIA]: Object.freeze({
       id: SHOOTING_STAGE_ID.MULTI_LIVIA, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'リヴィア', stageInfoName: 'リヴィア', difficultyLabel: 'MULTI',
