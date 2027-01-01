@@ -7,6 +7,7 @@
      .bindTools(root, onChange)                 … 操作をつなぐ。onChange(filter)。filter = { word, elem, fav, extra }
      .match(chara, filter, words)               … 検索・★・属性に合うか（words＝名前以外に検索する文字）
      .fillImages(root)                          … 絵を入れる（着ている衣装 → 小さい絵 → ふつうの絵）
+     .fillBase(root)                            … 同じ。自分の衣装は使わない（フレンドのキャラ用）
      .owned(first)                              … 所持キャラ（first のキャラ → ★ → キャラ一覧と同じ順）
    ========================================================= */
 (function(){
@@ -66,9 +67,11 @@
     if(f.elem && elementOf(c) !== f.elem) return false;
     return !f.word || [c.name].concat(words || []).some(w => kana(w).includes(kana(f.word)));
   }
-  function fillImages(root){
+  // 他の人のキャラ：自分の着せ替えは使わず、ふつうの絵を入れる
+  function fillBase(root){ fillImages(root, true); }
+  function fillImages(root, base){
     root.querySelectorAll('img[data-zcc]').forEach(im => {
-      const q = panels(Number(im.dataset.zcc)); im.removeAttribute('data-zcc');
+      const q = panels(Number(im.dataset.zcc)); if(base) while(q.length > 2) q.shift(); im.removeAttribute('data-zcc');
       im.onerror = () => { const n = q.shift(); if(n) im.src = n; else im.onerror = null; };
       im.src = q.shift();
     });
@@ -78,5 +81,5 @@
     return (window.CHARACTERS || []).filter(c => c && ids.has(Number(c.id)))
       .sort((a, b) => (Number(b.id) === first) - (Number(a.id) === first) || isFav(b.id) - isFav(a.id) || (typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id)));
   }
-  window.CharaCard = Object.freeze({ cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, owned, panels, isFav, esc });
+  window.CharaCard = Object.freeze({ cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
 })();

@@ -276,6 +276,15 @@
       .friend-card .zfs-card-skill{grid-column:1/-1;display:block;min-width:0;max-width:100%;box-sizing:border-box;
         margin-top:7px;padding:5px 8px 4px;border-top:1px solid rgba(190,166,120,.45);
         font:500 10px/1.35 'Noto Serif JP',serif;color:#7d6140;letter-spacing:.02em}
+      .friend-card .zfs-card-skill.zfs-with-face{display:flex;align-items:center;gap:10px}
+      .friend-card .zfs-cs-face{position:relative;flex:0 0 52px;width:52px;height:52px;box-sizing:border-box;padding:2px;border:1px solid #b89350;border-radius:4px;background:#fffdf7}
+      .friend-card .zfs-cs-face .ph{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 16%;border-radius:2px}
+      .friend-card .zfs-cs-face .el{position:absolute;left:-5px;top:-5px;width:18px;height:18px;border-radius:50%;border:1px solid #fffaea;background:#fff9df;box-shadow:0 0 0 1px rgba(168,124,52,.85)}
+      .friend-card .zfs-cs-body{display:block;flex:1;min-width:0}
+      .friend-card .zfs-card-skill .zfs-cs-head > .zfs-cs-name{font-size:12.5px;font-weight:700;color:#3f2d1b}
+      .friend-card .zfs-cs-label{display:block;margin-bottom:3px;font-size:10.5px;line-height:1.2;letter-spacing:.06em;color:#8c6a2f}
+      .friend-card .zfs-with-face small{font-size:11px}
+      .friend-card .zfs-with-face b{font-size:12px}
       .friend-card .zfs-card-skill .zfs-cs-head{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
       .friend-card .zfs-card-skill .zfs-cs-head > span:first-child{flex:0 0 auto}
       .friend-card .zfs-card-skill .zfs-tag{margin:0;flex:0 0 auto}
@@ -471,12 +480,13 @@
 
   // build2077: フレンド画面のカード用。「フレンドスキル：スキル名　効果」の1行
   //  build2575: 貸すキャラがホームのキャラ（homeId）と違う時は、キャラ名と小さい絵も出す
-  function cardSkillHtml(charId, homeId){
+  // build2590: 左に、貸してくれるキャラ（フレンド使用キャラ）の顔と名前をいつも出す。上の大きい画像はホームのキャラ（その人のアイコン）
+  function cardSkillHtml(charId){
     ensureStyle();
     const id = Number(charId) || 1, s = getSkill(id), c = chars()[id] || {};
-    const other = homeId != null && id !== Number(homeId) && c.name;
-    const face = other ? `<img src="images/thumb/chara_${String(id).padStart(2, '0')}_panel.webp" onerror="this.onerror=null;this.src='images/chara_${String(id).padStart(2, '0')}_panel.webp'" alt="" style="flex:0 0 26px;width:26px;height:26px;border-radius:5px;object-fit:cover;background:#efe6d4">` : '';
-    return `<span class="zfs-card-skill"><span class="zfs-cs-head">${face}<span>${other ? esc(c.name) + '：' : 'フレンドスキル：'}</span>${skillLine(s)}</span><small>${esc(describeSkill(s))}</small></span>`;
+    const el = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(c.element) : '';
+    return `<span class="zfs-card-skill zfs-with-face"><span class="zfs-cs-face"><img class="ph" data-zcc="${id}" alt="">${el ? `<img class="el" src="${el}" alt="">` : ''}</span>` +
+      `<span class="zfs-cs-body"><span class="zfs-cs-label">フレンド使用キャラ</span><span class="zfs-cs-head"><span class="zfs-cs-name">${esc(c.name || '')}</span>${skillLine(s)}</span><small>${esc(describeSkill(s))}</small></span></span>`;
   }
 
   // build2083: キャラ詳細の「フレンドスキル」欄（ULT欄の下）
