@@ -15,7 +15,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const VER = 2623, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
+  const VER = 2625, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
   const BOSSES = [{ id:'shooting_multi_eclipse', n:'エクリプス', img:'images/multi_eclipse.webp' }];
   const SIGNS = { thx:'ありがと！', sorry:'ごめん！', nice:'ナイス！', dm:'ドンマイ！', l:'左やる！', r:'右やる！', two:'一緒に！', h:'助けて！' };
   const COLOR = { fire:'#ff7a52', aqua:'#63c2ff', wood:'#74dc93', light:'#ffe189', dark:'#b995ff', neutral:'#e9e6f5' };
@@ -125,6 +125,36 @@
       else if(!STOP.has(G.ultType)) K().peerUlt(P.slot, G, seed);
     });
   }
+  // ---------- 仲間の「時間を止めて斬る」ULT（build2625） ----------
+  // 止まっている間は周りを暗くして、仲間がボスの左右へ飛びながら斬る姿・大きな斬撃・ダメージの数字を見せる
+  const DASH = [[-66, 26], [62, -18], [-52, -34], [68, 34], [-70, 2], [50, 52], [-38, 56], [66, 4]], CUTS = [-38, 24, 52, -18, 8, -58, 36, -8];
+  function slashHit(P, no){
+    const st = K().state, n = now(); if(!st || !st.boss) return; const i = Math.abs(no | 0), to = DASH[i % DASH.length], q = dashAt(P, n);
+    P.dash = { from:q, to, at:n, no:i }; (S.cuts || (S.cuts = [])).push({ at:n, a:(CUTS[i % CUTS.length] + (Math.random() - .5) * 8) * Math.PI / 180, x:(Math.random() - .5) * 22, y:(Math.random() - .5) * 20, c:COLOR[P.c.el], f:i % 2 ? 1 : -1, L:128 + Math.random() * 30 });
+    if(S.cuts.length > 14) S.cuts.shift(); K().bossFlash();
+  }
+  // ボスの中心から見た、いまの位置（飛ぶのは90ms）
+  function dashAt(P, n){ const d = P.dash; if(!d) return [0, 72]; const e = easeOut((n - d.at) / 90); return [d.from[0] + (d.to[0] - d.from[0]) * e, d.from[1] + (d.to[1] - d.from[1]) * e]; }
+  function stopView(n, st, z){
+    const P = live().find(p => p.stop), on = !!P, v = S.veil; if(on !== S.veilOn){ S.veilOn = on; v.classList.toggle('on', on); K().root().classList.toggle('coop-stop', on); }
+    if(on){ v.style.setProperty('--x', (st.boss.x / z.w * 100).toFixed(1) + '%'); v.style.setProperty('--y', (st.boss.y / z.h * 100).toFixed(1) + '%'); }
+    live().forEach(p => {
+      if(p.stop){ if(p.shown == null) p.shown = p.dealt || 0; if(p.dealt > p.shown){ K().bossNumber(p.dealt - p.shown); K().hud(); p.shown = p.dealt; } }
+      else { p.shown = null; if(p.dash && !p.dash.end){ p.dash.end = n; const c = COLOR[p.c.el]; (S.cuts || (S.cuts = [])).push({ at:n, a:.72, x:0, y:0, c, f:1, L:190, big:1 }, { at:n + 70, a:-.72, x:0, y:0, c, f:-1, L:190, big:1 }); K().bossFlash(); K().shake(); } if(p.dash && n - p.dash.end > 320) p.dash = null; }
+    });
+  }
+  function drawCuts(g, n, st){
+    if(!S.cuts || !S.cuts.length) return; S.cuts = S.cuts.filter(c => n - c.at < (c.big ? 460 : 320));
+    S.cuts.forEach(c => {
+      const t = (n - c.at) / (c.big ? 460 : 320); if(t < 0) return; const L = c.L, head = Math.min(1, t / .22), tail = Math.max(0, (t - .3) / .7), x0 = -L + 2 * L * tail * tail, x1 = -L + 2 * L * easeOut(head), w = (c.big ? 30 : 19) * (1 - t * .75), al = t < .45 ? 1 : 1 - (t - .45) / .55; if(x1 - x0 < 2) return;
+      g.save(); g.translate(st.boss.x + c.x, st.boss.y + c.y); g.rotate(c.a); g.scale(1, c.f);
+      const blade = (k, col, a) => { const m = (x0 + x1) / 2, d = (x1 - x0) / (2 * L); g.globalAlpha = al * a; g.fillStyle = col; g.beginPath(); g.moveTo(x0, 0); g.quadraticCurveTo(m, -w * k * d * 2, x1, 0); g.quadraticCurveTo(m, -w * k * d * .5 + w * k * .18, x0, 0); g.fill(); };
+      blade(2.5, c.c, .34); blade(1.65, c.c, .8); blade(1, '#fff', 1);
+      g.lineCap = 'round'; for(let i = 0; i < 8; i++){ const e = easeOut(t), sx = (i - 3.5) * L * .2, d = (i % 2 ? 1 : -1) * (8 + e * (18 + i * 3)), vx = e * (14 + i * 4); g.globalAlpha = (1 - t) * .95; g.strokeStyle = i % 3 ? c.c : '#fff'; g.lineWidth = 2.2 * (1 - t) + .4; g.beginPath(); g.moveTo(sx + vx, d); g.lineTo(sx + vx + 9 * (1 - t) + 2, d * 1.18); g.stroke(); }
+      if(c.big || t < .3){ const q = c.big ? 1 - t : 1 - t / .3, R = (c.big ? 70 : 26) * (1.2 - q * .4), gr = g.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,244,226,.5)'); gr.addColorStop(1, 'rgba(255,240,220,0)'); g.globalAlpha = q * .9; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); }
+      g.restore();
+    });
+  }
   async function onRtc(P, d){
     try{
       if(d.offer){ makePc(P); await P.pc.setRemoteDescription(d.offer); const a = await P.pc.createAnswer(); await P.pc.setLocalDescription(a); sendTo(P, 'rtc', { answer:P.pc.localDescription }); await drain(P); }
@@ -164,7 +194,7 @@
   async function launch(g, b){
     const boss = BOSSES.find(x => x.id === b) || BOSSES[0]; all().forEach(p => { if(p.left) S.peers.delete(p.id); }); S.g = g; S.boss = boss.id; S.ready = S.going = S.over = S.winning = S.losing = S.playing = S.again = false;
     Object.assign(S, { holds:new Set(), map:new Map(), no:0, orbs:[], orbNo:0, orbAt:0, dealt:0, hpSet:null, hostHp:null, hostAck:0, cutPos:null, me:{ bound:0, down:false, cut:0, cutBy:new Set(), rev:0 }, defNo:new Map(), shotNo:0, itemNo:0, n:{ up:0, free:0, down:0 }, t0:0, sec:0, bp:[], aimSlot:0, aimAt:0, posAt:0, inkQ:[], res:null, win:false, hand:null, handAtT:0, handNo:0, handPos:null });
-    all().forEach(P => Object.assign(P, { hp:1, ug:0, bound:0, cut:0, bindAt:-1e9, freeAt:-1e9, down:false, buf:[], rev:0, dealt:0, done:0, sign:null, bOn:false, bOff:0, stop:false, aura:0, body:null, ready:P.ready === g ? g : '', again:false, res:null, defs:new Map(), pshots:new Map(), props:new Map(), ink:[], fire:false, y:.8, x:[0, .5, .22, .78][P.slot], seen:now() })); K().resetPeer(); S.sign = null;
+    all().forEach(P => Object.assign(P, { hp:1, ug:0, bound:0, cut:0, bindAt:-1e9, freeAt:-1e9, down:false, buf:[], rev:0, dealt:0, done:0, sign:null, bOn:false, bOff:0, dash:null, shown:null, at:null, over:false, stop:false, aura:0, body:null, ready:P.ready === g ? g : '', again:false, res:null, defs:new Map(), pshots:new Map(), props:new Map(), ink:[], fire:false, y:.8, x:[0, .5, .22, .78][P.slot], seen:now() })); K().resetPeer(); S.sign = null;
     K().cover(true); C.active = true; C.host = S.host; S.root.classList.add('is-play'); // 開幕の絵が出るまで、戦闘画面は見せない
     const ok = await K().start(S.boss, S.card.id, all().length >= 2 ? HP3 : 1); if(!S || S.g !== g) return; if(!ok){ K().cover(false); status('始められませんでした'); S.root.classList.remove('is-play'); return; }
     dress(); K().prepPeers(); K().measure(); { const st = K().state, z = K().size(); S.hpMax = st.boss.hpMax; st.player.x = z.w * (all().length >= 2 ? [0, .5, .22, .78] : [0, .32, .68, .68])[S.slot]; } S.playing = true; S.ready = true; send('ready', { g }); tryGo();
@@ -176,7 +206,7 @@
     const root = K().root(), arena = K().arena(), foot = root.querySelector('.shooting-footer'); undress(root); root.classList.add('is-coop');
     const st = document.createElement('div'); st.className = 'coop-x mt-stamps'; st.innerHTML = Object.keys(SIGNS).map(k => `<button type="button" data-sig="${k}">${SIGNS[k]}</button>`).join(''); foot.appendChild(st);
     st.addEventListener('pointerdown', e => { const b = e.target.closest('[data-sig]'); if(!b) return; e.preventDefault(); e.stopPropagation(); if(now() - (S.sigAt || 0) < 500) return; S.sigAt = now(); S.sign = { k:b.dataset.sig, at:now() }; send('sig', { k:b.dataset.sig }); });
-    S.cv = document.createElement('canvas'); S.cv.className = 'coop-x coop-cv'; arena.appendChild(S.cv); S.gx = S.cv.getContext('2d'); S.un = document.createElement('canvas'); S.un.className = 'coop-x coop-cv coop-under'; arena.appendChild(S.un); S.ux = S.un.getContext('2d'); S.top = document.createElement('canvas'); S.top.className = 'coop-x coop-cv coop-top'; arena.appendChild(S.top); S.tx = S.top.getContext('2d');
+    S.cv = document.createElement('canvas'); S.cv.className = 'coop-x coop-cv'; arena.appendChild(S.cv); S.gx = S.cv.getContext('2d'); S.ov = document.createElement('canvas'); S.ov.className = 'coop-x coop-cv coop-over'; arena.appendChild(S.ov); S.ox = S.ov.getContext('2d'); S.veil = document.createElement('div'); S.veil.className = 'coop-x coop-veil'; arena.appendChild(S.veil); S.veilOn = false; S.cuts = []; S.un = document.createElement('canvas'); S.un.className = 'coop-x coop-cv coop-under'; arena.appendChild(S.un); S.ux = S.un.getContext('2d'); S.top = document.createElement('canvas'); S.top.className = 'coop-x coop-cv coop-top'; arena.appendChild(S.top); S.tx = S.top.getContext('2d');
     S.handEl = document.createElement('div'); S.handEl.className = 'coop-x coop-hands'; S.handEl.hidden = true; S.handEl.innerHTML = HAND_IMG.map(u => `<img src="${u}" alt="" decoding="async">`).join(''); arena.appendChild(S.handEl);
     S.sayEl = document.createElement('div'); S.sayEl.className = 'coop-x mt-say'; arena.appendChild(S.sayEl);
     // 仲間のHPとULT：弾の下の面に、透かして置く（弾が隠れない）
@@ -238,7 +268,7 @@
   const sec = () => S.t0 ? Math.max(0, (now() - S.t0) / 1000) : 0;
   function lerp(b, v){ let a = b[0], c = b[b.length - 1]; for(let i = 0; i < b.length - 1; i++) if(b[i].t <= v && b[i + 1].t >= v){ a = b[i]; c = b[i + 1]; break; } if(v >= b[b.length - 1].t) a = c; const k = c.t > a.t ? Math.max(0, Math.min(1, (v - a.t) / (c.t - a.t))) : 1; return { x:a.x + (c.x - a.x) * k, y:a.y + (c.y - a.y) * k }; }
   function onFx(P, k, a){
-    const z = K().size(), W = z.w, H = z.h; if(k === 'slash') K().peerSlash(P.slot, num(a[0], 0, 99, 1)); else if(k === 'pellet') K().peerPellet(P.slot, [a[0] * W, a[1] * H, a[2] * W, a[3] * H]);
+    const z = K().size(), W = z.w, H = z.h; if(k === 'slash') slashHit(P, num(a[0], 0, 99, 1)); else if(k === 'pellet') K().peerPellet(P.slot, [a[0] * W, a[1] * H, a[2] * W, a[3] * H]);
     else if(k === 'boom') K().peerBoom([a[0] * W, a[1] * H, a[2], COLOR[a[3]] ? a[3] : 'neutral', num(a[4], 0, 400, 60), /^[A-Za-z]{1,8}$/.test(String(a[5])) ? a[5] : undefined]); else if(k === 'web') K().peerWeb(a[0] * W, a[1] * H, num(a[2], 0, 5000, 0)); else if(k === 'zap') K().peerZap(a.slice(1, 7).map(q => [num(q[0], -1, 2, 0) * W, num(q[1], -1, 2, 0) * H]), COLOR[a[0]] ? a[0] : 'neutral');
     else if(k === 'inkpts'){ for(let i = 0; i + 2 < a.length; i += 3) P.ink.push({ x:a[i], y:a[i + 1], n:a[i + 2] }); } else if(k === 'ink'){ P.ink = []; K().peerInk(P.slot, P.ghost, a.slice(0, 400).map(q => ({ ax:q[0] * W, ay:q[1] * H, bx:q[2] * W, by:q[3] * H }))); }
   }
@@ -526,8 +556,16 @@
     PS.forEach(P => { if(!P.ink.length) return; g.save(); g.strokeStyle = '#0a0a12'; g.lineWidth = 20; g.lineCap = g.lineJoin = 'round'; g.beginPath(); P.ink.forEach((p, i) => { if(p.n || !i) g.moveTo(p.x * z.w, p.y * z.h); g.lineTo(p.x * z.w, p.y * z.h); }); g.stroke(); g.restore(); });
     S.orbs.forEach(o => { const a = Math.min(1, (n - o.at) / 500), ox = o.x * z.w, oy = o.y * z.h, A = art(); put(g, A.dark, ox, oy, 0, .42, a); g.save(); g.translate(ox, oy); for(let i = 0; i < 12; i++){ const t = n / 420 + i * .5236, d = Math.sin(t); if(d < 0) put(g, A.links.b[i & 1], Math.cos(t) * 25, d * 9, Math.atan2(Math.cos(t) * 9, -Math.sin(t) * 25), .8, a); } put(g, A.disc, 0, 0, 0, 1.18 + .06 * Math.sin(n / 120), a); for(let i = 0; i < 12; i++){ const t = n / 420 + i * .5236, d = Math.sin(t); if(d >= 0) put(g, A.links.f[i & 1], Math.cos(t) * 25, d * 9, Math.atan2(Math.cos(t) * 9, -Math.sin(t) * 25), .9, a); } g.restore(); });
     PS.forEach(P => P.props.forEach(q => { if(q.k !== 3 || q.x == null) return; const im = K().spiderImage(P.ghost); if(!im) return; const w = 40 * (q.v ? 1.18 : 1); g.save(); g.translate(q.x, q.y); g.rotate(q.a / 50 + 1.5708); g.drawImage(im, -w / 2, -w / 2, w, w); g.restore(); }));
+    stopView(n, st, z); if(!S.bossBox || n - S.bossBoxAt > 1500){ const be = document.getElementById('shooting-boss'); S.bossBox = [be && be.offsetWidth || 120, be && be.offsetHeight || 120]; S.bossBoxAt = n; }
+    const ov = S.ov, OG = S.ox, near = P => Math.abs(P.x * z.w - st.boss.x) < S.bossBox[0] / 2 + 34 && Math.abs(P.y * z.h - st.boss.y) < S.bossBox[1] / 2 + 62, useOv = S.cuts.length > 0 || PS.some(P => P.over = !!P.dash || near(P)); PS.forEach(P => { P.over = !!P.dash || near(P); });
+    if(ov.width !== W || ov.height !== H){ ov.width = W; ov.height = H; } else if(useOv || S.ovOn){ OG.setTransform(1, 0, 0, 1, 0, 0); OG.clearRect(0, 0, W, H); } if(useOv !== S.ovOn) ov.style.visibility = useOv ? 'visible' : 'hidden'; S.ovOn = useOv; OG.setTransform(dpr, 0, 0, dpr, 0, 0);
     PS.forEach(P => {
-      const px = P.x * z.w, py = P.y * z.h, lostNow = n - P.seen > 3000;
+      const g = P.over ? S.ox : S.gx, lostNow = n - P.seen > 3000; let px = P.x * z.w, py = P.y * z.h;
+      if(P.dash){ // 斬っている間：ボスの左右へ飛ぶ姿と残像
+        const k = P.dash.end ? 1 - easeOut((n - P.dash.end) / 300) : 1, q = unitSize(P), at = m => { const o = dashAt(P, m); return [px + (st.boss.x + o[0] - px) * k, py + (st.boss.y + o[1] - py) * k]; }, lean = (P.dash.to[0] - P.dash.from[0]) / 620;
+        if(q) for(let i = 5; i >= 1; i--){ const o = at(n - i * 20), c = at(n); if(Math.hypot(o[0] - c[0], o[1] - c[1]) < 3) continue; g.save(); g.globalAlpha = .34 - i * .05; g.translate(o[0], o[1]); g.rotate(lean); g.drawImage(P.pic, -q[0] / 2, -q[1] / 2, q[0], q[1]); g.restore(); }
+        [px, py] = at(n); P.at = [px, py];
+      } else P.at = null;
       if(P.aura > n){ g.save(); g.globalAlpha = .55 + .25 * Math.sin(n / 110); g.strokeStyle = COLOR[P.c.el]; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 44 + Math.sin(n / 90) * 3, 0, 7); g.stroke(); g.globalAlpha *= .25; g.fillStyle = COLOR[P.c.el]; g.fill(); g.restore(); }
       const bp = bindState(P, P.bound > n, n); if(bp) bindFx(g, P, px, py, P.half || 52, n, 0, z);
       g.save(); g.globalAlpha = lostNow ? .2 : P.down ? .32 : .86; const q = unitSize(P); P.half = q ? q[1] / 2 : 52; if(q) g.drawImage(P.pic, px - q[0] / 2, py - q[1] / 2, q[0], q[1]); g.restore();
@@ -536,6 +574,7 @@
       { const t = label(P.name, '700 12.5px "Shippori Mincho B1","Noto Serif JP",serif', P.hp > .3 || P.down ? '#4a3423' : '#a3192b', '1px', dpr); g.globalAlpha = lostNow ? .35 : .95; g.drawImage(t, px - t.w / 2, Math.min(z.h - 6, py + P.half + 13) - t.h / 2 - 4, t.w, t.h); g.globalAlpha = 1; }
       if(lostNow && n - (P.goneAt || 0) > 4000){ P.goneAt = n; say(`${P.name}の通信が止まっています`); }
     });
+    drawCuts(S.ox, n, st);
     { // 自分：体の後ろを通る分は、自機より下の面に描く
       const bm = bindState(S.me, S.me.bound > n, n), uv = S.un, U = S.ux; if(uv.width !== W || uv.height !== H){ uv.width = W; uv.height = H; } else if(bm || S.unOn){ U.setTransform(1, 0, 0, 1, 0, 0); U.clearRect(0, 0, W, H); } if(!!bm !== S.unOn) uv.style.visibility = bm ? 'visible' : 'hidden'; S.unOn = !!bm;
       if(bm){ U.setTransform(dpr, 0, 0, dpr, 0, 0); bindFx(U, S.me, x, y, S.half, n, 0, z); bindFx(g, S.me, x, y, S.half, n, 1, z); }
@@ -545,7 +584,7 @@
     const k = cv.width / z.w, mt = stateOf(S.me, n), tv = S.top, G = S.tx, on = [S, ...PS].some(o => o.sign && n - o.sign.at < 2500);
     // 吹き出しは弾より手前の面に、透かして描く（出ていない時は何もしない）
     if(tv.width !== W || tv.height !== H){ tv.width = W; tv.height = H; } else if(on || S.topOn){ G.setTransform(1, 0, 0, 1, 0, 0); G.clearRect(0, 0, W, H); } if(on !== S.topOn) tv.style.visibility = on ? 'visible' : 'hidden'; S.topOn = on; G.setTransform(dpr, 0, 0, dpr, 0, 0);
-    PS.forEach(P => { const t = stateOf(P, n); const ty = P.y * z.h - P.half; tag(g, t, P.x * z.w, ty - 7, k); bubble(G, P.sign, P.x * z.w, ty - (t ? 44 : 26), n, z.w); }); const ty = y - S.half; tag(g, mt, x, ty - 7, k); bubble(G, S.sign, x, ty - (mt ? 44 : 26), n, z.w);
+    PS.forEach(P => { const t = stateOf(P, n); const tx = P.at ? P.at[0] : P.x * z.w, ty = (P.at ? P.at[1] : P.y * z.h) - P.half; tag(P.over ? S.ox : g, t, tx, ty - 7, k); bubble(G, P.sign, tx, ty - (t ? 44 : 26), n, z.w); }); const ty = y - S.half; tag(g, mt, x, ty - 7, k); bubble(G, S.sign, x, ty - (mt ? 44 : 26), n, z.w);
   }
   // 仲間がいなくなった時。ボスを動かしていた人（1番）がいなくなったら、そこで終わり
   function gone(P){
@@ -619,7 +658,7 @@ ${R} button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}${
 #shooting-event-root.is-coop .coop-cv{display:block!important;position:absolute;inset:0;width:100%;height:100%;z-index:13;pointer-events:none}
 html body #shooting-event-root.is-coop .shooting-footer.shooting-footer-v1436{height:calc(88px + env(safe-area-inset-bottom,0px))!important;display:flex!important;flex-direction:row!important;justify-content:flex-start!important;gap:8px!important;padding-left:8px!important;padding-right:8px!important}html body #shooting-event-root.is-coop.ui-type-2 .shooting-footer.shooting-footer-v1436{flex-direction:row-reverse!important}html body #shooting-event-root.is-coop.zh-footer .shooting-arena{bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
 html body #shooting-event-root.is-coop :is(.shooting-switch-rail,.zfs-battle){display:none!important}html body #shooting-event-root.is-coop .shooting-footer .shooting-battle-controls{flex:0 0 52px!important;width:52px!important;height:72px!important;min-width:0!important}html body #shooting-event-root.is-coop .shooting-footer .shooting-battle-controls .shooting-battle-menu-btn{flex:none!important;width:52px!important;max-width:52px!important;height:72px!important;min-width:0!important}
-#shooting-event-root.is-coop .coop-cv.coop-top{z-index:19}#shooting-event-root.is-coop .coop-cv.coop-under{z-index:11}
+#shooting-event-root.is-coop .coop-cv.coop-top{z-index:19}#shooting-event-root.is-coop .coop-cv.coop-under{z-index:11}#shooting-event-root.is-coop .coop-cv.coop-over{z-index:21}#shooting-event-root.is-coop .coop-veil{position:absolute;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .22s;background:repeating-conic-gradient(from 2deg at var(--x,50%) var(--y,20%),rgba(255,255,255,.13) 0 .5deg,transparent .5deg 4.3deg,rgba(255,255,255,.08) 4.3deg 4.7deg,transparent 4.7deg 9.1deg),radial-gradient(circle at var(--x,50%) var(--y,20%),rgba(30,20,44,.3) 0 90px,rgba(18,11,30,.72) 420px)}#shooting-event-root.is-coop .coop-veil.on{opacity:1}
 #shooting-event-root.is-coop .mt-stamps{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#shooting-event-root.is-coop .mt-stamps button{height:33px;min-width:0;padding:0;border:1px solid var(--zb-gold,#c4a062);border-radius:4px;background:linear-gradient(180deg,#fffefa,#f3e9d6);color:#2e2316;font:700 12.5px/1 "Noto Serif JP",serif;letter-spacing:-.05em;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#shooting-event-root.is-coop .mt-stamps button:active{filter:brightness(.9)}#shooting-event-root.is-coop .mt-stamps button.hot{background:linear-gradient(180deg,#fff1bd,#edc55f);box-shadow:0 0 0 2px rgba(255,226,138,.9),0 0 14px rgba(255,210,100,.9)}
 #shooting-event-root.is-coop .coop-peers{position:absolute;left:6px;top:108px;z-index:10;display:flex;flex-direction:column;gap:5px;pointer-events:none}#shooting-event-root.is-coop .coop-peers.over{z-index:21}#shooting-event-root.is-coop .coop-peer{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:124px;padding:3px 7px 3px 3px;border:1px solid rgba(196,160,98,.45);border-radius:20px 5px 5px 20px;background:rgba(255,252,244,.34)}#shooting-event-root.is-coop .coop-peer .fc{flex:none;width:32px;height:32px;overflow:hidden;border:1px solid rgba(196,160,98,.8);border-radius:50%;opacity:.82}#shooting-event-root.is-coop .coop-peer img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 14%}#shooting-event-root.is-coop .coop-peer div{flex:1;min-width:0}#shooting-event-root.is-coop .coop-peer p{margin:0 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.1 "Noto Serif JP",serif;color:#3b2d18;text-shadow:0 0 3px #fff,0 0 3px #fff}#shooting-event-root.is-coop .coop-peer i{display:block;overflow:hidden;border-radius:2px;background:rgba(40,30,16,.32)}#shooting-event-root.is-coop .coop-peer .h{height:7px}#shooting-event-root.is-coop .coop-peer .g{height:4px;margin-top:2px}#shooting-event-root.is-coop .coop-peer u{display:block;width:100%;height:100%;background:#5dab71;opacity:.9;transition:width .15s linear}#shooting-event-root.is-coop .coop-peer .g u{width:0;background:#d6a847}#shooting-event-root.is-coop .coop-peer.full .g u{background:#fff0b0;box-shadow:0 0 6px #ffd867}#shooting-event-root.is-coop .coop-peer.low .h u{background:#e0435a}#shooting-event-root.is-coop .coop-peer.out{filter:grayscale(1);opacity:.6}#shooting-event-root.is-coop .coop-peer.hit .fc{animation:coopHit .35s ease-out}@keyframes coopHit{0%{transform:translateX(-4px);box-shadow:0 0 0 3px rgba(226,40,66,.8)}40%{transform:translateX(4px)}100%{transform:none;box-shadow:none}}
 #shooting-event-root.is-coop .coop-hands{position:absolute;inset:0;z-index:14;overflow:hidden;pointer-events:none}#shooting-event-root.is-coop .coop-hands[hidden]{display:none!important}#shooting-event-root.is-coop .coop-hands>*{position:absolute;left:0;top:0;max-width:none;will-change:transform,opacity}

@@ -45796,7 +45796,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (v) { if (state.paused) return; state.paused = true; state.pauseStartedAt = performance.now(); root?.classList.add('is-shooting-paused'); pointerActive = false; pointerIsTouch = false; activePointerId = null; }
       else { const m = document.getElementById('shooting-pause-menu'); if (m) { m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); } resumeShootingFromPause(true); }
     },
-    peerCut(c, done) { if (!state || state.ended || state.finishing) return; if (state.arnoSlashActive || state.ultCutinActive) { setTimeout(done, 1120); return; } void playUltCutin(c, () => { if (state) state.skipNextUltCut = false; done(); }); },
+    bossNumber(d) { if (state && !state.ended && state.boss) showBossDamageNumber(d, true); },
+    bossFlash() { if (state && !state.ended && state.boss) flashBossHit(true); },
+    // 自分のカットイン中に仲間もULTを使った時は、自分の分が終わってから仲間の絵を出す（build2625。以前は出なかった）
+    peerCut(c, done, again) { if (!state || state.ended || state.finishing) return; if (state.ultCutinActive && !state.arnoSlashActive && !(again > 24)) { setTimeout(() => ShootingCoop.peerCut(c, done, (again || 0) + 1), 60); return; } if (state.arnoSlashActive || state.ultCutinActive) { setTimeout(done, 1120); return; } void playUltCutin(c, () => { if (state) state.skipNextUltCut = false; done(); }); },
     hitBoss(d) { if (!state || state.ended || state.finishing || !state.boss || !(d > 0)) return; state.boss.hp = Math.max(0, Number(state.boss.hp || 0) - d); if (state.boss.hp <= 0) beginBossDefeat(); else updateBossPhase(); },
     setBossHp(v) { if (!state || state.ended || state.finishing || !state.boss) return; state.boss.hp = Math.max(1, v); updateBossPhase(); },
     winNow() { if (state && !state.ended && !state.finishing) { state.phaseTransition = false; state.boss.hp = 0; beginBossDefeat(); } },
