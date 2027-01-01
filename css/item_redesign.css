@@ -207,7 +207,8 @@ html body #screen-item.item-screen .item-panel-head strong::before{
   width:20px;height:20px;flex:0 0 20px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2 23 17 38 20 23 23 20 38 17 23 2 20 17 17Z' fill='%23c09246'/%3E%3Cpath d='M20 10 21.5 18.5 30 20 21.5 21.5 20 30 18.5 21.5 10 20 18.5 18.5Z' fill='%23fff6e2'/%3E%3C/svg%3E") center/contain no-repeat;
 }
-html body #screen-item.item-screen .item-refresh-btn{
+html body #screen-item.item-screen .item-refresh-btn,
+html body #ml-page .item-refresh-btn{
   flex:0 0 auto !important;
   display:inline-flex !important;
   align-items:center !important;
@@ -224,7 +225,8 @@ html body #screen-item.item-screen .item-refresh-btn{
   font:600 11.5px/1 "Noto Serif JP",serif !important;
   letter-spacing:.1em !important;
 }
-html body #screen-item.item-screen .item-refresh-icon{width:14px;height:14px;color:#6e5432;flex:0 0 14px;}
+html body #ml-page .item-refresh-btn{height:35px !important;min-width:88px !important;font-size:13px !important;} /* build2618: 見出しの戻るボタンと同じ高さ */
+html body #screen-item.item-screen .item-refresh-icon,html body #ml-page .item-refresh-icon{width:14px;height:14px;color:#6e5432;flex:0 0 14px;}
 
 /* ---------- アイテムカード ---------- */
 html body #screen-item.item-screen .item-management-list{
