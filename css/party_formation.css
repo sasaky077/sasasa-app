@@ -538,3 +538,6 @@ html body #shooting-event-root #shooting-character-select.zpf-screen.show .zpf-r
     height:39px !important;min-height:39px !important;
   }
 }
+
+/* build2617: マルチは使用キャラの集計が無いので、TOP5のボタンを出さない */
+#shooting-event-root[data-shooting-stage^="shooting_multi_"] .zpf-popular-trigger{display:none !important;}

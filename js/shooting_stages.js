@@ -1997,17 +1997,17 @@ NEWYEAR_EVENT: 'shooting_event_newyear', // build2480: 正月バトル
     // スコア・報酬・中断復帰なし。
     // build2606: みんなで遊ぶステージ。エクリプスのHPは2人で120,000、3人だとその1.4倍（js/coop_battle.js の HP3）
     [SHOOTING_STAGE_ID.MULTI_ECLIPSE]: Object.freeze({
-      id: SHOOTING_STAGE_ID.MULTI_ECLIPSE, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'エクリプス', stageInfoName: 'エクリプス', difficultyLabel: 'MULTI',
+      id: SHOOTING_STAGE_ID.MULTI_ECLIPSE, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'エクリプス', stageInfoName: 'エクリプス', difficultyLabel: '最大3名で挑戦可能',
       type: 'boss', maxPartySize: 1, background: 'images/cosmos_bg.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.MULTI_ECLIPSE]), bossElement: 'dark', enemyElement: 'dark',
       bossGauges: 3, bossGaugeHps: Object.freeze([36000, 40000, 44000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '光も闇も、彼のもの。' }), introImage: 'images/eclipse_battle_start.webp', introSub: '光も闇も、彼のもの', playable: true,
     }),
     [SHOOTING_STAGE_ID.MULTI_LIVIA]: Object.freeze({
-      id: SHOOTING_STAGE_ID.MULTI_LIVIA, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'リヴィア', stageInfoName: 'リヴィア', difficultyLabel: 'MULTI',
+      id: SHOOTING_STAGE_ID.MULTI_LIVIA, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'リヴィア', stageInfoName: 'リヴィア', difficultyLabel: '最大3名で挑戦可能',
       type: 'boss', maxPartySize: 1, background: 'images/battle_bg_03.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.REMNANT_03]), bossElement: 'aqua', enemyElement: 'aqua',
       bossGauges: 3, bossGaugeHps: Object.freeze([9000, 9000, 9000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '雨冠の下で。' }), playable: true,
     }),
     [SHOOTING_STAGE_ID.MULTI_OVERSEER]: Object.freeze({
-      id: SHOOTING_STAGE_ID.MULTI_OVERSEER, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'オーバーシア', stageInfoName: 'オーバーシア', difficultyLabel: 'MULTI',
+      id: SHOOTING_STAGE_ID.MULTI_OVERSEER, chapter: 0, stageNo: 1, eventId: 'multi', eventTitle: 'オーバーシア', stageInfoName: 'オーバーシア', difficultyLabel: '最大3名で挑戦可能',
       type: 'boss', maxPartySize: 1, background: 'images/battle_bg_02.webp', enemyIds: Object.freeze([SHOOTING_ENEMY_ID.PO_OVERSEER]), bossElement: 'light', enemyElement: 'light',
       bossGauges: 2, bossGaugeHps: Object.freeze([19000, 25000]), mission: Object.freeze({ type: SHOOTING_MISSION_TYPE.BOSS_CLEAR, text: '見られている。' }), playable: true,
     }),

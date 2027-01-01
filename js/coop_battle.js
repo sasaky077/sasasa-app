@@ -15,7 +15,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const VER = 2616, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, FREE_MS = 420, BIND_MS = 7000, HP3 = 1.4;
+  const VER = 2617, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, FREE_MS = 420, BIND_MS = 7000, HP3 = 1.4;
   const BOSSES = [{ id:'shooting_multi_eclipse', n:'エクリプス', img:'images/multi_eclipse.webp' }];
   const SIGNS = { thx:'ありがと！', sorry:'ごめん！', nice:'ナイス！', dm:'ドンマイ！', l:'左やる！', r:'右やる！', two:'一緒に！', h:'助けて！' };
   const COLOR = { fire:'#ff7a52', aqua:'#63c2ff', wood:'#74dc93', light:'#ffe189', dark:'#b995ff', neutral:'#e9e6f5' };

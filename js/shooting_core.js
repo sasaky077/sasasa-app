@@ -3781,6 +3781,7 @@
     if (!selectedStage) return false;
     if (isStoryShootingStage() || isScoreAttackStage() || isRpgEncounterStage() || isGachaTrialStage()) return false;
     if (isPhaseOdysseyStage()) return false; // build2087: 位相回遊は連れていけない
+    if (selectedStage.eventId === 'multi') return false; // build2617: マルチは仲間と戦う
     // build2382: 双星律はお助けフレンドを連れていける（出撃キャラは1人のまま）。
     //  双星律も「選んだ1人で固定」の仕組みを使うため、下の固定パーティの判定より先に許可する（以前はここで弾かれて、フレンドが出なかった）
     if (isSubShotLabStage()) return true;
@@ -4343,7 +4344,7 @@
       const partyStage = document.getElementById('zpf-header-stage');
       const partySubtitle = document.getElementById('zpf-header-subtitle');
       const partyScore = document.getElementById('zpf-header-score');
-      if (partyChapter) partyChapter.textContent = isPhaseOdysseyTestStage() ? 'DEVELOPER TEST' : isSpecialEvent ? 'SPECIAL EVENT' : `CHAPTER ${String(selectedStage?.chapter || 1).padStart(2, '0')}`;
+      if (partyChapter) partyChapter.textContent = isPhaseOdysseyTestStage() ? 'DEVELOPER TEST' : selectedStage?.eventId === 'multi' ? 'MULTI BATTLE' : isSpecialEvent ? 'SPECIAL EVENT' : `CHAPTER ${String(selectedStage?.chapter || 1).padStart(2, '0')}`;
       if (partyStage) partyStage.textContent = stageTitle;
       if (partySubtitle) {
         partySubtitle.textContent = isSubShotLabStage() ? '' // build2382: 双星律の編成画面にはステージ表記を出さない
@@ -6628,6 +6629,8 @@
           : (getStagePartySize() === 1
             ? '残響の塔 · 単騎（1人のみ） / 勝利すると使用キャラは週内封印'
             : '残響の塔 · 最大3人 / 勝利すると使用キャラは週内封印');
+      } else if (selectedStage && selectedStage.eventId === 'multi') {
+        ruleText.textContent = '自分が使うキャラを1人選択';
       } else if (fixedStoryParty) {
         const names = fixedStoryParty
           .map(id => buildResonatedCharacterProfile(id)?.name || '')
@@ -6658,6 +6661,8 @@
         } else {
           startBtn.textContent = 'あと 1人 選択';
         }
+      } else if (coopPick) {
+        startBtn.textContent = coopPick.okText;
       } else if (getSelectedStageTicketCost() > 0 && !isNoahStage()) {
         startBtn.innerHTML = '戦闘開始<br><small style="font-size:.72em;font-weight:500;letter-spacing:.04em;opacity:.82">（SPECIAL TICKET×1消費）</small>';
       } else {
@@ -42922,6 +42927,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       const c = coop();
       if (c) {
         window.__zsBattleRunning = false; state.ended = true; state.running = false; cancelAnimationFrame(rafId);
+        if (win) saveShootingLastClearParty(state.stageId || selectedStage?.id, (state.party || []).map(m => Number(m.id))); // 編成画面の「前回のクリア編成」
         fadeOutShootingBattleBgm(520, true); clearProjectiles(); c.onEnd(!!win); return;
       }
     }
@@ -45125,7 +45131,14 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   let towerBattleStartPending=false;
   let memoryBattleStartPending=false;
   let subShotLabStartPending=false; // build2382
+  // build2617: マルチのキャラ選びは、ほかのバトルと同じこの編成画面を使う（専用の画面は作らない）。出撃の代わりに、選んだ1人を返す
+  let coopPick = null;
   window.startSelectedShootingCharacter = async function (options = {}) {
+    if (coopPick) {
+      if (!isShootingPartyReady()) return;
+      const pick = coopPick, id = Number(selectedPartyIds[0]); coopPick = null;
+      await window.closeShootingEvent(); pick.onPick(id); return;
+    }
     if (isGachaTrialStage()) return; // 試遊の開始は下記の専用経路からのみ
     if (isNoahStage() && !options.noahTicketConfirmed) {
       showNoahBattleStartConfirmDialog(async () => {
@@ -45731,6 +45744,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     character: () => getCurrentCharacter(),
     firing: () => !!(pointerActive && state && state.running && !state.paused),
     locks() { const now = performance.now(), c = getEnemyStopCapabilities(now); return { move: now < getBossLockUntil(now), shot: !!c.shot || now < Number(state?.bossStunUntil || 0) }; },
+    // 共通の編成画面でキャラを1人選ぶ（前回の1人を最初から入れておく）
+    pick(o) {
+      coopPick = o; window.openShootingEvent({ stageId: o.stageId });
+      if (o.last && isShootingCharacterAvailableForCurrentParty(Number(o.last))) { selectedPartyIds = [Number(o.last)]; selectedCharacterId = Number(o.last); applySelectedCharacterToUi(); }
+    },
     // 出撃：編成画面は出さず、選んだ1人で始める。準備ができたら ready、go() でカウントダウン
     async start(stageId, charaId, hpScale) {
       window.openShootingEvent({ stageId });
@@ -46017,6 +46035,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   window.closeShootingEvent = async function () {
     if (rejectShootingBattleAbandon()) return;
+    if (coopPick) { const pick = coopPick; coopPick = null; await window.closeShootingEvent(); pick.onCancel(); return; } // build2617
     coop()?.onClose();
     window.__zsBattleRunning = false; // build2439
     try { if (window.OshiTitle) setTimeout(() => window.OshiTitle.refresh(), 1500); } catch (_) {} // build2583

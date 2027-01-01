@@ -10,7 +10,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2616, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2617, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const myName = () => String((window.userProfile && window.userProfile.display_name) || 'プレイヤー');
   const nameOf = id => ((window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || {}).name || '';
@@ -97,20 +97,21 @@ ${R} .no{padding:22vh 20px 0;text-align:center;font-size:15px;line-height:2;colo
     if(h === P.html && el.firstChild) return; P.html = h; el.innerHTML = h; if(window.CharaCard) window.CharaCard.fillBase(el);
     if(!P.list.size && !P.error) setTimeout(() => draw(), 2600);
   }
-  function pickChara(title, okText, done){
-    let last = 0; try{ last = Number(localStorage.getItem(LAST)) || 0; }catch(_){}
-    window.HomeCharaPicker.pickFor({ title, okText, current:last, onPick:id => { try{ localStorage.setItem(LAST, String(id)); }catch(_){} done(id); } });
+  // キャラ選びは、ほかのバトルと同じ編成画面（ShootingCoop.pick）
+  async function pickChara(okText, back, done){
+    await shut(); let last = 0; try{ last = Number(localStorage.getItem(LAST)) || 0; }catch(_){}
+    window.ShootingCoop.pick({ stageId:STAGE, last, okText, onPick(id){ try{ localStorage.setItem(LAST, String(id)); }catch(_){} done(id); }, onCancel(){ open(back); } });
   }
   function recruit(){
-    pickChara('エクリプスに挑むキャラを選ぶ', 'で募集する', async id => {
-      await shut(); const room = key(); let ad = advertise(room, id); const stop = () => { const a = ad; ad = null; return a ? a.stop() : Promise.resolve(); };
+    void pickChara('募集する', '', id => {
+      const room = key(); let ad = advertise(room, id); const stop = () => { const a = ad; ad = null; return a ? a.stop() : Promise.resolve(); };
       const ok = window.openMultiBattle({ host:true, room, name:myName(), chara:id, onRoster(n){ if(ad) ad.count(n); }, onStart(){ void stop(); }, onReconnect(){ if(ad) ad.renew(); }, onClose(started){ void stop(); if(!started) open(); } });
       if(!ok) void stop();
     });
   }
   function join(k){
-    const r = P && P.list.get(k); if(!r) return;
-    pickChara(r.n + 'と戦うキャラを選ぶ', 'で参加する', async id => { await shut(); window.openMultiBattle({ host:false, room:k, name:myName(), chara:id, onClose(started){ if(!started) open('list'); } }); });
+    if(!P || !P.list.get(k)) return;
+    void pickChara('参加する', 'list', id => window.openMultiBattle({ host:false, room:k, name:myName(), chara:id, onClose(started){ if(!started) open('list'); } }));
   }
   window.MultiLobby = Object.freeze({ open:() => open() });
 })();
