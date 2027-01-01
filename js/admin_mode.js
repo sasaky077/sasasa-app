@@ -95,6 +95,7 @@
           <button type="button" class="sasaphia-admin-raid-reset-btn" data-admin-raid-reset>本日のレイドを完全リセット</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-meilin>テスト：正月特別降臨</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-cosmos-test>テスト：星降ル夜</button>
+          <button type="button" class="sasaphia-admin-friend-btn" data-admin-multi>テスト：マルチ通信（2台用）</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-disc-passion>テスト：ディスク・パッション</button>
           <button type="button" class="sasaphia-admin-friend-btn" data-admin-noz>テスト：ノーツ・オブ・ゼラフィア</button>
           <button type="button" class="sasaphia-admin-exit" data-admin-exit>管理者モードを終了</button>
@@ -122,6 +123,10 @@
           else showToast('戦闘の準備ができていません。少し待ってからもう一度お試しください');
         }
         // build2456: ミニゲーム「ノーツ・オブ・ゼラフィア」（テスト版。js/notes_of_zeraphia.js）
+        if(e.target.closest('[data-admin-multi]')) {
+          closeAdminPanel();
+          if(typeof window.openMultiTest === 'function') window.openMultiTest();
+        }
         if(e.target.closest('[data-admin-noz]')) {
           closeAdminPanel();
           if(typeof window.openNotesOfZeraphia === 'function') window.openNotesOfZeraphia();
