@@ -117,8 +117,11 @@
   const sec = ms => (Math.round(Number(ms || 0) / 100) / 10) + '秒';
   const scopeText = s => '常時 ' + (s.element ? (ELEMENT_JA[s.element] || s.element) + '属性キャラの' : '');
   const pct = r => Math.round(Number(r || 0) * 100) + '%';
-  function describeSkill(s){
+  // build2593: 一覧・カード・戦闘では2行に収まる短い文。キャラ詳細だけ full で全文を出す
+  function describeSkill(s, full){
     if(!s) return '';
+    if(full !== true && s.kind === 'field') return sec(s.ms) + '間、通常弾を跳ね返す結界を置く';
+    if(full !== true && s.kind === 'ink') return sec(s.ms) + '間、墨の壁を描く。通常弾を消し、敵を弱体化';
     switch(s.kind){
       case 'ult':    return '操作中キャラのULTゲージを' + pct(s.rate) + '回復';
       case 'atk':    return sec(s.ms) + '間、ATK×' + s.mul;
@@ -133,7 +136,7 @@
       case 'ink':    return '時間を止めて、なぞった所に墨の壁を描く（' + sec(s.ms) + '間）。通常弾を消し、触れた敵にダメージ＋弱体化。即死弾や特殊な攻撃は防げない';
       case 'smilebox': return 'びっくり箱を設置。' + sec(s.ms) + '後に爆発＋アイテム出現';
       case 'p_atk':  return scopeText(s) + 'ATK×' + s.mul;
-      case 'p_cut':  return scopeText(s) + '被ダメージ' + pct(1 - s.mul) + '軽減（即死は対象外）';
+      case 'p_cut':  return scopeText(s) + '被ダメージ' + pct(1 - s.mul) + '軽減（即死は除く）';
       case 'p_ult':  return scopeText(s) + 'ULTゲージ獲得量×' + s.mul;
       default: return '';
     }
@@ -276,15 +279,6 @@
       .friend-card .zfs-card-skill{grid-column:1/-1;display:block;min-width:0;max-width:100%;box-sizing:border-box;
         margin-top:7px;padding:5px 8px 4px;border-top:1px solid rgba(190,166,120,.45);
         font:500 10px/1.35 'Noto Serif JP',serif;color:#7d6140;letter-spacing:.02em}
-      .friend-card .zfs-card-skill.zfs-with-face{display:flex;align-items:center;gap:10px}
-      .friend-card .zfs-cs-face{position:relative;flex:0 0 52px;width:52px;height:52px;box-sizing:border-box;padding:2px;border:1px solid #b89350;border-radius:4px;background:#fffdf7}
-      .friend-card .zfs-cs-face .ph{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 16%;border-radius:2px}
-      .friend-card .zfs-cs-face .el{position:absolute;left:-5px;top:-5px;width:18px;height:18px;border-radius:50%;border:1px solid #fffaea;background:#fff9df;box-shadow:0 0 0 1px rgba(168,124,52,.85)}
-      .friend-card .zfs-cs-body{display:block;flex:1;min-width:0}
-      .friend-card .zfs-card-skill .zfs-cs-head > .zfs-cs-name{font-size:12.5px;font-weight:700;color:#3f2d1b}
-      .friend-card .zfs-cs-label{display:block;margin-bottom:3px;font-size:10.5px;line-height:1.2;letter-spacing:.06em;color:#8c6a2f}
-      .friend-card .zfs-with-face small{font-size:11px}
-      .friend-card .zfs-with-face b{font-size:12px}
       .friend-card .zfs-card-skill .zfs-cs-head{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
       .friend-card .zfs-card-skill .zfs-cs-head > span:first-child{flex:0 0 auto}
       .friend-card .zfs-card-skill .zfs-tag{margin:0;flex:0 0 auto}
@@ -497,7 +491,7 @@
       <div class="detail-section-title">フレンドスキル</div>
       <div class="detail-shooting-card detail-shooting-ult">
         <div class="detail-shooting-ult-head">${skillLine(s)}</div>
-        <div class="detail-shooting-desc">${esc(describeSkill(s))}</div>
+        <div class="detail-shooting-desc">${esc(describeSkill(s, true))}</div>
         <div class="zfs-detail-note">フレンド使用キャラに設定すると、フレンドがお助けで使えます${s.type === 'passive' ? '（PASSIVE：戦闘中、常時効く）' : '（ACTIVE：戦闘中1回だけ）'}</div>
       </div>
     </div>`;

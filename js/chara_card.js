@@ -42,6 +42,7 @@
   function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }
   function rowHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-row">${p.face}<span class="tx"><span class="hd">${p.name}${p.lv}${p.lb}</span>${(o && o.body) || ''}</span></button>`; }
 
+  const growthHTML = id => { const p = parts({ id, name:'' }); return p.lv + p.lb; };
   function toolsHTML(o){
     const icon = e => typeof window.getElementIconImage === 'function' ? window.getElementIconImage(e) : '';
     return '<div class="zcc-tools"><input type="search" placeholder="' + esc((o && o.placeholder) || 'キャラ名で検索') + '" aria-label="検索">' +
@@ -81,5 +82,5 @@
     return (window.CHARACTERS || []).filter(c => c && ids.has(Number(c.id)))
       .sort((a, b) => (Number(b.id) === first) - (Number(a.id) === first) || isFav(b.id) - isFav(a.id) || (typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id)));
   }
-  window.CharaCard = Object.freeze({ cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
+  window.CharaCard = Object.freeze({ growthHTML, cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
 })();

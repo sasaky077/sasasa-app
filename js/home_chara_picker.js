@@ -36,10 +36,6 @@
 #home-chara-picker .hc-head{padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 8px}
 #home-chara-picker h3{margin:0 0 10px;font-size:18px;font-weight:700;letter-spacing:.06em}
 #home-chara-picker .hc-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 14px 16px}
-#friend-my-support .fmb{display:flex;gap:8px;margin-top:10px}
-#friend-my-support .fmb .zcc-btn{flex:1;height:42px;font-size:14px}
-#friend-my-support .zcc-row{width:100%}
-#friend-my-support .fmn{margin-top:8px;font-size:11.5px;line-height:1.6;color:#7d6748}
 #home-chara-picker .hc-foot{display:flex;gap:10px;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(252,247,236,.96);border-top:1px solid #c9ad73}
 #home-chara-picker .hc-foot button{flex:1}
 #home-chara-picker .hc-foot .ok{flex:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -137,11 +133,17 @@
       box.addEventListener('click', e => { if(e.target.closest('[data-go]')) openFriend(); });
     }
     const id = friendId(), own = supportId(), c = (window.CHARACTERS || []).find(x => Number(x.id) === id) || { id, name: nameOf(id) };
+    const k = skillOf(id), F = window.FriendSupport, el = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(c.element) : '';
     box.innerHTML = `<div class="friend-section-title"><i class="friend-title-emblem" aria-hidden="true"></i><span>フレンド使用キャラ</span></div>
-      ${CC.rowHTML(c, { body: skillHTML(id) }).replace('data-id=', 'data-go data-cid=').replace(' aria-pressed="false"', '')}
-      <div class="fmb"><button type="button" class="zcc-btn ok" data-go>${own ? '変更する' : 'キャラを選ぶ'}</button></div>
-      <div class="fmn">${own ? 'フレンドがお助けで連れていくキャラです。このキャラのスキルを貸します。' : 'フレンドがお助けで連れていくキャラを選べます。選ぶまでは、ホームのキャラのスキルを貸します。'}</div>`;
-    CC.fillImages(box);
+      <button type="button" class="fmh" data-go aria-label="${esc(c.name)}。フレンド使用キャラを選ぶ"><span class="art"><img alt=""></span>
+        <span class="tx"><span class="hd">${el ? `<img class="el" src="${el}" alt="">` : ''}<span class="nm">${esc(c.name)}</span>${CC.growthHTML(id)}</span>` +
+        (k ? `<span class="sk"><span class="zcc-tag${k.type === 'passive' ? ' p' : ''}">${F.typeLabel(k)}</span>${esc(k.name)}</span><span class="ds">${esc(F.describeSkill(k))}</span>` : '') + `</span></button>
+      <button type="button" class="fmgo" data-go><i aria-hidden="true">✦</i>${own ? 'キャラを変更する' : 'キャラを選ぶ'}<i aria-hidden="true">✦</i></button>
+      <div class="fmn"><span>${own ? 'フレンドがお助けで連れていくキャラです' : 'フレンドがお助けで連れていくキャラを選べます'}</span></div>${own ? '' : '<p class="fmn2">選ぶまでは、ホームのキャラのスキルを貸します</p>'}`;
+    // 大きく出すので、小さい絵（thumb）は使わない
+    const art = box.querySelector('.art img'), q = CC.panels(id).filter(u => !u.includes('/thumb/'));
+    art.onerror = () => { const n = q.shift(); if(n) art.src = n; else art.onerror = null; };
+    art.src = q.shift();
   }
 
   // プロフィールのアイコンをボタンにする
