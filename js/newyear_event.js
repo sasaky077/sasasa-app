@@ -319,7 +319,7 @@
   }
   function exHTML(p, n){
     const on = p.ex_unlocked || useLocal();
-    return '<section class="pe-section ny-ex' + (on ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>煩悩を狩る黒き鎌</h3><div class="ny-ex-card"><img src="images/chara_08_b_cutin.webp" alt=""><b class="ny-ex-diff">難易度　絶望</b></div>' +
+    return '<section class="pe-section ny-ex' + (on ? ' is-unlocked' : '') + '"><h3 class="pe-h"><small>EXTRA STAGE</small>煩悩を狩る黒き鎌</h3><div class="ny-ex-card"><img src="images/chara_08_b_cutin.webp?v=2622" alt=""><b class="ny-ex-diff">難易度　絶望</b></div>' +
       '<p class="pe-lead">即死の弾幕と、動きを奪う鎌。<br>初回クリアで限定衣装 <b>マグダレーナ（黒椿）</b>' + (p.ex_clears ? '　獲得済み' : '') + '</p>' +
       '<button type="button" class="ny-next" data-ny-ex' + (on ? '' : ' disabled') + '>' + (on ? '挑戦する' : EX_LINES + ' LINEで解放（いま ' + n + ' LINE）') + '</button></section>';
   }

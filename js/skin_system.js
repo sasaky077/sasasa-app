@@ -24,7 +24,7 @@
         home:'images/chara_08_b_cut.webp?v=2571',
         panel:'images/chara_08_b_panel.webp',
         battle:'images/chara_08_b_battle_back.webp',
-        cutin:'images/chara_08_b_cutin.webp',
+        cutin:'images/chara_08_b_cutin.webp?v=2622',
         hidden:true
       }
     },

@@ -13,7 +13,7 @@
 (function(){
   'use strict';
   const ELEMENTS = [['fire','火'],['aqua','水'],['wood','木'],['light','光'],['dark','闇']];
-  const VER = { 60:'?v=2576' }; // 絵を差し替えたキャラ
+  const VER = { 60:'?v=2576', 8:'?v=2622' }; // 絵を差し替えたキャラ
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
   const elementOf = c => String((Array.isArray(c.element) ? c.element[0] : c.element) || 'neutral').toLowerCase();
