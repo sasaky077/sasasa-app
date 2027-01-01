@@ -12033,6 +12033,7 @@
   }
 
   function createGenericBombExplosionEffect(x, y, element, radius, bombSize) {
+    if (!coopGhost) coop()?.fx('boom', [x, y, 1, element, radius, bombSize]); // build2615: 爆発を仲間の画面にも出す
     if (state && state.nerisa) nerisaBlastAt(Number(x), Number(y), Number(radius || 70)); // build2121
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
@@ -12160,6 +12161,7 @@
   }
 
   function createBombSplitBurstEffect(x, y, element, splitCount, pattern) {
+    if (!coopGhost) coop()?.fx('boom', [x, y, 2, element, splitCount, pattern]);
     if (state && state.nerisa) nerisaBlastAt(Number(x), Number(y), 55, .8); // build2121: 分裂の破裂
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
@@ -14347,6 +14349,7 @@
     }
   }
   function createChargeWaveBurst(x, y, p) {
+    if (!coopGhost) coop()?.fx('boom', [x, y, 3, p && p.attackElement, p && p.splashRadius]);
     if (state && state.nerisa) nerisaBlastAt(Number(x), Number(y), Number(p && p.splashRadius || 70)); // build2121
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
@@ -15344,7 +15347,7 @@
       const ease = 1 - Math.pow(1 - t, 2);
       const x = Number(item.startX || 0) + (Number(item.targetX || 0) - Number(item.startX || 0)) * ease;
       const y = Number(item.startY || 0) + (Number(item.targetY || 0) - Number(item.startY || 0)) * ease;
-      positionUnit(item.el, x, y);
+      positionUnit(item.el, x, y); item.x = x; item.y = y;
       if (t >= 1) {
         try { item.el.remove(); } catch (_) {}
         const c = getBattleCharacter(item.ownerId) || SHOOTING_CHARACTERS?.[item.ownerId];
@@ -16899,7 +16902,17 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     });
 
     // ぎざぎざの稲妻を一瞬だけ描く
-    const color = SUB_SHOT_ZAP_COLOR[cfg.element] || SUB_SHOT_ZAP_COLOR.neutral;
+    if (!coopGhost) coop()?.fx('zap', [cfg.element, ...pts]);
+    drawSubShotZap(pts, cfg.element);
+    state.shotsHit = Number(state.shotsHit || 0) + 1;
+    registerComboHit(c.id, now, connected ? 1 : 0);
+    if (connected) grantUltGaugeForHits(c, 1, c.id);
+    state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0);
+    if (isNormalBattle()) evaluateNormalMission(now);
+  }
+  function drawSubShotZap(pts, element) {
+    const arena = document.getElementById('shooting-arena'); if (!arena) return;
+    const color = SUB_SHOT_ZAP_COLOR[element] || SUB_SHOT_ZAP_COLOR.neutral;
     const jag = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
@@ -16920,12 +16933,6 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       `<polyline points="${jag.join(' ')}" stroke="#ffffff" stroke-width="1.6"/>`;
     arena.appendChild(svg);
     setTimeout(() => svg.remove(), 200);
-
-    state.shotsHit = Number(state.shotsHit || 0) + 1;
-    registerComboHit(c.id, now, connected ? 1 : 0);
-    if (connected) grantUltGaugeForHits(c, 1, c.id);
-    state.normalEnemies = (state.normalEnemies || []).filter(e => e && e.hp > 0);
-    if (isNormalBattle()) evaluateNormalMission(now);
   }
 
   // ============================================================
@@ -27836,7 +27843,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
             const rootMs = Math.max(0, Number(cam.camillaBossRootMs ?? 1000));
             const immuneMs = Math.max(0, Number(cam.camillaBossRootImmuneMs ?? 1000));
             if (rootMs > 0) {
-              state.boss.camillaWebRootUntil = Math.max(Number(state.boss.camillaWebRootUntil || 0), now + rootMs);
+              state.boss.camillaWebRootUntil = Math.max(Number(state.boss.camillaWebRootUntil || 0), now + rootMs); coop()?.fx('web', [state.boss.x, state.boss.y, rootMs]); // build2615: 捕縛を仲間の画面のボスにも効かせる
               state.boss.camillaSpiderRootImmuneUntil = now + rootMs + immuneMs;
             }
           }
@@ -45716,6 +45723,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     size() { const r = getArenaInputRect(); return { w: Number(r?.width || 390), h: Number(r?.height || 700) }; },
     profile(id) { return applyTitleEffectToProfile(buildResonatedCharacterProfile(Number(id)), readTitleBattleMultipliers(), Number(id)); },
     image: c => getCharacterBattleImage(c),
+    measure: () => refreshArenaInputRect(true), // 下段の高さを変えた後に、戦闘画面の大きさを測り直す
+    playerScale: id => getResponsivePlayerDisplayScale(SHOOTING_CHARACTERS[Number(id)] || SHOOTING_CHARACTERS[1]), // build2614: 仲間も自機と同じ大きさで描く
+    playerBox() { const e = document.getElementById(PLAYER_ID), i = document.getElementById('shooting-player-image'), c = i && getComputedStyle(i); return { w: parseFloat(c && c.maxWidth) || 70, h: parseFloat(c && c.maxHeight) || 122, own: i && i.offsetHeight || (e && e.offsetHeight) || 100 }; },
     cutin: c => getShootingUltCutinSrc(c),
     member: () => getActiveMember(),
     character: () => getCurrentCharacter(),
@@ -45780,7 +45790,36 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     timeStop: () => !!(state && state.arnoSlashActive),
     // 自分の弾：相方へ送る位置と見た目
     shots() { return (state && state.bullets || []).filter(p => p && p.el); },
-    shotDef(p) { return p.playerCanvasKind ? { k: p.playerCanvasKind, e: p.playerCanvasElement || '', c: String(p.el.className || ''), i: p.coopInline || '' } : (p.el instanceof Element ? { d: 1, c: String(p.el.className || ''), i: '', h: p.el.innerHTML.length < 1600 ? p.el.innerHTML : '' } : null); },
+// build2615: 見た目の情報は弾ごとに1回だけ作って覚える（毎回 innerHTML を読むと、画像を抱えた弾＝イノリのブーメラン約21万文字で重くなる）
+    shotDef(p) {
+      const cls = String(p.el.className || ''), sig = cls + '|' + (p.playerCanvasKind || '') + '|' + (p.trapLastCountdownValue || ''); if (p.coopSig === sig) return p.coopDef; p.coopSig = sig; let d = null;
+      if (p.playerCanvasKind) d = { k: p.playerCanvasKind, e: p.playerCanvasElement || '', c: cls, i: p.coopInline || '' };
+      else if (p.kind === 'inori_boomerang') d = { d: 1, b: 1, c: cls, i: '', h: '' };
+      else if (p.el instanceof Element) { const h = p.el.innerHTML, v = Array.from(p.el.style || []).filter(n => n.startsWith('--') && !n.startsWith('--unit')).map(n => n + ':' + p.el.style.getPropertyValue(n)).join(';'); d = { d: 1, c: cls, i: v.length < 400 ? v : '', h: h.length < 1600 ? h : '' }; }
+      if (d) d.y = [d.k || 'dom', d.e || '', d.c, d.i, p.trapLastCountdownValue || ''].join('|'); return p.coopDef = d;
+    },
+    // 仲間の弾・設置物の見た目に要る準備（自分がそのキャラでなくても要る）
+    prepPeers() { [ensureConjureVisualStyles, ensureWisteriaStyles, ensureBombVisualStyles, ensureRemnaTrapVisualStyles, ensureBoomerangStyle, ensureSubShotStyles, ensureChargeWaveStyle, ensureClusterRichStyle].forEach(f => { try { f(); } catch (_) {} }); },
+    boomerang(cls) { const el = document.createElement('i'); el.className = cls; el.innerHTML = '<img class="bm-sp" alt="">'; el.firstChild.src = getBoomerangArt((cls.match(/shooting-bullet-(fire|aqua|wood|dark|light)\b/) || [])[1] || 'light').blade; return el; },
+    // 自分の設置物：[元の物, 種類（1砲台 2光線の大砲 3蜘蛛 4設置弾 5サブの光線）, x, y, 向き, 付加]
+    props() {
+      const out = []; if (!state || coopGhost) return out;
+      (state.conjureTurrets || []).forEach(t => { if (t && t.el) out.push([t, t.camillaSpider ? 3 : t.wisteria ? 2 : 1, t.x, t.y, t.camillaSpider ? Number(t.heading || 0) : Number(t.rotDeg || 0) * Math.PI / 180, t.latchTarget ? 1 : 0]); });
+      (state.conjureDeployments || []).forEach(t => { if (t && Number.isFinite(t.x)) out.push([t, 4, t.x, t.y, 0, 0]); });
+      const L = state.subLaserEl; if (L && L.isConnected && L.classList.contains('active')) out.push([L, 5, parseFloat(L.style.left) || 0, parseFloat(L.style.top) || 0, 0, parseFloat(L.style.height) || 0]);
+      return out;
+    },
+    laserDef(L) { const sig = L.className; if (L.coopSig !== sig) { L.coopSig = sig; L.coopDef = { d: 1, c: sig, i: ['--sl-band', '--ignis-laser-width'].map(n => n + ':' + L.style.getPropertyValue(n)).join(';'), h: L.innerHTML, y: 'L|' + sig }; } return L.coopDef; },
+    propView(c, kind, x, y) {
+      const arena = document.getElementById('shooting-arena'); if (!arena) return null; const el = document.createElement('div');
+      if (kind === 4) { const q = { fire: ['#f3384c', '#a60920', '255,62,79'], aqua: ['#41aeff', '#1558bb', '60,176,255'], wood: ['#70dd66', '#277a3c', '108,225,104'], light: ['#ffe37a', '#b89216', '255,231,120'], dark: ['#bb83f3', '#6731a3', '184,116,244'] }[normalizeCombatElement(c.element)] || ['#d7dfea', '#65788a', '210,226,240']; el.className = 'shooting-conjure-deploy-projectile'; el.style.background = q[0]; el.style.borderColor = q[1]; el.style.boxShadow = `0 0 7px rgba(${q[2]},.9),0 0 12px rgba(${q[2]},.9)`; }
+      else { el.className = 'shooting-conjure-turret'; appendConjureObjectImage(el, c.conjureObjectImage || 'images/chara_40_battle_object.webp', ''); if (kind === 2) setupWisteriaTurret({ el, x, y }, c, performance.now()); }
+      el.classList.add('coop-shot'); arena.appendChild(el); return el;
+    },
+    spiderImage: c => getCamillaSpiderImage(c),
+    peerBoom(a) { if (!state || state.ended) return; const g = coopGhost; coopGhost = -1; try { if (a[2] === 2) createBombSplitBurstEffect(a[0], a[1], a[3], a[4], a[5]); else if (a[2] === 3) createChargeWaveBurst(a[0], a[1], { attackElement: a[3], splashRadius: a[4] }); else createGenericBombExplosionEffect(a[0], a[1], a[3], a[4], a[5]); } catch (_) {} finally { coopGhost = g; } },
+    peerWeb(x, y, ms) { if (!state || state.ended || !state.boss) return; spawnCamillaWebBurst(x, y); state.boss.camillaWebRootUntil = Math.max(Number(state.boss.camillaWebRootUntil || 0), performance.now() + ms); },
+    peerZap: (pts, el) => drawSubShotZap(pts, el),
     makeShot(d) {
       const arena = document.getElementById('shooting-arena'); if (!arena) return null;
       if (d.d) return { dom: true };

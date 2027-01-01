@@ -10,7 +10,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2613, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2616, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const myName = () => String((window.userProfile && window.userProfile.display_name) || 'プレイヤー');
   const nameOf = id => ((window.CHARACTERS || []).find(c => c && Number(c.id) === Number(id)) || {}).name || '';
