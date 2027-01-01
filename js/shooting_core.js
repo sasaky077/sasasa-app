@@ -28238,7 +28238,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     return (state.chapter6Barriers || []).find(barrier => {
       if (!barrier || !barrier.el) return false;
       const barrierRect = getChapter6BarrierRect(barrier, layout.arenaRect);
-      return !!barrierRect && rectsHit(layout.playerRect, barrierRect, 12, 1);
+      return !!barrierRect && rectsHit(layout.playerCoreRect, barrierRect, 0, 0); // build2598: 赤い丸で見る
     }) || null;
   }
   function startBarrierKnock(barrier, now) {
@@ -28275,6 +28275,87 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (pointerActive) pointerY = clamp(pointerY + knock.dir * step, minY, maxY);
   }
 
+  // ============================================================
+  // build2598: 敵・ボスとの接触は、全ステージ共通で「自機の赤い丸」と「敵の絵の透明でない部分」が重なった時だけ。
+  //  以前は絵の四角どうし（rectsHit）で見ていたので、髪や翼の端の何もない所で当たっていた。
+  //  絵を小さく描いて透明度の型（マスク）を1回だけ作り、赤い丸の位置を絵の中の位置に直して見る。回転・反転・拡大にも合う。
+  //  壁（遮断壁）は絵ではなく四角い実体なので、赤い丸と壁の四角で見る。
+  // ============================================================
+  const CONTACT_MASK = { size: 128, alpha: 96, dotR: 4.5 }; // alpha：これより薄い光やぼかしは実体にしない（0〜255）
+  const contactMasks = new Map();
+  function getContactMask(img) {
+    const key = img.currentSrc || img.src;
+    if (!key || !img.complete || !(img.naturalWidth > 0)) return null;
+    if (contactMasks.has(key)) return contactMasks.get(key);
+    let mask = null;
+    try {
+      const k = Math.min(1, CONTACT_MASK.size / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+      let solid = 0;
+      for (let i = 0; i < a.length; i++) if (d[i * 4 + 3] >= CONTACT_MASK.alpha) { a[i] = 1; solid++; }
+      if (solid) mask = { w, h, a };
+    } catch (_) {}
+    if (contactMasks.size > 80) contactMasks.clear();
+    contactMasks.set(key, mask);
+    return mask;
+  }
+  // 画面上の点（px, py）が、絵の透明でない部分に触れているか
+  function touchesSprite(el, px, py, r) {
+    if (!el) return false;
+    const img = el.tagName === 'IMG' ? el : el.querySelector('img') || el;
+    const rect = img.getBoundingClientRect();
+    if (!(rect.width > 1) || px < rect.left - r || px > rect.right + r || py < rect.top - r || py > rect.bottom + r) return false;
+    const w = img.offsetWidth, h = img.offsetHeight;
+    if (!(w > 0) || !(h > 0)) return false;
+    // 絵から画面までの回転・反転・拡大をまとめる（位置は、外枠の中心が絵の中心と一致することを使う）
+    let m = new DOMMatrix(), fade = 1;
+    for (let e = img; e && e !== document.documentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' && e === img) return false;
+      if (e === img || e === el) fade *= Number(cs.opacity);
+      let q = null;
+      if (cs.rotate && cs.rotate !== 'none') q = new DOMMatrix().rotate(parseFloat(cs.rotate) || 0);
+      if (cs.scale && cs.scale !== 'none') { const v = cs.scale.split(' ').map(Number); q = (q || new DOMMatrix()).scale(v[0], v.length > 1 ? v[1] : v[0]); }
+      if (cs.transform && cs.transform !== 'none') { const t = new DOMMatrix(cs.transform); q = (q || new DOMMatrix()).multiply(new DOMMatrix([t.a, t.b, t.c, t.d, 0, 0])); }
+      if (q) m = q.multiply(m);
+    }
+    if (fade < .15) return false; // 消えている間は当たらない
+    const det = m.a * m.d - m.b * m.c;
+    if (!(Math.abs(det) > 1e-4)) return false;
+    const cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2;
+    const mask = img.tagName === 'IMG' ? getContactMask(img) : null;
+    // 絵が枠の中でどう置かれているか（object-fit）
+    let bw = w, bh = h, ox = 0, oy = 0;
+    if (mask) {
+      const cs = getComputedStyle(img), iw = img.naturalWidth, ih = img.naturalHeight, fit = cs.objectFit;
+      if (fit === 'contain' || fit === 'cover' || fit === 'scale-down') {
+        let k = fit === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih); if (fit === 'scale-down') k = Math.min(1, k);
+        bw = iw * k; bh = ih * k;
+        const at = (cs.objectPosition || '50% 50%').split(' '), pos = (v, room) => /%$/.test(v) ? room * parseFloat(v) / 100 : (parseFloat(v) || 0);
+        ox = pos(at[0], w - bw); oy = pos(at[1] || '50%', h - bh);
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI / 4, sx = px + (i < 8 ? Math.cos(a) * r : 0) - cx, sy = py + (i < 8 ? Math.sin(a) * r : 0) - cy;
+      const lx = (m.d * sx - m.c * sy) / det + w / 2, ly = (-m.b * sx + m.a * sy) / det + h / 2;
+      if (!mask) { // 絵を読めない時は、縦長の楕円で代用
+        if (((lx - w / 2) / (w * .28)) ** 2 + ((ly - h / 2) / (h * .4)) ** 2 <= 1) return true;
+        continue;
+      }
+      const u = Math.floor((lx - ox) / bw * mask.w), v = Math.floor((ly - oy) / bh * mask.h);
+      if (u >= 0 && v >= 0 && u < mask.w && v < mask.h && mask.a[v * mask.w + u]) return true;
+    }
+    return false;
+  }
+  function dotTouches(layout, el) {
+    const c = layout && layout.playerCoreRect;
+    return !!c && c.width > 0 && touchesSprite(el, (c.left + c.right) / 2, (c.top + c.bottom) / 2, CONTACT_MASK.dotR);
+  }
+
   function updateEnemyContactCollisions(now, frameLayout = null) {
     if (!state || state.ended || state.finishing || state.koTransition || state.countdown) return;
     // 弾かれ演出は無敵時間中でも出す（ダメージは下の従来処理のみ）。
@@ -28294,7 +28375,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
     const layout = frameLayout || captureCombatFrameLayout();
     if (!layout) return;
-    const { playerRect, arenaRect: arenaRectForContact, boss, bossRect } = layout;
+    const { playerCoreRect, arenaRect: arenaRectForContact, boss, bossRect } = layout;
 
     // build836: CH06 / DAILY上級の遮断壁は味方にも実体を持つ。
     // 壁へ接触した場合は通常の接触ダメージとして処理し、
@@ -28302,8 +28383,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const hitBarrier = (state.chapter6Barriers || []).find(barrier => {
       if (!barrier || !barrier.el) return false;
       const barrierRect = getChapter6BarrierRect(barrier, arenaRectForContact);
-      // キャラ画像の透明余白で早すぎるHITにならないよう少し内側へ絞る。
-      return !!barrierRect && rectsHit(playerRect, barrierRect, 12, 1);
+      return !!barrierRect && rectsHit(playerCoreRect, barrierRect, 0, 0); // build2598: 赤い丸で見る
     });
     if (hitBarrier) {
       pulseChapter6Barrier(hitBarrier);
@@ -28322,8 +28402,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
           enemy.def?.behavior === 'generic_element_charge_v1' &&
           enemy.attackState !== 'dash'
         ) return false;
-        // 画像の透明余白で早すぎる接触にならないよう、双方を少し内側へ絞る。
-        return rectsHit(playerRect, getUnitRect(enemy, arenaRectForContact), 14, 9);
+        return dotTouches(layout, enemy.el); // build2598
       });
       if (hitEnemy) {
         // build1512: CH07-04のみ、3匹以上に密着して包囲されると約3秒でKO。
@@ -28368,7 +28447,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const hitAdd = (state.normalEnemies || []).find(enemy => enemy && enemy.el && enemy.hp > 0 &&
         enemy.def?.behavior !== 'verdant_seed_v1' && enemy.def?.behavior !== 'deinova_core_v1' && !enemy.deinovaUltCore &&
         !(enemy.def?.behavior === 'generic_element_charge_v1' && enemy.attackState !== 'dash') &&
-        rectsHit(playerRect, getUnitRect(enemy, arenaRectForContact), 14, 9));
+        dotTouches(layout, enemy.el)); // build2598
       if (hitAdd) {
         damagePlayer(now, Number(hitAdd.def && (hitAdd.def.contactDamage || hitAdd.def.bulletDamage)) || 85, 'normal', getCombatTargetElement(hitAdd));
         return;
@@ -28383,11 +28462,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isNewYearExStage() && window.NewYearEx && window.NewYearEx.noContact()) return; // build2490: 刈り払いの間だけ、頭上へ回り込めるように接触なし
     // build1870: ヘイズのヘルフレイム中は、頭上へ回り込めるようボス本体の接触ダメージなし
     if (state.haze && (state.haze.flame || state.haze.flameReturn) && isHazeBattle()) return;
-    // CH02-4 イリシュ(violence_v1)専用: 突進の当たり判定は画像の透明余白ぶんを
-    // 大きく差し引いて、画面幅の半分以上は必ず回避ゾーンとして残す。
-    // 他ボスの当たり判定(14, 18)は一切変更しない。
-    const bossContactInsetB = (BOSS && BOSS.behavior === 'violence_v1') ? 42 : 18;
-    if (rectsHit(playerRect, bossRect, 14, bossContactInsetB)) {
+    if (dotTouches(layout, boss)) { // build2598
       let bossContactDamage = Number(BOSS.contactDamage || BOSS.bulletDamage) || 200;
 
       // 初級 CHAPTER02-STAGE04「イリシュ」限定:
