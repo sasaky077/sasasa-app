@@ -26916,8 +26916,9 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!arena) return;
     const el = document.createElement('i');
     el.className = 'shooting-hit' + (big ? ' big' : '');
+    // build2626: 置き場所は left/top で決める。transform だと、広がる動き（scale）に引っ張られて輪が画面を横切っていた
+    el.style.left = Number(x || 0).toFixed(1) + 'px'; el.style.top = Number(y || 0).toFixed(1) + 'px'; el.style.transform = 'none'; el.style.translate = '-50% -50%';
     arena.appendChild(el);
-    positionUnit(el, x, y);
     setTimeout(() => el.remove(), 280);
   }
 
@@ -36439,7 +36440,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     });
   }
   function libraKind(el) {
-    const v = libraView; if (!v || !(el instanceof HTMLElement) || el.tagName === 'CANVAS' || el.tagName === 'IMG') return '';
+    const v = libraView; if (!v || !(el instanceof HTMLElement) || el.tagName === 'CANVAS' || el.tagName === 'IMG' || el.classList.contains('slash-veil')) return '';
     const W = v.rect.width || 390, H = v.rect.height || 700, w = el.offsetWidth, h = el.offsetHeight;
     if (w < W * .94) return '';
     // 自機や敵に付いて動く輪・範囲は、戦場と一緒に傾けたまま（丸い物・動かして置いた物は対象外）
@@ -45796,6 +45797,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (v) { if (state.paused) return; state.paused = true; state.pauseStartedAt = performance.now(); root?.classList.add('is-shooting-paused'); pointerActive = false; pointerIsTouch = false; activePointerId = null; }
       else { const m = document.getElementById('shooting-pause-menu'); if (m) { m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); } resumeShootingFromPause(true); }
     },
+    get slashFx() { return SlashFx; },
     bossNumber(d) { if (state && !state.ended && state.boss) showBossDamageNumber(d, true); },
     bossFlash() { if (state && !state.ended && state.boss) flashBossHit(true); },
     // 自分のカットイン中に仲間もULTを使った時は、自分の分が終わってから仲間の絵を出す（build2625。以前は出なかった）
@@ -48535,6 +48537,97 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     renderHud();
   }
 
+  // ============================================================
+  // build2626: 「時間を止めて連打で斬る」ULT（アルノ・アリス・ディノヴァ）の見せ方。自分の画面と、マルチの仲間の画面で共通
+  //  ・斬るたびに、残像を残して敵の左右へ飛ぶ（見た目だけ。自機の座標・当たり判定・ダメージは今まで通り）
+  // ============================================================
+  const SlashFx = (() => {
+    const DASH = [[-66, 26], [62, -18], [-52, -34], [68, 34], [-70, 2], [50, 52], [-38, 56], [66, 4]], CUTS = [-38, 24, 52, -18, 8, -58, 36, -8];
+    const COLOR = { fire: '#ff7a52', aqua: '#63c2ff', wood: '#74dc93', light: '#ffe189', dark: '#b995ff', neutral: '#e9e6f5' };
+    const ease = v => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+    // 敵の中心から見た、いまの位置（飛ぶのは90ms）
+    const at = (d, n) => { if (!d) return [0, 72]; const e = ease((n - d.at) / (d.ms || 90)); return [d.from[0] + (d.to[0] - d.from[0]) * e, d.from[1] + (d.to[1] - d.from[1]) * e]; };
+    const next = (d, no, n, size = 1) => { const q = DASH[Math.abs(no | 0) % DASH.length]; return { from: at(d, n), to: [q[0] * size, q[1] * size], at: n }; };
+    const cut = (no, n, c) => { const i = Math.abs(no | 0); return { at: n, a: (CUTS[i % CUTS.length] + (Math.random() - .5) * 8) * Math.PI / 180, x: (Math.random() - .5) * 22, y: (Math.random() - .5) * 20, c, f: i % 2 ? 1 : -1, L: 128 + Math.random() * 30 }; };
+    const finish = (n, c) => [{ at: n, a: .72, x: 0, y: 0, c, f: 1, L: 190, big: 1 }, { at: n + 70, a: -.72, x: 0, y: 0, c, f: -1, L: 190, big: 1 }];
+    function trail(g, img, w, h, pos, n, lean) {
+      const c = pos(n);
+      for (let i = 5; i >= 1; i--) { const o = pos(n - i * 20); if (Math.hypot(o[0] - c[0], o[1] - c[1]) < 3) continue; g.save(); g.globalAlpha = .34 - i * .05; g.translate(o[0], o[1]); g.rotate(lean); g.drawImage(img, -w / 2, -h / 2, w, h); g.restore(); }
+    }
+    function draw(g, list, n, x, y) {
+      const left = list.filter(c => n - c.at < (c.big ? 460 : 320));
+      left.forEach(c => {
+        const t = (n - c.at) / (c.big ? 460 : 320); if (t < 0) return;
+        const L = c.L, head = Math.min(1, t / .22), tail = Math.max(0, (t - .3) / .7), x0 = -L + 2 * L * tail * tail, x1 = -L + 2 * L * ease(head), w = (c.big ? 30 : 19) * (1 - t * .75), al = t < .45 ? 1 : 1 - (t - .45) / .55;
+        if (x1 - x0 < 2) return;
+        g.save(); g.translate((c.px == null ? x : c.px) + c.x, (c.py == null ? y : c.py) + c.y); g.rotate(c.a); g.scale(1, c.f);
+        const blade = (k, col, a) => { const m = (x0 + x1) / 2, d = (x1 - x0) / (2 * L); g.globalAlpha = al * a; g.fillStyle = col; g.beginPath(); g.moveTo(x0, 0); g.quadraticCurveTo(m, -w * k * d * 2, x1, 0); g.quadraticCurveTo(m, -w * k * d * .5 + w * k * .18, x0, 0); g.fill(); };
+        blade(2.5, c.c, .34); blade(1.65, c.c, .8); blade(1, '#fff', 1);
+        g.lineCap = 'round';
+        for (let i = 0; i < 8; i++) { const e = ease(t), sx = (i - 3.5) * L * .2, d = (i % 2 ? 1 : -1) * (8 + e * (18 + i * 3)), vx = e * (14 + i * 4); g.globalAlpha = (1 - t) * .95; g.strokeStyle = i % 3 ? c.c : '#fff'; g.lineWidth = 2.2 * (1 - t) + .4; g.beginPath(); g.moveTo(sx + vx, d); g.lineTo(sx + vx + 9 * (1 - t) + 2, d * 1.18); g.stroke(); }
+        if (c.big || t < .3) { const q = c.big ? 1 - t : 1 - t / .3, R = (c.big ? 70 : 26) * (1.2 - q * .4), gr = g.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, 'rgba(255,244,226,.5)'); gr.addColorStop(1, 'rgba(255,240,220,0)'); g.globalAlpha = q * .9; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); }
+        g.restore();
+      });
+      return left;
+    }
+    // 周りを暗くする幕（集中線つき）。--x / --y は敵の位置
+    function veil(arena) { ensureArnoSlashStyle(); const v = document.createElement('div'); v.className = 'slash-veil'; v.setAttribute('aria-hidden', 'true'); arena.appendChild(v); return v; }
+    function aim(v, x, y) { const a = v.parentNode; if (!a) return; v.style.setProperty('--x', (x + a.clientWidth * .4).toFixed(0) + 'px'); v.style.setProperty('--y', (y + a.clientHeight * .4).toFixed(0) + 'px'); }
+    return { COLOR, ease, at, next, cut, finish, trail, draw, veil, aim };
+  })();
+
+  // 自分の画面で見せる分
+  let ownSlash = null;
+  function startOwnSlash(c, target) {
+    stopOwnSlash();
+    const arena = document.getElementById('shooting-arena'), img = document.getElementById('shooting-player-image'), P = state && state.player;
+    if (!arena || !img || !P || !img.naturalWidth) return;
+    const a = arena.getBoundingClientRect(), b = img.getBoundingClientRect(), ox = Number(state.arnoSlashOriginX || 0), oy = Number(state.arnoSlashOriginY || 0);
+    const cv = document.createElement('canvas'); cv.className = 'slash-canvas'; cv.setAttribute('aria-hidden', 'true');
+    const o = ownSlash = { arena, cv, g: cv.getContext('2d'), veil: SlashFx.veil(arena), img, w: b.width, h: b.height, dx: b.left - a.left + b.width / 2 - Number(P.x || 0), dy: b.top - a.top + b.height / 2 - Number(P.y || 0), c: SlashFx.COLOR[c.element] || SlashFx.COLOR.neutral, cuts: [], dash: null, target, tx: 0, ty: 0, end: 0, raf: 0 };
+    arena.appendChild(cv);
+    o.pos = () => { const t = o.target && o.target.ref; if (t && Number.isFinite(Number(t.x))) { o.tx = Number(t.x); o.ty = Number(t.y); } return [o.tx, o.ty]; };
+    if (target) { o.pos(); o.dash = { from: [ox - o.tx, oy - o.ty], to: [0, 72], at: performance.now(), ms: 150 }; }
+    document.getElementById(ROOT_ID)?.classList.add('own-slash');
+    requestAnimationFrame(() => { if (ownSlash === o) o.veil.classList.add('on'); });
+    const frame = () => {
+      if (ownSlash !== o) return;
+      const n = performance.now();
+      if (!state || state.ended || !cv.isConnected || (o.end && n - o.end > 520)) { stopOwnSlash(); return; }
+      const k = Math.min(2, window.devicePixelRatio || 1), W = Math.round(arena.clientWidth * k), H = Math.round(arena.clientHeight * k), g = o.g, [tx, ty] = o.pos();
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(k, 0, 0, k, 0, 0);
+      SlashFx.aim(o.veil, tx, ty);
+      const back = o.end ? SlashFx.ease((n - o.end) / 300) : 0;
+      if (back < 1 && o.dash) {
+        const px = Number(state.player.x || 0), py = Number(state.player.y || 0), at = m => { const q = SlashFx.at(o.dash, m); return [tx + q[0] + (px - tx - q[0]) * back + o.dx, ty + q[1] + (py - ty - q[1]) * back + o.dy]; }, lean = (o.dash.to[0] - o.dash.from[0]) / 620, q = at(n);
+        SlashFx.trail(g, o.img, o.w, o.h, at, n, lean); g.drawImage(o.img, q[0] - o.w / 2, q[1] - o.h / 2, o.w, o.h);
+      } else if (o.end) document.getElementById(ROOT_ID)?.classList.remove('own-slash');
+      o.cuts = SlashFx.draw(g, o.cuts, n, tx, ty);
+      o.raf = requestAnimationFrame(frame);
+    };
+    frame();
+  }
+  function hitOwnSlash(target, no) {
+    const o = ownSlash; if (!o || o.end || !target) return false;
+    const n = performance.now(), was = SlashFx.at(o.dash, n), bx = o.tx + was[0], by = o.ty + was[1];
+    if (!o.target || o.target.key !== target.key) o.target = target;
+    const [tx, ty] = o.pos(), d = SlashFx.next(o.dash, no, n, target.kind === 'boss' ? 1 : .8);
+    d.from = [bx - tx, by - ty]; o.dash = d; // 敵が変わっても、今いる所から飛ぶ
+    const c = SlashFx.cut(no, n, o.c); c.px = tx; c.py = ty; o.cuts.push(c); if (o.cuts.length > 14) o.cuts.shift();
+    return true;
+  }
+  function endOwnSlash(hits) {
+    const o = ownSlash; if (!o || o.end) return;
+    o.end = performance.now(); o.veil.classList.remove('on');
+    if (hits > 0) { o.cuts.push(...SlashFx.finish(o.end, o.c).map(c => Object.assign(c, { px: o.tx, py: o.ty }))); triggerPlayerHitScreenShake(); }
+  }
+  function stopOwnSlash() {
+    const o = ownSlash; ownSlash = null;
+    if (o) { cancelAnimationFrame(o.raf); o.cv.remove(); o.veil.remove(); }
+    document.getElementById(ROOT_ID)?.classList.remove('own-slash');
+  }
+
   function ensureArnoSlashStyle() {
     if (document.getElementById('shooting-arno-slash-style')) return;
     const style = document.createElement('style');
@@ -48582,6 +48675,12 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         18%{opacity:1;filter:blur(0);scale:1.08 1}
         100%{opacity:0;filter:blur(1px);scale:1.22 1}
       }
+      #shooting-arena .slash-veil{position:absolute;inset:-40%;z-index:10;pointer-events:none;opacity:0;transition:opacity .22s;background:
+        repeating-conic-gradient(from 2deg at var(--x,50%) var(--y,30%),rgba(255,255,255,.13) 0 .5deg,transparent .5deg 4.3deg,rgba(255,255,255,.08) 4.3deg 4.7deg,transparent 4.7deg 9.1deg),
+        radial-gradient(circle at var(--x,50%) var(--y,30%),rgba(30,20,44,.3) 0 90px,rgba(18,11,30,.72) 420px)}
+      #shooting-arena .slash-veil.on{opacity:1}
+      #shooting-event-root #shooting-arena .slash-canvas{display:block!important;position:absolute;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
+      #shooting-event-root.own-slash #shooting-player{opacity:0!important}
       #shooting-event-root.arno-slash-time-stop .shooting-wash{
         background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(220,225,232,.05) 48%,rgba(235,235,240,.14));
       }
@@ -48636,6 +48735,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
   function createArnoSlashFx(target, slashCount) {
     if (!coopGhost) coop()?.fx('slash', [slashCount]);
+    if (!coopGhost && hitOwnSlash(target, slashCount)) return;
     const arena = document.getElementById('shooting-arena');
     if (!arena || !target) return;
     const fx = document.createElement('div');
@@ -48695,6 +48795,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     resetEnemyMotionFreezeSampling(now);
 
     clearEnemyBulletsOnly();
+    try { endOwnSlash(Number(state.arnoSlashCount || 0)); } catch (_) { stopOwnSlash(); }
     state.arnoSlashActive = false;
     state.arnoSlashStartedAt = 0;
     state.arnoSlashUntil = 0;
@@ -48799,6 +48900,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const initialTarget = getArnoSlashTarget();
     if (initialTarget) {
       state.arnoSlashTargetKey = initialTarget.key;
+      try { startOwnSlash(c, initialTarget); } catch (_) { stopOwnSlash(); }
       moveArnoInFrontOfTarget(initialTarget);
     }
 

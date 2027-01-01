@@ -10,7 +10,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2625, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2626, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const now = () => Date.now(), int = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v)) || a));
   const MAN = ['<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="none" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>', '<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="#b88a3c" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>']; // 参加人数の人型
