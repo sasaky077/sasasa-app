@@ -20,6 +20,7 @@
   // build2145: 称号の効果（装備中の1つだけがバトルに乗る）。
   //   kind: 'hp'＝バトル中のキャラ最大HP / 'atk'＝ATK / 'ult'＝ULTゲージ回収量
   //         'lethal_guard'＝即死攻撃を値(%)の確率で無効（build2202）
+  //         'ult_start'＝戦闘開始時、先頭のキャラのULTゲージが値(%)（build2589）
   //   値(%) = base + (Lv-1)*perLv（Lvは maxLv で頭打ち）
   const TITLE_MASTER = Object.freeze({
     apprentice_savior: Object.freeze({
@@ -78,12 +79,12 @@
     newyear_108: Object.freeze({
       id: 'newyear_108',
       rarity: 'SR',
-      name: '百八を祓う者',
-      desc: '年の境目に鐘を鳴らし、百八の煩悩を祓い切った者に贈られる称号。',
+      name: '幕明け', // build2589: 「百八を祓う者」（HP+10%）から変更。IDはそのまま
+      desc: '百八の鐘が鳴りやみ、新しい年の幕が上がる。その始まりに立ち会った者に贈られる称号。',
       how: '百八ノ鐘 EX「煩悩を狩る黒き鎌」をクリア',
       tone: 'noble',
       noRank: true,
-      effect: Object.freeze({ kind: 'hp', base: 10, perLv: 0, maxLv: 1 })
+      effect: Object.freeze({ kind: 'ult_start', base: 100, perLv: 0, maxLv: 1 })
     })
   });
 
@@ -141,6 +142,7 @@
     const e = t && t.effect;
     if(!e) return '';
     if(e.kind === 'chara_atk') return t.charaName + 'のATK +' + effectPercent(titleId, level) + '%';
+    if(e.kind === 'ult_start') return 'ステージ開始時、先頭のキャラのULT ' + effectPercent(titleId, level) + '%';
     if(e.kind === 'lethal_guard') return '即死攻撃を' + effectPercent(titleId, level) + '%の確率で無効';
     let txt = (EFFECT_LABEL[e.kind] || e.kind) + ' +' + effectPercent(titleId, level) + '%';
     if(Number(e.perLv) > 0){
@@ -151,13 +153,14 @@
   }
   // バトル側が読む倍率（装備中の称号のみ）。未ロード・未装備は全て1。
   function getBattleMultipliers(){
-    const out = { hp:1, atk:1, ult:1, lethalGuard:0, charaId:0, charaAtk:1, titleId:'', level:0 };
+    const out = { hp:1, atk:1, ult:1, lethalGuard:0, ultStart:0, charaId:0, charaAtk:1, titleId:'', level:0 };
     const id = state.equipped;
     const t = getTitle(id);
     if(!t || !t.effect || !state.owned.has(id)) return out;
     const lv = state.owned.get(id) || 1;
     const k = t.effect.kind;
     if(k === 'lethal_guard') out.lethalGuard = Math.min(1, effectPercent(id, lv) / 100); // 確率（0〜1）
+    else if(k === 'ult_start') out.ultStart = Math.min(1, effectPercent(id, lv) / 100); // build2589
     else if(k === 'chara_atk'){ out.charaId = t.charaId; out.charaAtk = 1 + effectPercent(id, lv) / 100; } // build2583: 推し称号
     else if(Object.prototype.hasOwnProperty.call(out, k)) out[k] = 1 + effectPercent(id, lv) / 100;
     out.titleId = id; out.level = lv;
@@ -469,7 +472,8 @@
     const order = Object.keys(TITLE_MASTER);
     const rank = t => t.id === state.equipped ? -1 : (order.indexOf(t.id) >= 0 ? order.indexOf(t.id) : 1e9 - (O ? O.count(t.charaId) : 0));
     const list = Array.from(state.owned.keys()).map(getTitle).filter(Boolean).sort((a, b) => rank(a) - rank(b));
-    const kinds = EFFECT_FILTERS.filter(k => list.some(t => t.effect && t.effect.kind === k[0]));
+    const kindOf = t => t.effect ? (t.effect.kind === 'ult_start' ? 'ult' : t.effect.kind) : '';
+    const kinds = EFFECT_FILTERS.filter(k => list.some(t => kindOf(t) === k[0]));
     const row = t => {
       const lv = state.owned.get(t.id) || 1, nt = nextTier(t.id, lv), on = state.equipped === t.id;
       const sub = t.charaId ? O.progressText(t.charaId)
@@ -492,7 +496,7 @@
     const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
     const draw = () => {
       const w = kana(input.value.trim());
-      const hit = list.filter(t => (!kind || (t.effect && t.effect.kind === kind)) && (!w || kana(t.name).includes(w)));
+      const hit = list.filter(t => (!kind || kindOf(t) === kind) && (!w || kana(t.name).includes(w)));
       box.innerHTML = (hit.some(t => t.charaId) ? '<p class="zt-note">「○○推し」の効果は、スコアアタックでは出ません</p>' : '') + hit.map(row).join('') || '<div class="zcc-empty">' + (list.length ? '見つかりませんでした' : 'まだ称号がありません') + '</div>';
       box.scrollTop = 0;
     };
