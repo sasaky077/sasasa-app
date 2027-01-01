@@ -103,6 +103,28 @@
     requestAnimationFrame(() => root.classList.add('show'));
   }
 
+  // ---------- ほかの画面から「使うキャラを1人選ぶ」（build2599：マルチバトル） ----------
+  function pickFor(o){
+    const all = CC.owned(Number(o.current) || 0); if(!all.length){ say('キャラ情報を読み込めませんでした'); return; }
+    ensureStyle(); document.getElementById('home-chara-picker')?.remove();
+    let pick = all.some(c => Number(c.id) === Number(o.current)) ? Number(o.current) : 0;
+    const root = document.createElement('div'); root.id = 'home-chara-picker'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', o.title);
+    root.innerHTML = '<div class="hc-head"><h3>' + esc(o.title) + '</h3>' + CC.toolsHTML({ placeholder: 'キャラ名で検索' }) + '</div><div class="hc-list"><div class="zcc-grid"></div></div>' +
+      '<div class="hc-foot"><button type="button" class="zcc-btn" data-cancel>やめる</button><button type="button" class="zcc-btn ok" data-ok></button></div>';
+    const list = root.querySelector('.hc-list'), ok = root.querySelector('[data-ok]');
+    const label = () => { const c = all.find(x => Number(x.id) === pick); ok.disabled = !c; ok.textContent = c ? c.name + o.okText : 'キャラを選んでください'; };
+    const draw = f => { list.firstChild.innerHTML = all.filter(c => CC.match(c, f)).map(c => CC.cardHTML(c, { pick: Number(c.id) === pick })).join('') || '<div class="zcc-empty">見つかりませんでした</div>'; CC.fillImages(list); list.scrollTop = 0; };
+    const filter = CC.bindTools(root, draw), close = () => { root.classList.remove('show'); setTimeout(() => root.remove(), 220); };
+    root.addEventListener('click', e => {
+      const it = e.target.closest('[data-id]');
+      if(it){ pick = Number(it.dataset.id); list.querySelectorAll('[data-id]').forEach(b => b.setAttribute('aria-pressed', String(b === it))); label(); return; }
+      if(e.target.closest('[data-cancel]')) return close();
+      if(e.target.closest('[data-ok]') && pick && !ok.disabled){ ok.disabled = true; root.remove(); o.onPick(pick); }
+    });
+    label(); draw(filter); document.body.appendChild(root); requestAnimationFrame(() => root.classList.add('show'));
+    const cur = pick && list.querySelector('[data-id="' + pick + '"]'); if(cur) cur.scrollIntoView({ block:'center' }); // 前回のキャラから始める
+  }
+
   // ---------- フレンド使用キャラ ----------
   const nameOf = id => ((window.CHARACTERS || []).find(c => Number(c.id) === Number(id)) || {}).name || 'このキャラ';
   async function saveSupport(id){
@@ -157,6 +179,6 @@
     b.insertAdjacentHTML('beforeend', '<span class="chg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg></span>');
     b.addEventListener('click', open);
   }
-  window.HomeCharaPicker = Object.freeze({ open, openFriend, renderFriendCard });
+  window.HomeCharaPicker = Object.freeze({ open, openFriend, renderFriendCard, pickFor });
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

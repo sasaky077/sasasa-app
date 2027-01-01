@@ -45,7 +45,7 @@
       Object.assign(S.peer, { name:d.name, chara:d.chara, seen:now() });
       loadChara(S.peer);
       if(m.t === 'hello') viaServer(wire('hi', me()));
-      if(first){ startPlay(); if(S.host) void offer(); }
+      if(first){ startPlay(); if(S.app && typeof S.app.onPeer === 'function') S.app.onPeer(); if(S.host) void offer(); }
       return;
     }
     if(!S.peer) return;
@@ -322,7 +322,7 @@
   }
   function startPlay(){
     S.playing = true; S.startAt = now(); S.nextCue = now() + 2500;
-    S.root.classList.add('is-play'); setStatus('部屋 ' + S.code); resize();
+    S.root.classList.add('is-play'); setStatus((S.app ? 'マルチバトル' : '部屋 ' + S.code)); resize();
   }
   function resize(){
     if(!S) return; const box = S.root.querySelector('.mt-field').getBoundingClientRect(), cv = S.cv, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -332,9 +332,9 @@
     const sb = window.zsSupabase; if(!sb || typeof sb.channel !== 'function'){ setStatus('サーバーにつながっていません'); return; }
     if(S.ch) try{ sb.removeChannel(S.ch); }catch(_){}
     Object.assign(S, { host, code, joined:false, peer:null });
-    S.root.querySelector('.mt-code').textContent = host ? code : '';
-    S.root.querySelector('.mt-invite').hidden = !host;
-    if(host) S.root.querySelector('[data-make]').hidden = S.root.querySelector('.mt-lobby .row').hidden = true;
+    S.my.x = host ? W * .32 : W * .68; // build2599: 始まりは左右に分かれて立つ
+    if(!S.app){ S.root.querySelector('.mt-code').textContent = host ? code : ''; S.root.querySelector('.mt-invite').hidden = !host; }
+    if(host && !S.app) S.root.querySelector('[data-make]').hidden = S.root.querySelector('.mt-lobby .row').hidden = true;
     setStatus('つないでいます…');
     connect();
   }
@@ -343,7 +343,7 @@
     S.ch = sb.channel('zeraphia-multi-test2-' + code, { config:{ broadcast:{ self:false, ack:false } } });
     S.ch.on('broadcast', { event:'m' }, e => onMessage(e.payload, 'server')).subscribe((st, err) => {
       if(!S || S.chNo !== mine) return;
-      if(st === 'SUBSCRIBED'){ S.joined = true; setStatus(S.peer ? '部屋 ' + code : host ? '仲間を待っています' : '部屋を探しています…'); viaServer(wire('hello', me()));
+      if(st === 'SUBSCRIBED'){ S.joined = true; setStatus(S.app ? 'マルチバトル' : S.peer ? '部屋 ' + code : host ? '仲間を待っています' : '部屋を探しています…'); viaServer(wire('hello', me()));
         clearInterval(S.helloT); S.helloT = setInterval(() => { if(!S || S.peer){ clearInterval(S && S.helloT); return; } viaServer(wire('hello', me())); }, 2000); }
       else if(st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setStatus('つながりませんでした（' + st + (err && err.message ? '：' + err.message : '') + '）');
     });
@@ -393,13 +393,15 @@
 #${ROOT} [data-ult]{position:relative;flex:1;height:58px;display:flex;align-items:center;justify-content:center;gap:12px;overflow:hidden;border-radius:29px;background:linear-gradient(90deg,#7c6530 var(--u,0%),rgba(24,30,70,.95) var(--u,0%));color:#d9d3c2}
 #${ROOT} [data-ult] span{font:700 22px/1 Cinzel,serif;letter-spacing:.14em}#${ROOT} [data-ult] small{font-size:12.5px;font-weight:500}
 #${ROOT} [data-ult].is-full{background:linear-gradient(180deg,#fff6d8,#e5bf62);color:#3a2708;box-shadow:0 0 16px rgba(255,220,130,.75)}
+#${ROOT} .mt-face{width:150px;margin:0 auto 20px;padding:4px;border:1px solid #b89350;border-radius:5px;box-shadow:0 0 26px rgba(214,170,70,.4);animation:mtWait 2.4s ease-in-out infinite}#${ROOT} .mt-face img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 16%;border-radius:2px}@keyframes mtWait{50%{box-shadow:0 0 42px rgba(240,205,120,.7)}}
 #${ROOT} .mt-result{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,20,.72)}
 #${ROOT} .mt-result section{width:min(340px,100%);padding:24px 18px 18px;border:1px solid #d8bd84;border-radius:6px;background:#0d1438;text-align:center}
 #${ROOT} .mt-result h2{margin:0 0 4px;font-size:26px;letter-spacing:.08em;color:#ffe6a4}#${ROOT} .mt-result p{margin:0 0 14px;font-size:15px}#${ROOT} .mt-result .st{margin:12px 0 16px;font-size:13px;color:#cfd4ec}
 #${ROOT} .rb{display:grid;grid-template-columns:88px 1fr 42px;align-items:center;gap:8px;margin-top:7px;font-size:13px}#${ROOT} .rb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}#${ROOT} .rb i{height:9px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}#${ROOT} .rb u{display:block;height:100%}
 #${ROOT} .mt-result button.ok{width:100%;height:50px;font-size:17px}#${ROOT} .mt-result .two{display:flex;gap:7px;margin-top:8px}#${ROOT} .mt-result .two button{flex:1;height:40px;padding:0;font-size:12.5px;white-space:nowrap}`;
+  // opts.room があれば、アプリの中の招待（js/multi_lobby.js）から開いた部屋。管理者でなくても開ける
   function open(opts){
-    const guest = !!(opts && opts.guest), A = window.SasaphiaAdmin; if(!guest && !(A && typeof A.isEnabled === 'function' && A.isEnabled())) return;
+    const app = !!(opts && opts.room), guest = !!(opts && (opts.guest || app)), A = window.SasaphiaAdmin; if(!guest && !(A && typeof A.isEnabled === 'function' && A.isEnabled())) return;
     if(S) close();
     const root = document.createElement('div'); root.id = ROOT;
     root.innerHTML = `<style>${CSS}</style><div class="mt-top"><span class="mt-status">マルチバトル（お試し）</span><button type="button" data-close>やめる</button></div>
@@ -417,7 +419,7 @@
     root.addEventListener('click', e => {
       const q = s => e.target.closest(s);
       if(q('[data-close]')){ close(); if(guest && typeof opts.onClose === 'function') opts.onClose(); }
-      else if(q('[data-line]')) window.open('https://line.me/R/share?text=' + encodeURIComponent('ゼラフィアのマルチ、一緒に試そう！\n' + inviteUrl()), '_blank');
+      else if(q('[data-line]')) window.open('https://line.me/R/share?text=' + encodeURIComponent(app ? opts.line : 'ゼラフィアのマルチ、一緒に試そう！\n' + inviteUrl()), '_blank');
       else if(q('[data-link]')){ const u = inviteUrl(), ok = () => setStatus('リンクをコピーしました'); if(navigator.clipboard) navigator.clipboard.writeText(u).then(ok, () => window.prompt('長押しでコピー', u)); else window.prompt('長押しでコピー', u); }
       else if(q('[data-make]')) join(true, String(1000 + Math.floor(Math.random() * 9000)));
       else if(q('[data-join]')){ const v = root.querySelector('input').value.normalize('NFKC').replace(/\D/g, ''); if(v.length === 4) join(false, v); else setStatus('4けたの番号を入れてください'); }
@@ -433,8 +435,17 @@
     cv.addEventListener('pointermove', e => { if(!drag || e.pointerId !== drag.id || !S || (S.q && S.q.down)) return; const k = W / cv.getBoundingClientRect().width; S.my.x = Math.max(12, Math.min(W - 12, drag.mx + (e.clientX - drag.x) * k)); S.my.y = Math.max(270, Math.min(H - 70, drag.my + (e.clientY - drag.y) * k)); });
     ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { drag = null; }));
     window.addEventListener('resize', resize); document.addEventListener('visibilitychange', onVisible); frame();
+    if(app){
+      S.app = opts; root.querySelector('.mt-lobby h2').textContent = opts.wait || ''; root.querySelector('.mt-lobby p').innerHTML = opts.note || ''; root.querySelector('.mt-status').textContent = 'マルチバトル';
+      ['[data-make]', '.mt-lobby .row', '.mt-code', '[data-link]'].forEach(q => { root.querySelector(q).hidden = true; });
+      root.querySelector('.mt-invite').hidden = !(opts.host && opts.line); root.querySelector('[data-line]').textContent = 'LINEで呼ぶ';
+      const face = document.createElement('div'); face.className = 'mt-face'; face.innerHTML = `<img data-zcc="${chara}" alt="">`; root.querySelector('.mt-lobby').prepend(face); if(window.CharaCard) window.CharaCard.fillBase(face);
+      join(!!opts.host, String(opts.room));
+      return { status(t){ if(S && S.app === opts && !S.peer) root.querySelector('.mt-lobby h2').textContent = t; } };
+    }
     if(guest){ root.querySelector('[data-make]').hidden = true; root.querySelector('.mt-lobby .row').hidden = true; root.querySelector('.mt-lobby p').innerHTML = 'つながるまで、このまま待ってください'; join(false, String(opts.code)); }
   }
   window.openMultiTest = open;
+  window.openMultiBattle = open; // build2599
   window.__multiTestReport = () => S ? { text:report(), n:numbers(), cues:S.cues.map(c => c.id), clock:clock(), my:S.my, peer:S.peer && { x:S.peer.x, y:S.peer.y }, q:S.q, remain:remain(), bossX:bossX(clock()), ult:useUlt, sync:S.synced, bullets:S.cues.flatMap(c => c.b.slice(0, 3).map(b => [c.id, +b.x.toFixed(3), +b.vx.toFixed(3), b.at])) } : null;
 })();
