@@ -98,7 +98,8 @@
 
   function client(){ return window.zsSupabase || null; }
   function myId(){ try{ return String(localStorage.getItem('zukan_user_id')||'').trim().toLowerCase(); }catch(_){ return ''; } }
-  function getTitle(id){ return TITLE_MASTER[String(id||'')] || null; }
+  // build2583: 推し称号（oshi_キャラID）は js/oshi_title.js が定義を作る
+  function getTitle(id){ return TITLE_MASTER[String(id||'')] || (window.OshiTitle && window.OshiTitle.titleOf(id)) || null; }
   function levelOf(v){ return Math.max(1, Math.floor(Number(v) || 1)); }
   // build2184: 段階のある称号は、最上位の段階（例：V）で表示を頭打ちにする
   function displayLv(titleId, level){
@@ -127,7 +128,7 @@
     if(t.noRank) return t.name; // build2225: 無印の称号
     return t.name + ' ' + roman(displayLv(titleId, level));
   }
-  const EFFECT_LABEL = Object.freeze({ hp:'バトル中のキャラHP', atk:'ATK', ult:'ULT回収率', lethal_guard:'即死攻撃を無効' });
+  const EFFECT_LABEL = Object.freeze({ hp:'バトル中のキャラHP', atk:'全員のATK', ult:'ULT回収率', lethal_guard:'即死攻撃を無効' });
   function effectPercent(titleId, level){
     const t = getTitle(titleId);
     const e = t && t.effect;
@@ -139,6 +140,7 @@
     const t = getTitle(titleId);
     const e = t && t.effect;
     if(!e) return '';
+    if(e.kind === 'chara_atk') return t.charaName + 'のATK +' + effectPercent(titleId, level) + '%';
     if(e.kind === 'lethal_guard') return '即死攻撃を' + effectPercent(titleId, level) + '%の確率で無効';
     let txt = (EFFECT_LABEL[e.kind] || e.kind) + ' +' + effectPercent(titleId, level) + '%';
     if(Number(e.perLv) > 0){
@@ -149,13 +151,14 @@
   }
   // バトル側が読む倍率（装備中の称号のみ）。未ロード・未装備は全て1。
   function getBattleMultipliers(){
-    const out = { hp:1, atk:1, ult:1, lethalGuard:0, titleId:'', level:0 };
+    const out = { hp:1, atk:1, ult:1, lethalGuard:0, charaId:0, charaAtk:1, titleId:'', level:0 };
     const id = state.equipped;
     const t = getTitle(id);
     if(!t || !t.effect || !state.owned.has(id)) return out;
     const lv = state.owned.get(id) || 1;
     const k = t.effect.kind;
     if(k === 'lethal_guard') out.lethalGuard = Math.min(1, effectPercent(id, lv) / 100); // 確率（0〜1）
+    else if(k === 'chara_atk'){ out.charaId = t.charaId; out.charaAtk = 1 + effectPercent(id, lv) / 100; } // build2583: 推し称号
     else if(Object.prototype.hasOwnProperty.call(out, k)) out[k] = 1 + effectPercent(id, lv) / 100;
     out.titleId = id; out.level = lv;
     return out;
@@ -450,43 +453,59 @@
   }
 
   function closeSelector(){ document.getElementById('zt-title-modal')?.remove(); }
+  // build2583: 称号は1つの一覧。名前の検索と、効果での絞り込み
+  const EFFECT_FILTERS = [['chara_atk','ATK 1人'],['atk','ATK 全員'],['hp','HP'],['ult','ULT'],['lethal_guard','即死無効']];
   async function openSelector(){
     ensureStyle();
     closeSelector();
-    await loadMine(true);
+    const O = window.OshiTitle;
+    await Promise.all([loadMine(true), O ? O.load() : null]);
     const ov = document.createElement('div');
     ov.id = 'zt-title-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', '称号の設定');
-    // build2184: 持っている称号だけを出す。同じ称号は最上位の段階1つだけ（下の段階の一覧は出さない）
-    const list = Object.values(TITLE_MASTER).filter(t => state.owned.has(t.id)).map(t => {
-      const owned = state.owned.has(t.id);
-      const lv = state.owned.get(t.id) || 1;
-      const nt = owned ? nextTier(t.id, lv) : null;
-      const tiers = '';
-      const status = owned
-        ? ('獲得済み' + (nt ? '・次の昇格：' + esc(nt.label) + (t.id==='reason_knower' ? '（'+(100+(nt.min-1)*50)+'F）' : '（あと'+(nt.min-lv)+'回）') : '') + '　' + (state.equipped === t.id ? '設定中' : 'タップで設定'))
-        : ('未獲得：' + esc(t.how));
-      return '<button type="button" class="zt-opt' + (state.equipped === t.id ? ' is-selected' : '') + '" data-zt-equip="' + esc(t.id) + '"' + (owned ? '' : ' disabled') + '>' +
-        badgeHTML(t.id, lv) +
-        '<span>' + esc(t.desc) + '</span>' +
-        (t.effect ? '<b class="zt-effect">効果：' + esc(effectText(t.id, lv)) + '</b>' : '') +
-        '<small>' + status + '</small>' +
-        tiers +
-      '</button>';
-    }).join('');
+    // 持っている称号だけを出す。同じ称号は最上位の段階1つだけ。並びは、設定中 → 定義順 → ○○推し（回数の多い順）
+    const order = Object.keys(TITLE_MASTER);
+    const rank = t => t.id === state.equipped ? -1 : (order.indexOf(t.id) >= 0 ? order.indexOf(t.id) : 1e9 - (O ? O.count(t.charaId) : 0));
+    const list = Array.from(state.owned.keys()).map(getTitle).filter(Boolean).sort((a, b) => rank(a) - rank(b));
+    const kinds = EFFECT_FILTERS.filter(k => list.some(t => t.effect && t.effect.kind === k[0]));
+    const row = t => {
+      const lv = state.owned.get(t.id) || 1, nt = nextTier(t.id, lv), on = state.equipped === t.id;
+      const sub = t.charaId ? O.progressText(t.charaId)
+        : t.desc + (nt ? '（次の' + nt.label + 'まで：' + (t.id === 'reason_knower' ? (100 + (nt.min - 1) * 50) + 'F' : 'あと' + (nt.min - lv) + '回') + '）' : '');
+      return '<button type="button" class="zt-opt' + (on ? ' is-selected' : '') + '" data-zt-equip="' + esc(t.id) + '" aria-pressed="' + on + '">' +
+        '<span class="zt-head">' + badgeHTML(t.id, lv) + (on ? '<i>設定中</i>' : '') + '</span>' +
+        (t.effect ? '<b class="zt-effect">' + esc(effectText(t.id, lv)) + '</b>' : '') +
+        '<small>' + esc(sub) + '</small></button>';
+    };
     ov.innerHTML =
       '<section class="zt-card">' +
         '<h2>称号</h2><p class="zt-sub">TITLE</p>' +
-        '<div class="zt-list">' +
-          '<button type="button" class="zt-opt' + (!state.equipped ? ' is-selected' : '') + '" data-zt-equip=""><span>なし</span><small>' + (!state.equipped ? '設定中' : '称号を表示しない') + '</small></button>' +
-          list +
-        '</div>' +
-        '<button type="button" class="zt-close">閉じる</button>' +
+        '<div class="zcc-tools"><input type="search" placeholder="称号・キャラ名で検索" aria-label="称号を検索">' +
+          (kinds.length > 1 ? '<div class="zcc-chips">' + kinds.map(k => '<button type="button" data-zt-kind="' + k[0] + '" aria-pressed="false">' + k[1] + '</button>').join('') + '</div>' : '') + '</div>' +
+        '<div class="zt-list"></div>' +
+        '<div class="zt-foot"><button type="button" class="zcc-btn" data-zt-equip=""' + (state.equipped ? '' : ' disabled') + '>称号を外す</button><button type="button" class="zcc-btn zt-close">閉じる</button></div>' +
       '</section>';
+    const box = ov.querySelector('.zt-list'), input = ov.querySelector('input');
+    let kind = '';
+    const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+    const draw = () => {
+      const w = kana(input.value.trim());
+      const hit = list.filter(t => (!kind || (t.effect && t.effect.kind === kind)) && (!w || kana(t.name).includes(w)));
+      box.innerHTML = (hit.some(t => t.charaId) ? '<p class="zt-note">「○○推し」の効果は、スコアアタックでは出ません</p>' : '') + hit.map(row).join('') || '<div class="zcc-empty">' + (list.length ? '見つかりませんでした' : 'まだ称号がありません') + '</div>';
+      box.scrollTop = 0;
+    };
+    input.addEventListener('input', draw);
+    draw();
     ov.addEventListener('click', async e => {
       if(e.target === ov || e.target.closest('.zt-close')){ closeSelector(); return; }
+      const kb = e.target.closest('[data-zt-kind]');
+      if(kb){
+        kind = kind === kb.dataset.ztKind ? '' : kb.dataset.ztKind;
+        ov.querySelectorAll('[data-zt-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ztKind === kind)));
+        draw(); return;
+      }
       const btn = e.target.closest('[data-zt-equip]');
       if(!btn || btn.disabled) return;
       const id = btn.getAttribute('data-zt-equip') || '';

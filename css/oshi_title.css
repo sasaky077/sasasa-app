@@ -1,0 +1,82 @@
+/* build2583: 称号「○○推し」（js/oshi_title.js）。札の形は css/title_badge.css のまま、色だけ属性色にする */
+.zt-title-badge.zt-b.rarity-oshi{--zt-a:#7d8794;--zt-b:#4a535e;--zt-edge:#e9dcc0;--zt-ink:#fff;--zt-rank:#fff}
+.zt-title-badge.zt-b.rarity-oshi.el-fire{--zt-a:#c8503a;--zt-b:#7c2219}
+.zt-title-badge.zt-b.rarity-oshi.el-aqua{--zt-a:#3f86bd;--zt-b:#1d4a78}
+.zt-title-badge.zt-b.rarity-oshi.el-wood{--zt-a:#4d9560;--zt-b:#245434}
+.zt-title-badge.zt-b.rarity-oshi.el-light{--zt-a:#c79a3a;--zt-b:#80591a}
+.zt-title-badge.zt-b.rarity-oshi.el-dark{--zt-a:#7a57ab;--zt-b:#3d2462}
+.zt-title-badge.zt-b.rarity-oshi.tier-t2{--zt-edge:#f2f5fa}
+.zt-title-badge.zt-b.rarity-oshi.tier-t3{--zt-edge:#f0cb6c;--zt-rank:#ffe7a6}
+.zt-title-badge.zt-b.rarity-oshi.tier-t4{--zt-edge:#ffe08a;--zt-rank:#ffedb8;--zt-ink:#fffaf0;
+  --zt-fill:linear-gradient(105deg,var(--zt-b) 0%,var(--zt-a) 30%,#e9c46a 50%,var(--zt-a) 70%,var(--zt-b) 100%)}
+
+.oshi-bar{display:block;height:5px;margin-top:5px;border-radius:3px;background:rgba(143,108,46,.2);overflow:hidden}
+.oshi-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#c99a3c,#e9c878)}
+
+/* 称号の設定画面：検索・効果の絞り込み・一覧 */
+#zt-title-modal .zt-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(370px,100%);height:min(86vh,760px);max-height:none;overflow:hidden;padding:16px 14px 12px;border:1px solid #b89350;border-radius:6px}
+#zt-title-modal .zt-sub{margin-bottom:10px}
+#zt-title-modal .zt-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:10px -4px 0;padding:2px 4px 8px;gap:7px}
+#zt-title-modal .zt-opt{flex:none;box-sizing:border-box;gap:0;padding:9px 12px 10px;border:1px solid #b89350;border-radius:5px;background:rgba(255,253,247,.86);touch-action:manipulation}
+#zt-title-modal .zt-opt.is-selected{border-color:#8f6c2e;background:#fff3d2;box-shadow:0 0 0 2px #c99a3c}
+#zt-title-modal .zt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0}
+#zt-title-modal .zt-head .zt-title-badge{font-size:13px}
+#zt-title-modal .zt-head i{flex:none;font:700 11px/1 "Noto Serif JP",serif;color:#8f6c2e}
+#zt-title-modal .zt-opt .zt-effect{margin:7px 0 0;font-size:13.5px}
+#zt-title-modal .zt-opt small{margin-top:3px;font:400 11.5px/1.5 "Noto Serif JP",serif;color:#6b573b}
+#zt-title-modal .zt-note{margin:0 0 1px;text-align:center;font:400 11px/1.5 "Noto Serif JP",serif;color:#7d6748}
+#zt-title-modal .zcc-chips{gap:5px}
+#zt-title-modal .zcc-chips button{font-size:12px;height:38px}
+#zt-title-modal .zt-foot{display:flex;gap:8px;padding-top:10px;border-top:1px solid rgba(184,147,80,.6)}
+#zt-title-modal .zt-foot .zcc-btn{flex:1;height:44px;margin:0;padding:0;border:1px solid #b8934a;border-radius:4px;background:#fffaf0;font:700 14px/1 "Noto Serif JP",serif;color:#4a3a28}
+
+/* お知らせ */
+#oshi-card{position:fixed;inset:0;z-index:100040;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(30,22,12,.55);animation:oshiIn .35s ease-out both}
+#oshi-card section{position:relative;box-sizing:border-box;width:min(330px,100%);max-height:90vh;overflow:auto;padding:24px 20px 18px;border:1px solid #b89350;border-radius:6px;background:#f8f3e8 url(../images/bg_setting.webp) center/cover;color:#483023;text-align:center;box-shadow:0 14px 34px rgba(40,26,8,.4)}
+#oshi-card .en{margin:0;font:600 10px/1 Cinzel,serif;letter-spacing:.34em;color:#8c6a2f}
+#oshi-card h3{margin:10px 0 14px;font:700 18px/1.55 "Noto Serif JP",serif;letter-spacing:.06em}
+#oshi-card .face{width:148px;margin:0 auto;padding:4px;border:1px solid #b89350;border-radius:5px;background:rgba(255,253,247,.7);box-shadow:0 0 0 3px rgba(255,253,247,.6),0 0 22px rgba(214,170,70,.45)}
+#oshi-card .face img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 16%;border-radius:2px}
+#oshi-card .nm{margin-top:12px;font:700 21px/1.3 "Noto Serif JP",serif;letter-spacing:.06em}
+#oshi-card .ct{margin-top:4px;font:500 13.5px/1.5 "Noto Serif JP",serif;color:#5d4322}
+#oshi-card .ct b{font:700 24px/1 Cinzel,"Noto Serif JP",serif;margin:0 3px;color:#483023}
+#oshi-card .bd{margin-top:12px;font-size:15px}
+#oshi-card .bd .zt-title-badge{font-size:15px}
+#oshi-card p.ef{margin:10px 0 0;font:500 12.5px/1.6 "Noto Serif JP",serif;color:#5d4322}
+#oshi-card p.mr{margin:3px 0 0;font:400 12px/1.6 "Noto Serif JP",serif;color:#7d6748}
+#oshi-card .bt{display:flex;gap:8px;margin-top:16px}
+#oshi-card .bt button{flex:1;padding:0}
+@keyframes oshiIn{from{opacity:0}to{opacity:1}}
+
+/* 長い名前（6文字以上）は、切れないように詰める */
+:is(#ztb1,html):is(#ztb2,html):is(#ztb3,html) body .zt-title-badge.zt-b.nm-long{gap:.2em!important;padding-left:1.75em!important;padding-right:.85em!important;letter-spacing:0!important}
+.zt-title-badge.zt-b.nm-long > .zt-name{font-size:.9em;letter-spacing:-.05em}
+:is(#ztb1,html) body #global-user-frame .zt-title-badge.zt-b.nm-long > .zt-name{font-size:.84em;letter-spacing:-.09em}
+
+/* プロフィールの「総プレイ回数」→ キャラごとの使用回数（build2585） */
+#zs-player-profile .zpp-plays-btn{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#zs-player-profile .zpp-plays-btn:active{opacity:.7}
+#zs-player-profile .zpp-plays-btn #zpp-plays::after{content:"›";margin-left:.35em;font-weight:400;opacity:.85}
+#oshi-usage{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(30,22,12,.55);animation:oshiIn .2s ease-out both}
+#oshi-usage section{box-sizing:border-box;display:flex;flex-direction:column;width:min(370px,100%);max-height:min(86vh,760px);padding:18px 14px 12px;border:1px solid #b89350;border-radius:6px;background:#f8f3e8 url(../images/bg_setting.webp) center/cover;color:#483023;box-shadow:0 14px 34px rgba(40,26,8,.4)}
+#oshi-usage h3{margin:0;text-align:center;font:700 17px/1.4 "Noto Serif JP",serif;letter-spacing:.08em}
+#oshi-usage .nt{margin:5px 0 10px;text-align:center;font:400 11.5px/1.6 "Noto Serif JP",serif;color:#6b573b}
+#oshi-usage .ls{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:10px}
+#oshi-usage h4{margin:0 0 6px;font:700 13px/1 Cinzel,"Noto Serif JP",serif;letter-spacing:.16em;color:#8c6a2f}
+#oshi-usage .us-row + h4{margin-top:16px}
+#oshi-usage .us-row{display:flex;align-items:center;gap:9px;margin-bottom:5px;padding:5px 11px 5px 5px;border:1px solid rgba(184,147,80,.6);border-radius:4px;background:rgba(255,253,247,.82)}
+#oshi-usage .us-row.is-top{margin-bottom:7px;padding:6px 12px 6px 6px;border-color:#b89350}
+#oshi-usage .no{flex:0 0 23px;text-align:center;font:700 13px/1 Cinzel,serif;color:#8c6a2f}
+#oshi-usage .is-top .no{font-size:20px}
+#oshi-usage .fc{flex:0 0 38px;width:38px}
+#oshi-usage .is-top .fc{flex-basis:58px;width:58px}
+#oshi-usage .fc img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 16%;border-radius:2px}
+#oshi-usage .tx{flex:1;min-width:0;display:block}
+#oshi-usage .l1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#oshi-usage .nm{min-width:0;font:700 13px/1.3 "Noto Serif JP",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#oshi-usage .is-top .nm{font-size:15px}
+#oshi-usage .ct{flex:none;font:500 11.5px/1 "Noto Serif JP",serif;color:#5d4322}
+#oshi-usage .ct b{margin-right:1px;font:700 14px/1 Cinzel,"Noto Serif JP",serif;color:#483023}
+#oshi-usage .is-top .ct b{font-size:18px}
+#oshi-usage .more{display:block;width:100%;height:44px;margin-top:4px;font-size:14px}
+#oshi-usage section > .zcc-btn{flex:none;height:46px}

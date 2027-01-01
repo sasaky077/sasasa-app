@@ -1,0 +1,82 @@
+/* =========================================================
+   build2582: キャラを選ぶ画面の共通部品（見た目は css/chara_card.css）
+   window.CharaCard
+     .cardHTML(chara, { pick, now })            … カード（属性・名前・Lv・凸・★）
+     .rowHTML(chara, { pick, now, body })       … 横長の行（body にスキルなどのHTML）
+     .toolsHTML({ placeholder, extra })         … 検索欄と［★｜属性5つ］。extra は2段目の絞り込み [[id,名前]…]
+     .bindTools(root, onChange)                 … 操作をつなぐ。onChange(filter)。filter = { word, elem, fav, extra }
+     .match(chara, filter, words)               … 検索・★・属性に合うか（words＝名前以外に検索する文字）
+     .fillImages(root)                          … 絵を入れる（着ている衣装 → 小さい絵 → ふつうの絵）
+     .owned(first)                              … 所持キャラ（first のキャラ → ★ → キャラ一覧と同じ順）
+   ========================================================= */
+(function(){
+  'use strict';
+  const ELEMENTS = [['fire','火'],['aqua','水'],['wood','木'],['light','光'],['dark','闇']];
+  const VER = { 60:'?v=2576' }; // 絵を差し替えたキャラ
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  const elementOf = c => String((Array.isArray(c.element) ? c.element[0] : c.element) || 'neutral').toLowerCase();
+  const isFav = id => { try{ return !!(window.CharaFavorites && window.CharaFavorites.has(id)); }catch(_){ return false; } };
+  const inst = id => typeof window.getRepresentativeOwnedInstance === 'function' ? window.getRepresentativeOwnedInstance(id) : null;
+
+  function panels(id){
+    const base = 'chara_' + String(id).padStart(2, '0') + '_panel.webp', out = [], v = VER[id] || '';
+    try{ const p = window.CharacterSkins && window.CharacterSkins.getPanelImage(id); if(p && !p.includes(base)) out.push(p); }catch(_){}
+    out.push('images/thumb/' + base + v, 'images/' + base + v);
+    return out;
+  }
+  function parts(c, o){
+    const id = Number(c.id), i = inst(id), el = elementOf(c), name = String(c.name || '');
+    const lv = i ? Math.max(1, Math.floor(Number(i.characterLevel || 1))) : 0, lb = i ? Math.max(0, Math.min(4, Number(i.limitBreak || 0))) : 0;
+    const icon = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(el) : '';
+    return {
+      attr: `type="button" data-id="${id}" aria-pressed="${!!(o && o.pick)}" aria-label="${esc(name)}"`,
+      face: `<span class="zcc-face"><img class="ph" data-zcc="${id}" alt="" loading="lazy" decoding="async">` + (icon ? `<img class="el" src="${icon}" alt="">` : '') +
+        (isFav(id) ? '<i class="fav">★</i>' : '') + (o && o.now ? `<b class="now">${esc(o.now === true ? '設定中' : o.now)}</b>` : '') + '</span>',
+      name: `<span class="zcc-name${name.length > 6 ? ' xlong' : name.length > 5 ? ' long' : ''}">${esc(name)}</span>`,
+      lv: lv ? `<span class="zcc-lv">Lv.${lv}</span>` : '',
+      lb: lv ? '<span class="zcc-lb" aria-label="共鳴 ' + lb + '">' + [1,2,3,4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('') + '</span>' : ''
+    };
+  }
+  function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }
+  function rowHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-row">${p.face}<span class="tx"><span class="hd">${p.name}${p.lv}${p.lb}</span>${(o && o.body) || ''}</span></button>`; }
+
+  function toolsHTML(o){
+    const icon = e => typeof window.getElementIconImage === 'function' ? window.getElementIconImage(e) : '';
+    return '<div class="zcc-tools"><input type="search" placeholder="' + esc((o && o.placeholder) || 'キャラ名で検索') + '" aria-label="検索">' +
+      '<div class="zcc-chips"><button type="button" data-zcc-fav aria-pressed="false" aria-label="お気に入りだけ"><span class="st">★</span></button>' +
+      ELEMENTS.map(e => `<button type="button" data-zcc-el="${e[0]}" aria-pressed="false" aria-label="${e[1]}属性">${icon(e[0]) ? `<img src="${icon(e[0])}" alt="">` : e[1]}</button>`).join('') + '</div>' +
+      (o && o.extra ? '<div class="zcc-chips">' + o.extra.map(e => `<button type="button" data-zcc-ex="${esc(e[0])}" aria-pressed="false">${esc(e[1])}</button>`).join('') + '</div>' : '') + '</div>';
+  }
+  function bindTools(root, onChange){
+    const f = { word:'', elem:'', fav:false, extra:'' };
+    const press = (sel, key, val) => root.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === val)));
+    root.querySelector('.zcc-tools input').addEventListener('input', e => { f.word = e.target.value.trim(); onChange(f); });
+    root.querySelector('.zcc-tools').addEventListener('click', e => {
+      const b = e.target.closest('button'); if(!b) return;
+      if('zccFav' in b.dataset){ f.fav = !f.fav; b.setAttribute('aria-pressed', String(f.fav)); }
+      else if(b.dataset.zccEl){ f.elem = f.elem === b.dataset.zccEl ? '' : b.dataset.zccEl; press('[data-zcc-el]', 'zccEl', f.elem); }
+      else if(b.dataset.zccEx){ f.extra = f.extra === b.dataset.zccEx ? '' : b.dataset.zccEx; press('[data-zcc-ex]', 'zccEx', f.extra); }
+      onChange(f);
+    });
+    return f;
+  }
+  function match(c, f, words){
+    if(f.fav && !isFav(c.id)) return false;
+    if(f.elem && elementOf(c) !== f.elem) return false;
+    return !f.word || [c.name].concat(words || []).some(w => kana(w).includes(kana(f.word)));
+  }
+  function fillImages(root){
+    root.querySelectorAll('img[data-zcc]').forEach(im => {
+      const q = panels(Number(im.dataset.zcc)); im.removeAttribute('data-zcc');
+      im.onerror = () => { const n = q.shift(); if(n) im.src = n; else im.onerror = null; };
+      im.src = q.shift();
+    });
+  }
+  function owned(first){
+    const ids = new Set((Array.isArray(window.box) ? window.box : []).map(b => Number(b && b.id)).filter(Boolean));
+    return (window.CHARACTERS || []).filter(c => c && ids.has(Number(c.id)))
+      .sort((a, b) => (Number(b.id) === first) - (Number(a.id) === first) || isFav(b.id) - isFav(a.id) || (typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id)));
+  }
+  window.CharaCard = Object.freeze({ cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, owned, panels, isFav, esc });
+})();

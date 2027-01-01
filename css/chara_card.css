@@ -1,0 +1,59 @@
+/* =========================================================
+   build2582: キャラを選ぶ画面の共通部品（js/chara_card.js）
+   ・カード：キャラ一覧（css/character_list.css の .zchar-card）と同じ形。二重枠・属性・名前・Lv・凸
+   ・行：スキルなどを読む画面用。カードと同じ枠と部品
+   ・操作：検索欄 →［★｜火｜水｜木｜光｜闇］。選択中は金
+   新しくキャラ選択を作る時は、必ずこれを使う
+   ========================================================= */
+.zcc-tools{display:grid;gap:8px}
+.zcc-tools input[type="search"]{width:100%;box-sizing:border-box;height:42px;margin:0;padding:0 12px;border:1px solid #b89350!important;border-radius:4px;background:rgba(255,253,247,.94);color:#4a3020;font:500 16px/1 "Noto Serif JP",serif;outline:none;-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text}
+.zcc-tools input::placeholder{color:#8d7355}
+.zcc-tools input:focus{border-color:#8f6c2e;box-shadow:0 0 0 1px #8f6c2e}
+.zcc-chips{display:flex;gap:6px}
+.zcc-chips button{flex:1 1 0;min-width:0;height:40px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:1px solid #b89350;border-radius:4px;background:rgba(255,253,247,.94);color:#5d4322;font:700 13.5px/1 "Noto Serif JP",serif;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.zcc-chips button img{width:25px;height:25px;object-fit:contain;pointer-events:none}
+.zcc-chips button .st{font-size:18px;color:#c9973f}
+.zcc-chips button[aria-pressed="true"]{border-color:#8f6c2e;box-shadow:inset 0 0 0 2px #b8934a;background:#fff0c9}
+
+.zcc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 7px;align-content:start}
+.zcc-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
+.zcc-card,.zcc-row{position:relative;box-sizing:border-box;min-width:0;margin:0;padding:3px;border:1px solid #b89350;border-radius:5px;background:rgba(255,253,247,.5);box-shadow:0 1px 0 rgba(110,76,33,.12),0 2px 5px rgba(90,64,29,.10);color:#58371f;font:inherit;text-align:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .14s ease}
+.zcc-card::before,.zcc-row::before{content:"";position:absolute;inset:1px;border:1px solid rgba(207,168,98,.62);border-radius:3px;pointer-events:none;z-index:2}
+.zcc-card::after,.zcc-row::after{content:"✦";position:absolute;top:-4px;left:-3px;z-index:3;color:#bd8841;font-size:12px;line-height:1;pointer-events:none}
+.zcc-card:active,.zcc-row:active{transform:scale(.975)}
+.zcc-face{position:relative;display:block;border-radius:2px}
+.zcc-face .ph{display:block;width:100%;aspect-ratio:1/1.02;object-fit:cover;object-position:50% 16%;border-radius:2px}
+.zcc-face .el{position:absolute;left:-2px;top:-2px;z-index:4;width:clamp(19px,5.7vw,26px);height:clamp(19px,5.7vw,26px);border-radius:50%;border:1px solid rgba(255,250,234,.94);object-fit:contain;background:radial-gradient(circle,#fff9df,rgba(255,250,239,.86));box-shadow:0 0 0 1px rgba(168,124,52,.85),0 2px 4px rgba(80,56,28,.22)}
+.zcc-face .fav{position:absolute;right:5px;top:3px;z-index:4;font-style:normal;font-size:15px;line-height:1;color:#e0b45a;text-shadow:0 0 2px #fffaf0,0 0 3px #fffaf0,0 1px 2px rgba(90,60,20,.45)}
+.zcc-face .now{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:4px 0;background:rgba(82,52,22,.88);color:#fff6df;font-style:normal;font:700 11px/1 "Noto Serif JP",serif;letter-spacing:.1em;text-align:center}
+.zcc-meta{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 0 5px;border-top:1px solid rgba(189,153,93,.66)}
+.zcc-name{display:block;width:100%;box-sizing:border-box;padding:0 2px;height:15px;font:700 12.5px/15px "Noto Serif JP",serif;color:#483023;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zcc-name.long{font-size:11.5px;letter-spacing:-.04em}
+.zcc-name.xlong{font-size:9.5px;letter-spacing:-.06em}
+.zcc-lv{display:block;font:700 clamp(11px,3.1vw,15px)/1.1 "Cinzel","Noto Serif JP",serif;color:#483023;white-space:nowrap}
+.zcc-lb{display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.6vw,7px);height:11px}
+.zcc-lb i{display:block;width:clamp(6px,1.9vw,8px);height:clamp(6px,1.9vw,8px);box-sizing:border-box;transform:rotate(45deg);border:1px solid #a57d42;background:rgba(255,252,247,.85)}
+.zcc-lb i.on{border-color:#a06b23;background:linear-gradient(135deg,#ffe2a1 0%,#d3a041 58%,#a26a25 100%)}
+/* 選択中は、どの画面でも金の太枠 */
+.zcc-card[aria-pressed="true"],.zcc-row[aria-pressed="true"]{border-color:#8f6c2e;background:#fff3d2;box-shadow:0 0 0 2px #c99a3c,0 3px 10px rgba(140,96,24,.35)}
+
+.zcc-row{display:flex;align-items:center;gap:12px;padding:7px 12px 7px 7px;background:rgba(255,253,247,.86);text-align:left}
+.zcc-row .zcc-face{flex:0 0 66px;width:66px}
+.zcc-row .zcc-face .el{width:23px;height:23px}
+.zcc-row .tx{flex:1;min-width:0;display:block}
+.zcc-row .hd{display:flex;align-items:center;gap:8px;min-width:0}
+.zcc-row .zcc-name{width:auto;height:auto;line-height:1.3;letter-spacing:0;flex:0 1 auto;padding:0;font-size:15px}
+.zcc-row .zcc-lv{flex:none;font-size:12px}
+.zcc-row .zcc-lb{flex:none;gap:5px}
+.zcc-row .zcc-lb i{width:7px;height:7px}
+.zcc-row .sk{display:flex;align-items:center;gap:7px;margin-top:6px;font:700 13px/1.2 "Noto Serif JP",serif;color:#5d4322}
+.zcc-row .ds{display:block;margin-top:4px;font:400 12px/1.5 "Noto Serif JP",serif;color:#6b573b}
+.zcc-tag{flex:none;padding:3px 6px;border-radius:2px;background:#8c6a3c;color:#fff;font:700 9px/1 "Cinzel",serif;letter-spacing:.1em}
+.zcc-tag.p{background:#536f88}
+.zcc-empty{grid-column:1/-1;padding:44px 0;text-align:center;font:500 14px/1.7 "Noto Serif JP",serif;color:#7d6748}
+.zcc-btn{height:48px;border-radius:4px;border:1px solid #b8934a;background:#fffaf0;color:#4a3a28;font:700 15px/1 "Noto Serif JP",serif;letter-spacing:.06em}
+.zcc-btn.ok{background:#8f6c2e;color:#fff}
+.zcc-btn:disabled{opacity:.5}
+
+/* キャラ一覧（zchar-card）の名前。上の .zcc-name と同じ見た目 */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid.primoa-index-grid .zchar-card .zchar-meta .zcc-name{display:block !important;margin:0 !important}

@@ -85,3 +85,23 @@ html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-next .bonus-da
 html body #screen-bonus #xl-pager > .xl-page{overflow-y:auto;overflow-x:hidden;justify-content:flex-start;-webkit-overflow-scrolling:touch}
 html body #screen-bonus #xl-pager > .xl-page > .bonus-page-card{flex:1 0 auto !important;height:auto !important;max-height:none !important;min-height:100% !important}
 html body #screen-bonus #xl-pager > .xl-page > .bonus-page-card .bonus-mixed-row{grid-template-rows:repeat(2,minmax(128px,1fr)) !important;flex:1 0 auto !important}
+
+/* =========================================================
+   build2585 — 札とタイトルのズレを修正
+   「受取済み」「NEXT」は left:50% に置いてから半分左へ戻す作りだが、戻す指定（transform）だけが
+   css/style.css の transform:none!important に負けて、右へはみ出していた。
+   ========================================================= */
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day .bonus-day-mark.bonus-day-mark-claimed{transform:translate(-50%,-50%) rotate(-8deg) !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day .bonus-day-mark.bonus-day-mark-next{transform:translate(-50%,-55%) !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-claimed .bonus-day-mark.bonus-day-mark-claimed{animation:bonusMarkFade2585 .5s ease-out both !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-just-next .bonus-day-mark.bonus-day-mark-next{animation:bonusMarkFade2585 .45s .35s ease-out both !important}
+@keyframes bonusMarkFade2585{0%{opacity:0;scale:1.9}60%{opacity:1;scale:.94}100%{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){html body #screen-bonus .bonus-mixed-row .bonus-mixed-day .bonus-day-mark.bonus-day-mark{animation:none !important}}
+/* 縦に長い画面でも、結晶と文字をマスの真ん中に（DAY7は元から真ん中） */
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day:not(.is-special){display:flex !important;flex-direction:column !important;justify-content:center !important}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day:not(.is-special) .bonus-mixed-reward{flex:0 0 auto !important;height:auto !important;margin:26px 0 0 !important}
+/* タイトルを画面の真ん中に */
+html body #screen-bonus .app-page-header{position:relative}
+html body #screen-bonus .app-page-heading.bonus-page-heading{position:absolute !important;grid-column:1/-1 !important;left:0 !important;right:0 !important;bottom:0 !important;width:auto !important;margin:0 !important;text-align:center !important;pointer-events:none}
+html body #screen-bonus .app-page-title{display:inline-block !important;padding-left:.12em}
+html body #screen-bonus .bonus-mixed-row .bonus-mixed-day.is-next:not(.is-special) .bonus-day-head{translate:0 6px} /* NEXTの札とDAYの文字を離す */

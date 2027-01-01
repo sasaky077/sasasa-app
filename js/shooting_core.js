@@ -4883,7 +4883,8 @@
   function readTitleBattleMultipliers() {
     // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.3（build2567）
     // build2252: titleId・level も持つ（発動時にどの称号の効果かを表示するため）
-    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, titleId: '', level: 0 };
+    // build2583: charaId・charaAtk＝推し称号。そのキャラ1人のATKだけに掛ける（スコアアタックでは無効）
+    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, charaId: 0, charaAtk: 1, titleId: '', level: 0 };
     try {
       const m = window.ZeraphiaTitles && typeof window.ZeraphiaTitles.getBattleMultipliers === 'function'
         ? window.ZeraphiaTitles.getBattleMultipliers() : null;
@@ -4894,6 +4895,8 @@
       });
       const g = Number(m.lethalGuard);
       if (Number.isFinite(g) && g > 0) base.lethalGuard = Math.min(1, g);
+      const ca = Number(m.charaAtk);
+      if (!isScoreAttackStage() && Number(m.charaId) > 0 && Number.isFinite(ca) && ca > 1) { base.charaId = Number(m.charaId); base.charaAtk = Math.min(1.25, ca); }
       base.titleId = String(m.titleId || '');
       base.level = Math.max(0, Number(m.level) || 0);
     } catch (_) {}
@@ -4975,11 +4978,13 @@
     arena.appendChild(el);
     setTimeout(() => el.remove(), 1850);
   }
-  function applyTitleEffectToProfile(profile, mul) {
-    if (!profile || !mul || (mul.hp === 1 && mul.atk === 1)) return profile;
+  function applyTitleEffectToProfile(profile, mul, charaId) {
+    if (!profile || !mul) return profile;
+    const own = Number(charaId) > 0 && Number(charaId) === Number(mul.charaId) ? Number(mul.charaAtk || 1) : 1;
+    if (mul.hp === 1 && mul.atk === 1 && own === 1) return profile;
     const next = Object.assign({}, profile);
     if (mul.hp !== 1) next.hp = Math.max(1, Math.round(Number(profile.hp || 1) * mul.hp));
-    if (mul.atk !== 1) next.atk = Math.max(0, Math.round(Number(profile.atk || 0) * mul.atk));
+    if (mul.atk * own !== 1) next.atk = Math.max(0, Math.round(Number(profile.atk || 0) * mul.atk * own));
     return next;
   }
   function getTitleUltGainMultiplier() {
@@ -6648,7 +6653,7 @@
     // build2145: 装備中の称号の効果（HP/ATK）をこのバトルのキャラ性能に乗せる
     const titleBattleMul = readTitleBattleMultipliers();
     selectedPartyIds.forEach(id => {
-      resolvedProfiles[Number(id)] = applyTitleEffectToProfile(buildResonatedCharacterProfile(id), titleBattleMul);
+      resolvedProfiles[Number(id)] = applyTitleEffectToProfile(buildResonatedCharacterProfile(id), titleBattleMul, id);
     });
 
     const rawBossGaugeHps = Array.isArray(selectedStage?.bossGaugeHps)
@@ -18794,7 +18799,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (!state || !isChapter104BossStage()) return;
 
     const arnoId = Number(CHARACTER_ID.ARNO || 20);
-    const arno = applyTitleEffectToProfile(buildResonatedCharacterProfile(arnoId), state.titleBattleMul);
+    const arno = applyTitleEffectToProfile(buildResonatedCharacterProfile(arnoId), state.titleBattleMul, arnoId);
     if (!arno) return;
 
     state.characterProfiles[arnoId] = arno;
@@ -42368,6 +42373,21 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     return drops;
   }
 
+  // build2581: 星降ル夜・黄道の門の結晶を、報酬欄に1行足す（付与はサーバー済み。もらえた時だけ）
+  function renderCosmosGemReward(r) {
+    const list = document.getElementById('shooting-result-reward-list'), section = document.getElementById('shooting-result-rewards');
+    const gate = !!(r && r.gate_first_clear), amount = Math.floor(Number(r && (gate ? r.gate_gem : r.granted_gem)) || 0);
+    if (!list || !(amount > 0) || list.querySelector('.shooting-result-reward-gem')) return;
+    const z = r.star && window.CosmosZodiac && window.CosmosZodiac.BY_ID[r.star];
+    if (section) section.style.display = '';
+    list.insertAdjacentHTML('beforeend', buildShootingRewardItemHtml({ type: 'gem', name: '結晶', amount, amountPrefix: '+', detail: gate ? '黄道の門 初クリア' : (z ? z.name + ' 初クリア' : ''), image: 'images/icon_gem.webp' }));
+  }
+  // 挑んだ星座の名前（黄道の門・星降ル夜以外は空）
+  function getCosmosSignName() {
+    const z = window.CosmosZodiac && window.CosmosZodiac.BY_ID && window.CosmosZodiac.BY_ID[cosmosSign()];
+    return z ? z.name : '';
+  }
+
   function renderShootingClearRewards(win) {
     const section = document.getElementById('shooting-result-rewards');
     const list = document.getElementById('shooting-result-reward-list');
@@ -42641,6 +42661,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (stage.eventId === 'party_event') return 'パラレル・ソワレ ～並行世界への招待状～';
     if (stage.eventId === 'newyear_event') return '百八ノ鐘';
     if (stage.eventId === 'newyear_ex') return '煩悩を狩る黒き鎌';
+    if (stage.eventId === 'cosmos_test') return `SPECIAL PROC. ｜ ${stage.eventTitle || '星降ル夜'}`; // build2581: 星座名は下の行に出す
     if (stage.eventId === 'rpg_encounter') return String(stage.name || 'ENCOUNTER'); // build2448: 聖夜の幻影
     if (stage.eventId === 'phase_odyssey') {
       return `${String(stage.eventTitle || '位相回遊').trim()} ｜ FLOOR ${Math.max(1, Math.floor(Number(stage.stageNo || 1)))}`;
@@ -42785,16 +42806,14 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       // build2472: RETRYのCSSが display:flex !important で、双星律では表示されたままだった（抽選せずに再挑戦できてしまう）
       if (retryBtn && isSubShotLabStage()) retryBtn.style.setProperty('display', 'none', 'important');
     } else if (isCosmosStage() && window.CosmosZodiac && typeof window.CosmosZodiac.finishRun === 'function') {
-      // build2435: 星降ル夜：クリアで星座をひとつ（サーバーが抽選・結晶を付与）。RESULTの1行に表示
-      const czLabel = raidRow && raidRow.querySelector('.shooting-result-detail-label');
-      if (czLabel) czLabel.textContent = (selectedStage && selectedStage.cosmosGate) ? 'ZODIAC GATE' : 'CONSTELLATION';
-      if (raidRow) raidRow.style.display = win ? '' : 'none';
-      if (raidDamageEl) raidDamageEl.textContent = '…';
+      // build2581: 星降ル夜：星座名は見出しの下、結晶は報酬欄に出す（1行の表示はやめた）
+      if (raidRow) raidRow.style.display = 'none';
       if (retryBtn) retryBtn.style.setProperty('display', 'none', 'important');
       if (!state.cosmosFinished) {
         state.cosmosFinished = true;
+        const runState = state;
         state.cosmosFinishPromise = Promise.resolve(window.CosmosZodiac.finishRun({ win: !!win, elapsedMs: Math.round(Number(state.clearTimeMs || 0)) }))
-          .then(r => { if (raidDamageEl) raidDamageEl.textContent = window.CosmosZodiac.resultText(r) || '―'; return r; })
+          .then(r => { requestAnimationFrame(() => { if (state === runState) renderCosmosGemReward(r); }); return r; })
           .catch(err => { console.warn('[cosmos] finish failed', err); return null; });
       }
     } else if (isNewYearAny()) {
@@ -42946,6 +42965,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       stageLabel.textContent = getShootingResultStageLabel();
       stageLabel.style.display = stageLabel.textContent ? '' : 'none';
       stageLabel.title = stageLabel.textContent;
+      const signName = isCosmosStage() ? getCosmosSignName() : ''; // build2581: 星降ル夜の下に、挑んだ星座
+      if (signName) { const b = document.createElement('span'); b.textContent = signName; b.style.cssText = 'display:block;margin-top:6px;font-size:1.12em;font-weight:700;letter-spacing:.14em;color:#8a6320'; stageLabel.appendChild(b); }
     }
     if (score) score.textContent = String(state.score).padStart(6, '0');
     renderPartyScoreBreakdown(); // build2164: 夜会のみ。その他のリザルトでは明細を除去。
@@ -45642,6 +45663,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   window.closeShootingEvent = async function () {
     if (rejectShootingBattleAbandon()) return;
     window.__zsBattleRunning = false; // build2439
+    try { if (window.OshiTitle) setTimeout(() => window.OshiTitle.refresh(), 1500); } catch (_) {} // build2583
     if (perfSlowPending && !perfPromptShown) schedulePerfReloadPrompt(); // build2439
     // build2238: 戦闘から戻る時に、サーバーで付与された結晶・コインをHUDへ反映
     try { if (typeof window.syncWalletFromServer === 'function') setTimeout(() => window.syncWalletFromServer(true), 300); } catch (_) {}
@@ -54326,6 +54348,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     // SPECIAL PROC.  STORY / DAILY / SCORE / RAID 以外の巡行系はここへ統一。
     const specialName = getShootingSpecialStageInfoName(stage);
+    if (stage.eventId === 'cosmos_test' && getCosmosSignName()) return ['SPECIAL PROC.', specialName, getCosmosSignName()]; // build2581: 開幕にも星座名
     return ['SPECIAL PROC.', `${specialName}${difficulty ? `(${difficulty})` : ''}`];
   }
 
