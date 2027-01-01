@@ -36210,6 +36210,11 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     arena.style.setProperty('overflow', 'visible', 'important'); // 傾いた枠の端でゲージが欠けないように（外側は #shooting-stage が切る）
     arena.getBoundingClientRect = () => rect; // 大きさを測る処理には、回していない時の枠を返す
     refreshArenaInputRect(true);
+    arena.classList.add('is-libra');
+    libraView.full = new Set(LIBRA_STATIC.map(id => document.getElementById(id)).filter(Boolean));
+    Array.from(arena.children).forEach(el => { if (!libraView.full.has(el) && !libraView.fixed.includes(el)) libraAdopt(el); });
+    libraView.mo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (libraView && n.parentNode === arena) try { libraAdopt(n); } catch (_) {} })));
+    libraView.mo.observe(arena, { childList: true });
   }
   function setLibraView(a) {
     const v = libraView; if (!v) return;
@@ -36217,12 +36222,14 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const fit = Math.min(1, W / (W * c + H * n), H / (W * n + H * c));
     v.a = a; v.s = 1 - (1 - fit) * .72;
     v.arena.style.rotate = a.toFixed(2) + 'deg'; v.arena.style.scale = v.s.toFixed(4);
+    v.arena.style.setProperty('--libra-back', (-a).toFixed(2) + 'deg'); v.arena.style.setProperty('--libra-full', (1 / v.s).toFixed(4)); // 戦場の ::after に付く色の幕も、まっすぐに戻す
     if (v.bg) {
       const bw = v.bg.offsetWidth || W, bh = v.bg.offsetHeight || H;
       v.bg.style.rotate = a.toFixed(2) + 'deg'; v.bg.style.scale = Math.max((bw * c + bh * n) / bw, (bw * n + bh * c) / bh).toFixed(4);
     }
     // HP・ULTゲージ・コンボは読めないと困るので、画面に対して動かさない（戦場の中心を軸に逆へ回す）
-    libraPin(...v.fixed);
+    v.full.forEach(el => { if (!el.isConnected) v.full.delete(el); });
+    libraPin(...v.fixed, ...v.full);
   }
   // 戦場の中の部品を、画面に対して動かさない（戦場の中心を軸に、逆へ回して戻す）
   function libraPin(...els) {
@@ -36230,16 +36237,58 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     const W = v.rect.width || 390, H = v.rect.height || 700;
     els.forEach(el => {
       if (!el) return;
-      el.style.setProperty('transform-origin', `${(W / 2 - el.offsetLeft).toFixed(1)}px ${(H / 2 - el.offsetTop).toFixed(1)}px`, 'important');
+      // build2587: 支点（transform-origin）は変えず、ずれる分を translate で戻す。支点を変えると、COMBOの「ぽんっ」と膨らむ動きで大きく飛ぶため
+      const o = (getComputedStyle(el).transformOrigin || '0 0').split(' ').map(parseFloat), ox = el.offsetLeft + (o[0] || 0) - W / 2, oy = el.offsetTop + (o[1] || 0) - H / 2;
+      const r = -v.a * Math.PI / 180, c = Math.cos(r) / v.s, n = Math.sin(r) / v.s;
+      el.style.setProperty('translate', `${(ox * c - oy * n - ox).toFixed(1)}px ${(ox * n + oy * c - oy).toFixed(1)}px`, 'important');
       el.style.setProperty('rotate', (-v.a).toFixed(2) + 'deg', 'important'); el.style.setProperty('scale', (1 / v.s).toFixed(4), 'important');
     });
+  }
+  // build2587: 全画面の演出（ULTのカットイン・閃光・暗幕・星震の光・横長の帯）は、戦場と一緒に傾けない。
+  //  傾けると「斜めの四角が1枚乗っている」ように見えるため。戦場へ足された時に、見た目の大きさで自動で見分ける。
+  //   ・pin  … 画面に対してまっすぐ、ふだんと同じ大きさで出す
+  //   ・wide … 中で指の位置を使う幕（墨を描く画面など）。中身は戦場に合わせたまま、幕だけを画面の外まで広げる
+  const LIBRA_STATIC = ['shooting-ult-full-notice', 'shooting-start-copy', 'shooting-countdown'];
+  function libraHasPaint(el) {
+    return ['', '::before', '::after'].some(ps => {
+      const c = getComputedStyle(el, ps || null);
+      if (ps && (c.content === 'none' || c.content === 'normal')) return false;
+      return c.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor);
+    });
+  }
+  function libraKind(el) {
+    const v = libraView; if (!v || !(el instanceof HTMLElement) || el.tagName === 'CANVAS' || el.tagName === 'IMG') return '';
+    const W = v.rect.width || 390, H = v.rect.height || 700, w = el.offsetWidth, h = el.offsetHeight;
+    if (w < W * .94) return '';
+    // 自機や敵に付いて動く輪・範囲は、戦場と一緒に傾けたまま（丸い物・動かして置いた物は対象外）
+    const cs = getComputedStyle(el), m = /^matrix\(([^)]+)\)$/.exec(cs.transform || ''), mv = m ? m[1].split(',').map(Number) : null;
+    if (/^(50|100)%|^999/.test(cs.borderTopLeftRadius) || el.offsetLeft > W * .03 || el.offsetLeft + w < W * .97 || (mv && Math.abs(mv[4]) > W * .1)) return '';
+    if (w === h || el.querySelector('canvas') && h < H * .9) return '';
+    const big = h >= H * .9, text = !!(el.textContent || '').trim();
+    const paint = h >= H * .3 && (libraHasPaint(el) || Array.from(el.children).some(c => c.offsetWidth >= W * .94 && c.offsetHeight >= H * .3 && c.tagName !== 'CANVAS' && libraHasPaint(c)));
+    if (big && el.querySelector('canvas')) return paint ? 'wide' : '';
+    return paint || (text && h < H * .5) || (text && big && cs.display === 'flex') ? 'pin' : '';
+  }
+  function libraAdopt(el) {
+    const v = libraView, kind = libraKind(el); if (!kind) return;
+    el.dataset.libraFull = kind;
+    if (kind === 'pin') { v.full.add(el); libraPin(el); return; }
+    const c = getComputedStyle(el), back = document.createElement('i');
+    back.setAttribute('aria-hidden', 'true');
+    back.style.cssText = 'position:absolute;inset:-45%;z-index:-1;pointer-events:none;display:block';
+    back.style.backgroundColor = c.backgroundColor; back.style.backgroundImage = c.backgroundImage;
+    el.style.setProperty('background', 'none', 'important'); el.style.setProperty('overflow', 'visible', 'important');
+    el.style.setProperty('isolation', 'isolate');
+    el.prepend(back);
   }
   function stopLibraView() {
     const v = libraView; if (!v) return;
     libraView = null;
-    [v.arena, v.bg, ...v.fixed].forEach(el => { if (!el) return; el.style.removeProperty('rotate'); el.style.removeProperty('scale'); });
-    v.fixed.forEach(el => el.style.removeProperty('transform-origin'));
-    v.arena.style.removeProperty('overflow');
+    if (v.mo) v.mo.disconnect();
+    const pinned = [...v.fixed, ...v.full];
+    [v.arena, v.bg, ...pinned].forEach(el => { if (!el) return; el.style.removeProperty('rotate'); el.style.removeProperty('scale'); });
+    pinned.forEach(el => el.style.removeProperty('translate'));
+    ['overflow', '--libra-back', '--libra-full'].forEach(k => v.arena.style.removeProperty(k)); v.arena.classList.remove('is-libra');
     try { delete v.arena.getBoundingClientRect; } catch (_) {}
     document.getElementById('cosmos-libra-warn')?.remove();
     refreshArenaInputRect(true);
@@ -36286,6 +36335,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       if (phase < 3) { g.x = Math.sin(t) * S.libraSlide; g.y = 1; } else { g.x = Math.sin(t); g.y = Math.cos(t); }
       e.shapes.forEach(sh => { if (sh.inWorld && sh.body.isSleeping) { try { M.Sleeping.set(sh.body, false); } catch (_) {} } });
     }
+    // コンボの桁が増えると位置がずれるので、止まっている間も合わせ直す
+    if (!L.moving && now >= (L.pinAt || 0)) { L.pinAt = now + 200; setLibraView(L.a); }
     if (phase >= 3 && (L.to % 360 !== 0 || L.moving)) pointerY = Math.min(pointerY, e.h - S.libraTopRoom);
   }
   function updateCosmosSign(now, dtMs, phase) {
@@ -36378,6 +36429,10 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       #shooting-arena .cosmos-meteor-warn.is-lethal{height:5px;top:-2.5px;background:linear-gradient(90deg,rgba(255,40,70,.9),rgba(255,40,70,.55));box-shadow:0 0 10px rgba(255,30,60,.9);animation:csRed .18s ease-in-out infinite alternate}
       #shooting-arena .cosmos-meteor.is-lethal i{background:linear-gradient(90deg,transparent,#ff2d50)}
       #shooting-arena .cosmos-meteor.is-lethal b{background:#ff2d50;box-shadow:0 0 16px 6px rgba(255,30,60,.9)}
+      #shooting-event-root #shooting-arena.is-libra::after,#shooting-event-root #shooting-arena.is-libra::before{rotate:var(--libra-back,0deg);scale:var(--libra-full,1)}
+      #shooting-event-root.shion-curse-active #shooting-arena.is-libra,#shooting-event-root.jig-scramble-active #shooting-arena.is-libra{box-shadow:none!important}
+      #shooting-event-root.shion-curse-active #shooting-arena.is-libra::before,#shooting-event-root.jig-scramble-active #shooting-arena.is-libra::before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;box-shadow:inset 0 0 46px rgba(150,70,230,.45)}
+      #shooting-event-root.jig-scramble-active #shooting-arena.is-libra::before{box-shadow:inset 0 0 38px rgba(159,218,178,.1)}
       #shooting-event-root #cosmos-libra-warn{position:absolute;left:50%;top:44%;z-index:60;width:190px;margin:-95px 0 0 -95px;text-align:center;pointer-events:none;animation:csLibraIn .25s ease-out both}
       #shooting-event-root #cosmos-libra-warn svg{display:block;width:120px;margin:0 auto 6px;filter:drop-shadow(0 0 8px rgba(150,170,255,.95));animation:csLibraSpin 1.4s cubic-bezier(.5,0,.5,1) both}
       #shooting-event-root #cosmos-libra-warn b{font:800 21px/1.2 "Noto Serif JP",serif;letter-spacing:.12em;color:#fff;text-shadow:0 0 10px #4b5bd6,0 0 3px #0a0c22}

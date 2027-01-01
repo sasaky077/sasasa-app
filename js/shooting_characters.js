@@ -1089,7 +1089,7 @@
     "id": 61, "name": "チハヤ", "element": "aqua", "hp": 600, "atk": 285,
     "image": "images/chara_61_battle_back.webp",
     "panelImage": "images/chara_61_panel.webp",
-    "cutinImage": "images/chara_61_cutin.webp",
+    "cutinImage": "images/chara_61_cutin.webp?v=2587",
     "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
     "portraitImage": "images/chara_61.webp", "homeImage": "images/chara_61_cut.webp",
     "upImage": "images/chara_61_up.webp", "homeScale": 0.86,
