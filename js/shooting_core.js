@@ -4884,7 +4884,8 @@
     // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.3（build2567）
     // build2252: titleId・level も持つ（発動時にどの称号の効果かを表示するため）
     // build2583: charaId・charaAtk＝推し称号。そのキャラ1人のATKだけに掛ける（スコアアタックでは無効）
-    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, charaId: 0, charaAtk: 1, titleId: '', level: 0 };
+    // build2589: ultStart＝称号「幕明け」。開始時に先頭のキャラのULTゲージが満タンになる割合（0〜1）
+    const base = { hp: 1, atk: 1, ult: 1, lethalGuard: 0, ultStart: 0, charaId: 0, charaAtk: 1, titleId: '', level: 0 };
     try {
       const m = window.ZeraphiaTitles && typeof window.ZeraphiaTitles.getBattleMultipliers === 'function'
         ? window.ZeraphiaTitles.getBattleMultipliers() : null;
@@ -4897,6 +4898,7 @@
       if (Number.isFinite(g) && g > 0) base.lethalGuard = Math.min(1, g);
       const ca = Number(m.charaAtk);
       if (!isScoreAttackStage() && Number(m.charaId) > 0 && Number.isFinite(ca) && ca > 1) { base.charaId = Number(m.charaId); base.charaAtk = Math.min(1.25, ca); }
+      base.ultStart = Math.max(0, Math.min(1, Number(m.ultStart) || 0));
       base.titleId = String(m.titleId || '');
       base.level = Math.max(0, Number(m.level) || 0);
     } catch (_) {}
@@ -4986,6 +4988,18 @@
     if (mul.hp !== 1) next.hp = Math.max(1, Math.round(Number(profile.hp || 1) * mul.hp));
     if (mul.atk * own !== 1) next.atk = Math.max(0, Math.round(Number(profile.atk || 0) * mul.atk * own));
     return next;
+  }
+  // build2589: 称号「幕明け」。戦闘を始める時（出撃・RETRY）に、編成の先頭のキャラだけULTを100%にする。
+  //  位相回遊は1階層目だけ（毎階層だと持ち越しの意味がなくなる）。オリジン（ULT禁止）とCH01-01（ゲージの練習）は対象外。中断からの再開では、保存したゲージのまま
+  function applyTitleUltStart() {
+    const rate = Number(state && state.titleBattleMul && state.titleBattleMul.ultStart || 0);
+    const member = state && Array.isArray(state.party) ? state.party[0] : null;
+    if (!(rate > 0) || !member || isOriginStage() || isChapter101TutorialStage()) return;
+    if (isPhaseOdysseyStage() && Number(selectedStage?.stageNo || 0) !== 1) return;
+    const need = Math.max(0, Number(getBattleCharacter(member.id)?.burstNeed || 0));
+    if (!(need > 0)) return;
+    member.burst = Math.max(Number(member.burst || 0), need * rate);
+    if (member.burst >= need) member.ultReadyNotified = true;
   }
   function getTitleUltGainMultiplier() {
     const m = state && state.titleBattleMul;
@@ -45130,6 +45144,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     resetState();
     setupFriendSupport(); // build2068: お助けフレンド
     applyPhaseOdysseyCarryover();
+    applyTitleUltStart(); // build2589
     startNewYearBattle(); // build2480
     if (isSubShotLabStage()) { ensureSubShotLabState(); installSubShotLabHpGuard(); syncSubShotLabBossVisibility(); } // build2382: 双星律はPHASE 1（雑魚戦）から
     // v163: issue/restore a server-side run token before battle can produce a first-clear reward.
@@ -45632,6 +45647,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // さらにclearProjectiles自体もDOM直指定で消すため、画像だけ残るゴーストを防ぐ。
     clearProjectiles();
     resetState();
+    applyTitleUltStart(); // build2589
     startNewYearBattle(); // build2480
     setupFriendSupport(); // build2470: RETRYでもフレンドスキルを未使用に戻す（出撃時と同じ準備）
     // RETRY is a fresh client battle state; obtain a valid server run token again.
