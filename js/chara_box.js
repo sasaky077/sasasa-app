@@ -1,5 +1,5 @@
 /* =========================================================
-   build2631: キャラ一覧・詳細の「1体ずつ」の部品（鍵・サブショットの印・同じキャラの切り替え・BOXの枠）
+   build2631: キャラ一覧・詳細の「1体ずつ」の部品（鍵・サブショットの印・BOXの枠）
    どの個体かは js/character_rows.js。見た目は css/chara_box.css
    ========================================================= */
 (function(){
@@ -28,14 +28,7 @@
     finally{ busy = false; }
   }
 
-  // 詳細：同じキャラが2体以上いる時の切り替え
-  function copiesHTML(id, row){
-    const list = R.list(id); if(list.length < 2) return '';
-    return '<div class="cbx-copies" role="group" aria-label="同じキャラの切り替え">' + list.map(e => {
-      const on = R.rowId(e) === Number(row), lb = R.lbOf(e);
-      return `<button type="button" class="${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="event.stopPropagation();CharaBox.show(${Number(id)},${R.rowId(e)})">${e.isLocked ? KEY(true) : ''}<b>Lv.${R.lvOf(e)}</b><span class="zcc-lb" aria-label="${lb}凸">${[1,2,3,4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('')}</span></button>`;
-    }).join('') + '</div>';
-  }
+  // 詳細をその1体で開き直す
   function show(id, row){ window.currentZukanDetailRowId = Number(row); window.renderBoxDetail(Number(id)); }
 
   // 消える個体の注意（凸の素材・売却で共通）
@@ -223,6 +216,6 @@
     draw(); document.body.appendChild(el);
   }
 
-  window.CharaBox = Object.freeze({ cardMarks, lockButtonHTML, toggleLock, copiesHTML, show, warnHTML, subHTML, renderBar, openExpand, setMode, isFull, openFull, lapReward, released, status:() => st, reload:loadStatus });
+  window.CharaBox = Object.freeze({ cardMarks, lockButtonHTML, toggleLock, show, warnHTML, subHTML, renderBar, openExpand, setMode, isFull, openFull, lapReward, released, status:() => st, reload:loadStatus });
   window.addEventListener('zeraphia:rows-loaded', () => void loadStatus());
 })();
