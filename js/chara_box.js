@@ -65,19 +65,22 @@
   function renderBar(){
     const bar = document.getElementById('chara-box-bar'); if(!bar) return;
     if(Date.now() - asked > (st ? 20000 : 60000)) void loadStatus();
-    bar.hidden = !st || mode || window.currentZukanDetailCharaId != null; if(!st) return;
+    const count = document.getElementById('chara-box-count');
+    bar.hidden = count.hidden = !st || mode || window.currentZukanDetailCharaId != null; if(!st) return;
     const n = owned();
-    bar.innerHTML = `<span>BOX</span><b class="${n >= st.capacity ? 'is-full' : ''}">${n}<small> / ${st.capacity}</small></b><button type="button" onclick="CharaBox.setMode(true)">${released() ? '売却・鍵' : '鍵'}</button><button type="button" onclick="CharaBox.openExpand()">枠を増やす</button>`;
+    bar.innerHTML = (released() ? '<button type="button" onclick="CharaBox.setMode(true)">売却する</button>' : '') + '<button type="button" onclick="CharaBox.openExpand()">BOX拡張</button>';
+    count.innerHTML = `<span class="${n >= st.capacity ? 'is-full' : ''}"><b>${n}</b> / ${st.capacity}</span>`;
   }
 
-  // ---------- まとめて選ぶ（売却・鍵） ----------
+  // ---------- まとめて選ぶ（売却） ----------
   let mode = false, wasGrouped = false;
   const picked = new Set();
   const entries = () => (window.box || []).filter(b => b && picked.has(R.rowId(b)));
   const rarityOf = e => { const c = (window.CHARACTERS || []).find(x => Number(x.id) === Number(e.id)); return String(c && c.rarity || e.rarity || 'r').toLowerCase() === 'sr' ? 'sr' : 'r'; };
-  const blockOf = e => Number(e.id) === 1 || Number(e.id) === 52 ? (Number(e.id) === 1 ? 'エリ' : 'ノア') + 'は売却できません' : e.isLocked ? '鍵のかかったキャラが入っています。先に鍵を外してください' : R.inUse(e) ? (R.useLabel(e) || 'ホーム') + 'に使っているキャラが入っています。先に外してください' : '';
+  const blockOf = e => Number(e.id) === 1 || Number(e.id) === 52 ? (Number(e.id) === 1 ? 'エリ' : 'ノア') + 'は売却できません' : e.isLocked ? '鍵のかかったキャラは売却できません' : R.inUse(e) ? (R.useLabel(e) || 'ホーム') + 'に使っているキャラは売却できません' : '';
+  const blockOfRow = row => { const e = (window.box || []).find(b => b && R.rowId(b) === row); return e ? blockOf(e) : ''; };
   function setMode(on){
-    if(mode === !!on) return;
+    if(mode === !!on || (on && !released())) return;
     mode = !!on; picked.clear();
     const f = window.zukanIndexFilter;
     if(f){ if(on){ wasGrouped = f.grouped; f.grouped = false; } else f.grouped = wasGrouped; }
@@ -85,20 +88,19 @@
     document.getElementById('cbx-foot')?.remove();
     if(mode){
       const el = document.createElement('div'); el.id = 'cbx-foot';
-      el.innerHTML = '<p></p><div><button type="button" class="zcc-btn" data-no>やめる</button><button type="button" class="zcc-btn" data-lock></button>' + (released() ? '<button type="button" class="zcc-btn ok" data-sell></button>' : '') + '</div>';
-      el.addEventListener('click', e => { if(e.target.closest('[data-no]')) setMode(false); else if(e.target.closest('[data-lock]')) void lockPicked(); else if(e.target.closest('[data-sell]')) confirmSell(); });
+      el.innerHTML = '<p></p><div><button type="button" class="zcc-btn" data-no>やめる</button><button type="button" class="zcc-btn ok" data-sell></button></div>';
+      el.addEventListener('click', e => { if(e.target.closest('[data-no]')) setMode(false); else if(e.target.closest('[data-sell]')) confirmSell(); });
       document.body.appendChild(el); syncFoot();
     }
     window.renderBox();
   }
   function syncFoot(){
     const el = document.getElementById('cbx-foot'); if(!el) return;
-    const list = entries(), n = list.length, allLocked = n > 0 && list.every(e => e.isLocked), lock = el.querySelector('[data-lock]'), sell = el.querySelector('[data-sell]');
-    el.querySelector('p').textContent = n ? n + '体を選択中' : 'キャラを選んでください';
-    lock.textContent = allLocked ? '鍵を外す' : '鍵をかける'; lock.disabled = !n || busy;
-    if(sell){ sell.textContent = '売却する'; sell.disabled = !n || busy; }
+    const n = entries().length, sell = el.querySelector('[data-sell]');
+    el.querySelector('p').textContent = n ? n + '体を選択中' : '売却するキャラを選んでください';
+    sell.textContent = '売却する'; sell.disabled = !n || busy;
   }
-  function paint(){ document.querySelectorAll('#box-grid .primoa-index-card').forEach(c => { const on = picked.has(Number(c.dataset.rowId)); c.classList.toggle('cbx-picked', on); if(mode) c.setAttribute('aria-pressed', String(on)); else c.removeAttribute('aria-pressed'); }); }
+  function paint(){ document.querySelectorAll('#box-grid .primoa-index-card').forEach(c => { const on = picked.has(Number(c.dataset.rowId)); c.classList.toggle('cbx-picked', on); c.classList.toggle('cbx-blocked', mode && !!blockOfRow(Number(c.dataset.rowId))); if(mode) c.setAttribute('aria-pressed', String(on)); else c.removeAttribute('aria-pressed'); }); }
   // 選んでいる間は、カードを押しても詳細を開かない
   document.addEventListener('click', e => {
     if(!mode) return;
@@ -106,6 +108,7 @@
     e.preventDefault(); e.stopImmediatePropagation();
     const row = Number(card.dataset.rowId); if(!row || busy) return;
     if(picked.has(row)) picked.delete(row);
+    else if(blockOfRow(row)){ say(blockOfRow(row)); return; }
     else if(picked.size >= 200){ say('一度に選べるのは200体までです'); return; }
     else picked.add(row);
     paint(); syncFoot();
@@ -115,14 +118,6 @@
   const zukan = document.getElementById('screen-zukan');
   new MutationObserver(() => { if(mode && !zukan.classList.contains('active')) setMode(false); }).observe(zukan, { attributes:true, attributeFilter:['class'] });
 
-  async function lockPicked(){
-    const list = entries(); if(!list.length || busy) return;
-    const on = !list.every(e => e.isLocked), top = document.querySelector('#screen-zukan .zukan-screen-scroll')?.scrollTop || 0;
-    busy = true; syncFoot();
-    try{ await R.setLock(list.map(R.rowId), on); busy = false; setMode(false); say(list.length + '体の鍵を' + (on ? 'かけました' : '外しました')); }
-    catch(err){ busy = false; syncFoot(); console.warn('[chara box] lock', err && (err.message || err)); say('鍵を変更できませんでした。通信状態を確認してください'); }
-    void top;
-  }
   const FLOWER = { sr:['聖霊花(SR)', 'images/item_flower_sr.webp'], r:['聖霊花(R)', 'images/item_flower_r.webp'] };
   const newId = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
   function confirmSell(){
@@ -168,7 +163,7 @@
   function openFull(){
     document.getElementById('cbx-full')?.remove();
     const el = document.createElement('div'); el.id = 'cbx-full'; el.className = 'modal-overlay active cbx-modal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = '<div class="modal"><div class="modal-inner"><h2>BOXがいっぱいです</h2><p class="cbx-ex-cap"><b>' + owned() + '</b> / ' + (st ? st.capacity : '') + '</p><p class="cbx-sell-note">BOXを空けてから引いてください。</p><div class="cbx-full-go"><button type="button" class="zcc-btn ok" data-sell>キャラを売却する</button><button type="button" class="zcc-btn" data-more>BOXの枠を増やす</button><button type="button" class="zcc-btn" data-no>閉じる</button></div></div></div>';
+    el.innerHTML = '<div class="modal"><div class="modal-inner"><h2>BOXがいっぱいです</h2><p class="cbx-ex-cap"><b>' + owned() + '</b> / ' + (st ? st.capacity : '') + '</p><p class="cbx-sell-note">BOXを空けてから引いてください。</p><div class="cbx-full-go"><button type="button" class="zcc-btn ok" data-sell>キャラを売却する</button><button type="button" class="zcc-btn" data-more>BOX拡張</button><button type="button" class="zcc-btn" data-no>閉じる</button></div></div></div>';
     el.addEventListener('click', e => {
       if(e.target === el || e.target.closest('[data-no]')) el.remove();
       else if(e.target.closest('[data-more]')){ el.remove(); openExpand(); }
@@ -191,7 +186,7 @@
     let request = newId(), n = 1, gem = Number(window.userProfile && window.userProfile.gem != null ? window.userProfile.gem : st.gem || 0), sending = false;
     const max = () => Math.max(1, Math.min(100, Math.floor(gem / cost)));
     el.id = 'cbx-expand'; el.className = 'modal-overlay active cbx-modal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = '<div class="modal"><div class="modal-inner"><h2>BOXの枠を増やす</h2><p class="cbx-ex-cap"></p><div class="cbx-ex-step"><button type="button" data-d="-10">−10</button><button type="button" data-d="-1">−</button><strong></strong><button type="button" data-d="1">＋</button><button type="button" data-d="10">＋10</button></div><p class="cbx-ex-cost"></p><div class="cbx-ex-foot"><button type="button" class="zcc-btn" data-no>やめる</button><button type="button" class="zcc-btn ok" data-ok>増やす</button></div></div></div>';
+    el.innerHTML = '<div class="modal"><div class="modal-inner"><h2>BOX拡張</h2><p class="cbx-ex-cap"></p><div class="cbx-ex-step"><button type="button" data-d="-10">−10</button><button type="button" data-d="-1">−</button><strong></strong><button type="button" data-d="1">＋</button><button type="button" data-d="10">＋10</button></div><p class="cbx-ex-cost"></p><div class="cbx-ex-foot"><button type="button" class="zcc-btn" data-no>やめる</button><button type="button" class="zcc-btn ok" data-ok>増やす</button></div></div></div>';
     const q = s => el.querySelector(s);
     const draw = () => {
       n = Math.max(1, Math.min(max(), n));
