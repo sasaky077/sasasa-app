@@ -3623,6 +3623,9 @@
         const levelLabel = wrap?.querySelector('.shooting-character-level-label');
         const guest = getStoryGuestSpec(id);
         if (levelLabel && guest) levelLabel.textContent = `Lv.${guest.level}`;
+        // build2669: 凸も、そのステージで使う強さを出す
+        if (guest && window.CharaCard) { el.querySelector('.cl-gems')?.remove(); el.insertAdjacentHTML('beforeend', window.CharaCard.gemsHTML(guest.limitBreak)); }
+        const nm = el.querySelector('.zcc-name'); if (nm && c?.name) nm.textContent = c.name;
         const portrait = wrap?.querySelector('.shooting-character-portrait img:not(.shooting-character-element-icon)');
         if (portrait && c?.name) portrait.alt = c.name;
         // build2627: 未所持でも属性マークを出す（弱点で仲間を選べるように）
@@ -4638,14 +4641,14 @@
   }
 
   // 獲得したデイノヴァをローカルの所持一覧へ反映（ノアの解放と同じ手順）。
-  async function syncDroppedDeinovaToLocal(sb, characterRowId) {
+  async function syncDroppedDeinovaToLocal(sb, characterRowId, charaId = 113) {
     try {
       const rowRes = await sb.from('collected_characters').select('*').eq('id', Number(characterRowId)).maybeSingle();
       if (rowRes && rowRes.error) throw rowRes.error;
       const row = rowRes && rowRes.data;
       if (!row) return;
       // index.html の大域（let/function）を参照する。ノアの解放処理（noah_piece.js）と同じ書き方。
-      const chara = typeof getCharaById === 'function' ? getCharaById(113) : null;
+      const chara = typeof getCharaById === 'function' ? getCharaById(charaId) : null;
       if (!chara) return;
       const entry = typeof buildOwnedEntryFromChara === 'function'
         ? buildOwnedEntryFromChara(chara, row)
@@ -4653,7 +4656,7 @@
       if (!entry) return;
       entry.db_id = row.id;
       if (typeof box !== 'undefined' && Array.isArray(box) && !box.some(x => x && Number(x.db_id) === Number(entry.db_id))) box.push(entry);
-      if (typeof collected !== 'undefined' && collected) collected[113] = collected[113] || entry;
+      if (typeof collected !== 'undefined' && collected) collected[charaId] = collected[charaId] || entry;
       try { if (typeof renderBox === 'function') renderBox(); } catch (_) {}
       try { if (typeof updateMainUI === 'function') updateMainUI(); } catch (_) {}
       try { if (typeof updateZukanLimitBreakNotice === 'function') updateZukanLimitBreakNotice(); } catch (_) {}
@@ -5061,8 +5064,15 @@
     if (isPhaseOdysseyStage() && Number(selectedStage?.stageNo || 0) !== 1) return;
     const need = Math.max(0, Number(getBattleCharacter(member.id)?.burstNeed || 0));
     if (!(need > 0)) return;
-    member.burst = Math.max(Number(member.burst || 0), need * rate);
-    if (member.burst >= need) member.ultReadyNotified = true;
+    state.titleUltStart = { member, need, goal: Math.max(Number(member.burst || 0), need * rate) }; // build2670: ここでは溜めず、効果の表示に合わせて溜める
+  }
+  // build2670: 幕明けのゲージを溜める。ms をかけて伸ばす（0ならすぐ）。表示が出ない始まり方でも、戦闘開始までに必ず溜まる
+  function fillTitleUltStart(ms) {
+    const st = state, f = st && st.titleUltStart; if (!f) return;
+    const done = () => { if (st.titleUltStart !== f) return; st.titleUltStart = null; f.member.burst = Math.max(Number(f.member.burst || 0), f.goal); if (f.member.burst >= f.need) f.member.ultReadyNotified = true; if (state === st) renderHud(); };
+    if (!(ms > 0)) { done(); return; } if (f.at) return; f.at = performance.now(); const from = Number(f.member.burst || 0);
+    const step = () => { if (state !== st || st.ended || st.titleUltStart !== f) return; const k = Math.min(1, (performance.now() - f.at) / ms); if (k >= 1) { done(); return; } f.member.burst = Math.max(Number(f.member.burst || 0), from + (f.goal - from) * (1 - Math.pow(1 - k, 2))); f.member.ultReadyNotified = true; renderHud(); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
   // build2648: 戦闘開始（3・2・1 の「3」）で、効いている称号の帯を出し、効果を受けるキャラを光らせる。
   //  「華麗なる一族」は即死を防いだ時に出るので、ここでは出さない。位相回遊は1階層目だけ。中断からの再開では出さない
@@ -5086,6 +5096,7 @@
     const active = Number(state.activeCharacterId);
     setTimeout(() => {
       if (!state || state.ended) return;
+      if (hits.some(h => h.kind === 'ult_start')) fillTitleUltStart(700);
       const on = hits.filter(h => h.ids.includes(active)).map(h => h.kind);
       if (on.length) { flashTitlePlayer(); spawnTitleBoost(Number(state.player.x), Number(state.player.y), on); }
       const peers = coop(); // 「全員のATK」は、仲間も光る
@@ -6581,12 +6592,12 @@
         Number(id) === Number(CHARACTER_ID.ERI);
 
       return (fixedStoryMember || fixedStoryEri)
-        ? `<button type="button" class="shooting-party-slot filled fixed" data-character-id="${id}" aria-label="${c.name}・ストーリー固定枠">
+        ? `<button type="button" class="shooting-party-slot filled fixed rarity-${String(c.rarity || '').toLowerCase() === 'sr' ? 'sr' : 'r'}" data-character-id="${id}" aria-label="${c.name}・ストーリー固定枠">
             <span class="zpf-slot-number">${i + 1}</span>
             ${getShootingPartySlotElementIconHtml(c)}
             <img src="${getCharacterPanelImage(c)}" alt="${c.name}" draggable="false"><small>${c.name}</small>
           </button>`
-        : `<button type="button" class="shooting-party-slot filled" data-character-id="${id}" onclick="removeShootingPartyCharacter(${id})" aria-label="${c.name}を外す">
+        : `<button type="button" class="shooting-party-slot filled rarity-${String(c.rarity || '').toLowerCase() === 'sr' ? 'sr' : 'r'}" data-character-id="${id}" onclick="removeShootingPartyCharacter(${id})" aria-label="${c.name}を外す">
             <span class="zpf-slot-number">${i + 1}</span>
             ${getShootingPartySlotElementIconHtml(c)}
             <img src="${getCharacterPanelImage(c)}" alt="${c.name}" draggable="false"><small>${c.name}</small><i>×</i>
@@ -14492,7 +14503,7 @@
     p.y += p.vy * dt;
     const ang = Math.atan2(p.vx, -p.vy);
     if (Math.abs(ang - Number(p.cwAngle || 0)) > 0.02) {
-      p.cwAngle = ang;
+      p.cwAngle = ang; p.el._shotFxRot = ang; // build2670: マルチの相手へ送る向き
       p.el.style.setProperty('--cw-angle', ang.toFixed(3) + 'rad');
     }
   }
@@ -40962,6 +40973,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
         state.countdown = false;
         state.running = true;
+        fillTitleUltStart(0); // build2670
         hidePhaseOdysseyVarietyBanner(); // build1685
         const resumeElapsedMs = Math.max(0, Number(state.resumeElapsedMsPending || 0));
         const isResumingBattle = resumeElapsedMs > 0;
@@ -45954,6 +45966,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     },
     // 出撃：編成画面は出さず、選んだ1人で始める。準備ができたら ready、go() でカウントダウン
     async start(stageId, charaId, hpScale, partyAtk) {
+      // build2670: もう一度の時、前の戦闘の駒と文字を残さない
+      (state && state.normalEnemies || []).forEach(e => { if (e && e.coopPiece) [e.el, e.hpEl, e.elementEl, e.weaknessBarrierEl].forEach(x => x?.remove()); });
+      document.querySelectorAll('#shooting-arena .coop-piece,.shooting-game-over-notice').forEach(e => e.remove()); removeBossDangerWarning(); document.getElementById(ROOT_ID)?.classList.remove('coop-stop');
       window.openShootingEvent({ stageId });
       selectedPartyIds = [Number(charaId)]; selectedCharacterId = Number(charaId); selectedBlessingId = null;
       clearEltenaBlackHole(); coopPartyAtk = partyAtk || null; try { resetState(); } finally { coopPartyAtk = null; } clearProjectiles(); applySelectedCharacterToUi();
@@ -45974,6 +45989,29 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (!state || state.ended) return; const root = document.getElementById(ROOT_ID);
       if (v) { if (state.paused) return; state.paused = true; state.pauseStartedAt = performance.now(); root?.classList.add('is-shooting-paused'); pointerActive = false; pointerIsTouch = false; activePointerId = null; }
       else { const m = document.getElementById('shooting-pause-menu'); if (m) { m.classList.remove('show'); m.setAttribute('aria-hidden', 'true'); } resumeShootingFromPause(true); }
+    },
+    // build2671: マルチの報酬（サーバーが決めた結果を、画面に合わせる）
+    rewardHtml: d => buildShootingRewardItemHtml(d),
+    rewardInfo(d) { // 拾ってきた物（サーバーの kind / id / amount）の名前と絵
+      const id = String(d.id || ''), amount = Math.max(1, Number(d.amount) || 1);
+      if (d.kind === 'character') return { name: String(SHOOTING_CHARACTERS[Number(id)]?.name || 'キャラ'), image: `images/chara_${id.padStart(2, '0')}_panel.webp`, amount };
+      if (d.kind === 'coin') return { name: 'コイン', image: 'images/icon_coin.webp', amount };
+      if (d.kind === 'gem') return { name: '結晶', image: 'images/icon_gem.webp', amount };
+      if (id === 'sub_shot_points') return { name: '再構成pt', image: 'images/ssl_icon_pt.webp', amount };
+      if (id === 'shinju_pt') return { name: '創世pt', image: 'images/shinju_aura.webp', amount };
+      const lv = { level_exp_small: ['強化素材・銅', 'bronze'], level_exp_medium: ['強化素材・銀', 'silver'], level_exp_large: ['強化素材・金', 'gold'] }[id];
+      if (lv) return { name: lv[0], image: `images/item_exp_${lv[1]}.webp`, amount };
+      const e = typeof window.getEvolutionMaterialDef === 'function' ? window.getEvolutionMaterialDef(id) : null;
+      return { name: String(e?.name || '素材'), image: String(e?.image || e?.img || ''), amount };
+    },
+    async gotRewards(r) { // 所持数は、サーバーが返した合計に合わせる（画面側では足さない）
+      const u = window.userProfile, P = Array.isArray(r.picks) ? r.picks : [];
+      if (u) for (const k of ['gem', 'coin']) if (r[k] != null && Number(r[k]) >= 0) u[k] = Number(r[k]);
+      if (typeof window.updateMainUI === 'function') window.updateMainUI();
+      if (typeof window.updateSummonGemUI === 'function') window.updateSummonGemUI();
+      try { if (P.some(x => x.kind === 'item') && typeof window.loadInventoryFromSupabase === 'function') await window.loadInventoryFromSupabase(getShootingUserId()); } catch (_) {}
+      try { if (P.some(x => x.id === 'shinju_pt')) void window.ShinjuProgress?.refreshFromServer?.(); if (P.some(x => x.id === 'sub_shot_points')) void window.SubShotLab?.refresh?.(); } catch (_) {}
+      for (const x of P) if (x.kind === 'character' && x.character_row_id) await syncDroppedDeinovaToLocal(window.zsSupabase, x.character_row_id, Number(x.id));
     },
     get slashFx() { return SlashFx; },
     bossNumber(d) { if (state && !state.ended && state.boss) showBossDamageNumber(d, true); },
@@ -46019,7 +46057,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 // build2615: 見た目の情報は弾ごとに1回だけ作って覚える（毎回 innerHTML を読むと、画像を抱えた弾＝イノリのブーメラン約21万文字で重くなる）
     shotDef(p) {
       const cls = String(p.el.className || ''), sig = cls + '|' + (p.playerCanvasKind || '') + '|' + (p.trapLastCountdownValue || ''); if (p.coopSig === sig) return p.coopDef; p.coopSig = sig; let d = null;
-      if (p.playerCanvasKind) d = { k: p.playerCanvasKind, e: p.playerCanvasElement || '', c: cls, i: p.coopInline || '' };
+      if (!p.playerCanvasKind && p.el instanceof Element && p.el.classList.contains('shooting-mia-charge-shot')) { const w = Math.round(Number(p._hw || 20) / 2) * 4; d = { d: 1, c: cls, i: `width:${w}px;height:${w}px;margin:0;--mia-charge-ratio:${Math.round(Number(p.el.style.getPropertyValue('--mia-charge-ratio') || 1) * 10) / 10}`, h: p.el.innerHTML }; }
+      else if (p.playerCanvasKind) d = { k: p.playerCanvasKind, e: p.playerCanvasElement || '', c: cls, i: p.coopInline || '' };
       else if (p.kind === 'inori_boomerang') d = { d: 1, b: 1, c: cls, i: '', h: '' };
       else if (p.el instanceof Element) { const h = p.el.innerHTML, v = Array.from(p.el.style || []).filter(n => n.startsWith('--') && !n.startsWith('--unit')).map(n => n + ':' + p.el.style.getPropertyValue(n)).join(';'); d = { d: 1, c: cls, i: v.length < 400 ? v : '', h: h.length < 1600 ? h : '' }; }
       if (d) d.y = [d.k || 'dom', d.e || '', d.c, d.i, p.trapLastCountdownValue || ''].join('|'); return p.coopDef = d;
@@ -46036,17 +46075,26 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         const def = getShootingEnemy(window.ShootingEnemies.SHOOTING_ENEMY_ID.MULTI_PIECE); e = def && createNormalEnemy(def, performance.now()); if (!e) return;
         e.coopPiece = p.n; e.hpMax = 1e9; e.hpEl?.remove(); e.elementEl?.remove(); e.hpEl = e.elementEl = null; e.el.src = `images/chara_62_piece_${p.k}.webp`; e.el.classList.add('coop-piece'); state.normalEnemies.push(e);
       }
-      e.hp = e.hpMax; e.x = e.baseX = p.x * W; e.y = e.baseY = p.y * H; positionUnit(e.el, e.x, e.y);
+      const px = p.x * W, py = p.y * H; e.hp = e.hpMax; e.baseX = px; e.baseY = py; if (e.x !== px || e.y !== py || !e.coopPut) { e.coopPut = true; e.x = px; e.y = py; positionUnit(e.el, px, py); }
     },
     onPiece() { const e = (state && state.normalEnemies || []).find(q => q && q.coopPiece); return !!e && Math.abs(e.x - state.player.x) < 34 && Math.abs(e.y - (state.player.y + Number(playerCoreDy || 0))) < 40; },
     boomerang(cls) { const el = document.createElement('i'); el.className = cls; el.innerHTML = '<img class="bm-sp" alt="">'; el.firstChild.src = getBoomerangArt((cls.match(/shooting-bullet-(fire|aqua|wood|dark|light)\b/) || [])[1] || 'light').blade; return el; },
     // 自分の設置物：[元の物, 種類（1砲台 2光線の大砲 3蜘蛛 4設置弾 5サブの光線）, x, y, 向き, 付加]
     props() {
       const out = []; if (!state || coopGhost) return out;
+      // build2670: 溜めているCHARGEの玉（種類6：向き＝溜まり具合、付加＝最大）
+      const ce = state.miaChargePreviewEl, cc = ce && ce.isConnected && state.miaChargeStartedAt ? getCurrentCharacter() : null;
+      if (cc) out.push([ce, 6, state.player.x, state.player.y - Number(cc.shotOffsetY || (Number(cc.id) === Number(CHARACTER_ID.KAINA) ? 40 : 44)), Number(ce.style.getPropertyValue('--mia-charge-ratio') || 0), ce.classList.contains('is-max') ? 1 : 0]);
       (state.conjureTurrets || []).forEach(t => { if (t && t.el) out.push([t, t.camillaSpider ? 3 : t.wisteria ? 2 : 1, t.x, t.y, t.camillaSpider ? Number(t.heading || 0) : Number(t.rotDeg || 0) * Math.PI / 180, t.latchTarget ? 1 : 0]); });
       (state.conjureDeployments || []).forEach(t => { if (t && Number.isFinite(t.x)) out.push([t, 4, t.x, t.y, 0, 0]); });
       const L = state.subLaserEl; if (L && L.isConnected && L.classList.contains('active')) out.push([L, 5, parseFloat(L.style.left) || 0, parseFloat(L.style.top) || 0, 0, parseFloat(L.style.height) || 0]);
       return out;
+    },
+    chargeView(c, el, x, y, ratio, max) {
+      const arena = document.getElementById('shooting-arena'); if (!arena) return null;
+      if (!el) { el = document.createElement('i'); el.className = 'shooting-bullet shooting-mia-charge-shot shooting-charge-preview coop-shot' + (Number(c.id) === Number(CHARACTER_ID.HAO) ? ' shooting-hao-charge-shot' : '') + getCharacterBulletClass(c); if (isChargeWaveCharacter(c)) { ensureChargeWaveStyle(); decorateChargeWaveElement(el, false, c); } arena.appendChild(el); }
+      if (el.coopRatio !== ratio) { el.coopRatio = ratio; const a = Math.max(18, Number(c.chargeMinSize || 30)), b = Math.max(a, Number(c.chargeMaxSize || 76)), s = Math.round(a + (b - a) * ratio) + 'px'; el.style.width = el.style.height = s; el.style.setProperty('--mia-charge-ratio', String(ratio)); el.style.opacity = String(.62 + ratio * .38); el.classList.toggle('is-max', !!max); }
+      positionUnit(el, x, y); return el;
     },
     laserDef(L) { const sig = L.className; if (L.coopSig !== sig) { L.coopSig = sig; L.coopDef = { d: 1, c: sig, i: ['--sl-band', '--ignis-laser-width'].map(n => n + ':' + L.style.getPropertyValue(n)).join(';'), h: L.innerHTML, y: 'L|' + sig }; } return L.coopDef; },
     propView(c, kind, x, y) {
@@ -52813,7 +52861,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         const el = document.createElement('div'); el.className = 'ecl-piece is-' + want; el.innerHTML = `<b><i></i><img src="images/chara_62_piece_${want}.webp" alt=""></b>`; arena.appendChild(el);
         p = state.eclipsePiece = { el, kind: want, shown: true }; placeEclipsePiece(p, now);
       }
-      const arena = p.el.parentNode, w = arena.clientWidth, s = getChapter4ShrinkBounds(now, w);
+      const arena = p.el.parentNode, w = Number(getArenaInputRect()?.width) || arena.clientWidth, s = getChapter4ShrinkBounds(now, w);
       if (p.x < 30 + Number(s.left || 0) || p.x > w - 30 - Number(s.right || 0)) placeEclipsePiece(p, now); // 壁が迫って取れなくなった時だけ、置き直す
       if (!state.ultCutinActive && !(coop() && coop().blocked()) && Math.abs(p.x - state.player.x) < 34 && Math.abs(p.y - 4 - (state.player.y + Number(playerCoreDy || 0))) < 42) {
         member.eclipseForm = p.kind; hideIgnisLaser();

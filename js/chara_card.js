@@ -28,6 +28,16 @@
     return out;
   }
   const at = (id, row, fn) => window.CharaRows && row ? window.CharaRows.withRow(id, row, fn) : fn();
+  // build2669: 限界突破の宝石（見た目は css/chara_index_card.css の .cl-gems）。どの画面も必ずこれを使う
+  const gemsHTML = lb => { lb = Math.max(0, Math.min(4, Number(lb) || 0)); return `<span class="cl-gems lb-${lb}" role="img" aria-label="${lb >= 4 ? '完凸' : lb + '凸'}">${lb >= 4 ? '<i></i>' : ''}</span>`; };
+  // 完凸の光は、画面に見えている物だけ動かす
+  let gemObs = null;
+  function watchGems(root){
+    if(typeof IntersectionObserver !== 'function' || !root) return;
+    if(!gemObs) gemObs = new IntersectionObserver(l => l.forEach(e => e.target.classList.toggle('is-seen', e.isIntersecting)));
+    root.querySelectorAll('.cl-gems.lb-4:not([data-w])').forEach((el, i) => { if(!el.firstChild) return; el.dataset.w = '1'; el.firstChild.style.animationDelay = (-(i % 5) * .9) + 's'; gemObs.observe(el); });
+  }
+  const rareOf = c => String(c.rarity || '').toLowerCase() === 'sr' ? 'sr' : 'r';
   function parts(c, o){ return at(c.id, o && o.row, () => partsNow(c, o)); }
   function partsNow(c, o){
     const id = Number(c.id), i = inst(id), el = elementOf(c), name = String(c.name || '');
@@ -35,15 +45,16 @@
     const icon = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(el) : '';
     return {
       attr: `type="button" data-id="${id}"${o && o.row ? ` data-row-id="${o.row}"` : ''} aria-pressed="${!!(o && o.pick)}" aria-label="${esc(name)}"`,
+      rare: rareOf(c),
       face: `<span class="zcc-face"><img class="ph" data-zcc="${id}"${o && o.row ? ` data-zcc-row="${o.row}"` : ''} alt="" loading="lazy" decoding="async">` + (icon ? `<img class="el" src="${icon}" alt="">` : '') +
-        (isFav(id) ? '<i class="fav">★</i>' : '') + (o && o.now ? `<b class="now">${esc(o.now === true ? '設定中' : o.now)}</b>` : '') + '</span>',
+        (c.rarity ? `<b class="cl-rare">${rareOf(c).toUpperCase()}</b>` : '') + (isFav(id) ? '<i class="fav">★</i>' : '') + (o && o.now ? `<b class="now">${esc(o.now === true ? '設定中' : o.now)}</b>` : '') + '</span>',
       name: `<span class="zcc-name${name.length > 6 ? ' xlong' : name.length > 5 ? ' long' : ''}">${esc(name)}</span>`,
       lv: lv ? `<span class="zcc-lv">Lv.${lv}</span>` : '',
-      lb: lv ? '<span class="zcc-lb" aria-label="' + lb + '凸">' + [1,2,3,4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('') + '</span>' : ''
+      lb: lv ? gemsHTML(lb) : ''
     };
   }
-  function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }
-  function rowHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-row">${p.face}<span class="tx"><span class="hd">${p.name}${p.lv}${p.lb}</span>${(o && o.body) || ''}</span></button>`; }
+  function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card rarity-${p.rare}">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }
+  function rowHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-row rarity-${p.rare}">${p.face}<span class="tx"><span class="hd">${p.name}${p.lv}${p.lb}</span>${(o && o.body) || ''}</span></button>`; }
 
   const growthHTML = (id, row) => { const p = parts({ id, name:'' }, { row }); return p.lv + p.lb; };
   function toolsHTML(o){
@@ -76,6 +87,7 @@
   function fillBase(root){ fillImages(root, true); }
   function skinPanel(id, sk){ try{ const k = sk && window.CharacterSkins.getSkin(id, sk); return k && k.panel ? (window.zsPanelThumb ? window.zsPanelThumb(k.panel) : k.panel) : ''; }catch(_){ return ''; } }
   function fillImages(root, base){
+    watchGems(root);
     root.querySelectorAll('img[data-zcc]').forEach(im => {
       const q = at(Number(im.dataset.zcc), Number(im.dataset.zccRow || 0), () => panels(Number(im.dataset.zcc))); if(base){ while(q.length > 2) q.shift(); const s = skinPanel(Number(im.dataset.zcc), im.dataset.sk); if(s) q.unshift(s); im.setAttribute('data-skin-ignore', ''); } im.removeAttribute('data-zcc');
       im.onerror = () => { const n = q.shift(); if(n) im.src = n; else im.onerror = null; };
@@ -87,5 +99,5 @@
     return (window.CHARACTERS || []).filter(c => c && ids.has(Number(c.id)))
       .sort((a, b) => typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id));
   }
-  window.CharaCard = Object.freeze({ growthHTML, cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
+  window.CharaCard = Object.freeze({ gemsHTML, watchGems, growthHTML, cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
 })();

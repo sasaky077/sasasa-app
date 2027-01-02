@@ -15,12 +15,13 @@ html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-image{object-fit:contain!important;object-position:50% 50%!important}
 
 /* レアリティ：右上の小さな札 */
-#box-grid .cl-rare{position:absolute;right:-1px;top:-1px;z-index:9;box-sizing:border-box;min-width:19px;height:15px;padding:0 5px 0 6px;border-bottom:1px solid #c49a50;border-left:1px solid #c49a50;border-bottom-left-radius:8px;background:linear-gradient(180deg,rgba(255,254,249,.97),rgba(252,241,220,.95));color:#5a3a18;font:700 10px/14px "Cinzel","Noto Serif JP",serif;letter-spacing:.02em;text-align:center;pointer-events:none}
-#box-grid .rarity-sr .cl-rare{min-width:24px;border-color:#c9a3dc;background:linear-gradient(100deg,rgba(255,240,249,.97),rgba(255,252,238,.97) 45%,rgba(232,244,255,.97));color:#5b3470}
+:is(#box-grid,body) .cl-rare{position:absolute;right:-1px;top:-1px;z-index:9;box-sizing:border-box;min-width:19px;height:15px;padding:0 5px 0 6px;border-bottom:1px solid #c49a50;border-left:1px solid #c49a50;border-bottom-left-radius:8px;background:linear-gradient(180deg,rgba(255,254,249,.97),rgba(252,241,220,.95));color:#5a3a18;font:700 10px/14px "Cinzel","Noto Serif JP",serif;letter-spacing:.02em;text-align:center;pointer-events:none}
+:is(#box-grid,body) .rarity-sr .cl-rare{min-width:24px;border-color:#c9a3dc;background:linear-gradient(100deg,rgba(255,240,249,.97),rgba(255,252,238,.97) 45%,rgba(232,244,255,.97));color:#5b3470}
 /* 印：育成の赤い点は枠の外の角、お気に入りは絵の左下 */
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-notice{top:-9px!important;right:-9px!important}
 /* お気に入り：絵の左下のリボン（登録したカードだけ）。右下の鍵と下端をそろえる */
-#box-grid#box-grid .primoa-index-card .zchar-fav-star{left:1px;right:auto;top:auto;bottom:0;z-index:8;width:14px;height:17px;font-size:0;line-height:0;text-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%238a5c1e'/%3E%3Cstop offset='.16' stop-color='%23e3bd6c'/%3E%3Cstop offset='.42' stop-color='%23c0893a'/%3E%3Cstop offset='.74' stop-color='%23a06c27'/%3E%3Cstop offset='1' stop-color='%236f4613'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3c9'/%3E%3Cstop offset='.5' stop-color='%23dcae5a'/%3E%3Cstop offset='1' stop-color='%23f6dc9a'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fbeec9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1.500 1.500H26.500V32.300L14 25.300 1.500 32.300Z' fill='url(%23a)' stroke='%235f3a0e' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M2.700 2.700H25.300V30.200L14 23.900 2.700 30.200Z' fill='none' stroke='url(%23b)' stroke-width='1.300' stroke-linejoin='round'/%3E%3Cpath d='M4 4H24V6.200H4Z' fill='%23fff6d6' opacity='.4'/%3E%3Cpath d='M14 6 16.300 11 21.700 11.600 17.700 15.300 18.800 20.700 14 18 9.200 20.700 10.300 15.300 6.300 11.600 11.700 11Z' fill='url(%23c)' stroke='%237a4d16' stroke-width='.9' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;filter:drop-shadow(0 1px 1.500px rgba(60,38,14,.45))}
+#box-grid#box-grid .primoa-index-card .zchar-fav-star,
+:is(#box-grid#box-grid,body) :is(.zpf-fav-star,.zcc-face .fav){position:absolute;pointer-events:none;left:1px;right:auto;top:auto;bottom:0;z-index:8;width:14px;height:17px;font-size:0;line-height:0;text-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%238a5c1e'/%3E%3Cstop offset='.16' stop-color='%23e3bd6c'/%3E%3Cstop offset='.42' stop-color='%23c0893a'/%3E%3Cstop offset='.74' stop-color='%23a06c27'/%3E%3Cstop offset='1' stop-color='%236f4613'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3c9'/%3E%3Cstop offset='.5' stop-color='%23dcae5a'/%3E%3Cstop offset='1' stop-color='%23f6dc9a'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fbeec9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1.500 1.500H26.500V32.300L14 25.300 1.500 32.300Z' fill='url(%23a)' stroke='%235f3a0e' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M2.700 2.700H25.300V30.200L14 23.900 2.700 30.200Z' fill='none' stroke='url(%23b)' stroke-width='1.300' stroke-linejoin='round'/%3E%3Cpath d='M4 4H24V6.200H4Z' fill='%23fff6d6' opacity='.4'/%3E%3Cpath d='M14 6 16.300 11 21.700 11.600 17.700 15.300 18.800 20.700 14 18 9.200 20.700 10.300 15.300 6.300 11.600 11.700 11Z' fill='url(%23c)' stroke='%237a4d16' stroke-width='.9' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;filter:drop-shadow(0 1px 1.500px rgba(60,38,14,.45))}
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-attribute{top:-4px!important;left:-4px!important;width:clamp(18px,5.05vw,23px)!important;height:clamp(18px,5.05vw,23px)!important}
 #box-grid .cbx-lock{z-index:8;right:1px;bottom:1px;width:19px;height:19px;box-shadow:0 0 0 1px #d9b46a,0 1px 3px rgba(60,38,14,.45)}
 
@@ -33,15 +34,15 @@ html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zch
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-meta{min-height:0!important;padding:3px 0 2px!important;gap:2px!important;border-top:1px solid rgba(196,154,80,.5)!important}
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-level{line-height:1.05!important}
 
-/* 限界突破の宝石（限界突破の画面 css/limitbreak_modal.css でも同じものを使う） */
-:is(#box-grid,#limitbreak-modal) .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp?v=2664) 0 0/100% 500% no-repeat;pointer-events:none}
-:is(#box-grid,#limitbreak-modal) .cl-gems.lb-1{background-position:0 25%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-2{background-position:0 50%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-3{background-position:0 75%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4{background-position:0 100%}
+/* 限界突破の宝石。全画面共通（HTMLは CharaCard.gemsHTML）。幅だけ各画面で変える */
+:is(#box-grid,body) .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp?v=2664) 0 0/100% 500% no-repeat;pointer-events:none}
+:is(#box-grid,body) .cl-gems.lb-1{background-position:0 25%}:is(#box-grid,body) .cl-gems.lb-2{background-position:0 50%}:is(#box-grid,body) .cl-gems.lb-3{background-position:0 75%}:is(#box-grid,body) .cl-gems.lb-4{background-position:0 100%}
 /* 完凸：5秒に1回、左から右へ光が通る（宝石の形の中だけ。見えているカードだけ動く） */
-:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat}
-:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,253,246,.2) 32%,rgba(255,253,246,.6) 50%,rgba(255,253,246,.2) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
-:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
+:is(#box-grid,body) .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat}
+:is(#box-grid,body) .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,253,246,.2) 32%,rgba(255,253,246,.6) 50%,rgba(255,253,246,.2) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
+:is(#box-grid,body) .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
 @keyframes clShine{0%,78%{transform:translateX(-110%)}97%,100%{transform:translateX(400%)}}
-@media (prefers-reduced-motion:reduce){:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i{display:none}}
+@media (prefers-reduced-motion:reduce){:is(#box-grid,body) .cl-gems.lb-4 i{display:none}}
 
 /* 売却する・BOX拡張、検索・メニュー：同じ金の枠 */
 #screen-zukan #chara-box-bar button{height:44px;border:solid transparent;border-width:14px;padding:0;border-radius:0;border-image:url(../images/cl_button.webp) 56 fill/14px stretch;background:none;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px rgba(90,64,29,.18))}
@@ -53,6 +54,70 @@ html body:not(.ui-immersive) #screen-zukan.zchar-redesign.is-primoa-index .zukan
   #box-grid .cbx-sub{font-size:8.400px}#box-grid .cbx-sub.is-long{font-size:7.600px;letter-spacing:-.06em}#box-grid .cbx-sub.is-xlong{font-size:6.900px}#box-grid .cbx-sub img{width:10px!important;height:10px!important}
 }
 @media (max-width:360px){
-  #box-grid .cl-rare{height:13px;font-size:9px;line-height:12px}
+  :is(#box-grid,body) .cl-rare{height:13px;font-size:9px;line-height:12px}
   #screen-zukan #chara-box-bar button{font-size:13.5px}
 }
+
+/* =========================================================
+   build2669: キャラを選ぶ画面のカードも、上のキャラ一覧と同じ見た目にする
+   ・編成（.shooting-character-option）、ホーム・フレンドのキャラ選び（.zcc-card／.zcc-row）、第10章の編成
+   ========================================================= */
+.zcc-grid{gap:9px 7px;padding-top:4px}
+.zcc-card{padding:5px;border:0;border-radius:6px;background:linear-gradient(180deg,#fffdf8 0,#fffaf1 56%,#f8ecd9 100%);box-shadow:0 2px 5px rgba(90,64,29,.2)}
+.zcc-card.rarity-sr{background:linear-gradient(180deg,#fffdfb 0,#fff8f6 56%,#f6ecf6 100%);box-shadow:0 2px 6px rgba(132,92,168,.26)}
+.zcc-card::before,body :is(#shooting-event-root,#ch10-party-root) .zpf-roster .shooting-character-option::before{content:"";position:absolute;inset:0;z-index:7;border:solid transparent;border-width:22px;border-radius:0;border-image:url(../images/cl_frame_r.webp) 88/22px stretch;pointer-events:none}
+.zcc-card.rarity-sr::before,body :is(#shooting-event-root,#ch10-party-root) .zpf-roster .rarity-sr .shooting-character-option::before{border-image-source:url(../images/cl_frame_sr.webp)}
+.zcc-card::after,.zcc-row::after{content:none}
+.zcc-face{border-radius:3px}
+.zcc-face .ph{aspect-ratio:1/1;object-fit:contain;object-position:50% 50%;border-radius:3px}
+.zcc-face .el{left:-4px;top:-4px;z-index:9;width:clamp(18px,5.05vw,23px);height:clamp(18px,5.05vw,23px)}
+.zcc-face .now{z-index:8}.zcc-face:has(.now) .fav.fav{bottom:20px!important}
+.zcc-card .zcc-meta{gap:2px;margin-top:6px;padding:3px 0 2px;border-top:1px solid rgba(196,154,80,.5)}
+.zcc-card[aria-pressed="true"],.zcc-row[aria-pressed="true"]{background:linear-gradient(180deg,#fff6dd,#fbe6b6);box-shadow:0 0 0 3px #c9922f,0 3px 10px rgba(140,96,24,.4)}
+/* 横長の行 */
+.zcc-row{padding:10px 14px 10px 12px;border:0;border-radius:5px;background:none;box-shadow:none}
+.zcc-row::before{inset:0;z-index:0;border:solid transparent;border-width:20px;border-radius:0;border-image:url(../images/lbm_card.webp) 60 fill/20px stretch}
+.zcc-row[aria-pressed="true"]{background:none;box-shadow:none}.zcc-row[aria-pressed="true"]::before{border-image-source:url(../images/lbm_card_on.webp)}
+.zcc-row>*{position:relative}
+body .zcc-row .cl-rare.cl-rare{display:none}
+.zcc-row .hd{flex-wrap:wrap;gap:2px 8px}
+html body :is(#cl-x,.zcc-row .hd,#friend-my-support .hd) .cl-gems{width:92px;max-width:none;margin:0 0 0 -4px}
+
+/* 編成 */
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster.zpf-roster{gap:9px 7px!important;padding-top:14px!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-option{position:relative!important;padding:5px!important;border:0!important;border-radius:6px!important;background:linear-gradient(180deg,#fffdf8 0,#fffaf1 56%,#f8ecd9 100%)!important;box-shadow:0 2px 5px rgba(90,64,29,.2)!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .rarity-sr .shooting-character-option{background:linear-gradient(180deg,#fffdfb 0,#fff8f6 56%,#f6ecf6 100%)!important;box-shadow:0 2px 6px rgba(132,92,168,.26)!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-option-wrap .shooting-character-option.selected{background:linear-gradient(180deg,#fff6dd,#fbe6b6)!important;box-shadow:0 0 0 3px #c9922f,0 3px 10px rgba(140,96,24,.45)!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-portrait{aspect-ratio:1/1!important;overflow:visible!important;border-radius:3px!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-portrait>img:not(.shooting-character-element-icon){object-fit:contain!important;object-position:50% 50%!important;border-radius:3px!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-element-icon{top:-4px!important;left:-4px!important;z-index:9!important;width:clamp(18px,5.05vw,23px)!important;height:clamp(18px,5.05vw,23px)!important;border:1px solid rgba(255,250,234,.94)!important;background:#fff9df!important;box-shadow:0 0 0 1px rgba(168,124,52,.85),0 2px 4px rgba(80,56,28,.22)!important}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-roster .shooting-character-option .zcc-name{margin-top:6px!important;padding-top:3px!important;height:18px!important;border-top:1px solid rgba(196,154,80,.5)!important;text-align:center!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen .zpf-roster .shooting-character-level-label{min-height:0!important;padding:2px 0 1px!important;background:none!important;color:#483023!important;font-size:clamp(11px,3.1vw,15px)!important}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-roster .ssl-roster-sub.ssl-roster-sub{background:none}
+/* 編成枠 */
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.shooting-party-slot{border:0!important;border-radius:5px!important;background:none!important;box-shadow:none!important}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.empty::before{content:"";position:absolute;inset:0;z-index:0;border:solid transparent;border-width:22px;border-image:url(../images/lbm_card.webp) 60 fill/22px stretch}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.empty:first-child::before{border-image-source:url(../images/lbm_card_on.webp)}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.empty b{position:relative!important;z-index:1}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled.filled{padding:5px!important;background:linear-gradient(180deg,#fffdf8,#f8ecd9)!important;box-shadow:0 2px 6px rgba(90,64,29,.22)!important}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled::before{content:"";position:absolute;inset:0;z-index:4;border:solid transparent;border-width:24px;border-image:url(../images/cl_frame_r.webp) 88/24px stretch;pointer-events:none}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled.rarity-sr::before{border-image-source:url(../images/cl_frame_sr.webp)}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled .shooting-party-slot-element-icon.shooting-party-slot-element-icon{top:-3px!important;left:-3px!important;z-index:6!important;border-radius:50%;box-shadow:0 0 0 1px #fff8e2,0 0 0 2px #b98b43}
+html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled small.small,html body :is(#shooting-event-root,#ch10-party-root) .zpf-slots>.shooting-party-slot.filled small{left:5px!important;right:5px!important;bottom:5px!important;font-size:12px!important}
+/* ボタン：一覧の「売却する」、限界突破の実行ボタンと同じ */
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select) :is(.zpf-filter-button,.zpf-popular-trigger),html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>button:not(.zpf-btn-start),#home-chara-picker .hc-foot .zcc-btn:not(.ok){border:solid transparent!important;border-width:13px!important;padding:0!important;border-radius:0!important;border-image:url(../images/cl_button.webp) 56 fill/13px stretch!important;background:none!important;box-shadow:none!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select) .zpf-filter-button.is-filtered{filter:sepia(.5) saturate(1.7) brightness(.96)}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>.zpf-btn-start.zpf-btn-start:not(:disabled),html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select) .zpf-lastclear-restore,#home-chara-picker .hc-foot .zcc-btn.ok,html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>.zpf-btn-start.zpf-btn-start:disabled{border:solid transparent!important;border-width:0 27px!important;padding:0!important;border-radius:0!important;border-image:url(../images/lbm_btn.webp) 0 96 fill/0 27px stretch!important;background:none!important;box-shadow:none!important;color:#fffaf0!important;text-shadow:0 1px 2px rgba(70,42,8,.75)!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select) .zpf-lastclear-restore{border-width:0 12px!important;border-image-width:0 17px!important;white-space:nowrap!important;letter-spacing:0!important;filter:none!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>.zpf-btn-start.zpf-btn-start:disabled,html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select) .zpf-lastclear-restore:disabled,#home-chara-picker .hc-foot .zcc-btn.ok:disabled{opacity:1!important;border-image-source:url(../images/lbm_btn_off.webp)!important;background:none!important;color:#7d6138!important;text-shadow:none!important}
+html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>button.zpf-actions-x,html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>button::before,html body :is(#shooting-event-root,#ch10-party-root) :is(#shooting-character-select,#ch10-party-select).zpf-screen.show .zpf-actions>button::after{content:none!important}
+
+#home-chara-picker .hc-foot .zcc-btn.ok{font-size:14.500px;letter-spacing:0}
+
+/* 宝石の幅：詳細・突破の演出・フレンド */
+html body :is(#cl-x,.cd-subline) .cd-resonance .cl-gems{width:92px;max-width:none;margin:-3px 0 -3px -6px}
+html body :is(#cl-x,.lbx-pips) .cl-gems{width:190px;max-width:none;margin:0}
+html body :is(#cl-x,.friend-card-growth,.friend-public-growth) .cl-gems{display:inline-block;width:66px;max-width:none;margin:-2px 0 -2px 3px;vertical-align:middle}
+.friend-card-growth,.friend-public-growth{white-space:nowrap}
+html body .shooting-character-option.locked .cl-gems{visibility:hidden}
+@media (max-width:360px){html body :is(#shooting-event-root,#ch10-party-root) .zpf-roster.zpf-roster{gap:8px 5px!important}}

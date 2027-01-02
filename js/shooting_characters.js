@@ -2966,7 +2966,7 @@
           : 0;
 
         return `
-          <div class="shooting-character-option-wrap${owned ? '' : ' locked'}" data-character-wrap-id="${c.id}" data-row-id="${rowId || ''}" data-row-order="${order}"${copies > 1 ? ' data-copies="1"' : ''}>
+          <div class="shooting-character-option-wrap rarity-${String(c.rarity || '').toLowerCase() === 'sr' ? 'sr' : 'r'}${owned ? '' : ' locked'}" data-character-wrap-id="${c.id}" data-row-id="${rowId || ''}" data-row-order="${order}"${copies > 1 ? ' data-copies="1"' : ''}>
             <button type="button"
                     class="shooting-character-option${owned ? '' : ' locked'}"
                     data-character-id="${c.id}"
@@ -2984,15 +2984,17 @@
                                alt=""
                                aria-hidden="true"
                                draggable="false">` : ''}
+                <b class="cl-rare" aria-hidden="true">${String(c.rarity || 'r').toUpperCase() === 'SR' ? 'SR' : 'R'}</b>
               </span>
+              <span class="zcc-name${c.name.length > 6 ? ' xlong' : c.name.length > 5 ? ' long' : ''}">${owned ? c.name : '？？？'}</span>
               <b class="shooting-character-level-label">${owned ? `Lv.${currentLevel}` : '????'}</b>
-              ${owned ? getLimitBreakPipsHtml(ownedData) : ''}
+              ${getLimitBreakPipsHtml(ownedData)}
             </button>
           </div>`;
   }
   function getLimitBreakPipsHtml(data) {
     const lb = Math.max(0, Math.min(4, Number(data && (data.limitBreak ?? data.limit_break) || 0)));
-    return `<span class="shooting-character-lb" aria-label="${lb}凸">${[1, 2, 3, 4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    return window.CharaCard ? window.CharaCard.gemsHTML(lb) : '';
   }
 
 

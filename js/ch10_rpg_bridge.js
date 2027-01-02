@@ -168,7 +168,7 @@
      slots.innerHTML=Array.from({length:PARTY_MAX},(_,i)=>{ const id=draft[i], c=id!=null&&M.SHOOTING_CHARACTERS[id];
        if(!c) return `<button type="button" class="shooting-party-slot empty" aria-label="編成枠${i+1}・空き"><span class="zpf-slot-number">${i+1}</span><b aria-hidden="true">＋</b></button>`;
        const panel=roster.querySelector(`[data-character-id="${id}"] .shooting-character-portrait img:not(.shooting-character-element-icon)`);
-       return `<button type="button" class="shooting-party-slot filled" data-character-id="${id}" aria-label="${esc(c.name)}を外す"><span class="zpf-slot-number">${i+1}</span>`+
+       return `<button type="button" class="shooting-party-slot filled rarity-${String(c.rarity||'').toLowerCase()==='sr'?'sr':'r'}" data-character-id="${id}" aria-label="${esc(c.name)}を外す"><span class="zpf-slot-number">${i+1}</span>`+
          (elIcon(c)?`<img class="shooting-party-slot-element-icon" src="${elIcon(c)}" alt="" aria-hidden="true" draggable="false">`:'')+
          `<img src="${esc(panel?panel.getAttribute('src'):(c.panelImage||c.image||''))}" alt="${esc(c.name)}" draggable="false"><small>${esc(c.name)}</small><i>×</i></button>`; }).join('');
      roster.querySelectorAll('.shooting-character-option').forEach(b=>b.classList.toggle('selected',draft.includes(Number(b.dataset.characterId))));

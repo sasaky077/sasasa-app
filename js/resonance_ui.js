@@ -62,7 +62,7 @@ window.selectLimitBreakSoulVessel = setLimitBreakSoulVesselSelection;
 // build2667: 限界突破の画面（見た目は css/limitbreak_modal.css）
 //   宝石はキャラ一覧と同じ部品（.cl-gems ＝ css/chara_index_card.css）。必要素材と数は getLimitBreakMaterialStatus / getBulkLimitBreakPlan から
 // ============================================================
-function lbStage(n){ n = Math.max(0, Number(n || 0)); return n >= MAX_LIMIT_BREAK ? '完凸' : n + '凸'; }
+var lbStage = lbName;
 // gainFrom を渡すと、その次の段から lb までの宝石だけが光る
 function limitBreakGemsHTML(lb, gainFrom){
   var gain = '';
@@ -263,7 +263,6 @@ function playLimitBreakPowerupEffect(target, fromLb, toLb){
 
   var from = Number(fromLb || 0);
   var to = Number(toLb || 0);
-  var max = (typeof MAX_LIMIT_BREAK !== 'undefined') ? Number(MAX_LIMIT_BREAK) : 4;
 
   var name = document.getElementById('lb-powerup-name');
   if(name) name.textContent = target && target.name ? target.name : '';
@@ -272,14 +271,7 @@ function playLimitBreakPowerupEffect(target, fromLb, toLb){
     level.innerHTML = '<small>限界突破</small><b class="from">' + lbStage(from) + '</b><em aria-hidden="true"></em><b class="to">' + lbStage(to) + '</b>';
   }
   var pips = document.getElementById('lbx-pips');
-  if(pips){
-    var html = '';
-    for(var p = 1; p <= max; p++){
-      var cls = p <= from ? 'on' : (p <= to ? 'gain' : '');
-      html += '<i class="' + cls + '" style="--n:' + Math.max(0, p - from - 1) + '"></i>';
-    }
-    pips.innerHTML = html;
-  }
+  if(pips) pips.innerHTML = limitBreakGemsHTML(to, from);
   var unlock = document.getElementById('lbx-unlock');
   if(unlock){
     var titles = getLimitBreakUnlockTitles(target, from, to);

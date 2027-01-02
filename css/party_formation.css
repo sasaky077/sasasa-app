@@ -542,10 +542,7 @@ html body #shooting-event-root #shooting-character-select.zpf-screen.show .zpf-r
 /* build2617: マルチは使用キャラの集計が無いので、TOP5のボタンを出さない */
 #shooting-event-root[data-shooting-stage^="shooting_multi_"] .zpf-popular-trigger{display:none !important;}
 
-/* build2630: 1体ずつ並べる編成カード。Lvの下に凸（ひし形4つ）、同じキャラの別の個体は選べない表示 */
-.shooting-party-roster .shooting-character-lb{display:flex;align-items:center;justify-content:center;gap:5px;height:12px;padding-bottom:4px;box-sizing:content-box;background:rgba(255,254,251,.94)}
-.shooting-party-roster .shooting-character-lb i{display:block;width:6px;height:6px;box-sizing:border-box;transform:rotate(45deg);border:1px solid #a57d42;background:rgba(255,252,247,.85)}
-.shooting-party-roster .shooting-character-lb i.on{border-color:#a06b23;background:linear-gradient(135deg,#ffe2a1 0%,#d3a041 58%,#a26a25 100%)}
+/* build2630: 1体ずつ並べる編成カード。同じキャラの別の個体は選べない表示 */
 .shooting-party-roster .shooting-character-option.same-chara-locked{filter:grayscale(.75);opacity:.45}
 
 /* build2654: マルチで、部屋の人がもう使っているキャラ（塔の「封印」と同じ見せ方） */

@@ -86,7 +86,7 @@
         pick = Number(it.dataset.id); pickRow = Number(it.dataset.rowId || 0);
         list.querySelectorAll('[data-id]').forEach(b => b.setAttribute('aria-pressed', String(b === it)));
         const c = all.find(x => Number(x.id) === pick), same = pickRow === curRow && (!friend || !!supportId());
-        ok.disabled = same; ok.textContent = same ? (friend ? '今のフレンド使用キャラです' : '今のホームのキャラです') : c.name + (friend ? ' をフレンド使用に設定' : ' をホームに設定');
+        ok.disabled = same; ok.textContent = same ? (friend ? '今のフレンド使用キャラです' : '今のホームのキャラです') : c.name + (friend ? ' を設定する' : ' をホームに設定');
         return;
       }
       if(e.target.closest('[data-cancel]')) return close();

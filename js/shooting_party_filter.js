@@ -70,8 +70,8 @@
         ultOk(id);
       // build1914: お気に入りの★（パネル右上・控えめ）
       const fav=isFav(id);
-      let star=wrap.querySelector(':scope > .zpf-fav-star');
-      if(fav&&!star){star=document.createElement('span');star.className='zpf-fav-star';star.setAttribute('aria-label','お気に入り');star.textContent='★';wrap.appendChild(star);}
+      let star=wrap.querySelector('.zpf-fav-star');
+      if(fav&&!star){star=document.createElement('span');star.className='zpf-fav-star';star.setAttribute('aria-label','お気に入り');star.textContent='★';(wrap.querySelector('.shooting-character-portrait')||wrap).appendChild(star);}
       else if(!fav&&star)star.remove();
       wrap.classList.toggle('zpf-filtered-out',!ok);
       wrap.setAttribute('aria-hidden',ok?'false':'true');
@@ -82,6 +82,7 @@
     entries.sort((a,b)=>by(a,b)||a.order-b.order);
     // Move existing nodes; never redraw panels or rebind their long-press handlers.
     entries.forEach(({wrap})=>roster.appendChild(wrap));
+    window.CharaCard?.watchGems(roster);
     let empty=roster.querySelector('.zpf-filter-empty');
     if(!empty){empty=document.createElement('p');empty.className='zpf-filter-empty';empty.textContent='条件に一致する仲間はいません';roster.appendChild(empty);}
     empty.hidden=visible>0;

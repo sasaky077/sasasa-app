@@ -55,9 +55,10 @@ function applyLimitBreakStats(baseStats, limitBreak, rarity, charaId){
   return result;
 }
 
-// build2651: 限界突破の段階の出し方は「Lv0〜Lv4」。名前は「限界突破」だけにする（共鳴Lvとは書かない）
+// build2669: 限界突破の段階の出し方は、全画面「0凸〜3凸・完凸」。名前は「限界突破」だけにする（共鳴Lvとは書かない）
 function lbName(n){
-  return 'Lv' + Math.max(0, Number(n) || 0);
+  n = Math.max(0, Number(n) || 0);
+  return n >= MAX_LIMIT_BREAK ? '完凸' : n + '凸';
 }
 window.lbName = lbName;
 
@@ -554,7 +555,7 @@ async function executeStoryLimitBreakSecure(target, vesselId, options){
     console.error('[Resonance] story limit break rejected',err);
     var message = String(err && err.message || '');
     if(/insufficient|不足/i.test(message)) showToast('素材が不足しています。所持数を更新して確認してください');
-    else if(/level changed|reload/i.test(message)) showToast('限界突破Lvが変わっています。画面を開き直してください');
+    else if(/level changed|reload/i.test(message)) showToast('限界突破の段階が変わっています。画面を開き直してください');
     else showToast('限界突破を確定できませんでした。通信状態をご確認ください');
     try {
       if(typeof window.loadInventoryFromSupabase === 'function') await window.loadInventoryFromSupabase(userId);
