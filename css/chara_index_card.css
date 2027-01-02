@@ -33,15 +33,15 @@ html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zch
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-meta{min-height:0!important;padding:3px 0 2px!important;gap:2px!important;border-top:1px solid rgba(196,154,80,.5)!important}
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-level{line-height:1.05!important}
 
-/* 限界突破の宝石 */
-#box-grid .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp?v=2664) 0 0/100% 500% no-repeat;pointer-events:none}
-#box-grid .cl-gems.lb-1{background-position:0 25%}#box-grid .cl-gems.lb-2{background-position:0 50%}#box-grid .cl-gems.lb-3{background-position:0 75%}#box-grid .cl-gems.lb-4{background-position:0 100%}
+/* 限界突破の宝石（限界突破の画面 css/limitbreak_modal.css でも同じものを使う） */
+:is(#box-grid,#limitbreak-modal) .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp?v=2664) 0 0/100% 500% no-repeat;pointer-events:none}
+:is(#box-grid,#limitbreak-modal) .cl-gems.lb-1{background-position:0 25%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-2{background-position:0 50%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-3{background-position:0 75%}:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4{background-position:0 100%}
 /* 完凸：5秒に1回、左から右へ光が通る（宝石の形の中だけ。見えているカードだけ動く） */
-#box-grid .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat}
-#box-grid .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,253,246,.2) 32%,rgba(255,253,246,.6) 50%,rgba(255,253,246,.2) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
-#box-grid .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
+:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat}
+:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,253,246,.2) 32%,rgba(255,253,246,.6) 50%,rgba(255,253,246,.2) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
+:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
 @keyframes clShine{0%,78%{transform:translateX(-110%)}97%,100%{transform:translateX(400%)}}
-@media (prefers-reduced-motion:reduce){#box-grid .cl-gems.lb-4 i{display:none}}
+@media (prefers-reduced-motion:reduce){:is(#box-grid,#limitbreak-modal) .cl-gems.lb-4 i{display:none}}
 
 /* 売却する・BOX拡張、検索・メニュー：同じ金の枠 */
 #screen-zukan #chara-box-bar button{height:44px;border:solid transparent;border-width:14px;padding:0;border-radius:0;border-image:url(../images/cl_button.webp) 56 fill/14px stretch;background:none;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px rgba(90,64,29,.18))}
