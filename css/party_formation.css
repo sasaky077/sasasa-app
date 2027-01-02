@@ -547,3 +547,8 @@ html body #shooting-event-root #shooting-character-select.zpf-screen.show .zpf-r
 .shooting-party-roster .shooting-character-lb i{display:block;width:6px;height:6px;box-sizing:border-box;transform:rotate(45deg);border:1px solid #a57d42;background:rgba(255,252,247,.85)}
 .shooting-party-roster .shooting-character-lb i.on{border-color:#a06b23;background:linear-gradient(135deg,#ffe2a1 0%,#d3a041 58%,#a26a25 100%)}
 .shooting-party-roster .shooting-character-option.same-chara-locked{filter:grayscale(.75);opacity:.45}
+
+/* build2654: マルチで、部屋の人がもう使っているキャラ（塔の「封印」と同じ見せ方） */
+#shooting-event-root .shooting-character-option-wrap.coop-used-character{position:relative;pointer-events:none}
+#shooting-event-root .coop-used-character>*{filter:grayscale(1);opacity:.45}
+#shooting-event-root .coop-used-character::after{content:'使用中';position:absolute;z-index:6;left:50%;top:42%;transform:translate(-50%,-50%);padding:5px 9px;border:1px solid #b89350;border-radius:3px;background:rgba(63,44,30,.92);color:#fff6e2;font:700 13px/1 "Noto Serif JP",serif;white-space:nowrap}

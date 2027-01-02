@@ -310,6 +310,21 @@
         { type:'profileSet', field:'inkWallMs', value:5000 }
       ])
     }),
+    // build2652: エクリプス（ID62）— 白蝕と黒蝕を交互に伸ばす
+    62: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%', 'エクリプスの基礎HPとATKが4%上昇する。', [
+        { type:'statRate', hp:0.04, atk:0.04 }
+      ]),
+      2: bonus('白き慈悲', 'ハートの回復 30% → 40%', '光の姿のULT「白蝕」のハート1個で回復するHPを40%に増やす。', [
+        { type:'profileSet', field:'ultHeartHealPercent', value:0.40 }
+      ]),
+      3: bonus('双光', '通常射撃ダメージ +10%', '2本のレーザーの1Hitダメージを10%強化する。', [
+        { type:'profileMultiply', field:'laserDamageAtkRate', multiplier:1.10 }
+      ]),
+      4: bonus('皆既', '弱体化 25% → 35%', '闇の姿のULT「黒蝕」で、敵が受けるダメージの増加を35%に強化する。', [
+        { type:'profileSet', field:'eclipseWeakTakenMultiplier', value:1.35 }
+      ])
+    }),
     // build2283: レクシア（ID58）— コンボ最強をさらに伸ばす共鳴
     58: Object.freeze({
       1: bonus('紅晶の共鳴', 'HP・ATK +5%', 'レクシアの基礎HPとATKが5%上昇する。', [

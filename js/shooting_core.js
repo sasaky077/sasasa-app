@@ -3347,6 +3347,7 @@
   function isShootingCharacterAvailableForCurrentParty(id) {
     id = Number(id);
     if (!SHOOTING_CHARACTERS[id] || !isPublicShootingCharacterId(id)) return false;
+    if (coopPick && coopPick.ban && coopPick.ban.includes(id)) return false; // build2654: マルチで、部屋の人が使っている
     // CH06-03固定ゲストは未所持でも使える（再挑戦・中断再開・戦闘状態の再構築を含む）。
     if (getSelectedStoryFixedPartyIds()?.includes(id)) return true;
     if (isGachaTrialStage() && id === gachaTrialCharacterId) return true;
@@ -3642,6 +3643,11 @@
       if (!storyGuest && !isShootingCharacterOwned(id)) {
         (el.closest('.shooting-character-option-wrap') || el).remove();
       }
+    });
+
+    if (coopPick && coopPick.ban) roster.querySelectorAll('[data-character-id]').forEach(el => { // build2654: マルチは同じキャラ1人まで
+      if (!coopPick.ban.includes(Number(el.getAttribute('data-character-id')))) return;
+      el.closest('.shooting-character-option-wrap')?.classList.add('coop-used-character'); el.disabled = true; el.setAttribute('aria-disabled', 'true');
     });
 
     if (isResonanceTowerStage()) {
@@ -5133,7 +5139,7 @@
   function getCurrentCharacter() {
     if (coopGhost) { const g = coop()?.ghostChar(coopGhost); if (g) return g; }
     const id = state && state.activeCharacterId ? state.activeCharacterId : selectedCharacterId;
-    return getBattleCharacter(id);
+    return eclipseView(getBattleCharacter(id), getActiveMember()?.eclipseForm); // build2652: エクリプスは、今の姿で返す
   }
 
   // build1323: アイナの気配遮断。敵が認識する座標だけを発動時の位置に固定する。
@@ -6285,6 +6291,7 @@
 
     const member = getPartyMember(resolvedOwnerId);
     if (!member) return;
+    if (performance.now() < Number(member.eclipseBindUntil || 0)) return; // build2653: 黒蝕の間はゲージが溜まらない
 
     // build1097: CH01-01は撃破タイミングで1/3 → MAXへ固定する。
     // 通常HIT由来のゲージ増加はチュートリアル中だけ停止。
@@ -8256,7 +8263,7 @@
       state.camillaWebUlt?.overlay?.remove();state.camillaWebUlt=null;
       state.nerisaTorrent=null;
       clearWisteriaField();
-      clearChihayaInk();
+      clearChihayaInk(); clearEclipseDuality();
       state.wolfAtkField = null;
       state.suiTimeDomainEl = null;
       state.bossDangerWarningEl = null;
@@ -10852,7 +10859,7 @@
     const iconEl = document.getElementById('shooting-player-element-icon');
     if (!iconEl) return;
     const activeId = state?.activeCharacterId || selectedCharacterId;
-    const c = activeId ? getBattleCharacter(activeId) : getCurrentCharacter();
+    const c = getCurrentCharacter();
     const iconSrc = getCombatElementIcon(c && c.element);
     if (!iconSrc) {
       iconEl.style.display = 'none';
@@ -39514,6 +39521,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     updateDeinovaUltCores(ts); // build2060: ディノヴァULTの放電コア（どのステージでも）
 
     byOwner('chihayaInk', () => updateChihayaInk(dt, ts)); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
+    updateEclipseDuality(ts); // build2652
 
     // 敵の位置更新後、当たり判定で使うDOM矩形を一度だけまとめて取得。
     // contact/projectileの間でDOM read/writeを往復させない。
@@ -45982,6 +45990,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       let br = null, last = null, seed = 1; segs.forEach((q, i) => { const pr = i / segs.length; if (!last || Math.hypot(last.x - q.ax, last.y - q.ay) > 3) { if (br) inkBrushLift(gu, go, br, pr); inkBlot(gu, go, q.ax, q.ay, INK_HALF, seed); br = newInkBrush({ x: q.ax, y: q.ay }, seed++, pr); } const len = Math.hypot(q.bx - q.ax, q.by - q.ay), m = Math.max(1, Math.ceil(len / 2)); for (let k = 1; k <= m; k++) inkBrushStep(gu, go, br, { x: q.ax + (q.bx - q.ax) * k / m, y: q.ay + (q.by - q.ay) * k / m }, pr, .7); last = { x: q.bx, y: q.by }; }); if (br) inkBrushLift(gu, go, br, 1);
       asPeer(() => placeChihayaInk(c, segs, makeChihayaInkCanvas(cu, co, W, H, dpr)), true, pid);
     },
+    formed: (c, f) => eclipseView(c, f), // build2652: エクリプスの姿
     timeStop: () => !!(state && state.arnoSlashActive),
     // 自分の弾：相方へ送る位置と見た目
     shots() { return (state && state.bullets || []).filter(p => p && p.el); },
@@ -52655,6 +52664,104 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (now >= state.inkWeakAnyUntil) state.inkWeakAnyUntil = 0;
   }
 
+  // ============================================================
+  // build2652: エクリプス（62）「光と闇」
+  //  ・いつも駒が1つだけ出ている。拾うと姿が変わり、次は反対の色の駒が別の場所に出る。開幕は闇
+  //  ・姿が変わると、攻撃の属性・レーザーの色・ULTが変わる。受ける時の属性は闇のまま（キャラの属性は闇）
+  //  ・白蝕：敵弾を消して回復ハート　黒蝕：敵弾を消して行動停止＋弱体化
+  // ============================================================
+  const eclipseViews = new WeakMap();
+  function eclipseView(c, form) {
+    if (!c || c.ultType !== 'eclipse_duality' || c.eclipseForm) return c;
+    const f = form === 'light' ? 'light' : 'dark';
+    let v = eclipseViews.get(c);
+    if (!v) eclipseViews.set(c, v = {});
+    return v[f] || (v[f] = { ...c, eclipseForm: f, element: f, shotElement: f, laserElement: f, ultElement: f, image: (c.eclipseImages && c.eclipseImages[f]) || c.image, ultName: (c.eclipseUltNames && c.eclipseUltNames[f]) || c.ultName });
+  }
+  function ensureEclipseStyle() {
+    if (document.getElementById('eclipse-duality-style')) return;
+    const st = document.createElement('style'); st.id = 'eclipse-duality-style';
+    st.textContent = `#shooting-arena .ecl-piece{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none}
+      #shooting-arena .ecl-piece i{position:absolute;left:-26px;top:14px;width:52px;height:20px;border-radius:50%;border:2px solid rgba(var(--ec),.95);background:radial-gradient(closest-side,rgba(var(--ec),.55),rgba(var(--ec),.08));box-shadow:0 0 10px rgba(var(--ec),.8)}
+      #shooting-arena .ecl-piece img{position:absolute;left:-17px;top:-34px;width:34px;height:auto;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 7px rgba(var(--ec),1));animation:eclFloat 1.5s ease-in-out infinite alternate}
+      #shooting-arena .ecl-piece b{position:absolute;left:0;top:0;width:0;height:0;animation:eclIn .38s ease-out both}
+      #shooting-arena .is-light{--ec:255,205,96}#shooting-arena .is-dark{--ec:156,88,232}
+      @keyframes eclFloat{to{transform:translateY(-7px)}}@keyframes eclIn{0%{opacity:0;transform:scale(.3)}70%{opacity:1;transform:scale(1.15)}100%{transform:none}}
+      #shooting-arena .ecl-turn{position:absolute;left:0;top:0;width:0;height:0;z-index:43;pointer-events:none}
+      #shooting-arena .ecl-turn i{position:absolute;left:-44px;top:-44px;width:88px;height:88px;border-radius:50%;border:4px solid rgba(var(--ec),1);box-shadow:0 0 18px rgba(var(--ec),1),inset 0 0 18px rgba(var(--ec),.8);animation:eclTurn .55s ease-out both}
+      #shooting-arena .ecl-turn b{position:absolute;left:-70px;top:-84px;width:140px;text-align:center;font:800 19px/1 "Noto Serif JP",serif;letter-spacing:.1em;color:#fff;-webkit-text-stroke:4px rgba(46,30,70,.9);paint-order:stroke fill;animation:eclText .95s ease-out both}
+      @keyframes eclTurn{0%{opacity:0;transform:scale(.25)}30%{opacity:1}100%{opacity:0;transform:scale(1.35)}}@keyframes eclText{0%{opacity:0;transform:translateY(10px)}20%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+      @keyframes eclGuard{to{opacity:.55;transform:scale(1.05)}}
+      #shooting-arena .ecl-bind{position:absolute;left:0;top:0;width:0;height:0;z-index:11;pointer-events:none}
+      #shooting-arena .ecl-bind img{position:absolute;top:-52px;width:150px;height:auto;filter:drop-shadow(0 0 7px rgba(150,80,235,.95))}
+      #shooting-arena .ecl-bind img:nth-of-type(1){right:22px;animation:eclGripL .34s cubic-bezier(.3,1.5,.6,1) both}#shooting-arena .ecl-bind img:nth-of-type(2){left:22px;animation:eclGripR .34s cubic-bezier(.3,1.5,.6,1) both}
+      @keyframes eclGripL{0%{opacity:0;transform:translateX(-110px)}}@keyframes eclGripR{0%{opacity:0;transform:translateX(110px)}}
+      #shooting-arena .ecl-bind i{position:absolute;left:-34px;top:-12px;width:68px;height:26px;border-radius:50%;border:3px solid rgba(166,98,245,.95);box-shadow:0 0 12px rgba(140,70,230,.9),inset 0 0 9px rgba(140,70,230,.8);animation:eclGuard .5s ease-in-out infinite alternate}`;
+    document.head.appendChild(st);
+  }
+  function clearEclipseDuality() {
+    document.querySelectorAll('#shooting-arena :is(.ecl-piece,.ecl-turn,.ecl-bind)').forEach(el => el.remove());
+    if (state) { state.eclipsePiece = null; state.eclipseBinds = null; state.eclipseMarkUntil = 0; }
+  }
+  function placeEclipsePiece(p, now) {
+    const arena = document.getElementById('shooting-arena'); if (!arena) return;
+    const w = arena.clientWidth, h = arena.clientHeight, s = getChapter4ShrinkBounds(now, w), l = 46 + Number(s.left || 0), r = Math.max(l + 20, w - 46 - Number(s.right || 0));
+    let best = null; // 今いる所のすぐ横には出さない。10回ためして、一番離れた所にはせず、離れていれば決める
+    for (let i = 0; i < 10; i++) { const x = l + Math.random() * (r - l), y = h * (.3 + Math.random() * .44), d = Math.hypot(x - state.player.x, y - state.player.y); if (!best || d > best.d) best = { x, y, d }; if (d > 130) { best = { x, y, d }; break; } }
+    p.x = best.x; p.y = best.y; positionUnit(p.el, p.x, p.y);
+  }
+  // 毎フレーム：駒・バインドの手
+  function updateEclipseDuality(now) {
+    if (!state || state.ended || state.finishing) return;
+    const c = getCurrentCharacter(), on = !!c.eclipseForm, member = on && getActiveMember();
+    let p = state.eclipsePiece;
+    if (on && member) {
+      const want = c.eclipseForm === 'light' ? 'dark' : 'light';
+      if (!p || !p.el.isConnected || p.kind !== want) {
+        const arena = document.getElementById('shooting-arena'); if (!arena) return;
+        if (!state.eclipseReady) { state.eclipseReady = true; Object.values(c.eclipseImages || {}).forEach(u => { new Image().src = u; }); } // 切り替わる絵を先に読む
+        ensureEclipseStyle(); arena.querySelectorAll('.ecl-piece').forEach(el => el.remove());
+        const el = document.createElement('div'); el.className = 'ecl-piece is-' + want; el.innerHTML = `<b><i></i><img src="images/chara_62_piece_${want}.webp" alt=""></b>`; arena.appendChild(el);
+        p = state.eclipsePiece = { el, kind: want, shown: true }; placeEclipsePiece(p, now);
+      }
+      const arena = p.el.parentNode, w = arena.clientWidth, s = getChapter4ShrinkBounds(now, w);
+      if (p.x < 30 + Number(s.left || 0) || p.x > w - 30 - Number(s.right || 0)) placeEclipsePiece(p, now); // 壁が迫って取れなくなった時だけ、置き直す
+      if (!state.ultCutinActive && !(coop() && coop().blocked()) && Math.abs(p.x - state.player.x) < 34 && Math.abs(p.y - 4 - (state.player.y + Number(playerCoreDy || 0))) < 42) {
+        member.eclipseForm = p.kind; hideIgnisLaser();
+        { const img = document.getElementById('shooting-player-image'), v = getCurrentCharacter(); if (img) setPlayerBattleImage(img, v, getCharacterBattleImage(v)); }
+        const fx = document.createElement('div'); fx.className = 'ecl-turn is-' + p.kind; fx.innerHTML = `<i></i><b>${p.kind === 'light' ? '光の姿' : '闇の姿'}</b>`; arena.appendChild(fx); positionUnit(fx, state.player.x, state.player.y); setTimeout(() => fx.remove(), 980);
+        p.el.remove(); state.eclipsePiece = p = null; renderHud();
+      }
+    }
+    if (p && p.shown !== on) { p.shown = on; p.el.style.display = on ? '' : 'none'; } // 交代中は隠す
+    if (state.eclipseBinds) {
+      const end = now >= Number(state.eclipseMarkUntil || 0);
+      state.eclipseBinds = state.eclipseBinds.filter(b => { if (end || !(Number(b.t.hp) > 0)) { b.el.remove(); return false; } positionUnit(b.el, b.t.x, b.t.y); return true; });
+      if (!state.eclipseBinds.length) state.eclipseBinds = null;
+    }
+  }
+  // 白蝕：弾を消して回復ハート3個（アンジェと同じ）　黒蝕：弾を消して、行動停止＋弱体化（チハヤと同じ）を5秒
+  function useEclipseUlt(c) {
+    if (!state || state.ended || state.finishing) return;
+    const now = performance.now();
+    ensureEclipseStyle(); showUltCut(c.ultName, c.effectKey, c); ultScreenFlash('ult-flash-mimosa', c);
+    clearEnemyBulletsOnly();
+    if (c.eclipseForm === 'light') spawnAngeHealingHearts(c);
+    else {
+      const ms = Number(c.eclipseBindMs || 5000), arena = document.getElementById('shooting-arena');
+      const weak = { weakMs: ms, takenMul: Number(c.eclipseWeakTakenMultiplier || 1.25), atkMul: Number(c.eclipseWeakAttackMultiplier || .75) };
+      ensureChihayaInkStyle(); applyBossStun(ms, 'ult'); state.eclipseMarkUntil = now + ms;
+      if (!coopGhost) { const m = getPartyMember(c.id); if (m) m.eclipseBindUntil = now + ms; }
+      (state.eclipseBinds || []).forEach(b => b.el.remove());
+      const list = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0).map(t => [t, 0]);
+      if (!isNormalBattle() && state.boss && state.boss.hp > 0) list.push([state.boss, 1]);
+      list.forEach(([t]) => applyInkWeak(t, now, weak));
+      state.eclipseBinds = arena ? list.slice(-12).map(([t, boss]) => { const el = document.createElement('div'); el.className = 'ecl-bind'; el.innerHTML = boss ? '<img src="images/eclipse_hand_l.webp" alt=""><img src="images/eclipse_hand_r.webp" alt="">' : '<i></i>'; arena.appendChild(el); positionUnit(el, t.x, t.y); return { t, el }; }) : null;
+    }
+    state.ultLockUntil = Math.max(Number(state.ultLockUntil || 0), now + 300);
+    renderHud();
+  }
+
   function clearChihayaInk() {
     if (!state) return;
     state.chihayaInk?.el?.remove();
@@ -53777,6 +53884,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'nerisa_torrent') useNerisaTorrentUlt(c); // build2468
+    else if (c.ultType === 'eclipse_duality') useEclipseUlt(eclipseView(c)); // build2652
     else if (c.ultType === 'chihaya_ink') useChihayaInkUlt(c); // build2531: チハヤ
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);
     else if (c.ultType === 'wisteria_field') useWisteriaField(c);

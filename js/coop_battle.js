@@ -15,7 +15,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const VER = 2626, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
+  const VER = 2654, MAX = 3, ROOT = 'coop-root', POS_MS = 66, REVIVE_MS = 1700, BIND_MS = 7000, CUT_R = 18, HP3 = 1.4;
   const BOSSES = [{ id:'shooting_multi_eclipse', n:'エクリプス', img:'images/multi_eclipse.webp' }];
   const SIGNS = { thx:'ありがと！', sorry:'ごめん！', nice:'ナイス！', dm:'ドンマイ！', l:'左やる！', r:'右やる！', two:'一緒に！', h:'助けて！' };
   const COLOR = { fire:'#ff7a52', aqua:'#63c2ff', wood:'#74dc93', light:'#ffe189', dark:'#b995ff', neutral:'#e9e6f5' };
@@ -50,19 +50,20 @@
   const mySkin = id => { try{ const k = window.CharacterSkins, s = k.getEquippedSkinId(id); return s && s !== 'default' && k.isOwned(id, s) ? s : ''; }catch(_){ return ''; } };
   function addPeer(id, slot, d){
     const o = cardOf(d), P = { id, slot, name:o.name, c:o.c, seen:now(), x:.5, y:.8, buf:[], hp:1, ug:0, rtt:{ direct:[], server:[] }, ice:[], tries:0, tryAt:0 };
-    P.ghost = K().ghost(P.c.id, P.c.lb); P.pic = new Image(); P.pic.src = P.c.img; new Image().src = P.c.cut; S.peers.set(id, P); return P;
+    P.ghost = K().ghost(P.c.id, P.c.lb); P.pic = new Image(); P.pic.src = P.c.img; if(P.ghost.eclipseImages){ P.picL = new Image(); P.picL.src = P.ghost.eclipseImages.light; } new Image().src = P.c.cut; S.peers.set(id, P); return P;
   }
   function dropPeer(P){ try{ P.pc && P.pc.close(); }catch(_){} S.peers.delete(P.id); }
 
   // ---------- 待機：名簿は募集した人が持つ ----------
   const roster = () => ({ l:[[S.id, S.slot, S.name, S.card], ...live().map(p => [p.id, p.slot, p.name, p.c])], g:S.g || '' });
-  function changed(){ viaServer(wire('room', roster())); room(); if(S.opts.onRoster) S.opts.onRoster(live().length + 1); }
+  function changed(){ viaServer(wire('room', roster())); room(); if(S.opts.onRoster) S.opts.onRoster(live().length + 1, [S.card.id, ...live().map(p => p.c.id)]); }
   function hostHello(m, P){
     const d = m.d || {};
     if(d.v !== VER){ sendTo(m.f, 'no', { w:'ver' }); return; }
     if(P && !P.left){ sendTo(P, 'room', roster()); return; }
     if(S.g){ sendTo(m.f, 'no', { w:'go' }); return; }
     if(live().length >= MAX - 1){ sendTo(m.f, 'no', { w:'full' }); return; }
+    const want = cardOf(d).c.id; if(want === S.card.id || live().some(p => p.c.id === want)){ sendTo(m.f, 'no', { w:'dup' }); return; } // build2654: 同じキャラは部屋に1人まで
     const used = live().map(p => p.slot); let n = 2; while(used.includes(n)) n++; addPeer(m.f, n, d); changed();
   }
   function onRoom(m){
@@ -71,7 +72,7 @@
     const ids = new Set(l.map(x => x[0])); all().forEach(p => { if(!ids.has(p.id)) dropPeer(p); });
     l.forEach(x => { if(x[0] === S.id) return; const P = S.peers.get(x[0]); if(!P) addPeer(String(x[0]), num(x[1], 1, MAX, 1), { name:x[2], c:x[3] }); else P.seen = now(); }); room();
   }
-  const REASON = { ver:'ゲームの版が違います。ゲームを閉じて開き直してから、もう一度参加してください', go:'この部屋は、もう始まっています', full:'この部屋は、もういっぱいです' };
+  const REASON = { ver:'ゲームの版が違います。ゲームを閉じて開き直してから、もう一度参加してください', go:'この部屋は、もう始まっています', full:'この部屋は、もういっぱいです', dup:'選んだキャラは、もう部屋の人が使っています。戻って、別のキャラで参加してください' };
   function lobbyTick(){
     if(!S || S.g) return; const n = now();
     if(S.host){ let c = 0; live().forEach(p => { if(n - p.seen > 9000){ dropPeer(p); c++; } }); if(c) changed(); return; }
@@ -101,7 +102,7 @@
     if(m.t === 'pos'){ onPos(P, d); return; }
     if(m.t === 'b'){ if(P.slot === 1) onBullets(P, d); return; }
     if(m.t === 'x'){ (d.i || []).forEach(i => { const e = S.map.get(i); if(e){ S.map.delete(i); K().removeBullet(e.p); } }); return; }
-    if(m.t === 'ult'){ onUlt(P, num(d.s, 0, 4294967295, 1)); return; }
+    if(m.t === 'ult'){ onUlt(P, num(d.s, 0, 4294967295, 1), d.e ? 'light' : 'dark'); return; }
     if(m.t === 'def'){ if(!P.defs.has(d.n)) P.defs.set(d.n, d.v); return; }
     if(m.t === 'item'){ K().dropItem(d.n); return; }
     if(m.t === 'fx'){ onFx(P, d.k, d.a || []); return; }
@@ -120,9 +121,9 @@
     if(m.t === 'win'){ if(P.slot !== 1) return; S.winning = true; S.sec = num(d.sec, 0, 1e6, 0); all().forEach(p => { p.stop = false; }); S.holds.clear(); hold(); K().setPaused(false); K().winNow(); return; }
     if(m.t === 'lose'){ S.losing = true; S.holds.clear(); hold(); K().setPaused(false); const st = K().state; if(st && st.player) st.player.invulnUntil = 0; K().loseNow(); return; }
   }
-  function onUlt(P, seed){
-    const G = P.ghost, g = S.g;
-    K().peerCut({ id:P.c.id, name:P.c.n, element:P.c.el, ultName:P.c.ult, cutinImage:P.c.cut, cutinFixed:true }, () => {
+  function onUlt(P, seed, form){
+    const G = K().formed(P.ghost, form), g = S.g;
+    K().peerCut({ id:P.c.id, name:P.c.n, element:G.eclipseForm || P.c.el, ultName:G.eclipseForm ? G.ultName : P.c.ult, cutinImage:P.c.cut, cutinFixed:true }, () => {
       if(!S || S.g !== g || !S.playing) return;
       if(SELF.has(G.ultType)) P.aura = now() + (Number(G.berserkDurationMs || G.ultInvincibleDurationMs || G.ainaStealthDurationMs || G.ninaOutputMaxDurationMs || G.alignSyncDurationMs) || 7000);
       else if(!STOP.has(G.ultType)) K().peerUlt(P.slot, G, seed);
@@ -232,11 +233,11 @@
       const b = S && S.bp; if(!b || !b.length) return null; const z = K().size(), q = lerp(b, now() - 110); return { x:q.x * z.w, y:q.y * z.h };
     },
     seed:1,
-    onUlt(){ if(!S || !S.playing) return; C.seed = (Math.random() * 4294967296) >>> 0; send('ult', { g:S.g, s:C.seed }); },
+    onUlt(c){ if(!S || !S.playing) return; C.seed = (Math.random() * 4294967296) >>> 0; send('ult', { g:S.g, s:C.seed, e:c && c.eclipseForm === 'light' ? 1 : 0 }); },
     // 仲間の体（ソロの処理が「自機」として読む）・キャラ・撃っているか・弾
     spots(){ if(!S) return []; const z = K().size(); return live().map(P => [P.x * z.w, P.y * z.h]); }, // 仲間が立っている所
     body(pid){ const P = S && S.playing && bySlot(pid); if(!P) return null; const z = K().size(); if(!P.body) P.body = { invulnUntil:0, hitInvulnUntil:0 }; P.body.x = P.x * z.w; P.body.y = P.y * z.h; return P.body; },
-    ghostChar(pid){ const P = S && bySlot(pid); return P && P.ghost; },
+    ghostChar(pid){ const P = S && bySlot(pid); return P && K().formed(P.ghost, P.ef); }, // build2652: エクリプスは今の姿で
     peerFiring(pid){ const P = S && bySlot(pid); return !!(P && P.fire && !P.down && !P.left && !(P.bound > now())); },
     picked(n){ if(S && S.playing) send('item', { g:S.g, n }); },
     shotList(){ return S && S.playing && S.list || null; },
@@ -291,7 +292,7 @@
     if(n - S.posAt >= POS_MS){
       S.posAt = n; const ch = K().character(); if(S.inkQ.length){ send('fx', { g:S.g, k:'inkpts', a:S.inkQ }); S.inkQ = []; }
       const ack = {}; if(S.host) PS.forEach(P => { ack[P.slot] = P.done; });
-      send('pos', { g:S.g, x:rd(x / z.w, 1e4), y:rd(y / z.h, 1e4), h:rd(mem.hp / mem.hpMax, 1e3), u:rd(Math.min(1, mem.burst / Math.max(1, ch.burstNeed)), 100), f:K().firing() && !C.blocked() ? 1 : 0, d:me.down ? 1 : 0, k:me.bound > n ? 1 | me.cut << 1 : 0, r:rd(me.rev, 100), D:Math.round(S.dealt), t:K().timeStop() ? 1 : 0, s:shots(z), o:props(z), ...(S.host ? { b:[rd(st.boss.x / z.w, 1e4), rd(st.boss.y / z.h, 1e4), Math.round(st.boss.hp)], a:ack } : {}) }, true);
+      send('pos', { g:S.g, x:rd(x / z.w, 1e4), y:rd(y / z.h, 1e4), h:rd(mem.hp / mem.hpMax, 1e3), u:rd(Math.min(1, mem.burst / Math.max(1, ch.burstNeed)), 100), f:K().firing() && !C.blocked() ? 1 : 0, d:me.down ? 1 : 0, k:me.bound > n ? 1 | me.cut << 1 : 0, r:rd(me.rev, 100), D:Math.round(S.dealt), t:K().timeStop() ? 1 : 0, e:ch.eclipseForm === 'light' ? 1 : 0, s:shots(z), o:props(z), ...(S.host ? { b:[rd(st.boss.x / z.w, 1e4), rd(st.boss.y / z.h, 1e4), Math.round(st.boss.hp)], a:ack } : {}) }, true);
     }
     S.list = []; PS.forEach(P => { peerShots(P, n, z); peerProps(P, n, z); }); draw(n, dt, z, st); panels(n, PS);
     for(const P of PS) if(!P.left && n - P.seen > 20000){ if(S.host) send('gone', { i:P.id }); gone(P); if(!S || S.over) return; }
@@ -333,7 +334,7 @@
   }
   function onPos(P, d){
     const n = now(); P.buf.push({ t:n, x:num(d.x, 0, 1, .5), y:num(d.y, 0, 1, .8) }); if(P.buf.length > 12) P.buf.shift();
-    P.hp = num(d.h, 0, 1, 1); P.ug = num(d.u, 0, 1, 0); P.fire = !!d.f; P.rev = num(d.r, 0, 1, 0); const stop = !!d.t; if(stop !== P.stop){ P.stop = stop; pauseSync(); if(!stop) P.ink = []; } onShots(P, d.s, n); onProps(P, d.o, n); P.dealt = Math.max(P.dealt || 0, num(d.D, 0, 1e12, 0)); P.down = !!d.d; const kb = num(d.k, 0, 31, 0) | 0; // 1＝拘束中、2〜16＝触れ終えた点。追い越してきた古い知らせは無視する
+    P.hp = num(d.h, 0, 1, 1); P.ug = num(d.u, 0, 1, 0); P.fire = !!d.f; P.ef = d.e ? 'light' : 'dark'; P.rev = num(d.r, 0, 1, 0); const stop = !!d.t; if(stop !== P.stop){ P.stop = stop; pauseSync(); if(!stop) P.ink = []; } onShots(P, d.s, n); onProps(P, d.o, n); P.dealt = Math.max(P.dealt || 0, num(d.D, 0, 1e12, 0)); P.down = !!d.d; const kb = num(d.k, 0, 31, 0) | 0; // 1＝拘束中、2〜16＝触れ終えた点。追い越してきた古い知らせは無視する
     if(!kb){ if(!(n - P.bindAt < 400)) P.bound = 0; } else if(!(n - P.freeAt < 600)){ if(!(P.bound > n)) P.bound = n + 1500; if(!(n - P.bindAt < 400)) P.cut |= kb >> 1; }
     if(P.slot === 1 && Array.isArray(d.b)){ S.bp.push({ t:n, x:num(d.b[0], -1, 2, .5), y:num(d.b[1], -1, 2, .2) }); if(S.bp.length > 12) S.bp.shift(); S.hostHp = num(d.b[2], 0, 1e12, 1); S.hostAck = num(d.a && d.a[S.slot], 0, 1e12, 0); }
   }
@@ -537,7 +538,8 @@
   }
   const stateOf = (o, n) => o.down ? 'DOWN' : o.bound > n ? 'BIND' : '';
   // 仲間の絵の大きさ：ソロの自機と同じ枠（幅70×高さ122に収める）× キャラごとの倍率
-  function unitSize(P){ const im = P.pic; if(!im || !im.complete || !im.naturalWidth) return null; if(!P.scale) P.scale = K().playerScale(P.c.id); const b = S.unit, k = Math.min(b.w / im.naturalWidth, b.h / im.naturalHeight, 1) * P.scale; return [im.naturalWidth * k, im.naturalHeight * k]; }
+  const picOf = P => P.picL && P.ef === 'light' && P.picL.naturalWidth ? P.picL : P.pic; // build2655: エクリプスは姿で絵が変わる
+  function unitSize(P){ const im = picOf(P); if(!im || !im.complete || !im.naturalWidth) return null; if(!P.scale) P.scale = K().playerScale(P.c.id); const b = S.unit, k = Math.min(b.w / im.naturalWidth, b.h / im.naturalHeight, 1) * P.scale; return [im.naturalWidth * k, im.naturalHeight * k]; }
   function draw(n, dt, z, st){
     if(!S.unit || n - S.unitAt > 2000){ S.unit = K().playerBox(); S.unitAt = n; if(!S.scale) S.scale = K().playerScale(S.card.id); S.half = S.unit.own * S.scale / 2; }
     const cv = S.cv, g = S.gx, dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(z.w * dpr), H = Math.round(z.h * dpr); if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
@@ -552,12 +554,12 @@
       const g = P.over ? S.ox : S.gx, lostNow = n - P.seen > 3000; let px = P.x * z.w, py = P.y * z.h;
       if(P.dash){ // 斬っている間：ボスの左右へ飛ぶ姿と残像
         const k = P.dash.end ? 1 - easeOut((n - P.dash.end) / 300) : 1, q = unitSize(P), at = m => { const o = dashAt(P, m); return [px + (st.boss.x + o[0] - px) * k, py + (st.boss.y + o[1] - py) * k]; }, lean = (P.dash.to[0] - P.dash.from[0]) / 620;
-        if(q) K().slashFx.trail(g, P.pic, q[0], q[1], at, n, lean);
+        if(q) K().slashFx.trail(g, picOf(P), q[0], q[1], at, n, lean);
         [px, py] = at(n); P.at = [px, py];
       } else P.at = null;
       if(P.aura > n){ g.save(); g.globalAlpha = .55 + .25 * Math.sin(n / 110); g.strokeStyle = COLOR[P.c.el]; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 44 + Math.sin(n / 90) * 3, 0, 7); g.stroke(); g.globalAlpha *= .25; g.fillStyle = COLOR[P.c.el]; g.fill(); g.restore(); }
       const bp = bindState(P, P.bound > n, n); if(bp) bindFx(g, P, px, py, P.half || 52, n, 0, z);
-      g.save(); g.globalAlpha = lostNow ? .2 : P.down ? .32 : .86; const q = unitSize(P); P.half = q ? q[1] / 2 : 52; if(q) g.drawImage(P.pic, px - q[0] / 2, py - q[1] / 2, q[0], q[1]); g.restore();
+      g.save(); g.globalAlpha = lostNow ? .2 : P.down ? .32 : .86; const q = unitSize(P); P.half = q ? q[1] / 2 : 52; if(q) g.drawImage(picOf(P), px - q[0] / 2, py - q[1] / 2, q[0], q[1]); g.restore();
       if(bp) bindFx(g, P, px, py, P.half, n, 1, z); ring(g, px, py, 48, P.rev, '#58c98a');
       // 名前だけを、にじむ明朝で（HPは左上の表示で見る）
       { const t = label(P.name, '700 12.5px "Shippori Mincho B1","Noto Serif JP",serif', P.hp > .3 || P.down ? '#4a3423' : '#a3192b', '1px', dpr); g.globalAlpha = lostNow ? .35 : .95; g.drawImage(t, px - t.w / 2, Math.min(z.h - 6, py + P.half + 13) - t.h / 2 - 4, t.w, t.h); g.globalAlpha = 1; }
@@ -589,7 +591,7 @@
 
   // ---------- 結果（ソロのRESULTの枠に、全員分を並べる） ----------
   const HELP = 50000, sum = a => a.reduce((x, y) => x + y, 0);
-  function bonus(t, down, combo, help){ return Math.round(1e6 * Math.max(0, Math.min(1, 1 - (t - 120) / 300))) + Math.max(0, 5e5 - down * 100000) + Math.min(5e5, combo * 1000) + Math.min(3e5, help * HELP); }
+  function bonus(t, down, combo, help){ return Math.round(6e5 * Math.max(0, Math.min(1, 1 - (t - 120) / 300))) + Math.max(0, 1e6 - down * 250000) + Math.min(4e5, combo * 800) + Math.min(3e5, help * HELP); }
   function mine(){ const st = K().state, r = { combo:Math.round(Number(st && st.maxCombo) || 0), down:S.n.down, help:S.n.up + S.n.free }; r.score = Math.round(S.dealt * 100) + (S.win ? bonus(S.sec, r.down, r.combo, r.help) : 0); return r; }
   function rankOf(total, n){ if(!S.win) return 'E'; const v = (total - S.hpMax * 100) / n; return v >= 1.7e6 ? 'S' : v >= 1.1e6 ? 'A' : v >= 5e5 ? 'B' : 'C'; }
   function result(){

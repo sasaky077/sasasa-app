@@ -313,7 +313,7 @@ function playLimitBreakPowerupEffect(target, fromLb, toLb){
   if(name) name.textContent = target && target.name ? target.name : '';
   var level = document.getElementById('lb-powerup-level');
   if(level){
-    level.innerHTML = '<b class="from">' + lbName(from) + '</b><em aria-hidden="true"></em><b class="to">' + lbName(to) + '</b>';
+    level.innerHTML = '<small>限界突破</small><b class="from">' + lbName(from) + '</b><em aria-hidden="true"></em><b class="to">' + lbName(to) + '</b>';
   }
   var pips = document.getElementById('lbx-pips');
   if(pips){
@@ -570,7 +570,7 @@ async function openLimitBreakModal(target){
       '</span>' +
       '<span class="lb-head-level">' +
         (curLb >= MAX_LIMIT_BREAK
-          ? '<b class="is-max">完凸</b>'
+          ? '<b class="is-max">MAX</b>'
           : '<b>' + lbName(curLb) + '</b><em aria-hidden="true">→</em><b class="is-next">' + lbName(nextLb) + '</b>') +
       '</span>';
   }
@@ -578,7 +578,7 @@ async function openLimitBreakModal(target){
   listEl.innerHTML = recipeHtml;
 
   if((target.limitBreak || 0) >= MAX_LIMIT_BREAK){
-    listEl.innerHTML += '<div class="lb-no-material">すでに完凸です</div>';
+    listEl.innerHTML += '<div class="lb-no-material">限界突破はすでに最大です</div>';
   } else if(status.canLimitBreak){
     var bulkPlan = getBulkLimitBreakPlan(target, selectedLimitBreakSoulVesselId);
     var pickMax = bulkPlan ? bulkPlan.count : 0;
@@ -765,7 +765,7 @@ function showResonanceDiagnostic(error, target, beforeState){
   title.style.cssText = 'font-family:"Noto Serif JP",serif;font-size:18px;font-weight:700;margin-bottom:10px;color:#ff9d9d;';
 
   var lead = document.createElement('div');
-  lead.textContent = '素材と凸数は元に戻しました。下の内容をスクリーンショットしてください。';
+  lead.textContent = '素材と限界突破Lvは元に戻しました。下の内容をスクリーンショットしてください。';
   lead.style.cssText = 'font-family:"Noto Serif JP",serif;font-size:12px;line-height:1.6;color:#ddd;margin-bottom:12px;';
 
   var pre = document.createElement('pre');

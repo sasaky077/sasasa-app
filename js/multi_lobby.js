@@ -10,7 +10,7 @@
    ========================================================= */
 (function(){
   'use strict';
-  const BOARD = 'zeraphia-multi-board-1', VER = 2626, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
+  const BOARD = 'zeraphia-multi-board-1', VER = 2654, MAX = 3, LAST = 'zeraphia_multi_chara_v1', ROOT = 'ml-page', STAGE = 'shooting_multi_eclipse';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const now = () => Date.now(), int = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v)) || a));
   const MAN = ['<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="none" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>', '<path d="M8 1.500a3.700 3.700 0 1 1 0 7.400 3.700 3.700 0 0 1 0-7.400zM1.300 17.500c0-5 2.700-7 6.700-7s6.700 2 6.700 7z" fill="#b88a3c" stroke="#a87c31" stroke-width="1.200" stroke-linejoin="round"/>']; // 参加人数の人型
@@ -38,10 +38,10 @@
   // 募集中であることを、聞かれた時と人数が変わった時に知らせる
   function advertise(room, chara){
     const C = window.ShootingCharacters, own = (C && C.getOwnedShootingInstance(Number(chara))) || {}, Z = window.ZeraphiaTitles, ti = Z ? String(Z.getEquipped() || '') : '';
-    let n = 1, last = 0, wait = 0; const info = () => ({ k:room, v:VER, n:myName().slice(0, 10), c:Number(chara), m:n, lv:Math.max(1, Number(own.characterLevel || own.character_level) || 1), lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), ti, tl:ti ? Z.getLevel(ti) : 0, sk:skinOf(Number(chara)) });
+    let n = 1, cs = [Number(chara)], last = 0, wait = 0; const info = () => ({ k:room, cs, v:VER, n:myName().slice(0, 10), c:Number(chara), m:n, lv:Math.max(1, Number(own.characterLevel || own.character_level) || 1), lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), ti, tl:ti ? Z.getLevel(ti) : 0, sk:skinOf(Number(chara)) });
     const tell = () => { last = Date.now(); b.send('open', info()); };
     const b = board(m => { if(m.t !== 'who' || wait) return; const d = Math.max(0, 900 - (Date.now() - last)); wait = setTimeout(() => { wait = 0; tell(); }, d + Math.random() * 250); }, ok => { if(ok) tell(); });
-    return { count(v){ n = v; tell(); }, renew(){ void b.renew(); }, stop(){ clearTimeout(wait); wait = 1; b.send('end', { k:room }); return new Promise(r => setTimeout(r, 120)).then(() => b.close()); } };
+    return { count(v, ids){ n = v; cs = ids || cs; tell(); }, renew(){ void b.renew(); }, stop(){ clearTimeout(wait); wait = 1; b.send('end', { k:room }); return new Promise(r => setTimeout(r, 120)).then(() => b.close()); } };
   }
 
   // ---------- 画面 ----------
@@ -93,7 +93,7 @@ P.root.innerHTML = '<div class="bg"></div><div class="hd"><button type="button" 
       if(!P || P.view !== 'list' || P.b) return;
       P.b = board(m => {
         if(!P || !/^[0-9a-f]{24}$/.test(String(m.k || ''))) return;
-        if(m.t === 'end') P.list.delete(m.k); else if(m.t === 'open' && P.list.size < 60) P.list.set(m.k, { k:m.k, v:Number(m.v), n:String(m.n || '').slice(0, 10) || 'プレイヤー', c:Math.max(1, Math.min(9999, Math.floor(Number(m.c)) || 1)), m:Math.max(1, Math.min(MAX, Math.floor(Number(m.m)) || 1)), lv:int(m.lv, 1, 99), lb:int(m.lb, 0, 4), ti:String(m.ti || '').slice(0, 60), tl:int(m.tl, 0, 9999), sk:/^\w{1,24}$/.test(String(m.sk || '')) ? String(m.sk) : '', at:Date.now() }); else return; draw();
+        if(m.t === 'end') P.list.delete(m.k); else if(m.t === 'open' && P.list.size < 60) P.list.set(m.k, { k:m.k, v:Number(m.v), n:String(m.n || '').slice(0, 10) || 'プレイヤー', c:Math.max(1, Math.min(9999, Math.floor(Number(m.c)) || 1)), cs:(Array.isArray(m.cs) ? m.cs.slice(0, MAX) : []).map(Number).filter(Number.isInteger), m:Math.max(1, Math.min(MAX, Math.floor(Number(m.m)) || 1)), lv:int(m.lv, 1, 99), lb:int(m.lb, 0, 4), ti:String(m.ti || '').slice(0, 60), tl:int(m.tl, 0, 9999), sk:/^\w{1,24}$/.test(String(m.sk || '')) ? String(m.sk) : '', at:Date.now() }); else return; draw();
       }, ok => { if(!P) return; P.error = !ok; if(ok) ask(); draw(); });
       clearInterval(P.timer); P.timer = setInterval(() => { if(!P) return; ask(); const t = Date.now(); let c = 0; P.list.forEach((r, k) => { if(t - r.at > 11000){ P.list.delete(k); c++; } }); if(c || !P.list.size) draw(); }, 3500);
     });
@@ -110,20 +110,20 @@ P.root.innerHTML = '<div class="bg"></div><div class="hd"><button type="button" 
     if(P.error || !P.b){ P.error = false; if(P.b) void P.b.renew(); } else P.b.send('who', {});
   }
   // キャラ選びは、ほかのバトルと同じ編成画面（ShootingCoop.pick）
-  async function pickChara(okText, back, done){
+  async function pickChara(okText, back, done, ban){
     await shut(); let last = 0; try{ last = Number(localStorage.getItem(LAST)) || 0; }catch(_){}
-    window.ShootingCoop.pick({ stageId:STAGE, last, okText, onPick(id){ try{ localStorage.setItem(LAST, String(id)); }catch(_){} done(id); }, onCancel(){ open(back); } });
+    window.ShootingCoop.pick({ stageId:STAGE, last, okText, ban, onPick(id){ try{ localStorage.setItem(LAST, String(id)); }catch(_){} done(id); }, onCancel(){ open(back); } });
   }
   function recruit(){
     void pickChara('募集する', '', id => {
       const room = key(); let ad = advertise(room, id); const stop = () => { const a = ad; ad = null; return a ? a.stop() : Promise.resolve(); };
-      const ok = window.openMultiBattle({ host:true, room, name:myName(), chara:id, onRoster(n){ if(ad) ad.count(n); }, onStart(){ void stop(); }, onReconnect(){ if(ad) ad.renew(); }, onClose(started){ void stop(); if(!started) open(); } });
+      const ok = window.openMultiBattle({ host:true, room, name:myName(), chara:id, onRoster(n, ids){ if(ad) ad.count(n, ids); }, onStart(){ void stop(); }, onReconnect(){ if(ad) ad.renew(); }, onClose(started){ void stop(); if(!started) open(); } });
       if(!ok) void stop();
     });
   }
   function join(k){
-    if(!P || !P.list.get(k)) return;
-    void pickChara('参加する', 'list', id => window.openMultiBattle({ host:false, room:k, name:myName(), chara:id, onClose(started){ if(!started) open('list'); } }));
+    const r = P && P.list.get(k); if(!r) return;
+    void pickChara('参加する', 'list', id => window.openMultiBattle({ host:false, room:k, name:myName(), chara:id, onClose(started){ if(!started) open('list'); } }), [r.c, ...r.cs]); // build2654: 部屋の人が使っているキャラは選べない
   }
   window.MultiLobby = Object.freeze({ open:() => open() });
 })();

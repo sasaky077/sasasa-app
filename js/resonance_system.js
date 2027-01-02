@@ -55,10 +55,9 @@ function applyLimitBreakStats(baseStats, limitBreak, rarity, charaId){
   return result;
 }
 
-// build2650: 画面に出す呼び方は「凸」にそろえる（共鳴Lv・限界突破Lvとは書かない）
+// build2651: 限界突破の段階の出し方は「Lv0〜Lv4」。名前は「限界突破」だけにする（共鳴Lvとは書かない）
 function lbName(n){
-  n = Math.max(0, Number(n) || 0);
-  return n <= 0 ? '無凸' : n >= MAX_LIMIT_BREAK ? '完凸' : n + '凸';
+  return 'Lv' + Math.max(0, Number(n) || 0);
 }
 window.lbName = lbName;
 
@@ -485,7 +484,7 @@ async function executeStoryLimitBreakSecure(target, vesselId, options){
   if(!target || !isStoryLimitBreakCharacter(target)) return false;
   var level = Math.max(0, Number(target.limitBreak || 0));
   if(level >= MAX_LIMIT_BREAK){
-    showToast('すでに完凸です');
+    showToast('限界突破はすでに最大です');
     return false;
   }
   var status = getLimitBreakMaterialStatus(target, vesselId);
@@ -543,7 +542,7 @@ async function executeStoryLimitBreakSecure(target, vesselId, options){
     if(completeText){
       var bonus = getResonanceBonusMaster(target);
       var unlocked = bonus && bonus[target.limitBreak];
-      completeText.textContent = lbName(target.limitBreak) + 'になりました。' +
+      completeText.textContent = '限界突破 ' + lbName(target.limitBreak) + 'になりました。' +
         (unlocked ? ' 「' + unlocked.title + '」を解放しました。' : '');
     }
     if(!(options && options.silent)){
@@ -555,7 +554,7 @@ async function executeStoryLimitBreakSecure(target, vesselId, options){
     console.error('[Resonance] story limit break rejected',err);
     var message = String(err && err.message || '');
     if(/insufficient|不足/i.test(message)) showToast('素材が不足しています。所持数を更新して確認してください');
-    else if(/level changed|reload/i.test(message)) showToast('凸数が変わっています。画面を開き直してください');
+    else if(/level changed|reload/i.test(message)) showToast('限界突破Lvが変わっています。画面を開き直してください');
     else showToast('限界突破を確定できませんでした。通信状態をご確認ください');
     try {
       if(typeof window.loadInventoryFromSupabase === 'function') await window.loadInventoryFromSupabase(userId);
@@ -570,7 +569,7 @@ async function executeGachaLimitBreakSecure(target, material, vesselId, options)
   if(!target || isStoryLimitBreakCharacter(target)) return false;
   var currentLb = Number(target.limitBreak || 0);
   if(currentLb >= MAX_LIMIT_BREAK){
-    showToast('すでに完凸です');
+    showToast('限界突破はすでに最大です');
     return false;
   }
   if(!target.db_id || !material || !material.db_id ||
@@ -632,7 +631,7 @@ async function executeGachaLimitBreakSecure(target, material, vesselId, options)
     if(completeText){
       var master = getResonanceBonusMaster(target);
       var unlocked = master && master[target.limitBreak];
-      completeText.textContent = lbName(target.limitBreak) + 'になりました。' +
+      completeText.textContent = '限界突破 ' + lbName(target.limitBreak) + 'になりました。' +
         (unlocked ? ' 「' + unlocked.title + '」を解放しました。' : '');
     }
     if(!(options && options.silent)){

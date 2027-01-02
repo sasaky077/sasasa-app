@@ -8,7 +8,7 @@
   'use strict';
 
   const CHARACTER_ID = Object.freeze({
-    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, CHIHAYA: 61, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
+    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, CHIHAYA: 61, ECLIPSE: 62, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
     NINA: 36,
     ERI: 1,
     NEM: 26,
@@ -112,6 +112,7 @@
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
     60: 'sr',  // ネリサ（build2468・レイド欠片で交換）
     61: 'sr',  // チハヤ（build2531・新年の限定SR）
+    62: 'sr',  // エクリプス（build2652・マルチのSランクで33%）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
     47: 'r', 48: 'r', 49: 'r', 51: 'r', 53: 'r', 54: 'sr', 56: 'sr', 57: 'sr', 58: 'sr', 59: 'sr', 101: 'sr', 111: 'sr', 112: 'sr', 113: 'sr',
@@ -1094,6 +1095,17 @@
     "portraitImage": "images/chara_61.webp", "homeImage": "images/chara_61_cut.webp",
     "upImage": "images/chara_61_up.webp", "homeScale": 0.86,
     "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2026-12-31T15:00:00+09:00"
+  },
+  // build2652: エクリプス（マルチのボス）。公開前は publishAt が未来の時刻なので、DEVにだけ見える
+  "62": {
+    "id": 62, "name": "エクリプス", "element": "dark", "hp": 720, "atk": 240,
+    "image": "images/chara_62_battle_back.webp",
+    "panelImage": "images/chara_62_panel.webp",
+    "cutinImage": "images/chara_62_cutin.webp",
+    "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
+    "portraitImage": "images/chara_62.webp", "homeImage": "images/chara_62_cut.webp",
+    "upImage": "images/chara_62_up.webp", "homeScale": 0.86,
+    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2099-01-01T00:00:00+09:00"
   },
   "41": {
     "id": 41,
@@ -3456,6 +3468,27 @@
     inkWeakMs: 5000, inkWeakTakenMultiplier: 1.25, inkWeakAttackMultiplier: 0.75,
   });
 
+  // build2652: エクリプス（62）。闇でただ1人の支え役。盤面の駒を拾うたびに光と闇が入れ替わり、ULTもその姿のものになる。
+  // 処理は shooting_core.js の eclipseView / updateEclipseDuality / useEclipseUlt
+  SHOOTING_CHARACTERS[CHARACTER_ID.ECLIPSE] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE, ...NEW_ROSTER_COMMON,
+    id: CHARACTER_ID.ECLIPSE,
+    effectKey: 'eclipse',
+    label: 'LASER / DUALITY',
+    description: '闇属性LASER M。左右斜めへ開くV字のレーザーを2本撃つ。盤面には、いつも駒が1つ出ている。拾うと、白い駒で光の姿、黒い駒で闇の姿に変わり、攻撃の属性とULTが入れ替わる。戦闘は闇の姿で始まる。',
+    shotType: 'laser', shotStyle: 'eclipse', laserSize: 'M',
+    fireRate: 95, laserWidth: 10, laserHitWidth: 34, laserDamageAtkRate: 0.088, laserVisualHoldMs: 130,
+    laserVAngles: [-0.26, 0.26], // テストと同じV字
+    shotOffsetY: 42,
+    ultName: '白蝕／黒蝕',
+    ultBaseType: 'support', ultAddons: ['bullet_clear', 'heal', 'bind'], ultType: 'eclipse_duality',
+    eclipseImages: { light: 'images/chara_62_battle_back_light.webp', dark: 'images/chara_62_battle_back.webp' }, // 後ろ姿は姿ごと
+    eclipseUltNames: { light: '白蝕', dark: '黒蝕' },
+    ultHeartCount: 3, ultHeartHealPercent: 0.30,                                     // 光：アンジェと同じハート
+    eclipseBindMs: 5000, eclipseWeakTakenMultiplier: 1.25, eclipseWeakAttackMultiplier: 0.75, // 闇：チハヤと同じ弱体化
+    burstNeed: 32, ultGainPerHit: 0.32, // 当て続けて約19秒（テストは約9秒）。黒蝕の間はゲージが溜まらない
+  });
+
   // build1326: ULT説明の共通テンプレート。個別の固有名・他キャラへの参照を入れず、
   // 同じultTypeなら基本文言を同じにして性能パラメータだけを差し替える。
   // 戦闘処理・数値そのものは変更しない。
@@ -3559,6 +3592,8 @@
         return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
       case 'chihaya_ink':
         return '時間停止（射出・移動・攻撃・効果発動）。' + sec(c.inkDrawMs, 3500) + '間、指でなぞった所に墨の壁を描く（墨の量は、画面を横一直線に引けるまで）。墨は' + sec(c.inkWallMs, 3000) + '間その場に残り、敵の通常弾を消し、敵も自分も通り抜けられない。触れた敵に0.5秒ごとに' + atk(c.inkDamageAtkMultiplier, 0.6) + 'のダメージと、弱体化：' + sec(c.inkWeakMs, 5000) + '間、受けるダメージ25%アップ・攻撃力25%ダウン。' + note('即死弾・流星・レーザーなどは防げない。自分の弾は貫通するものだけ墨を通る');
+      case 'eclipse_duality':
+        return CLEAR + '光の姿「白蝕」：回復ハートを' + String(num(c.ultHeartCount, 3)) + '個出現。拾うと最大HPの' + pct(c.ultHeartHealPercent, 0.3) + 'を回復。／闇の姿「黒蝕」：' + ACTION_STOP + '＋弱体化（受けるダメージ' + pct(num(c.eclipseWeakTakenMultiplier, 1.25) - 1, 0.25) + 'アップ・攻撃力' + pct(1 - num(c.eclipseWeakAttackMultiplier, 0.75), 0.25) + 'ダウン）：' + sec(c.eclipseBindMs, 5000) + '間。' + note('発動した時の姿で決まる。黒蝕の間はULTゲージが溜まらない');
       case 'nerisa_torrent':
         return '画面の下から上へ、横幅いっぱいの濁流が' + sec(c.nerisaTorrentDurationMs, 3000) + '間流れる。流れに触れた敵弾は消え、敵を上へ押し流して合計' + atk(c.nerisaTorrentAtkMultiplier, 3.5) + 'のダメージ。当たった敵は水浸し：' + sec(c.nerisaSoakMs, 6000) + '間、水属性から受けるダメージが' + mul(c.nerisaSoakAquaMultiplier, 1.2) + '。' + note('ボスは押し流せない');
       case 'camilla_crimson_web':
