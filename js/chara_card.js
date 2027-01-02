@@ -39,7 +39,7 @@
         (isFav(id) ? '<i class="fav">★</i>' : '') + (o && o.now ? `<b class="now">${esc(o.now === true ? '設定中' : o.now)}</b>` : '') + '</span>',
       name: `<span class="zcc-name${name.length > 6 ? ' xlong' : name.length > 5 ? ' long' : ''}">${esc(name)}</span>`,
       lv: lv ? `<span class="zcc-lv">Lv.${lv}</span>` : '',
-      lb: lv ? '<span class="zcc-lb" aria-label="共鳴 ' + lb + '">' + [1,2,3,4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('') + '</span>' : ''
+      lb: lv ? '<span class="zcc-lb" aria-label="' + lb + '凸">' + [1,2,3,4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('') + '</span>' : ''
     };
   }
   function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }

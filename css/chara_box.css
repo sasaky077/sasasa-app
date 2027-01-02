@@ -70,3 +70,7 @@ html body #limitbreak-modal#limitbreak-modal .lb-pick-cell .zcc-card.zcc-card.zc
 #chara-box-count b{font-size:17px;color:#483023}
 #chara-box-count .is-full,#chara-box-count .is-full b{color:#b23a2a}
 #box-grid .primoa-index-card.cbx-blocked{opacity:.42}
+/* build2649: 限界突破。育てるキャラと、素材で消えるキャラを見分けやすく */
+#limitbreak-modal .lb-head-tag{display:block;margin:0 0 3px;color:#8a6a2c;font:700 11.5px/1.2 "Noto Serif JP",serif}
+#limitbreak-modal .lb-head-body strong em{margin-left:8px;font:700 13px/1 "Cinzel",serif;color:#6b4f22}
+.lb-pick-title i{display:block;margin-top:3px;font:500 12px/1.3 "Noto Serif JP",serif;color:#a5321d}

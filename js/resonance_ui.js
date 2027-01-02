@@ -16,7 +16,7 @@ function buildResonanceBonusHTML(target){
       : (state === 'next' ? '次回解放' : '未解放');
 
     return '<div class="lb-bonus-row ' + state + '">' +
-      '<div class="lb-bonus-level">Lv.' + level + '</div>' +
+      '<div class="lb-bonus-level">' + lbName(level) + '</div>' +
       '<div class="lb-bonus-body">' +
         '<div class="lb-bonus-summary">' + escapeHtml(bonus.summary) + '</div>' +
       '</div>' +
@@ -36,7 +36,7 @@ function buildNextResonanceBonusHTML(target, nextLb){
 
   return '<div class="lb-next-bonus">' +
     '<div class="lb-next-bonus-label">今回解放される限界突破効果</div>' +
-    '<div class="lb-next-bonus-title">Lv.' + nextLb + '　' + escapeHtml(bonus.summary) + '</div>' +
+    '<div class="lb-next-bonus-title">' + lbName(nextLb) + '　' + escapeHtml(bonus.summary) + '</div>' +
     '<div class="lb-next-bonus-detail">' + escapeHtml(bonus.detail) + '</div>' +
   '</div>';
 }
@@ -313,7 +313,7 @@ function playLimitBreakPowerupEffect(target, fromLb, toLb){
   if(name) name.textContent = target && target.name ? target.name : '';
   var level = document.getElementById('lb-powerup-level');
   if(level){
-    level.innerHTML = '<small>共鳴Lv</small><b class="from">' + from + '</b><em aria-hidden="true"></em><b class="to">' + to + '</b>';
+    level.innerHTML = '<b class="from">' + lbName(from) + '</b><em aria-hidden="true"></em><b class="to">' + lbName(to) + '</b>';
   }
   var pips = document.getElementById('lbx-pips');
   if(pips){
@@ -405,7 +405,7 @@ function buildBulkLimitBreakSummaryHTML(target, plan){
     var summary = bonus.summary || bonus.title || '限界突破効果';
     var detail = bonus.detail || '';
     return '<div class="lb-bulk-next-row' + (extra ? ' lb-bulk-next-row-extra' : '') + '">' +
-      '<div class="lb-next-bonus-title">Lv.' + step.toLb + '　' + escapeHtml(summary) + '</div>' +
+      '<div class="lb-next-bonus-title">' + lbName(step.toLb) + '　' + escapeHtml(summary) + '</div>' +
       (detail ? '<div class="lb-next-bonus-detail">' + escapeHtml(detail) + '</div>' : '') +
     '</div>';
   }
@@ -427,7 +427,7 @@ function buildBulkLimitBreakSummaryHTML(target, plan){
     '<div class="lb-confirm-consume-box"><div class="lb-confirm-consume-title">消費素材一覧</div>' +
       materialRows.join('') +
     '</div>' +
-    '<div class="lb-confirm-level"><span>限界突破Lv</span><strong>' + plan.fromLb + ' → ' + plan.toLb + '</strong></div>' +
+    '<div class="lb-confirm-level"><span>限界突破</span><strong>' + lbName(plan.fromLb) + ' → ' + lbName(plan.toLb) + '</strong></div>' +
     '<div class="lb-confirm-warning">実行後に消費素材を元へ戻すことはできません。</div>';
 }
 
@@ -440,7 +440,7 @@ function getLimitBreakCandidates(target){
 function buildLimitBreakPickHTML(target, max){
   var R = window.CharaRows, CC = window.CharaCard, list = getLimitBreakCandidates(target);
   var chara = (window.CHARACTERS || []).find(function(c){ return Number(c.id) === Number(target.id); }) || target;
-  return '<div class="lb-pick"><div class="lb-pick-title">素材にするキャラ<small>' + (max > 0 ? '最大' + max + '体' : '') + '</small></div>' +
+  return '<div class="lb-pick"><div class="lb-pick-title"><span>素材にするキャラ<i>使うと、いなくなります</i></span><small>' + (max > 0 ? '最大' + max + '体' : '') + '</small></div>' +
     '<div class="zcc-grid">' + list.map(function(e){
       var use = R.useLabel(e), picked = lbPickedRows.indexOf(Number(e.db_id)) >= 0;
       return '<div class="lb-pick-cell' + (use ? ' is-used' : '') + '">' + CC.cardHTML(chara, { row:Number(e.db_id), pick:picked, now:use || '' }) + window.CharaBox.subHTML(e) + '</div>';
@@ -450,7 +450,7 @@ function refreshLimitBreakPick(target, max){
   var area = document.querySelector('#lb-material-list .lb-pick'); if(!area) return;
   area.querySelectorAll('[data-row-id]').forEach(function(b){ b.setAttribute('aria-pressed', String(lbPickedRows.indexOf(Number(b.dataset.rowId)) >= 0)); });
   var btn = document.querySelector('#lb-material-list .lb-execute-pick-btn'), n = lbPickedRows.length;
-  if(btn){ btn.disabled = !n; btn.textContent = n ? '限界突破する（共鳴Lv ' + Number(target.limitBreak || 0) + ' → ' + (Number(target.limitBreak || 0) + n) + '）' : '素材を選んでください'; }
+  if(btn){ btn.disabled = !n; btn.textContent = n ? '限界突破する（' + lbName(target.limitBreak) + ' → ' + lbName(Number(target.limitBreak || 0) + n) + '）' : '素材を選んでください'; }
 }
 function bindLimitBreakPick(target, max){
   var area = document.querySelector('#lb-material-list .lb-pick'); if(!area) return;
@@ -486,7 +486,7 @@ function confirmBulkLimitBreak(){
   document.getElementById('lb-confirm-text').innerHTML = buildBulkLimitBreakSummaryHTML(target, plan);
 
   var okBtn = document.getElementById('lb-confirm-ok-btn');
-  okBtn.textContent = plan.count > 1 ? 'Lv.' + plan.toLb + ' まで一括強化' : 'はい';
+  okBtn.textContent = plan.count > 1 ? lbName(plan.toLb) + 'まで一括強化' : 'はい';
   okBtn.onclick = async function(){
     okBtn.disabled = true;
 
@@ -565,20 +565,20 @@ async function openLimitBreakModal(target){
     headEl.innerHTML =
       '<span class="lb-head-face"><img src="' + headImg + '" alt="" onerror="this.style.visibility=\'hidden\'"></span>' +
       '<span class="lb-head-body">' +
-        '<strong>' + escapeHtml(target.name || '') + '</strong>' +
-        '<span class="lb-head-pips" aria-label="共鳴Lv ' + curLb + '">' + pips + '</span>' +
+        '<small class="lb-head-tag">育てるキャラ</small><strong>' + escapeHtml(target.name || '') + '<em>Lv.' + Math.max(1, Number(target.characterLevel || 1)) + '</em></strong>' +
+        '<span class="lb-head-pips" aria-label="' + lbName(curLb) + '">' + pips + '</span>' +
       '</span>' +
       '<span class="lb-head-level">' +
         (curLb >= MAX_LIMIT_BREAK
-          ? '<b class="is-max">MAX</b>'
-          : '<small>共鳴Lv</small><b>' + curLb + '</b><em aria-hidden="true">→</em><b class="is-next">' + nextLb + '</b>') +
+          ? '<b class="is-max">完凸</b>'
+          : '<b>' + lbName(curLb) + '</b><em aria-hidden="true">→</em><b class="is-next">' + lbName(nextLb) + '</b>') +
       '</span>';
   }
   var recipeHtml = buildLimitBreakRecipeHTML(target);
   listEl.innerHTML = recipeHtml;
 
   if((target.limitBreak || 0) >= MAX_LIMIT_BREAK){
-    listEl.innerHTML += '<div class="lb-no-material">限界突破LvはすでにMAXです</div>';
+    listEl.innerHTML += '<div class="lb-no-material">すでに完凸です</div>';
   } else if(status.canLimitBreak){
     var bulkPlan = getBulkLimitBreakPlan(target, selectedLimitBreakSoulVesselId);
     var pickMax = bulkPlan ? bulkPlan.count : 0;
@@ -610,6 +610,7 @@ async function openLimitBreakModal(target){
 }
 
 function closeLimitBreakModal(){
+  lbPickedRows = []; // build2649: 閉じたら選び直し（前に選んだ素材が残り、次に押すと外れていた）
   document.getElementById('limitbreak-modal').classList.remove('active');
 }
 
@@ -678,7 +679,7 @@ function confirmLimitBreak(materialDbId){
       '<div class="lb-confirm-consume-title">消失する素材</div>' +
       consumeRows +
     '</div>' +
-    '<div class="lb-confirm-level"><span>限界突破Lv</span><strong>' + beforeLb + ' → ' + afterLb + '</strong></div>' +
+    '<div class="lb-confirm-level"><span>限界突破</span><strong>' + lbName(beforeLb) + ' → ' + lbName(afterLb) + '</strong></div>' +
     '<div class="lb-confirm-warning">上記の素材は実行後に元へ戻せません。</div>';
 
   var okBtn = document.getElementById('lb-confirm-ok-btn');
@@ -764,7 +765,7 @@ function showResonanceDiagnostic(error, target, beforeState){
   title.style.cssText = 'font-family:"Noto Serif JP",serif;font-size:18px;font-weight:700;margin-bottom:10px;color:#ff9d9d;';
 
   var lead = document.createElement('div');
-  lead.textContent = '素材と限界突破Lvは元に戻しました。下の内容をスクリーンショットしてください。';
+  lead.textContent = '素材と凸数は元に戻しました。下の内容をスクリーンショットしてください。';
   lead.style.cssText = 'font-family:"Noto Serif JP",serif;font-size:12px;line-height:1.6;color:#ddd;margin-bottom:12px;';
 
   var pre = document.createElement('pre');
