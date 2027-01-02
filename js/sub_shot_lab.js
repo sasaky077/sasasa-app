@@ -29,7 +29,7 @@
   const ELEMENT_LABEL = { fire: '火', water: '水', wood: '木', light: '光', dark: '闇' };
   const ELEMENT_ICON = { fire: 'fire', water: 'aqua', wood: 'wood', light: 'light', dark: 'dark' };
   const NOAH_ID = 52;
-  const CACHE_PREFIX = 'zs_sublab_subs_v1:';
+  const CACHE_PREFIX = 'zs_sublab_subs_v2:'; // build2630: 個体ごと
   const MODE_KEY = 'zs_sublab_mode_v1';
   const LOCAL_KEY = 'zs_sublab_local_v1';
   const MIN_CLEAR_MS = 20000; // build2419: サーバーと同じ（出撃から20秒未満のクリアは不正として記録しない。60秒以内のクリアもあり得るため60→20秒）
@@ -63,7 +63,7 @@
     const shot_type = String(row.shot_type || row.shotType || '').toLowerCase();
     const power_pct = Math.round(Number(row.power_pct ?? row.powerPct));
     if (!ELEMENTS.includes(element) || !shot_type || !Number.isFinite(power_pct)) return null;
-    return { chara_id: Number(row.chara_id || 0), element, shot_type, power_pct, grade: gradeOf(power_pct) };
+    return { chara_id: Number(row.chara_id || 0), row_id: Number(row.character_row_id || row.row_id || 0), element, shot_type, power_pct, grade: gradeOf(power_pct) };
   }
   function typeLabel(t){ const api = charApi(); return (api && api.SUB_SHOT_TYPE_LABEL && api.SUB_SHOT_TYPE_LABEL[t]) || String(t || '').toUpperCase(); }
   function dpsText(t, pct){
@@ -73,6 +73,17 @@
   }
   function charaOf(id){ const api = charApi(); return api && api.SHOOTING_CHARACTERS ? api.SHOOTING_CHARACTERS[Number(id)] || null : null; }
   function charaName(id){ const c = charaOf(id); return (c && c.name) || 'キャラ'; }
+  // build2630: サブショットは1体ごと。鍵（key）は個体のID（端末モードだけキャラ番号）
+  const byChara = () => data.mode === 'local';
+  const keyOfSub = s => s ? (byChara() ? s.chara_id : s.row_id) : 0;
+  const keyOfChara = id => byChara() ? Number(id) : (window.CharaRows ? window.CharaRows.idOf(id) : 0);
+  const charaOfKey = key => { key = Number(key); if (byChara()) return key; const s = data.subs.get(key) || data.rerollPending.get(key); return s ? s.chara_id : 0; };
+  const ownsKey = key => byChara() ? isOwned(key) : !!(window.CharaRows && window.CharaRows.find(charaOfKey(key), key));
+  // 同じキャラを2体以上持っている時だけ、どの1体かを名前の下に出す
+  function rowLabel(charaId, key){
+    const R = window.CharaRows; if (!R || byChara() || R.list(charaId).length < 2) return '';
+    const e = R.find(charaId, key); return e ? `<small class="ssl-who-row">Lv.${R.lvOf(e)} / ${R.lbOf(e)}凸</small>` : '';
+  }
   function charaThumb(id){
     const c = charaOf(id);
     const src = (c && (c.panelImage || c.image)) || '';
@@ -165,8 +176,8 @@
     try {
       const raw = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
       if (!raw || !Array.isArray(raw.subs)) return;
-      data.subs = new Map();
-      raw.subs.forEach(r => { const s = normSub(r); if (s && s.chara_id) data.subs.set(s.chara_id, s); });
+      data.subs = new Map(); if (raw.mode) data.mode = raw.mode;
+      raw.subs.forEach(r => { const s = normSub(r); if (s && keyOfSub(s)) data.subs.set(keyOfSub(s), s); });
       if (raw.mode) data.mode = raw.mode;
     } catch(_) {}
   }
@@ -174,7 +185,7 @@
     if (!d || d.ok === false) return;
     data.points = Math.max(0, Number(d.points || 0));
     data.subs = new Map();
-    (Array.isArray(d.subs) ? d.subs : []).forEach(r => { const s = normSub(r); if (s && s.chara_id) data.subs.set(s.chara_id, s); });
+    (Array.isArray(d.subs) ? d.subs : []).forEach(r => { const s = normSub(r); if (s && keyOfSub(s)) data.subs.set(keyOfSub(s), s); });
     data.tickets = d.tickets && typeof d.tickets === 'object' ? {
       sub_element_ticket: Math.max(0, Math.floor(Number(d.tickets.sub_element_ticket) || 0)),
       sub_shot_ticket: Math.max(0, Math.floor(Number(d.tickets.sub_shot_ticket) || 0)),
@@ -186,7 +197,9 @@
     (Array.isArray(d.reroll_pending) ? d.reroll_pending : []).forEach(r => {
       const id = Number(r.chara_id || 0);
       if (!id) return;
-      data.rerollPending.set(id, {
+      const key = byChara() ? id : Number(r.character_row_id || 0);
+      if (!key) return;
+      data.rerollPending.set(key, {
         chara_id: id, element: normElement(r.element), shot_type: String(r.shot_type || '').toLowerCase(),
         old_pct: Number(r.old_pct), new_pct: Number(r.new_pct),
       });
@@ -309,7 +322,7 @@
           const client = sb();
           if (!client || typeof client.rpc !== 'function' || !userId()) return false;
           try {
-            const d = await call('get_sub_shot_state');
+            const d = await call('get_sub_shot_state_v2');
             if (!d || d.ok !== true) throw new Error(d && d.error || 'invalid_state');
             data.mode = 'server';
             applyState(d);
@@ -419,7 +432,8 @@
       <div class="dps">単体火力の目安 ${esc(dpsText(sub.shot_type, sub.power_pct))}${sub.original ? '<br>（ノアの元のサブ）' : ''}</div>
     </div>`;
   }
-  function currentSubOf(id){ const s = data.subs.get(Number(id)); if (s) return s; return Number(id) === NOAH_ID ? noahOriginalSub() : null; }
+  // id = キャラ番号（編成で選んだ個体のサブ）。key を渡すと、その個体のサブ
+  function currentSubOf(id, key){ const s = data.subs.get(Number(key) || keyOfChara(id)); if (s) return s; return Number(id) === NOAH_ID ? noahOriginalSub() : null; }
 
   // --- トップ（全画面・スクロールなし。build2382 モック準拠） ---
   const ICON_ELEMENT = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 11.5 26.6 21.4 36.5 24 26.6 26.6 24 36.5 21.4 26.6 11.5 24 21.4 21.4Z" fill="currentColor"/></svg>';
@@ -530,12 +544,12 @@
   }
   function renderResultCard(p, animate){
     view = 'result'; setBack(false); setCloseVisible(false); show();
-    const cur = currentSubOf(p.chara_id);
+    const cur = currentSubOf(p.chara_id, keyOfSub(p));
     const pts = DISCARD_POINTS[p.grade] || 0;
     body().innerHTML = `
       <div class="ssl-result${animate ? ' is-reveal' : ''} g-${esc(p.grade.toLowerCase())}">
         <small class="ssl-kicker">SUB SHOT GET</small>
-        <div class="who"><img src="${esc(charaThumb(p.chara_id))}" alt=""><b>${esc(charaName(p.chara_id))}</b></div>
+        <div class="who"><img src="${esc(charaThumb(p.chara_id))}" alt=""><b>${esc(charaName(p.chara_id))}</b>${rowLabel(p.chara_id, keyOfSub(p))}</div>
         ${lastTicket && lastTicket.token === p.run_token ? `<p class="ssl-tk-used"><img src="${TICKETS[lastTicket.id].img}" alt="">${TICKETS[lastTicket.id].name}を使用しました</p>` : ''}
         <div class="ssl-reveal">${subCard(p, { caption: '抽選結果', big: true })}</div>
         <div class="ssl-vs">${subCard(cur, { caption: '現在のサブショット' })}</div>
@@ -547,9 +561,9 @@
   }
 
   // --- 習得・破棄のあと ---
-  function renderAfterResolve(action, gained, charaId){
+  function renderAfterResolve(action, gained, charaId, key){
     view = 'after'; setBack(false); setCloseVisible(true); show();
-    const sub = currentSubOf(charaId);
+    const sub = currentSubOf(charaId, key);
     body().innerHTML = `
       <div class="ssl-card ssl-center">
         <small class="ssl-kicker">${action === 'learn' ? 'LEARNED' : 'DISCARDED'}</small>
@@ -570,8 +584,8 @@
   const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/\s/g, '');
   function rerollIds(){
     const api = charApi(), pw = id => Number(data.subs.get(id).power_pct), q = kana(rr.q);
-    const base = (a, b) => { try { return api.compareShootingBaseOrder({ id: a }, { id: b }); } catch(_) { return a - b; } };
-    return Array.from(data.subs.keys()).filter(id => isOwned(id) && (!rr.el || data.subs.get(id).element === rr.el) && (!q || kana(charaName(id)).includes(q)))
+    const base = (a, b) => { try { return api.compareShootingBaseOrder({ id: charaOfKey(a) }, { id: charaOfKey(b) }) || a - b; } catch(_) { return a - b; } };
+    return Array.from(data.subs.keys()).filter(id => ownsKey(id) && (!rr.el || data.subs.get(id).element === rr.el) && (!q || kana(charaName(charaOfKey(id))).includes(q)))
       .sort((a, b) => (data.rerollPending.has(b) - data.rerollPending.has(a)) || (rr.sort === 'low' ? pw(a) - pw(b) : rr.sort === 'high' ? pw(b) - pw(a) : 0) || base(a, b));
   }
   function rerollRowsHTML(){
@@ -579,8 +593,8 @@
       const s = data.subs.get(id);
       const pend = data.rerollPending.has(id);
       return `<button type="button" class="ssl-rr${rr.last === id ? ' is-last' : ''}" data-ssl-rr="${id}">
-        <img class="pic" src="${esc(charaThumb(id))}" alt="" loading="lazy">
-        <span class="nm">${esc(charaName(id))}${pend ? '<em>選択待ち</em>' : ''}</span>
+        <img class="pic" src="${esc(charaThumb(charaOfKey(id)))}" alt="" loading="lazy">
+        <span class="nm">${esc(charaName(charaOfKey(id)))}${rowLabel(charaOfKey(id), id)}${pend ? '<em>選択待ち</em>' : ''}</span>
         <span class="sb">${elementIcon(s.element)}${esc(typeLabel(s.shot_type))}<b>${s.power_pct}%</b>${gradeBadge(s.grade)}</span>
       </button>`;
     }).join('') || `<p class="ssl-note ssl-center">${data.subs.size ? '当てはまるキャラがいません' : '習得済みのサブがありません'}</p>`;
@@ -613,25 +627,27 @@
     if (last) { const y = last.getBoundingClientRect(), v = b.getBoundingClientRect(); if (y.top < v.top + 96 || y.bottom > v.bottom) b.scrollTop += y.top - v.top - v.height / 2; }
   }
   // 値を決めた後：同じキャラで続けるか、一覧へ戻るか
-  function renderRerollAfter(charaId, keep){
+  function renderRerollAfter(key, keep){
+    const charaId = charaOfKey(key);
     view = 'reroll-after'; setBack(true); setCloseVisible(true); show();
     const can = data.points >= REROLL_COST;
     body().innerHTML = `
       <div class="ssl-card ssl-center">
         <small class="ssl-kicker">RECONSTRUCT</small>
-        <div class="who"><img src="${esc(charaThumb(charaId))}" alt=""><b>${esc(charaName(charaId))}</b></div>
+        <div class="who"><img src="${esc(charaThumb(charaId))}" alt=""><b>${esc(charaName(charaId))}</b>${rowLabel(charaId, key)}</div>
         <p class="ssl-lead">${keep === 'new' ? '新しい値にしました' : '元の値のままにしました'}</p>
-        ${subCard(currentSubOf(charaId), { caption: '現在のサブショット' })}
+        ${subCard(currentSubOf(charaId, key), { caption: '現在のサブショット' })}
         <div class="ssl-stats is-small"><div><small>再構成pt</small><b>${data.points}</b></div></div>
-        <button type="button" class="ssl-btn is-primary" data-ssl-act="rr-again" data-id="${charaId}"${can ? '' : ' disabled'}>${can ? `もう一度引き直す（${REROLL_COST}pt）` : '再構成ptが足りません'}</button>
+        <button type="button" class="ssl-btn is-primary" data-ssl-act="rr-again" data-id="${key}"${can ? '' : ' disabled'}>${can ? `もう一度引き直す（${REROLL_COST}pt）` : '再構成ptが足りません'}</button>
         <button type="button" class="ssl-btn" data-ssl-act="rr-list">一覧へ戻る</button>
       </div>`;
     body().scrollTop = 0;
   }
   let rrShownAt = 0;
-  function renderRerollResult(charaId){
-    const r = data.rerollPending.get(Number(charaId));
+  function renderRerollResult(key){
+    const r = data.rerollPending.get(Number(key));
     if (!r) { renderReroll(true); return; }
+    const charaId = r.chara_id;
     rrShownAt = performance.now();
     view = 'reroll-result'; setBack(false); setCloseVisible(false); show();
     const oldSub = { element: r.element, shot_type: r.shot_type, power_pct: r.old_pct, grade: gradeOf(r.old_pct) };
@@ -640,15 +656,15 @@
     body().innerHTML = `
       <div class="ssl-result is-reveal g-${esc(newSub.grade.toLowerCase())}">
         <small class="ssl-kicker">RECONSTRUCT</small>
-        <div class="who"><img src="${esc(charaThumb(charaId))}" alt=""><b>${esc(charaName(charaId))}</b></div>
+        <div class="who"><img src="${esc(charaThumb(charaId))}" alt=""><b>${esc(charaName(charaId))}</b>${rowLabel(charaId, key)}</div>
         <div class="ssl-reveal">${subCard(newSub, { caption: '新しい値', big: true })}</div>
         <p class="ssl-diff ${up > 0 ? 'up' : up < 0 ? 'down' : ''}">${up > 0 ? `+${up}%` : up < 0 ? `${up}%` : '±0%'}</p>
         <div class="ssl-vs">${subCard(oldSub, { caption: '元の値' })}</div>
         <div class="ssl-row2">
-          <button type="button" class="ssl-btn is-primary" data-ssl-act="keep-new" data-id="${charaId}">新しい値にする</button>
-          <button type="button" class="ssl-btn" data-ssl-act="keep-old" data-id="${charaId}">元の値に戻す</button>
+          <button type="button" class="ssl-btn is-primary" data-ssl-act="keep-new" data-id="${key}">新しい値にする</button>
+          <button type="button" class="ssl-btn" data-ssl-act="keep-old" data-id="${key}">元の値に戻す</button>
         </div>
-        ${data.points >= REROLL_COST ? `<button type="button" class="ssl-btn" data-ssl-act="keep-old-again" data-id="${charaId}">元の値のまま、もう一度引き直す（${REROLL_COST}pt）</button>` : ''}
+        ${data.points >= REROLL_COST ? `<button type="button" class="ssl-btn" data-ssl-act="keep-old-again" data-id="${key}">元の値のまま、もう一度引き直す（${REROLL_COST}pt）</button>` : ''}
         <p class="ssl-note">所持 ${data.points}pt</p>
       </div>`;
     body().scrollTop = 0;
@@ -811,7 +827,8 @@
       const forget = () => { if (!run.token && run.charaId === chosen) run.charaId = 0; };
       try {
         const used = pick && data.tickets && data.tickets[pick.ticket] > 0 ? pick : null;
-        const d = await call('begin_sub_shot_run', used ? { p_chara_id: run.charaId, p_ticket: used.ticket, p_choice: used.choice } : { p_chara_id: run.charaId });
+        const fn = byChara() ? 'begin_sub_shot_run' : 'begin_sub_shot_run_v2', who = byChara() ? { p_chara_id: run.charaId } : { p_character_row_id: keyOfChara(run.charaId) };
+        const d = await call(fn, used ? Object.assign(who, { p_ticket: used.ticket, p_choice: used.choice }) : who);
         if (!d || d.ok === false) {
           if (d && d.error === 'pending_exists') {
             await refresh();
@@ -917,7 +934,7 @@
     const p = data.pending;
     if (!p) { renderTop(); return; }
     if (action === 'learn') {
-      const cur = currentSubOf(p.chara_id);
+      const cur = currentSubOf(p.chara_id, keyOfSub(p));
       if (cur) {
         const note = cur.original
           ? `ノアの元のサブショット（火属性 / HOMING / 威力100%）と入れ替わります。<br><b>元のサブには戻せません。</b>`
@@ -933,16 +950,16 @@
       const d = await call('resolve_sub_shot_pending', { p_run_token: p.run_token, p_action: action });
       if (!d || d.ok === false) {
         await refresh();
-        toast('確定できませんでした');
+        toast(d && d.error === 'character_gone' ? 'このキャラはもういないため、習得できません。破棄するとptがもらえます' : '確定できませんでした');
         renderTop();
         return;
       }
       data.points = Math.max(0, Number(d.points ?? data.points));
-      const sub = d.sub ? normSub(Object.assign({ chara_id: p.chara_id }, d.sub)) : null;
-      if (action === 'learn' && sub) data.subs.set(p.chara_id, sub);
+      const key = keyOfSub(p), sub = d.sub ? normSub(Object.assign({ chara_id: p.chara_id, character_row_id: p.row_id }, d.sub)) : null;
+      if (action === 'learn' && sub) data.subs.set(key, sub);
       data.pending = null;
       saveCache();
-      renderAfterResolve(action, Number(d.gained_points || 0), p.chara_id);
+      renderAfterResolve(action, Number(d.gained_points || 0), p.chara_id, key);
     } catch (err) {
       console.warn('[sub shot lab] resolve failed', err);
       toast('通信に失敗しました。もう一度押してください');
@@ -951,17 +968,18 @@
     }
   }
 
-  async function doReroll(charaId, quick){ // quick：続けて引く時は、確認の小窓を出さない（ボタンにptを書いてある）
+  async function doReroll(key, quick){ // quick：続けて引く時は、確認の小窓を出さない（ボタンにptを書いてある）
     if (busy) return;
-    if (data.rerollPending.has(charaId)) { renderRerollResult(charaId); return; }
-    const s = data.subs.get(charaId);
+    if (data.rerollPending.has(key)) { renderRerollResult(key); return; }
+    const s = data.subs.get(key);
     if (!s) return;
+    const charaId = s.chara_id;
     if (data.points < REROLL_COST) { toast(`再構成ptが足りません（${data.points} / ${REROLL_COST}）`); return; }
     const ok = quick || await confirmSheet('再構成', `${esc(charaName(charaId))}のサブ（${esc(ELEMENT_LABEL[s.element] || '')}属性 ${esc(typeLabel(s.shot_type))} ${s.power_pct}%）の威力を引き直します。<br>${REROLL_COST}ptを使います（所持 ${data.points}pt）。`, '引き直す');
     if (!ok) return;
     setBusy(true);
     try {
-      const d = await call('reroll_sub_shot_power', { p_chara_id: charaId });
+      const d = await (byChara() ? call('reroll_sub_shot_power', { p_chara_id: charaId }) : call('reroll_sub_shot_power_v2', { p_character_row_id: key }));
       if (!d || d.ok === false) {
         await refresh();
         toast(d && d.error === 'not_enough_points' ? '再構成ptが足りません' : '再構成できませんでした');
@@ -969,11 +987,11 @@
         return;
       }
       data.points = Math.max(0, Number(d.points ?? data.points));
-      data.rerollPending.set(charaId, {
+      data.rerollPending.set(key, {
         chara_id: charaId, element: normElement(d.element || s.element), shot_type: String(d.shot_type || s.shot_type).toLowerCase(),
         old_pct: Number(d.old_pct), new_pct: Number(d.new_pct),
       });
-      renderRerollResult(charaId);
+      renderRerollResult(key);
     } catch (err) {
       console.warn('[sub shot lab] reroll failed', err);
       toast('通信に失敗しました');
@@ -982,31 +1000,31 @@
     }
   }
 
-  async function resolveReroll(charaId, keep, again){
+  async function resolveReroll(key, keep, again){
     if (busy) return;
-    const pend = data.rerollPending.get(charaId);
+    const pend = data.rerollPending.get(key), charaId = charaOfKey(key);
     if (keep === 'old' && !(pend && pend.new_pct <= pend.old_pct)) { // 新しい値のほうが高い時だけ確認する
       if (!(await confirmSheet('元の値に戻す', `新しい値は捨てて、元の値のままにします。<br>使った${REROLL_COST}ptは戻りません。`, '元の値に戻す'))) return;
     }
     let done = false;
     setBusy(true);
     try {
-      const d = await call('resolve_sub_shot_reroll', { p_chara_id: charaId, p_keep: keep });
+      const d = await (byChara() ? call('resolve_sub_shot_reroll', { p_chara_id: charaId, p_keep: keep }) : call('resolve_sub_shot_reroll_v2', { p_character_row_id: key, p_keep: keep }));
       if (!d || d.ok === false) { await refresh(); toast('確定できませんでした'); renderReroll(true); return; }
-      data.rerollPending.delete(charaId);
-      const sub = d.sub ? normSub(Object.assign({ chara_id: charaId }, d.sub)) : null;
-      if (sub) data.subs.set(charaId, sub);
+      data.rerollPending.delete(key);
+      const sub = d.sub ? normSub(Object.assign({ chara_id: charaId, character_row_id: byChara() ? 0 : key }, d.sub)) : null;
+      if (sub) data.subs.set(key, sub);
       saveCache();
       if (keep === 'new') toast(`威力が ${sub ? sub.power_pct : ''}% になりました`);
       done = true;
-      if (!again) renderRerollAfter(charaId, keep);
+      if (!again) renderRerollAfter(key, keep);
     } catch (err) {
       console.warn('[sub shot lab] reroll resolve failed', err);
       toast('通信に失敗しました');
     } finally {
       setBusy(false);
     }
-    if (done && again) { await doReroll(charaId, true); if (view === 'reroll-result' && !data.rerollPending.has(charaId)) renderRerollAfter(charaId, keep); }
+    if (done && again) { await doReroll(key, true); if (view === 'reroll-result' && !data.rerollPending.has(key)) renderRerollAfter(key, keep); }
   }
 
   // ---------- 入口 ----------
@@ -1040,7 +1058,7 @@
 
   // 全バトル共通：習得したサブ（ノア以外も）。端末モードの間は端末のデータ
   function getLearnedSub(id){
-    const s = data.subs.get(Number(id));
+    const s = data.subs.get(keyOfChara(id));
     return s ? { element: s.element, shot_type: s.shot_type, power_pct: s.power_pct } : null;
   }
 
@@ -1164,6 +1182,7 @@
     getSubSnapshot,
     refresh,
     getLearnedSub,
+    hasSubRow: key => !byChara() && data.subs.has(Number(key)),
     getRunMembers,
     getDraftMember,
     getSubBadge,

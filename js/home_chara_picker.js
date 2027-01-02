@@ -22,6 +22,9 @@
   const inGroup = (id, g) => { const k = skillOf(id), d = SKILL_GROUPS.find(x => x[0] === g); return !!(k && d && (d[2] ? d[2].includes(k.kind) : k.type === 'passive')); };
   const supportId = () => Number((window.userProfile && window.userProfile.support_char_id) || 0);
   const friendId = () => supportId() || currentId();
+  // build2630: 同じキャラを2体以上持っている時は1体ずつ並べて、どの個体を置くかを選ぶ
+  const R = window.CharaRows;
+  const rowOf = (id, friend) => R.rowId((friend && R.support(id)) || R.home(id) || R.best(id));
 
   function ensureStyle(){
     if(document.getElementById('home-chara-picker-style')) return;
@@ -55,9 +58,9 @@
     const friend = mode === 'friend';
     ensureStyle();
     document.getElementById('home-chara-picker')?.remove();
-    const cur = friend ? friendId() : currentId(), all = CC.owned(cur);
+    const cur = friend ? friendId() : currentId(), all = CC.owned(cur), curRow = rowOf(cur, friend);
     if(!all.length){ say('キャラを読み込み中です。少し待ってからもう一度お試しください'); return; }
-    let pick = 0;
+    let pick = 0, pickRow = 0;
     const root = document.createElement('div');
     const title = friend ? 'フレンド使用キャラを選ぶ' : 'ホームのキャラを選ぶ';
     root.id = 'home-chara-picker'; if(friend) root.className = 'is-friend';
@@ -68,8 +71,8 @@
     const list = root.querySelector('.hc-list'), wrap = list.firstChild, ok = root.querySelector('[data-ok]');
     const draw = f => {
       const rows = all.filter(c => CC.match(c, f, friend ? [(skillOf(c.id) || {}).name] : []) && (!f.extra || inGroup(c.id, f.extra)));
-      wrap.innerHTML = rows.map(c => {
-        const o = { pick: Number(c.id) === pick, now: Number(c.id) === cur };
+      wrap.innerHTML = rows.flatMap(c => R.list(c.id).map(e => [c, R.rowId(e)])).map(([c, row]) => {
+        const o = { row, pick: row === pickRow && pickRow > 0, now: row === curRow };
         return friend ? CC.rowHTML(c, Object.assign(o, { body: skillHTML(c.id) })) : CC.cardHTML(c, o);
       }).join('') || `<div class="zcc-empty">${f.fav && !f.word && !f.elem && !f.extra ? 'お気に入りのキャラがいません。<br>キャラ一覧で登録できます' : '見つかりませんでした'}</div>`;
       CC.fillImages(wrap);
@@ -80,17 +83,17 @@
     root.addEventListener('click', e => {
       const it = e.target.closest('[data-id]');
       if(it){
-        pick = Number(it.dataset.id);
+        pick = Number(it.dataset.id); pickRow = Number(it.dataset.rowId || 0);
         list.querySelectorAll('[data-id]').forEach(b => b.setAttribute('aria-pressed', String(b === it)));
-        const c = all.find(x => Number(x.id) === pick), same = pick === cur && (!friend || !!supportId());
+        const c = all.find(x => Number(x.id) === pick), same = pickRow === curRow && (!friend || !!supportId());
         ok.disabled = same; ok.textContent = same ? (friend ? '今のフレンド使用キャラです' : '今のホームのキャラです') : c.name + (friend ? ' をフレンド使用に設定' : ' をホームに設定');
         return;
       }
       if(e.target.closest('[data-cancel]')) return close();
       if(e.target.closest('[data-ok]') && pick && !ok.disabled){
         ok.disabled = true;
-        if(friend){ void saveSupport(pick).then(done => { if(done) close(); else ok.disabled = false; }); return; }
-        const inst = typeof window.getRepresentativeOwnedInstance === 'function' ? window.getRepresentativeOwnedInstance(pick) : null;
+        if(friend){ void saveSupport(pick, pickRow).then(done => { if(done) close(); else ok.disabled = false; }); return; }
+        const inst = R.find(pick, pickRow) || R.best(pick);
         const c = window.setHomeCharacter(inst || all.find(x => Number(x.id) === pick));
         close();
         if(!c){ say('設定できませんでした'); return; }
@@ -105,9 +108,10 @@
 
   // ---------- フレンド使用キャラ ----------
   const nameOf = id => ((window.CHARACTERS || []).find(c => Number(c.id) === Number(id)) || {}).name || 'このキャラ';
-  async function saveSupport(id){
+  async function saveSupport(id, row){
     try{
-      const res = await window.zsSupabase.rpc('set_friend_support_character', { p_character_id: id });
+      const byRow = await R.setSupport(id, row); // サーバーが未対応なら null → 今までの関数で保存
+      const res = byRow ? { data: byRow } : await window.zsSupabase.rpc('set_friend_support_character', { p_character_id: id });
       if(res && res.error) throw res.error;
       const d = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
       if(!d || d.ok !== true){ say((d && d.message) || '設定できませんでした'); return false; }
@@ -136,12 +140,12 @@
     const k = skillOf(id), F = window.FriendSupport, el = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(c.element) : '';
     box.innerHTML = `<div class="friend-section-title"><i class="friend-title-emblem" aria-hidden="true"></i><span>フレンド使用キャラ</span></div>
       <button type="button" class="fmh" data-go aria-label="${esc(c.name)}。フレンド使用キャラを選ぶ"><span class="art"><img alt=""></span>
-        <span class="tx"><span class="hd">${el ? `<img class="el" src="${el}" alt="">` : ''}<span class="nm">${esc(c.name)}</span>${CC.growthHTML(id)}</span>` +
+        <span class="tx"><span class="hd">${el ? `<img class="el" src="${el}" alt="">` : ''}<span class="nm">${esc(c.name)}</span>${CC.growthHTML(id, rowOf(id, true))}</span>` +
         (k ? `<span class="sk"><span class="zcc-tag${k.type === 'passive' ? ' p' : ''}">${F.typeLabel(k)}</span>${esc(k.name)}</span><span class="ds">${esc(F.describeSkill(k))}</span>` : '') + `</span></button>
       <button type="button" class="fmgo" data-go><i aria-hidden="true">✦</i>${own ? 'キャラを変更する' : 'キャラを選ぶ'}<i aria-hidden="true">✦</i></button>
       <div class="fmn"><span>${own ? 'フレンドがお助けで連れていくキャラです' : 'フレンドがお助けで連れていくキャラを選べます'}</span></div>${own ? '' : '<p class="fmn2">選ぶまでは、ホームのキャラのスキルを貸します</p>'}`;
     // 大きく出すので、小さい絵（thumb）は使わない
-    const art = box.querySelector('.art img'), q = CC.panels(id).filter(u => !u.includes('/thumb/'));
+    const art = box.querySelector('.art img'), q = R.withRow(id, rowOf(id, true), () => CC.panels(id)).filter(u => !u.includes('/thumb/'));
     art.onerror = () => { const n = q.shift(); if(n) art.src = n; else art.onerror = null; };
     art.src = q.shift();
   }

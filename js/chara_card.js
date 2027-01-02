@@ -18,7 +18,8 @@
   const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
   const elementOf = c => String((Array.isArray(c.element) ? c.element[0] : c.element) || 'neutral').toLowerCase();
   const isFav = id => { try{ return !!(window.CharaFavorites && window.CharaFavorites.has(id)); }catch(_){ return false; } };
-  const inst = id => typeof window.getRepresentativeOwnedInstance === 'function' ? window.getRepresentativeOwnedInstance(id) : null;
+  // build2630: どの1体かは CharaRows が決める。row を渡すとその個体で描く
+  const inst = id => window.CharaRows ? window.CharaRows.current(id) : typeof window.getRepresentativeOwnedInstance === 'function' ? window.getRepresentativeOwnedInstance(id) : null;
 
   function panels(id){
     const base = 'chara_' + String(id).padStart(2, '0') + '_panel.webp', out = [], v = VER[id] || '';
@@ -26,13 +27,15 @@
     out.push('images/thumb/' + base + v, 'images/' + base + v);
     return out;
   }
-  function parts(c, o){
+  const at = (id, row, fn) => window.CharaRows && row ? window.CharaRows.withRow(id, row, fn) : fn();
+  function parts(c, o){ return at(c.id, o && o.row, () => partsNow(c, o)); }
+  function partsNow(c, o){
     const id = Number(c.id), i = inst(id), el = elementOf(c), name = String(c.name || '');
     const lv = i ? Math.max(1, Math.floor(Number(i.characterLevel || 1))) : 0, lb = i ? Math.max(0, Math.min(4, Number(i.limitBreak || 0))) : 0;
     const icon = typeof window.getElementIconImage === 'function' ? window.getElementIconImage(el) : '';
     return {
-      attr: `type="button" data-id="${id}" aria-pressed="${!!(o && o.pick)}" aria-label="${esc(name)}"`,
-      face: `<span class="zcc-face"><img class="ph" data-zcc="${id}" alt="" loading="lazy" decoding="async">` + (icon ? `<img class="el" src="${icon}" alt="">` : '') +
+      attr: `type="button" data-id="${id}"${o && o.row ? ` data-row-id="${o.row}"` : ''} aria-pressed="${!!(o && o.pick)}" aria-label="${esc(name)}"`,
+      face: `<span class="zcc-face"><img class="ph" data-zcc="${id}"${o && o.row ? ` data-zcc-row="${o.row}"` : ''} alt="" loading="lazy" decoding="async">` + (icon ? `<img class="el" src="${icon}" alt="">` : '') +
         (isFav(id) ? '<i class="fav">★</i>' : '') + (o && o.now ? `<b class="now">${esc(o.now === true ? '設定中' : o.now)}</b>` : '') + '</span>',
       name: `<span class="zcc-name${name.length > 6 ? ' xlong' : name.length > 5 ? ' long' : ''}">${esc(name)}</span>`,
       lv: lv ? `<span class="zcc-lv">Lv.${lv}</span>` : '',
@@ -42,7 +45,7 @@
   function cardHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-card">${p.face}<span class="zcc-meta">${p.name}${p.lv}${p.lb}</span></button>`; }
   function rowHTML(c, o){ const p = parts(c, o); return `<button ${p.attr} class="zcc-row">${p.face}<span class="tx"><span class="hd">${p.name}${p.lv}${p.lb}</span>${(o && o.body) || ''}</span></button>`; }
 
-  const growthHTML = id => { const p = parts({ id, name:'' }); return p.lv + p.lb; };
+  const growthHTML = (id, row) => { const p = parts({ id, name:'' }, { row }); return p.lv + p.lb; };
   function toolsHTML(o){
     const icon = e => typeof window.getElementIconImage === 'function' ? window.getElementIconImage(e) : '';
     return '<div class="zcc-tools"><input type="search" placeholder="' + esc((o && o.placeholder) || 'キャラ名で検索') + '" aria-label="検索">' +
@@ -74,7 +77,7 @@
   function skinPanel(id, sk){ try{ const k = sk && window.CharacterSkins.getSkin(id, sk); return k && k.panel ? (window.zsPanelThumb ? window.zsPanelThumb(k.panel) : k.panel) : ''; }catch(_){ return ''; } }
   function fillImages(root, base){
     root.querySelectorAll('img[data-zcc]').forEach(im => {
-      const q = panels(Number(im.dataset.zcc)); if(base){ while(q.length > 2) q.shift(); const s = skinPanel(Number(im.dataset.zcc), im.dataset.sk); if(s) q.unshift(s); im.setAttribute('data-skin-ignore', ''); } im.removeAttribute('data-zcc');
+      const q = at(Number(im.dataset.zcc), Number(im.dataset.zccRow || 0), () => panels(Number(im.dataset.zcc))); if(base){ while(q.length > 2) q.shift(); const s = skinPanel(Number(im.dataset.zcc), im.dataset.sk); if(s) q.unshift(s); im.setAttribute('data-skin-ignore', ''); } im.removeAttribute('data-zcc');
       im.onerror = () => { const n = q.shift(); if(n) im.src = n; else im.onerror = null; };
       im.src = q.shift();
     });

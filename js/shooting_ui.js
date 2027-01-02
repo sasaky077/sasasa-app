@@ -399,6 +399,7 @@
       let pressStartY = 0;
       let longPressTriggered = false;
       let suppressClickCharacterId = 0;
+      let pressRowId = 0; // build2630
       let activeInput = '';
       let activePointerId = null;
 
@@ -434,6 +435,7 @@
         if (longPressTimer) window.clearTimeout(longPressTimer);
         pressTarget = card;
         pressCharacterId = Number(card.getAttribute('data-character-id') || 0);
+        pressRowId = Number(card.getAttribute('data-row-id') || 0);
         if (!pressCharacterId) return;
         pressStartX = Number(x || 0);
         pressStartY = Number(y || 0);
@@ -449,7 +451,7 @@
           suppressClickCharacterId = id;
           pressTarget.classList.add('long-press-active');
           try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
-          openShootingCharacterInfo(id);
+          openShootingCharacterInfo(id, Number(pressRowId || 0));
         }, 460);
       };
 
@@ -626,12 +628,12 @@
     return `${type}${count}`;
   }
 
-  function openShootingCharacterInfo(charaId) {
+  function openShootingCharacterInfo(charaId, rowId) {
     // build588: パーティ選択の長押し詳細は、図鑑/キャラ一覧と同じ
     // 詳細UIへ統一する。所持個体のLv/共鳴/属性/ショット性能/ULT/共鳴効果まで
     // 一覧側と同じ情報量で確認できるようにする。
     if (typeof window.openShootingPartyCharacterDetail === 'function') {
-      const opened = window.openShootingPartyCharacterDetail(charaId);
+      const opened = window.openShootingPartyCharacterDetail(charaId, rowId);
       if (opened) return true;
     }
 

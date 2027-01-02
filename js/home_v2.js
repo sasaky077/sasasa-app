@@ -228,12 +228,17 @@
   //  以前は src を差し替えた瞬間に配置クラスを外していたため、新しい画像が届くまで
   //  「前のキャラ」が「中央寄せ」で見えていた。読み込み中は前の絵をフェードアウトして隠す。
   var artToken = 0;
+  // build2630: ホームに置いた個体の衣装（個体の指定がなければ代表の1体）
+  function homeSkinId(skins, id){
+    var R = window.CharaRows, get = function(){ return skins.getEquippedSkinId(id); };
+    return !R ? get() : R.home(id) ? R.withRow(id, R.rowId(R.home(id)), get) : R.withBest(id, get);
+  }
   function loadPartnerArt(img, p){
     var token = ++artToken;
     var number = String(p.id).padStart(2, '0');
     var homeArt = 'images/chara_' + number + '_home.webp' + ({ '60':'?v=2576', '08':'?v=2624' }[number] || ''); // build2576: 絵を差し替えたキャラは番号を付ける
     var skins = window.CharacterSkins;
-    var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? skins.getEquippedSkinId(p.id) : 'default';
+    var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? homeSkinId(skins, p.id) : 'default';
     var skin = skinId !== 'default' && skins && typeof skins.getSkin === 'function' ? skins.getSkin(p.id, skinId) : null;
     var hasSkin = !!(skin && skins && typeof skins.isOwned === 'function' && skins.isOwned(p.id, skinId));
     img.classList.add('is-loading');
@@ -316,7 +321,7 @@
     RIGHT.forEach(function(s, i){ var b = root.querySelector('.hv2-rbtn[data-r="' + i + '"]'); if (b) syncButton(b, s); });
     var p = partner();
     var skins = window.CharacterSkins;
-    var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? skins.getEquippedSkinId(p.id) : 'default';
+    var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? homeSkinId(skins, p.id) : 'default';
     var skinOwned = skinId !== 'default' && skins && typeof skins.isOwned === 'function' && skins.isOwned(p.id, skinId);
     var key = String(p.id) + '|' + (p.homeImage || '') + '|' + (skinOwned ? skinId : 'default');
     if (force || key !== lastPartner) {

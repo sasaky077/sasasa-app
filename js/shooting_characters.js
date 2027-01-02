@@ -2846,6 +2846,12 @@
   function getOwnedShootingInstance(charaId) {
     const id = Number(charaId);
 
+    // build2630: 同じキャラを2体以上持っている時は、編成で選んだ個体を使う
+    try {
+      const row = window.CharaRows && window.CharaRows.current(id);
+      if (row) return row;
+    } catch (_) {}
+
     try {
       if (typeof getRepresentativeOwnedInstance === 'function') {
         const rep = getRepresentativeOwnedInstance(id);
@@ -2911,10 +2917,21 @@
     return Number((a && a.id) || 0) - Number((b && b.id) || 0);
   }
 
-  function getShootingRosterHtml() {
+  // build2630: 持っている個体を1体ずつ並べる。single=true の時は、今までどおり1キャラ1枚（STORY専用キャラ・RPG）
+  function getShootingRosterHtml(opts) {
+    const rows = window.CharaRows, single = !!(opts && opts.single);
     return Object.values(SHOOTING_CHARACTERS)
       .sort(compareShootingBaseOrder)
       .map(c => {
+        const list = !single && rows ? rows.list(c.id) : [];
+        return list.length
+          ? list.map((e, i) => rows.withRow(c.id, rows.rowId(e), () => getShootingRosterCardHtml(c, rows.rowId(e), i, list.length))).join('')
+          : getShootingRosterCardHtml(c, 0, 0, 1);
+      })
+      .join('');
+  }
+
+  function getShootingRosterCardHtml(c, rowId, order, copies) {
         const ownedData = getOwnedShootingInstance(c.id);
         const owned = !!ownedData;
         const currentLevel = owned
@@ -2926,12 +2943,13 @@
           : 0;
 
         return `
-          <div class="shooting-character-option-wrap${owned ? '' : ' locked'}" data-character-wrap-id="${c.id}">
+          <div class="shooting-character-option-wrap${owned ? '' : ' locked'}" data-character-wrap-id="${c.id}" data-row-id="${rowId || ''}" data-row-order="${order}"${copies > 1 ? ' data-copies="1"' : ''}>
             <button type="button"
                     class="shooting-character-option${owned ? '' : ' locked'}"
                     data-character-id="${c.id}"
+                    data-row-id="${rowId || ''}"
                     aria-label="${owned ? `${c.name} Lv.${currentLevel}。長押しで詳細` : '未所持キャラクター'}"
-                    onclick="selectShootingCharacter(${c.id})"
+                    onclick="selectShootingCharacter(${c.id}${rowId ? ',' + rowId : ''})"
                     ${owned ? '' : 'disabled aria-disabled="true"'}>
               <span class="shooting-character-portrait">
                 <img src="${typeof window.zsPanelThumb === 'function' ? window.zsPanelThumb(getShootingSkinPanelImage(c)) : getShootingSkinPanelImage(c)}"
@@ -2945,10 +2963,13 @@
                                draggable="false">` : ''}
               </span>
               <b class="shooting-character-level-label">${owned ? `Lv.${currentLevel}` : '????'}</b>
+              ${owned ? getLimitBreakPipsHtml(ownedData) : ''}
             </button>
           </div>`;
-      })
-      .join('');
+  }
+  function getLimitBreakPipsHtml(data) {
+    const lb = Math.max(0, Math.min(4, Number(data && (data.limitBreak ?? data.limit_break) || 0)));
+    return `<span class="shooting-character-lb" aria-label="${lb}凸">${[1, 2, 3, 4].map(n => `<i${n <= lb ? ' class="on"' : ''}></i>`).join('')}</span>`;
   }
 
 

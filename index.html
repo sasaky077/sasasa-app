@@ -429,19 +429,19 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
   <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2629-newyear">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2630">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2629-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2632-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2629-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2632-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2629-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2632-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -453,7 +453,7 @@
   <link rel="stylesheet" href="css/character_filter.css?v=1741-pierce">
   <link rel="stylesheet" href="css/character_detail_shot.css?v=1372-fixed-icons">
   <link rel="stylesheet" href="css/gacha_ratio.css?v=1374-rebuild">
-  <link rel="stylesheet" href="css/party_formation.css?v=2617">
+  <link rel="stylesheet" href="css/party_formation.css?v=2630">
   <link rel="stylesheet" href="css/shooting_party_filter.css?v=1741-pierce">
 
   <style id="zs-profile-title-rarity-build2103">
@@ -3599,7 +3599,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 <link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2431">
 <script src="js/class_mirror.js?v=2469"></script>
 <script src="js/panel_thumbs.js?v=2576"></script>
-<script src="js/ch10_rpg_bridge.js?v=2335" defer></script>
+<script src="js/ch10_rpg_bridge.js?v=2630" defer></script>
 <style id="deinova-rank-criteria-build2105">
   /* build2112: rank guide is attached to body, above shooting party root (240000). */
   html body > #zss-rank-guide-overlay{z-index:400000!important;box-sizing:border-box;}
@@ -4610,6 +4610,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
           <button id="zukan-name-search-clear" class="zukan-name-search-clear" type="button" onclick="clearZukanNameSearch()" aria-label="検索文字をクリア">×</button>
         </form>
       </div>
+      <div id="chara-box-bar"></div>
       <div id="box-grid" class="zukan-grid" style="padding-bottom:100px"></div>
       <div id="zukan-grid" class="zukan-grid" style="display:none;padding-bottom:100px"></div>
     </div>
@@ -5115,7 +5116,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2629-newyear"></script>
+<script src="js/home_banners.js?v=2632-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -5142,6 +5143,15 @@ window.NOTICE_ITEMS = [
     body: 'ご要望にお応えして、ホームの背景を選べるようにしました！\n新しい背景を8枚追加しています。\n\n【選べる背景】\n・暁の浮遊都市（今までの背景）\n・黄昏の鐘楼\n・蒼天の水都\n・銀雪の廃都\n・星月夜の都\n・宵闇の庭\n・夜桜の庭\n・月影の都\n・紅蓮の谷\n\n【変え方】\n1. ホームの左上のアイコンを押して、プロフィールを開く\n2. いちばん下の「HOME DESIGN」を押す\n3. 好きな背景を選ぶ\n\nどれも最初から使えます。\n\n【ホームのキャラも変えられます】\nプロフィールのキャラアイコンを押すと、ホームに出すキャラをすぐに選べます。\n\nお気に入りのキャラに似合う背景を見つけてください！',
     link: { label: '背景を選ぶ', target: 'home_background' },
     hidden: false
+  },
+  {
+    // build2632: 同キャラ複数所持。サーバーの released が true になったら出す（zeraphia:same-chara-release）
+    id: 'notice_same_chara_2632',
+    date: '2027.01.02',
+    title: '同じキャラを何体でも持てるようになりました！',
+    body: '同じキャラを1体ずつ、別々に育てられるようになりました！\n\n【できること】\n・同じキャラでも、Lv・凸・サブショット・衣装を1体ごとに変えられます\n・編成、ホーム、フレンド使用に、どの1体を使うか選べます（1つの編成に入れる同じキャラは1体まで）\n・鍵をかけると、売却や凸の素材から守れます\n・凸の素材にするキャラを、自分で選べます\n\n【BOXと売却】\n・重なったキャラは、聖霊花に変わらず、そのまま1体として手に入ります\n・BOXの枠は200。結晶1個で5枠増やせます\n・BOXがいっぱいの時は、ガチャを引けません。キャラを売却するか、枠を増やしてください\n・売却すると、SRは聖霊花(SR)、Rは聖霊花(R)が1個もらえます\n\n【ガチャ】\n・アルノ、ミモザ、アウラ、ジグ、アイナ、ベロニカ、リュネ、トイフェル、レオナクロスが、邂逅に登場します\n・ミモザはSRになりました\n\n【ストーリー】\n・初回は、章ごとに決まった強さの専用キャラで戦います。クリア後の再挑戦は、手持ちのキャラで遊べます\n\n大切なキャラには、先に鍵をかけておくのがおすすめです。',
+    link: { label: 'キャラ一覧へ', target: 'chara_box' },
+    hidden: true
   },
   {
     // build2569: プロフィールのカードデザイン「賀正」を全員にプレゼント（1/6 23:59まで）
@@ -6666,6 +6676,7 @@ window.NOTICE_ITEMS = [
 
   // build1643: お知らせのリンクボタン。target はコンテンツ名（下の NOTICE_LINK_TARGETS で定義）。
   const NOTICE_LINK_TARGETS = {
+    chara_box: function () { window.showMainTab('zukan'); },
     ticket_exchange_items: function () { window.openItemScreen('other'); },
     // build2465: ノーツ・オブ・ゼラフィア（お試し公開）
     notes_of_zeraphia: function () { if (typeof window.openNotesOfZeraphia === 'function') window.openNotesOfZeraphia(); },
@@ -7617,10 +7628,10 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2629-newyear"></script>
-<script src="js/resonance_system.js?v=2628"></script>
+<script src="js/shooting_resonance.js?v=2632-newyear"></script>
+<script src="js/resonance_system.js?v=2630"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
-<script src="js/resonance_ui.js?v=1559-lb-flow"></script>
+<script src="js/resonance_ui.js?v=2631"></script>
 <script src="js/character_levelup.js?v=1479-growth-rich"></script>
 <script>
   /* ===== ピンチ/ダブルタップズーム抑制（特にiOS Safari対策） ===== */
@@ -8581,15 +8592,52 @@ document.addEventListener('touchend', function (e) {
     chihayaGachaApplied = true;
     var ids = [61].concat(GACHA_LIMITED_SR_IDS), map = {};
     ids.forEach(function(id){ map[id] = 0.01; });
-    GACHA_PERMANENT_SR_IDS.forEach(function(id){ map[id] = 0.004; });
+    GACHA_PERMANENT_SR_IDS.forEach(function(id){ map[id] = 0.02 / GACHA_PERMANENT_SR_IDS.length; });
     g.characterRateMap = map;
     g.limitedCharacterIds = ids;
     g.srCharacterIds = GACHA_PERMANENT_SR_IDS.concat(ids);
     g.pityCharacterIds = GACHA_PERMANENT_SR_IDS.concat(ids);
-    g.desc = 'SR8% / R62% / 進化素材30%。限定SR6体各1.0%、恒常SR5体各0.4%。';
+    g.desc = 'SR8% / R62% / 進化素材30%。限定SR6体各1.0%、恒常SR' + GACHA_PERMANENT_SR_IDS.length + '体各' + (GACHA_PERMANENT_SR_IDS.length === 5 ? '0.4' : '約0.29') + '%。';
     if(NEW_GACHA_DOT_IDS && NEW_GACHA_DOT_IDS.indexOf('gacha_04') < 0) NEW_GACHA_DOT_IDS.push('gacha_04');
     try{ if(typeof window.refreshNewGachaDots === 'function') window.refreshNewGachaDots(); }catch(_){}
   }
+
+  // build2632: 同キャラ複数所持の公開（サーバーの released が true になった時に1回だけ）
+  //  恒常SRに アルノ・ミモザ、恒常Rに 7体を足す。SR・R・素材の全体の割合は変えない
+  var sameCharaGachaApplied = false;
+  function applySameCharaGacha(){
+    if(sameCharaGachaApplied) return;
+    sameCharaGachaApplied = true;
+    var before = GACHA_PERMANENT_SR_IDS.slice();
+    GACHA_PERMANENT_SR_IDS.push(20, 28);
+    GACHA_R_IDS.push(3, 5, 17, 22, 25, 37, 39);
+    GACHA_R_IDS.sort(function(a, b){ return a - b; });
+    PREMIUM_SR_IDS.push(20, 28);
+    window.SELECT_GACHA_IDS.push(20, 28);
+    GACHA_EXCLUDED_CHARACTER_IDS.length = 0; GACHA_EXCLUDED_CHARACTER_IDS.push(1);
+    GACHA_EXCLUDED_CHARACTER_NAMES.length = 0; GACHA_EXCLUDED_CHARACTER_NAMES.push('エリ');
+    var n = GACHA_PERMANENT_SR_IDS.length, pct = function(v){ return String(Math.round(v * 10000) / 100); };
+    GACHA_BANNERS.forEach(function(g){
+      if(g.id === PREMIUM_SR_GACHA_ID){ g.desc = 'SR確定ガチャTICKET ×1／SR' + PREMIUM_SR_IDS.length + '体が各1/' + PREMIUM_SR_IDS.length + '（約' + (100 / PREMIUM_SR_IDS.length).toFixed(4) + '%）／天井なし'; return; }
+      if(g.category !== 'normal') return;
+      [['srCharacterIds'], ['pityCharacterIds']].forEach(function(k){
+        if(g[k[0]] !== GACHA_PERMANENT_SR_IDS) g[k[0]] = g[k[0]].filter(function(id){ return before.indexOf(id) < 0; }).concat(GACHA_PERMANENT_SR_IDS);
+      });
+      if(!g.characterRateMap){ g.desc = 'SR6% / R64% / 進化素材30%。恒常SR' + n + '体を均等排出。'; return; }
+      var limited = {}; Object.keys(g.characterRateMap).forEach(function(id){ if(before.indexOf(Number(id)) < 0) limited[id] = g.characterRateMap[id]; });
+      var rest = g.srRate - Object.keys(limited).reduce(function(t, id){ return t + limited[id]; }, 0);
+      GACHA_PERMANENT_SR_IDS.forEach(function(id){ limited[id] = rest / n; });
+      g.characterRateMap = limited;
+      g.desc = g.desc.replace(/恒常SR(?:\d+体)?各[\d.]+%/, '恒常SR' + n + '体各約' + pct(rest / n) + '%');
+    });
+    if(typeof window.refreshVisibleGachaForRelease === 'function') window.refreshVisibleGachaForRelease();
+  }
+  window.refreshVisibleGachaForRelease = function(){ if(document.getElementById('screen-summon')?.classList.contains('active') && !isSummoning) renderSummonBanners(); };
+  window.addEventListener('zeraphia:same-chara-release', function(){
+    applyChihayaGacha(); applySameCharaGacha();
+    var notice = (window.NOTICE_ITEMS || []).find(function(x){ return x && x.id === 'notice_same_chara_2632'; });
+    if(notice){ notice.hidden = false; try{ updateNoticeBadge(); }catch(_){} try{ renderNoticeList(); }catch(_){} }
+  });
 
   function getVisibleGachaBanners(){
     applyChihayaGacha();
@@ -10304,7 +10352,10 @@ function selectChara(now, gacha) {
      ' style="transform:translate(' + offsetX + 'px,0px) scale(1);transform-origin:50% 100%;visibility:hidden;opacity:0;"';
 
    var homeCutImg = (window.CharacterSkins && typeof window.CharacterSkins.getHomeImage === 'function')
-     ? window.CharacterSkins.getHomeImage(chara.id, chara.cutImg || '')
+     ? (function(){ // build2630: ホームに置いた個体の衣装
+         var R = window.CharaRows, row = R && (R.home(chara.id) || R.best(chara.id)), img = function(){ return window.CharacterSkins.getHomeImage(chara.id, chara.cutImg || ''); };
+         return row ? R.withRow(chara.id, R.rowId(row), img) : img();
+       })()
      : chara.cutImg;
 
    if(homeCutImg) {
@@ -11082,6 +11133,46 @@ startTitleBgm();
     };
   }
 
+  // build2632: 所持キャラを全部読む（1回に読める数に上限があるため、1000件ずつ）
+  async function fetchAllOwnedCharacterRows(uid){
+    var all = [], size = 1000, last = 0;
+    for(;;){
+      var q = sb.from('collected_characters').select('*').ilike('user_id', uid).order('id', { ascending:true }).limit(size);
+      if(last && typeof q.gt === 'function') q = q.gt('id', last);
+      var r = await q;
+      if(!r || r.error) return r;
+      var rows = r.data || [];
+      all = all.concat(rows);
+      if(rows.length < 1) return { data:all, error:null };
+      var next = Number(rows[rows.length - 1].id || 0);
+      if(next <= last) return { data:all, error:null };
+      last = next;
+      if(rows.length < size && all.length < 500) return { data:all, error:null }; // 少ない人は1回で終わる
+    }
+  }
+  // build2632: サーバーの所持数と違う時に、足りない個体を足し、もういない個体を消す（おみくじ・交換・チケットなどの後）
+  window.syncOwnedCharacterBox = async function(){
+    var r = await fetchAllOwnedCharacterRows(userId);
+    if(!r || r.error || !Array.isArray(r.data)) return false;
+    var live = {};
+    r.data.forEach(function(row){ live[Number(row.id)] = row; });
+    box = box.filter(function(b){ return !b || !b.db_id || live[Number(b.db_id)]; });
+    window.box = box;
+    var have = {}; box.forEach(function(b){ if(b && b.db_id) have[Number(b.db_id)] = true; });
+    r.data.forEach(function(row){
+      if(have[Number(row.id)]) return;
+      var chara = CHARACTERS.find(function(c){ return Number(c.id) === Number(row.character_id); });
+      if(chara && chara.hidden !== true) box.push(buildOwnedEntryFromChara(chara, row));
+    });
+    Object.keys(collected).forEach(function(key){
+      var own = box.filter(function(b){ return Number(b.id) === Number(key); });
+      if(!own.length) delete collected[key];
+      else if(!own.some(function(b){ return Number(b.db_id) === Number(collected[key].db_id); })) collected[key] = own[0];
+    });
+    box.forEach(function(b){ if(!collected[b.id]) collected[b.id] = b; });
+    return true;
+  };
+
   async function ensureStarterStoryCharactersOwned(){
     var starterIds = [1, 5, 3, 28, 20, 39]; // エリ / ジグ / アウラ / ミモザ / アルノ / レオナクロス
 
@@ -11229,7 +11320,7 @@ startTitleBgm();
 
   // キャラとプロフィールは互いに独立なので並列取得。
   var startupResults = await Promise.all([
-    sb.from('collected_characters').select('*').ilike('user_id', userId),
+    fetchAllOwnedCharacterRows(userId), // build2632: 1000体を超えても全部読む
     sb.from('user_profiles').select('*').ilike('user_id', userId).maybeSingle()
   ]);
   var res1 = startupResults[0];
@@ -13985,6 +14076,10 @@ window.playGachaConfirmFlashImage = playGachaConfirmFlashImage;
 
 function startSummonFromStandby(){
   if(isSummoning) return;
+  // build2632: BOXがいっぱいの時は、引く前に止める（チュートリアルの無料10連は引ける）
+  var standbyGacha = GACHA_BANNERS.find(function(g){ return g.id === (selectGachaDraw ? SELECT_GACHA_ID : currentGachaId); });
+  var standbyFree = standbyGacha && typeof isGachaTutorialFreeDraw === 'function' && isGachaTutorialFreeDraw(standbyGacha, currentSummonCount || 1);
+  if(!standbyFree && window.CharaBox && window.CharaBox.isFull()){ recoverSummonUI(); window.CharaBox.openFull(); return; }
   isSummoning = true;
 
   stopBgm();
@@ -14062,13 +14157,18 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
   // build2483: サーバーがはっきり断った時だけ、送り直しの記録を消す（通信切れの時は残す）
   if(selectDraw && window.SelectGacha){
     if(drawResult && drawResult.error){ if(drawResult.error.code) window.SelectGacha.done(); }
-    else if(drawResult && drawResult.data && drawResult.data.ok === false){ window.SelectGacha.done(); throw new Error('キャラ厳選ガチャを引けませんでした：' + (drawResult.data.message || drawResult.data.error || '')); }
+    else if(drawResult && drawResult.data && drawResult.data.ok === false){ window.SelectGacha.done(); if(!/box_full/.test(String(drawResult.data.error || drawResult.data.message || ''))) throw new Error('キャラ厳選ガチャを引けませんでした：' + (drawResult.data.message || drawResult.data.error || '')); }
   }
   if(drawResult && drawResult.error){
     var drawMessage = String(drawResult.error.message || '');
     if(drawMessage.indexOf('not enough gems') >= 0){
       recoverSummonUI();
       document.getElementById('paywall-modal').classList.add('active');
+      return;
+    }
+    if(drawMessage.indexOf('box_full') >= 0){
+      recoverSummonUI();
+      if(window.CharaBox){ window.CharaBox.reload(); window.CharaBox.openFull(); }
       return;
     }
     if(drawMessage.indexOf('gacha not available') >= 0){
@@ -14089,6 +14189,7 @@ Promise.resolve(normalSummon(currentSummonCount)).catch(function(error){
   }
 
   var drawData = drawResult && drawResult.data;
+  if(drawData && drawData.ok === false && /box_full/.test(String(drawData.error || drawData.message || ''))){ recoverSummonUI(); if(window.CharaBox) window.CharaBox.openFull(); return; }
   if(!drawData || drawData.ok !== true || !Number.isFinite(Number(drawData.gem))){
     throw new Error('ガチャ開始結果を確認できませんでした');
   }
@@ -16403,8 +16504,10 @@ function showTenResult(results){
     collected[homeChara.id] = Object.assign({}, collected[homeChara.id] || {}, homeChara);
     userProfile.favorite_id = homeChara.id;
 
+    var homeRow = window.CharaRows && (Number(data.db_id) || window.CharaRows.rowId(window.CharaRows.best(homeChara.id)));
     updateMainUI();
-    saveFavoriteToDB(homeChara.id);
+    // build2630: 今までの保存が終わってから、どの個体かを保存する
+    Promise.resolve(saveFavoriteToDB(homeChara.id)).catch(function(){}).then(function(){ if(homeRow){ window.CharaRows.setHome(homeChara.id, homeRow); updateMainUI(); } });
 
     return homeChara;
   }
@@ -16570,6 +16673,7 @@ function showTenResult(results){
   // 既存のキャラ一覧レイアウトは変更せず、レムナントは同じカルーセルUIを別モードで描画する。
   var currentZukanMainTab = 'box';
   var currentZukanDetailCharaId = null;
+  var currentZukanDetailRowId = 0; // build2631: 開いている個体（collected_characters.id）
 
   // build586: キャラ一覧 -> キャラ詳細 -> 戻る の間だけ一覧スクロール位置を保持する。
   // 図鑑そのものから他画面へ離れた時点で破棄し、次回は必ず先頭から開く。
@@ -16918,7 +17022,9 @@ function showTenResult(results){
     limitBreaks: [], // build2251: 凸数（'0'〜'4'、空=すべて。複数選択はOR）
     pierce: 'all', // build1741: 'all' | 'yes'（貫通あり） | 'no'（貫通なし）
     favOnly: false, // build1910: お気に入り（★）のみ
-    sort: 'id',
+    own: 'all', // build2631: 'all' | 'locked'（鍵あり） | 'dup'（2体以上いるキャラ）
+    grouped: false, // build2631: 同じキャラを1枚にまとめる
+    sort: 'base', // build2631: 基本は 属性 → ID → 入手した順
     query: '',
     ultQuery: '' // build2027: ULT検索（ULT名・ULT説明文）
   };
@@ -16936,7 +17042,8 @@ function showTenResult(results){
     zukanIndexFilter.limitBreaks = [];
     zukanIndexFilter.pierce = 'all';
     zukanIndexFilter.favOnly = false;
-    zukanIndexFilter.sort = 'id';
+    zukanIndexFilter.own = 'all';
+    zukanIndexFilter.sort = 'base';
     isZukanFilterMenuOpen = false;
     isZukanNameSearchOpen = false;
     var layer = document.getElementById('zukan-filter-menu-layer');
@@ -17088,7 +17195,7 @@ function showTenResult(results){
       (zukanIndexFilter.pierce === 'yes' || zukanIndexFilter.pierce === 'no') ||
       !!zukanIndexFilter.favOnly ||
       !!String(zukanIndexFilter.ultQuery || '').trim() ||
-      zukanIndexFilter.sort !== 'id';
+      zukanIndexFilter.sort !== 'base' || zukanIndexFilter.own !== 'all';
   }
 
   function isZukanElementSelected(value){
@@ -17159,6 +17266,18 @@ function showTenResult(results){
   }
 
   window.compareZukanBaseOrder = compareZukanBaseOrder; // build2582: キャラを選ぶ画面（js/chara_card.js）も同じ順にする
+  // build2631: 一覧に並べる項目。1体ずつの時は __row（個体のID）を持つ。まとめる時は、代表の1体と数
+  function getZukanIndexItems(){
+    var R = window.CharaRows, list = [];
+    getAllBoxCharaDefs().forEach(function(chara){
+      var rows = R ? R.list(chara.id) : getOwnedInstancesByCharaId(chara.id);
+      if(!rows.length) return;
+      if(zukanIndexFilter.grouped || !R) list.push(Object.assign({}, chara, { __row:R ? R.rowId(R.best(chara.id)) : 0, __count:rows.length, __order:0 }));
+      else rows.forEach(function(e, i){ list.push(Object.assign({}, chara, { __row:R.rowId(e), __count:rows.length, __single:true, __order:i })); });
+    });
+    return list;
+  }
+  function atZukanRow(chara, fn){ return window.CharaRows && chara && chara.__row ? window.CharaRows.withRow(chara.id, chara.__row, fn) : fn(); }
   function applyZukanIndexFilterAndSort(chars){
     var query = normalizeZukanSearchText(zukanIndexFilter.query);
     var ultQuery = String(zukanIndexFilter.ultQuery || '').trim();
@@ -17169,11 +17288,14 @@ function showTenResult(results){
     var list = (chars || []).filter(function(chara){
       if(!chara) return false;
       if(zukanIndexFilter.favOnly && !(window.CharaFavorites && window.CharaFavorites.has(chara.id))) return false;
+      // build2631: 鍵あり・重複あり
+      if(zukanIndexFilter.own === 'dup' && !(Number(chara.__count || 0) > 1)) return false;
+      if(zukanIndexFilter.own === 'locked' && !getOwnedInstancesByCharaId(chara.id).some(function(e){ return e.isLocked && (!chara.__single || Number(e.db_id) === Number(chara.__row)); })) return false;
       if(selectedElements.length && selectedElements.indexOf(normalizeZukanElement(chara.element)) < 0) return false;
       if(selectedRarities.length && selectedRarities.indexOf(normalizeZukanRarity(chara.rarity)) < 0) return false;
       if(selectedShotTypes.length && selectedShotTypes.indexOf(getZukanCharacterShotType(chara)) < 0) return false;
       if(selectedLimitBreaks.length){
-        var lbNow = getZukanCharaLimitBreak(chara.id);
+        var lbNow = atZukanRow(chara, function(){ return getZukanCharaLimitBreak(chara.id); });
         if(lbNow == null || selectedLimitBreaks.indexOf(String(lbNow)) < 0) return false;
       }
       if(zukanIndexFilter.pierce === 'yes' || zukanIndexFilter.pierce === 'no'){
@@ -17195,11 +17317,20 @@ function showTenResult(results){
 
     list.sort(function(a, b){
       if(zukanIndexFilter.sort === 'level'){
-        var al = getRepresentativeOwnedInstance(a && a.id);
-        var bl = getRepresentativeOwnedInstance(b && b.id);
+        var al = atZukanRow(a, function(){ return getRepresentativeOwnedInstance(a && a.id); });
+        var bl = atZukanRow(b, function(){ return getRepresentativeOwnedInstance(b && b.id); });
         var la = al ? Math.max(1, Number(al.characterLevel || 1)) : 0;
         var lb = bl ? Math.max(1, Number(bl.characterLevel || 1)) : 0;
         if(la !== lb) return lb - la;
+      }
+      // build2631: 新しい順／基本（属性 → ID → 入手した順）
+      if(zukanIndexFilter.sort === 'new'){
+        var an = atZukanRow(a, function(){ return getRepresentativeOwnedInstance(a.id); }), bn = atZukanRow(b, function(){ return getRepresentativeOwnedInstance(b.id); });
+        return String(bn && bn.capturedAt || '').localeCompare(String(an && an.capturedAt || '')) || Number(b.__row || 0) - Number(a.__row || 0);
+      }
+      if(zukanIndexFilter.sort === 'base'){
+        var ea = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(a.element)), eb = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(b.element));
+        return (ea < 0 ? 9 : ea) - (eb < 0 ? 9 : eb) || Number(a.id) - Number(b.id) || Number(a.__order || 0) - Number(b.__order || 0);
       }
       if(zukanIndexFilter.sort === 'element'){
         var ae = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(a.element));
@@ -17216,7 +17347,7 @@ function showTenResult(results){
         var be2 = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(b.element));
         if(ae2 !== be2) return ae2 - be2;
       }
-      return compareZukanBaseOrder(a, b);
+      return compareZukanBaseOrder(a, b) || Number(a.__order || 0) - Number(b.__order || 0);
     });
     return list;
   }
@@ -17263,7 +17394,16 @@ function showTenResult(results){
       button('すべて', !zukanIndexFilter.favOnly, "setZukanFavFilter(false)", 'zcf-fav-all'),
       button('お気に入りのみ', !!zukanIndexFilter.favOnly, "setZukanFavFilter(true)", 'zcf-fav-only', '<i class="zcf-fav-star" aria-hidden="true">★</i>')
     ].join('');
+    var own = [['all','すべて'],['locked','鍵あり'],['dup','重複あり']].map(function(x){
+      return button(x[1], zukanIndexFilter.own === x[0], "setZukanOwnFilter('" + x[0] + "')", 'zcf-own-' + x[0]);
+    }).join('');
+    var layout = [
+      button('1体ずつ', !zukanIndexFilter.grouped, "setZukanGrouped(false)", 'zcf-layout-each'),
+      button('同キャラをまとめる', !!zukanIndexFilter.grouped, "setZukanGrouped(true)", 'zcf-layout-group')
+    ].join('');
     var sorts = [
+      button('基本', zukanIndexFilter.sort === 'base', "setZukanSort('base')", 'zcf-sort-base'),
+      button('新しい順', zukanIndexFilter.sort === 'new', "setZukanSort('new')", 'zcf-sort-new'),
       button('ID', zukanIndexFilter.sort === 'id', "setZukanSort('id')", 'zcf-sort-id'),
       button('属性', zukanIndexFilter.sort === 'element', "setZukanSort('element')", 'zcf-sort-element'),
       button('レアリティ', zukanIndexFilter.sort === 'rarity', "setZukanSort('rarity')", 'zcf-sort-rarity'),
@@ -17272,11 +17412,15 @@ function showTenResult(results){
     return '' +
       '<div class="zcf-dialog" role="dialog" aria-modal="true" aria-label="キャラ一覧の絞り込み" onclick="event.stopPropagation()">' +
         '<div class="zcf-header"><h2 class="zcf-title">絞り込み</h2>' +
-          '<span class="zcf-hit-count" aria-live="polite">' + getZukanFilterHitCount() + '人</span>' +
+          '<span class="zcf-hit-count" aria-live="polite">' + getZukanFilterHitCount() + '体</span>' +
           '<button type="button" class="zcf-close" onclick="closeZukanFilterMenu()" aria-label="絞り込みを閉じる"><img src="images/button_close.webp" width="38" height="38" alt="" draggable="false"></button></div>' +
         '<div class="zcf-scroll">' +
           '<section class="zcf-section zcf-row"><h3 class="zcf-section-title">お気に入り</h3>' +
             '<div class="zcf-grid zcf-grid-fav">' + fav + '</div></section>' +
+          '<section class="zcf-section zcf-row"><h3 class="zcf-section-title">表示</h3>' +
+            '<div class="zcf-grid zcf-grid-fav">' + layout + '</div></section>' +
+          '<section class="zcf-section zcf-row"><h3 class="zcf-section-title">所持</h3>' +
+            '<div class="zcf-grid zcf-grid-pierce">' + own + '</div></section>' +
           '<section class="zcf-section zcf-section-attr"><h3 class="zcf-section-title">属性</h3>' +
             '<div class="zcf-grid zcf-grid-attr">' + attrs + '</div></section>' +
           '<section class="zcf-section zcf-row"><h3 class="zcf-section-title">レアリティ</h3>' +
@@ -17312,8 +17456,7 @@ function showTenResult(results){
 
   function getZukanFilterHitCount(){
     try {
-      var owned = getAllBoxCharaDefs().filter(function(c){ return getOwnedInstancesByCharaId(c.id).length > 0; });
-      return applyZukanIndexFilterAndSort(owned).length;
+      return applyZukanIndexFilterAndSort(getZukanIndexItems()).length;
     } catch(_){ return 0; }
   }
 
@@ -17321,7 +17464,7 @@ function showTenResult(results){
     var layer = document.getElementById('zukan-filter-menu-layer');
     if(!layer) return;
     var count = layer.querySelector('.zcf-hit-count');
-    if(count) count.textContent = getZukanFilterHitCount() + '人';
+    if(count) count.textContent = getZukanFilterHitCount() + '体';
     var field = layer.querySelector('.zcf-ult-field');
     if(field) field.classList.toggle('has-value', !!zukanIndexFilter.ultQuery);
   }
@@ -17457,9 +17600,14 @@ function showTenResult(results){
     renderZukanFilterMenu();
   }
   window.setZukanFavFilter = setZukanFavFilter;
+  // build2631
+  function setZukanOwnFilter(value){ zukanIndexFilter.own = value; renderBox(); renderZukanFilterMenu(); }
+  function setZukanGrouped(on){ zukanIndexFilter.grouped = !!on; try{ localStorage.setItem('zeraphia_zukan_grouped_v1', on ? '1' : '0'); }catch(_){} renderBox(); renderZukanFilterMenu(); }
+  window.setZukanOwnFilter = setZukanOwnFilter; window.setZukanGrouped = setZukanGrouped;
+  try{ zukanIndexFilter.grouped = localStorage.getItem('zeraphia_zukan_grouped_v1') === '1'; }catch(_){}
 
   function setZukanSort(value){
-    zukanIndexFilter.sort = ['id','element','rarity','level'].indexOf(value) >= 0 ? value : 'id';
+    zukanIndexFilter.sort = ['base','id','element','rarity','level','new'].indexOf(value) >= 0 ? value : 'base';
     renderBox();
     renderZukanFilterMenu();
   }
@@ -17471,7 +17619,8 @@ function showTenResult(results){
     zukanIndexFilter.limitBreaks = [];
     zukanIndexFilter.pierce = 'all';
     zukanIndexFilter.favOnly = false;
-    zukanIndexFilter.sort = 'id';
+    zukanIndexFilter.own = 'all';
+    zukanIndexFilter.sort = 'base';
     zukanIndexFilter.ultQuery = '';
     renderBox();
     renderZukanFilterMenu();
@@ -17504,6 +17653,8 @@ function showTenResult(results){
   }
 
   function getRepresentativeOwnedInstance(charaId){
+    var pinned = window.CharaRows && window.CharaRows.overrideOf(charaId); // build2630: 個体を指定して表示している間はその1体
+    if(pinned) return pinned;
     var owned = getOwnedInstancesByCharaId(charaId);
     if(!owned.length) return null;
 
@@ -17526,6 +17677,16 @@ function showTenResult(results){
     return Object.keys(ids).length;
   }
 
+  // build2631: 素材にしてよさそうな（育てていない・鍵なしの）同キャラがいる時だけ、育成の印を出す
+  function hasSpareLimitBreakMaterial(target){
+    if(!target) return false;
+    if(window.isStoryLimitBreakCharacter && window.isStoryLimitBreakCharacter(target)) return true;
+    var subs = window.SubShotLab && window.SubShotLab.hasSubRow;
+    return getSameCharaMaterials(target).some(function(e){
+      return Number(e.limitBreak || 0) === 0 && Number(e.characterLevel || 1) <= 1 && !(subs && subs(e.db_id));
+    });
+  }
+
   function getAvailableLimitBreakTargets(){
     var chars = getAllBoxCharaDefs();
 
@@ -17540,7 +17701,7 @@ function showTenResult(results){
       var representative = getRepresentativeOwnedInstance(chara.id);
       if(!representative) return false;
 
-      return getLimitBreakMaterialStatus(representative).canLimitBreak;
+      return getLimitBreakMaterialStatus(representative).canLimitBreak && hasSpareLimitBreakMaterial(representative);
     });
   }
 
@@ -17671,10 +17832,14 @@ function showTenResult(results){
     var owned = getOwnedInstancesByCharaId(id).length > 0;
     if(!owned) return;
 
+    // build2631: 詳細で開いている個体の衣装を出す・着せ替える
+    var viewRow = Number(currentZukanDetailRowId || 0);
+    var atView = function(fn){ var R = window.CharaRows; return !R ? fn() : viewRow ? R.withRow(id, viewRow, fn) : R.withBest(id, fn); };
     var defaultSrc = chara.img || chara.upImg || chara.panelImg || 'images/unknown.webp';
     // build1467: 装備中の限定衣装があれば、その立ち絵（chara_XX_b.webp）を表示。
     // 立ち絵が未配置なら 衣装のホーム用画像 → 通常の立ち絵 の順に切り替える。
-    function getFullscreenSrcChain(){
+    function getFullscreenSrcChain(){ return atView(readFullscreenSrcChain); }
+    function readFullscreenSrcChain(){
       var chain = [];
       try{
         var skins = window.CharacterSkins;
@@ -17707,6 +17872,7 @@ function showTenResult(results){
 
     var ov = document.createElement('div');
     ov.id = 'primor-fullscreen-viewer';
+    if(viewRow) ov.setAttribute('data-row-id', String(viewRow));
     var fullscreenElementKey = String(chara.element || 'neutral').toLowerCase();
     if(['fire','aqua','wood','light','dark','neutral'].indexOf(fullscreenElementKey) < 0) fullscreenElementKey = 'neutral';
     ov.className = 'element-' + fullscreenElementKey;
@@ -17719,7 +17885,7 @@ function showTenResult(results){
         // build1707: 全画面（キャラクター設定画面）では属性・レア・共鳴の行は出さない
         '<button class="primor-fullscreen-home-btn" type="button"><svg class="primor-home-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.6v-5.2h2.8v5.2H18V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>ホーム画面に設定</span></button>' +
         ((window.CharacterSkins && typeof window.CharacterSkins.buildFullscreenControlsHTML === 'function')
-          ? window.CharacterSkins.buildFullscreenControlsHTML(chara)
+          ? atView(function(){ return window.CharacterSkins.buildFullscreenControlsHTML(chara); })
           : '') +
       '</div>';
 
@@ -17747,7 +17913,7 @@ function showTenResult(results){
         if(btn.disabled || !window.CharacterSkins) return;
 
         var skinId = String(btn.getAttribute('data-skin-choice') || 'default');
-        var ok = await window.CharacterSkins.equip(id, skinId);
+        var ok = await atView(function(){ return window.CharacterSkins.equip(id, skinId, viewRow); });
         if(!ok) return;
 
         // 再描画せず、その場で選択状態と立ち絵だけ切り替える。
@@ -17790,7 +17956,8 @@ function showTenResult(results){
     var fallback = (chara && (chara.panelImg || chara.img || chara.upImg)) || 'images/unknown.webp';
     if(chara && window.CharacterSkins && typeof window.CharacterSkins.getPanelImage === 'function'){
       try{
-        return window.CharacterSkins.getPanelImage(chara.id, fallback) || fallback;
+        var panel = function(){ return window.CharacterSkins.getPanelImage(chara.id, fallback) || fallback; };
+        return window.CharaRows ? (chara.__row ? window.CharaRows.withRow(chara.id, chara.__row, panel) : window.CharaRows.withBest(chara.id, panel)) : panel(); // build2631: その個体の衣装
       }catch(_){}
     }
     return fallback;
@@ -17802,7 +17969,7 @@ function showTenResult(results){
     return typeof window.zsPanelThumb === 'function' ? window.zsPanelThumb(src) : src;
   }
 
-  function openZukanCharacterDetail(charaId){
+  function openZukanCharacterDetail(charaId, rowId){
     var id = Number(charaId);
 
     // v310: 未所持キャラはキャラ一覧から詳細を開けない。
@@ -17819,6 +17986,7 @@ function showTenResult(results){
 
     currentBoxCarouselIndex = index;
     currentZukanDetailCharaId = id;
+    currentZukanDetailRowId = Number(rowId || 0);
     if(isZukanFilterMenuOpen){
       isZukanFilterMenuOpen = false;
       var menuLayer = document.getElementById('zukan-filter-menu-layer');
@@ -17832,7 +18000,7 @@ function showTenResult(results){
   }
 
   function closeZukanCharacterDetail(){
-    currentZukanDetailCharaId = null;
+    currentZukanDetailCharaId = null; currentZukanDetailRowId = 0;
     currentDetailData = null;
     updateZukanHeaderForMode();
     renderBox();
@@ -17856,7 +18024,8 @@ function showTenResult(results){
   var zukanIndexLoadObserver = null;
   var zukanIndexRenderGeneration = 0;
 
-  function buildZukanIndexCardHTML(chara){
+  function buildZukanIndexCardHTML(chara){ return atZukanRow(chara, function(){ return buildZukanIndexCardNow(chara); }); }
+  function buildZukanIndexCardNow(chara){
     var ownedList = getOwnedInstancesByCharaId(chara.id);
     var owned = ownedList.length > 0;
     var representative = owned ? getRepresentativeOwnedInstance(chara.id) : null;
@@ -17870,7 +18039,8 @@ function showTenResult(results){
       typeof window.CharacterLeveling.canLevelUp === 'function' &&
       window.CharacterLeveling.canLevelUp(representative)
     );
-    var canGrow = canLevelUp || canLimitBreak;
+    // build2631: 育成できる印は、使っている個体だけ。素材用に残している個体には出さない
+    var canGrow = (!chara.__single || !window.CharaRows || window.CharaRows.isMain(representative)) && (canLevelUp || (canLimitBreak && hasSpareLimitBreakMaterial(representative)));
     var lbMax = (typeof MAX_LIMIT_BREAK !== 'undefined' && MAX_LIMIT_BREAK > 0) ? Number(MAX_LIMIT_BREAK) : 4;
     var lb = representative ? Math.max(0, Math.min(lbMax, Number(representative.limitBreak || 0))) : 0;
     var isMaxLimitBreak = owned && lb >= lbMax;
@@ -17899,7 +18069,7 @@ function showTenResult(results){
     var lbAria = owned ? ('・限界突破 ' + lb + '/' + lbMax) : '・未所持';
 
     var interactionAttr = owned
-      ? (' onclick="openZukanCharacterDetail(' + Number(chara.id) + ')"')
+      ? (' onclick="openZukanCharacterDetail(' + Number(chara.id) + ',' + Number(chara.__row || 0) + ')" data-row-id="' + Number(chara.__row || 0) + '"')
       : ' disabled aria-disabled="true"';
 
     return '' +
@@ -17915,6 +18085,7 @@ function showTenResult(results){
           getElementCornerIconHTML(chara, 'primoa-index-element-icon zchar-attribute') +
           (canGrow ? '<span class="primoa-index-limitbreak-dot zchar-notice" aria-label="育成可能"></span>' : '') +
           (owned ? '<span class="zchar-fav-star" aria-label="お気に入り">★</span>' : '') +
+          (owned && window.CharaBox ? window.CharaBox.cardMarks(chara, representative) : '') +
         '</span>' +
         '<span class="zchar-meta">' +
           '<span class="zcc-name' + (name.length > 6 ? ' xlong' : name.length > 5 ? ' long' : '') + '">' + detailEscapeHTML(name) + '</span>' +
@@ -18227,15 +18398,13 @@ function showTenResult(results){
     var grid = document.getElementById('box-grid');
     if(!grid) return;
 
-    currentZukanDetailCharaId = null;
+    currentZukanDetailCharaId = null; currentZukanDetailRowId = 0;
     disconnectZukanIndexLoadObserver();
 
     var allChars = getAllBoxCharaDefs();
     // 所持キャラのみを一覧へ。キャラ定義・ガチャ排出対象は変更しない。
-    var ownedChars = allChars.filter(function(chara){
-      return getOwnedInstancesByCharaId(chara.id).length > 0;
-    });
-    var chars = applyZukanIndexFilterAndSort(ownedChars);
+    var chars = applyZukanIndexFilterAndSort(getZukanIndexItems()); // build2631: 1体ずつ
+    if(window.CharaBox) window.CharaBox.renderBar();
     grid.className = 'zukan-grid primoa-index-grid';
     grid.innerHTML = '';
 
@@ -18282,7 +18451,14 @@ function showTenResult(results){
   }
 
   // 2階層目：従来のキャラ詳細。左右矢印と横スワイプ切替は廃止する。
+  // build2631: 開いている個体で描く。その個体がいなくなっていたら、一番育った1体
   function renderBoxDetail(charaId){
+    var R = window.CharaRows, id = Number(charaId);
+    if(!R) return renderBoxDetailNow(id);
+    if(Number(currentZukanDetailCharaId) !== id || !R.find(id, currentZukanDetailRowId)) currentZukanDetailRowId = R.rowId(R.best(id));
+    return R.withRow(id, currentZukanDetailRowId, function(){ return renderBoxDetailNow(id); });
+  }
+  function renderBoxDetailNow(charaId){
     var grid = document.getElementById('box-grid');
     if(!grid) return;
 
@@ -18333,6 +18509,7 @@ function showTenResult(results){
         '<img class="box-carousel-img ' + (owned ? '' : 'primoa-detail-unowned-img') + '" src="' + panelSrc + '" alt="' + detailEscapeHTML(chara.name || '') + '">' +
         getPrimorRarityBadgeHTML(chara, displayData) +
         (owned && window.CharaFavorites ? window.CharaFavorites.detailButtonHTML(chara.id) : '') +
+        (owned && window.CharaBox ? window.CharaBox.lockButtonHTML(representative) : '') +
         (owned ? '<div class="box-carousel-zoom-hint">キャラクター設定画面</div>' : '<div class="primoa-detail-unowned-label">未所持</div>') +
       '</div>';
 
@@ -18377,6 +18554,7 @@ function showTenResult(results){
         '<div class="box-carousel-fixed">' +
           '<div class="box-carousel-visual-row primoa-detail-single">' + visualHtml + '</div>' +
           '<div class="box-carousel-name">' + detailEscapeHTML(chara.name || '') + '</div>' +
+          (owned && window.CharaBox ? window.CharaBox.copiesHTML(chara.id, currentZukanDetailRowId) : '') +
           '<div class="box-carousel-separator"></div>' +
           fixedActionsHtml +
         '</div>' +
@@ -18463,13 +18641,12 @@ function showTenResult(results){
 
       // build1964: お気に入り★も「キャラクター設定画面」ヒントと同じフェードで隠す。
       // 縮小中に残って見えるのを防ぎ、再展開時は元どおり操作可能にする。
-      var favToggle = visual.querySelector('.cd-fav-toggle');
-      if(favToggle){
+      visual.querySelectorAll('.cd-fav-toggle').forEach(function(favToggle){ // build2631: 鍵も同じ動き
         var favAlpha = Math.max(0, 1 - progress / 0.45);
         favToggle.style.setProperty('opacity', favAlpha.toFixed(3), 'important');
         favToggle.style.setProperty('visibility', favAlpha <= 0.01 ? 'hidden' : 'visible', 'important');
         favToggle.style.setProperty('pointer-events', favAlpha <= 0.01 ? 'none' : 'auto', 'important');
-      }
+      });
 
       if(progress > 0.92){
         view.classList.add('is-sheet-expanded');
@@ -19477,7 +19654,8 @@ function buildCharacterDetailHTML(data, options){
   } else if((options.showLimitBreakButton || Number(options.ownedCount || 0) > 0) && window.SubShotLab &&
      window.ShootingCharacters && typeof window.ShootingCharacters.buildLearnedSubShot === 'function'){
     try {
-      var learnedSub = window.SubShotLab.getLearnedSub(Number(c.id || data.id));
+      var learnedId = Number(c.id || data.id), readLearned = function(){ return window.SubShotLab.getLearnedSub(learnedId); };
+      var learnedSub = window.CharaRows ? window.CharaRows.withRow(learnedId, data.db_id, readLearned) : readLearned(); // build2630: 開いている個体のサブ
       var learnedSlot = learnedSub ? window.ShootingCharacters.buildLearnedSubShot(learnedSub) : null;
       if(learnedSlot) c = Object.assign({}, c, { subShot: learnedSlot });
     } catch(_){}
@@ -19624,6 +19802,7 @@ function buildCharacterDetailHTML(data, options){
     detailModal.classList.toggle('is-gacha-result-detail', !!fromTenResult);
   }
 
+  if(detailModal) detailModal.setAttribute('data-row-id', String(Number(data && data.db_id || 0) || '')); // build2630: 開いている個体（衣装の差し替え用）
   var chara = getDetailCharaDef(data);
   var imgSrc = (chara && chara.img) ? chara.img : data.img;
   var defaultImgSrc = imgSrc;
@@ -19633,12 +19812,14 @@ function buildCharacterDetailHTML(data, options){
   if(!fromTenResult && !(data && data.__friendDetail) && window.CharacterSkins &&
      typeof window.CharacterSkins.getPortraitImage === 'function'){
     try{
-      var skinPortrait = window.CharacterSkins.getPortraitImage(chara ? chara.id : data.id, '');
-      if(skinPortrait){
+      var portraitId = chara ? chara.id : data.id;
+      var readPortrait = function(){
+        var skinPortrait = window.CharacterSkins.getPortraitImage(portraitId, '');
+        if(!skinPortrait) return;
         imgSrc = skinPortrait;
-        skinHomeSrc = typeof window.CharacterSkins.getHomeImage === 'function'
-          ? window.CharacterSkins.getHomeImage(chara ? chara.id : data.id, '') : '';
-      }
+        skinHomeSrc = typeof window.CharacterSkins.getHomeImage === 'function' ? window.CharacterSkins.getHomeImage(portraitId, '') : '';
+      };
+      if(window.CharaRows) window.CharaRows.withRow(portraitId, data && data.db_id, readPortrait); else readPortrait(); // build2630: 開いている個体の衣装
     }catch(_){}
   }
   var detailElementData = Object.assign({}, chara || {}, data || {});
@@ -19703,7 +19884,7 @@ function buildCharacterDetailHTML(data, options){
 
 /* SHOOTING PARTY DETAIL BRIDGE v23
    シューティング側のキャラIDを、既存のキャラ詳細UIへ接続する。 */
-window.openShootingPartyCharacterDetail = function(charaId){
+window.openShootingPartyCharacterDetail = function(charaId, rowId){
   var id = Number(charaId || 0);
   if(!id) return false;
 
@@ -19713,9 +19894,9 @@ window.openShootingPartyCharacterDetail = function(charaId){
 
   if(!master) return false;
 
-  var owned = (typeof getRepresentativeOwnedInstance === 'function')
-    ? getRepresentativeOwnedInstance(id)
-    : null;
+  // build2630: 長押しした個体（編成枠からは、選んでいる個体）の詳細を出す
+  var owned = (window.CharaRows && (window.CharaRows.find(id, rowId) || window.CharaRows.current(id))) ||
+    ((typeof getRepresentativeOwnedInstance === 'function') ? getRepresentativeOwnedInstance(id) : null);
 
   // 詳細側はIDからShootingCharactersの性能を解決するため、
   // ここでは所持個体の共鳴Lvを統合マスターへ重ねればよい。
@@ -22218,7 +22399,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2629-newyear"></script>
+<script src="js/shooting_characters.js?v=2632-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2628"></script>
@@ -22482,29 +22663,30 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2629-newyear"></script>
-<script src="js/shooting_party_filter.js?v=2627"></script>
+<script src="js/shooting_event.js?v=2632-newyear"></script>
+<script src="js/shooting_party_filter.js?v=2630"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2629-newyear"></script>
+<script src="js/admin_mode.js?v=2632-newyear"></script>
 <script src="js/coop_battle.js?v=2626" defer></script>
 <script src="js/multi_lobby.js?v=2626" defer></script>
-<script src="js/raid_event.js?v=2629-newyear"></script>
-<script src="js/skin_system.js?v=2629-newyear"></script>
-<script src="js/skin_everywhere.js?v=2234-allowlist"></script>
-<script src="js/title_system.js?v=2629-newyear"></script>
-<script src="js/item_tickets.js?v=2629-newyear"></script>
-<script src="js/inori_piece.js?v=1829-ticket-button"></script>
-<script src="js/item_management.js?v=2629-newyear"></script>
+<script src="js/raid_event.js?v=2632-newyear"></script>
+<script src="js/character_rows.js?v=2631"></script>
+<script src="js/skin_system.js?v=2632-newyear"></script>
+<script src="js/skin_everywhere.js?v=2631"></script>
+<script src="js/title_system.js?v=2632-newyear"></script>
+<script src="js/item_tickets.js?v=2632-newyear"></script>
+<script src="js/inori_piece.js?v=2632"></script>
+<script src="js/item_management.js?v=2632-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2629-newyear"></script>
-<script src="js/newyear_ex.js?v=2629-newyear"></script>
-<script src="js/meilin_battle.js?v=2629-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2629-newyear"></script>
-<script src="js/select_gacha.js?v=2629-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2629-newyear"></script>
-<script src="js/newyear_fuda.js?v=2629-newyear"></script>
-<script src="js/newyear_event.js?v=2629-newyear"></script>
+<script src="js/newyear_battle.js?v=2632-newyear"></script>
+<script src="js/newyear_ex.js?v=2632-newyear"></script>
+<script src="js/meilin_battle.js?v=2632-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2632-newyear"></script>
+<script src="js/select_gacha.js?v=2632-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2632-newyear"></script>
+<script src="js/newyear_fuda.js?v=2632-newyear"></script>
+<script src="js/newyear_event.js?v=2632-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
@@ -22533,9 +22715,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2629-newyear"></script>
-<script src="js/towa_encounter.js?v=1748-towa-flash"></script>
-<script src="js/towa_dawn.js?v=2629-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2632-newyear"></script>
+<script src="js/towa_encounter.js?v=2632"></script>
+<script src="js/towa_dawn.js?v=2632-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -23257,7 +23439,7 @@ window.returnToTitleScreen = function(){
 })();
 
 </script>
-<script src="js/noah_piece.js?v=1704-button"></script>
+<script src="js/noah_piece.js?v=2632"></script>
 
 <script id="sasaphia-global-interaction-lock-v248">
 (function(){
@@ -24077,14 +24259,16 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/chara_card.css?v=2582">
 <link rel="stylesheet" href="css/oshi_title.css?v=2586">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2629-newyear"></script>
-<script src="js/home_v2.js?v=2624"></script>
+<script src="js/home_lines.js?v=2632-newyear"></script>
+<script src="js/home_v2.js?v=2630"></script>
 <script src="js/home_background.js?v=2578"></script>
-<script src="js/chara_card.js?v=2624" defer></script>
+<script src="js/chara_card.js?v=2630" defer></script>
+<link rel="stylesheet" href="css/chara_box.css?v=2632">
+<script src="js/chara_box.js?v=2632" defer></script>
 <script src="js/oshi_title.js?v=2586" defer></script>
-<script src="js/home_chara_picker.js?v=2617" defer></script>
+<script src="js/home_chara_picker.js?v=2630" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2629-newyear"></script>
+<script src="js/friend_support.js?v=2632-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24253,7 +24437,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2629-newyear"></script>
+<script src="js/gacha_trial.js?v=2632-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>

@@ -56,13 +56,24 @@
 
   function skins(){ return window.CharacterSkins; }
 
-  function skinPathFor(path){
+  // build2630: 着替えは1体ごと。data-row-id が付いていればその個体、ホームまわりはホームの個体、一覧は代表の1体、ほかは編成で選んだ個体
+  const HOME_AREA = '#global-user-frame,#home-v2,#screen-main,#zs-player-profile';
+  function equippedFor(S, id, el){
+    const R = window.CharaRows, get = () => S.getEquippedSkinId(id);
+    if(!R || !el || !el.closest) return get();
+    const holder = el.closest('[data-row-id]'), row = holder && Number(holder.getAttribute('data-row-id'));
+    if(row && R.find(id, row)) return R.withRow(id, row, get);
+    if(el.closest(HOME_AREA)) return R.home(id) ? R.withRow(id, R.rowId(R.home(id)), get) : R.withBest(id, get);
+    const open = Number(window.currentZukanDetailCharaId) === Number(id) ? Number(window.currentZukanDetailRowId || 0) : 0; // build2631: 詳細で開いている個体
+    return el.closest('#screen-zukan') ? (open ? R.withRow(id, open, get) : R.withBest(id, get)) : get();
+  }
+  function skinPathFor(path, el){
     const m = String(path||'').match(RE);
     if(!m) return '';
     const S = skins();
     if(!S || typeof S.getEquippedSkinId!=='function' || typeof S.getSkin!=='function') return '';
     const id = Number(m[2]);
-    const sid = S.getEquippedSkinId(id);
+    const sid = equippedFor(S, id, el);
     if(!sid || sid==='default') return '';
     if(typeof S.isOwned==='function' && !S.isOwned(id,sid)) return '';
     const skin = S.getSkin(id,sid);
@@ -86,7 +97,7 @@
     else { if(applied){ delete img.dataset.skinApplied; delete img.dataset.skinBase; } return; }
     if(!base) return;
 
-    const want = (img.dataset.skinFailed===base || isExcluded(img)) ? '' : skinPathFor(base);
+    const want = (img.dataset.skinFailed===base || isExcluded(img)) ? '' : skinPathFor(base, img);
     if(want){
       if(cur!==want){
         img.dataset.skinBase = base;
@@ -125,7 +136,7 @@
     else if(applied && bg.indexOf(applied)>=0) base = el.dataset.skinBgBase||'';
     else { if(applied){ delete el.dataset.skinBgApplied; delete el.dataset.skinBgBase; } return; }
     if(!base) return;
-    const want = isExcluded(el) ? '' : skinPathFor(base);
+    const want = isExcluded(el) ? '' : skinPathFor(base, el);
     if(want){
       if(bg.indexOf(want)<0){
         el.dataset.skinBgBase = base; el.dataset.skinBgApplied = want;

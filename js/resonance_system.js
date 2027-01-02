@@ -448,7 +448,7 @@ function getSameCharaMaterials(target){
   return box.filter(function(b){
     return b && target && Number(b.id) === Number(target.id) && b !== target &&
       !!b.db_id && !!target.db_id && Number(b.db_id) !== Number(target.db_id) &&
-      !b.isLocked && !b.is_locked;
+      !b.isLocked && !b.is_locked && !(window.CharaRows && window.CharaRows.inUse(b)); // build2630: ホーム・フレンド使用に置いた個体は使わない
   });
 }
 
@@ -462,7 +462,12 @@ function getAutoLimitBreakMaterial(target){
     var lbA = Number(a.limitBreak || 0);
     var lbB = Number(b.limitBreak || 0);
     if(lbA !== lbB) return lbA - lbB;
-    return String(a.db_id || '').localeCompare(String(b.db_id || ''));
+    // build2630: 同じ凸なら、サブショットなし → Lvが低い順（育てた個体を先に消さない）
+    var subs = window.SubShotLab && window.SubShotLab.hasSubRow;
+    if(subs){ var sa = subs(a.db_id) ? 1 : 0, sbb = subs(b.db_id) ? 1 : 0; if(sa !== sbb) return sa - sbb; }
+    var lvA = Number(a.characterLevel || 1), lvB = Number(b.characterLevel || 1);
+    if(lvA !== lvB) return lvA - lvB;
+    return Number(a.db_id || 0) - Number(b.db_id || 0);
   });
   return materials[0];
 }

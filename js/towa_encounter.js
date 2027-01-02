@@ -284,6 +284,7 @@
     if(busy||!loaded||(!pendingId&&memory<1)){
       preflight='idle';cancelPreflight();return;
     }
+    if(window.CharaBox&&window.CharaBox.isFull()){preflight='idle';cancelPreflight();window.CharaBox.openFull();return;} // build2632
     stopTowaResultReveal();
     $('towa-encounter-result')?.setAttribute('hidden','');
     updateModalLayer();
@@ -355,6 +356,7 @@
           }).catch(e=>console.warn('[towa] coin refresh',e));
       }
     }catch(e){console.error('[towa encounter] draw',e);
+      if(window.CharaBox&&/box_full/.test(String(e&&(e.message||e.error)||''))){try{sessionStorage.removeItem(storageKey());}catch(_){}pendingId=null;notice('');window.CharaBox.openFull();return;}
       notice('通信確認が必要です。同じ抽選IDで結果を再確認できます。再消費はしません。');
     }finally{
       preflight='idle';

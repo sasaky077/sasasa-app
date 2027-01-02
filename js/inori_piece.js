@@ -256,7 +256,7 @@
       window.__inoriAttemptId = null;
       const before = getInoriPieceCount();
       if (Number.isInteger(Number(data.lap)) && Number(data.lap) >= 1) { serverLap = Number(data.lap); window.__inoriLap = serverLap; }
-      lastRewardMessage = data.completed_lap != null ? String(data.message || '') : '';
+      lastRewardMessage = data.completed_lap != null ? String((window.CharaBox && window.CharaBox.lapReward(data)) || data.message || '') : '';
       const after = setDisplayPieceCount(data.piece_count);
       renderEntryCard();
       if (data.granted_inori) {
@@ -264,7 +264,7 @@
         if (data.unlocked_inori) showInoriCompletePopup();
         else toast(data.message || 'イノリを1体獲得（限界突破に使えます）');
       } else if (data.completed_lap != null) {
-        toast(data.message || '周回完了');
+        toast(lastRewardMessage || '周回完了');
       } else if (after > before) {
         toast('イノリの欠片を1つ獲得しました（' + after + ' / 9）');
       }

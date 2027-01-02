@@ -1557,7 +1557,8 @@
     roster.querySelectorAll('.ssl-roster-sub').forEach(el => el.remove());
     if (!isSubShotLabStage()) return;
     roster.querySelectorAll('.shooting-character-option[data-character-id]:not(.locked)').forEach(btn => {
-      btn.insertAdjacentHTML('beforeend', getSubShotLabBadgeHtml(btn.getAttribute('data-character-id')));
+      const id = Number(btn.getAttribute('data-character-id')), draw = () => getSubShotLabBadgeHtml(id), R = window.CharaRows;
+      btn.insertAdjacentHTML('beforeend', R ? R.withRow(id, btn.getAttribute('data-row-id'), draw) : draw());
     });
   }
   // 編成枠の横：選んだキャラの現在のサブショット（属性 / ショット種 / 威力）
@@ -3566,11 +3567,15 @@
                 : (ownedData.character_level != null ? ownedData.character_level : 1)
             ) || 1))
           : 0;
+        // build2630: 1体ずつ並べるので、個体ごとの Lv・凸・衣装で変わったかを見る
+        const R = window.CharaRows, copies = R ? R.list(c.id) : [];
+        const rowSig = copies.map(e => `${R.rowId(e)}.${R.lvOf(e)}.${R.lbOf(e)}.${copies.length > 1 ? R.withRow(c.id, R.rowId(e), () => getCharacterPanelImage(c)) : ''}`).join(',');
         return [
           Number(c.id),
           ownedData ? 1 : 0,
           level,
-          getCharacterPanelImage(c)
+          getCharacterPanelImage(c),
+          rowSig
         ].join(':');
       })
       .join('|') + `|stage:${String(selectedStage?.id || '')}|replay:${isStoryReplayBattle() ? 1 : 0}`;
@@ -3587,7 +3592,7 @@
     // 全パネル画像のdecode/loadingが最初からやり直しになり体感が非常に遅い。
     // 所持状態/レベル/画像に変化がない限りDOMをそのまま再利用する。
     if (roster.dataset.rosterSignature !== rosterSignature) {
-      roster.innerHTML = getShootingRosterHtml();
+      roster.innerHTML = getShootingRosterHtml({ single: !!getSelectedStorySelectablePartyConfig() });
       roster.dataset.rosterSignature = rosterSignature;
     }
 
@@ -3700,7 +3705,12 @@
     if (ids.length < 1 || ids.length > PARTY_SIZE ||
         ids.some(id => !Number.isInteger(id) || !SHOOTING_CHARACTERS[id] || !isPublicShootingCharacterId(id)) ||
         new Set(ids).size !== ids.length) return null;
-    return { partyIds: ids, clearedAt: Number(record.clearedAt) || 0 };
+    const rows = Array.isArray(record.rowIds) && record.rowIds.length === ids.length ? record.rowIds.map(v => Number(v) || 0) : null;
+    return Object.assign({ partyIds: ids, clearedAt: Number(record.clearedAt) || 0 }, rows ? { rowIds: rows } : {});
+  }
+  // build2630: 前回の編成は、どの個体だったかも覚える（STORY専用キャラは 0）
+  function getPartyRowIds(party) {
+    return (party || []).map(id => (window.CharaRows && !getStoryGuestSpec(id)) ? window.CharaRows.idOf(id) : 0);
   }
 
   // Daily Raid scores even when the boss survives. Keep its previous sortie
@@ -3729,7 +3739,7 @@
   function saveRaidLastSortie(party) {
     if (selectedRaidContext?.adminTest || !selectedRaidContext?.attemptStarted) return;
     const key = getRaidLastSortieBossKey();
-    const record = normalizeShootingLastClearParty({ partyIds: party, clearedAt: Date.now() });
+    const record = normalizeShootingLastClearParty({ partyIds: party, rowIds: getPartyRowIds(party), clearedAt: Date.now() });
     if (!key || !record) return;
     try {
       const all = JSON.parse(localStorage.getItem(getRaidLastSortieStorageKey()) || '{}');
@@ -3749,7 +3759,7 @@
   function saveShootingLastClearParty(stageId, party) {
     const key = String(stageId || '');
     if (!key) return;
-    const record = normalizeShootingLastClearParty({ partyIds: party, clearedAt: Date.now() });
+    const record = normalizeShootingLastClearParty({ partyIds: party, rowIds: getPartyRowIds(party), clearedAt: Date.now() });
     if (!record) return;
     try {
       const all = readShootingLastClearParties();
@@ -4183,12 +4193,14 @@
       detail.textContent = raidMode ? 'このレイドに出撃すると編成が記録されます' : 'このステージで勝利すると記録されます';
       return;
     }
-    members.innerHTML = record.partyIds.map(id => {
+    members.innerHTML = record.partyIds.map((id, i) => {
+      const draw = () => {
       const c = buildResonatedCharacterProfile(id) || SHOOTING_CHARACTERS[id];
       return `<span class="zpf-lastclear-member" title="${c.name}">
         <img src="${getCharacterPanelImage(c)}" alt="${c.name}" draggable="false">
         <small>${c.name}</small>
-      </span>`;
+      </span>`; };
+      return window.CharaRows && record.rowIds ? window.CharaRows.withRow(id, record.rowIds[i], draw) : draw();
     }).join('');
     // build2085: 前回クリアの日付は出さない。使えない時の理由（未所持・人数超過など）だけ表示する
     detail.textContent = status.ok ? '' : status.reason;
@@ -4205,6 +4217,12 @@
     }
     const previous = selectedPartyIds.slice();
     selectedPartyIds = record.partyIds.slice();
+    // build2630: その時の個体に戻す。もういない時は、一番育った1体を使う
+    if (window.CharaRows && record.rowIds) record.partyIds.forEach((id, i) => {
+      if (!record.rowIds[i]) return;
+      const row = window.CharaRows.find(id, record.rowIds[i]) || window.CharaRows.best(id);
+      if (row) window.CharaRows.select(id, window.CharaRows.rowId(row));
+    });
     if (isStoryShootingStage()) ensureStoryEriLeader();
     if (!isShootingPartyReady()) {
       selectedPartyIds = previous;
@@ -6623,8 +6641,11 @@
           : `${c.label} · 射撃は自動`);
     }
     document.querySelectorAll('.shooting-character-option').forEach(btn => {
-      const id = Number(btn.getAttribute('data-character-id'));
-      btn.classList.toggle('selected', selectedPartyIds.includes(id));
+      const id = Number(btn.getAttribute('data-character-id')), row = Number(btn.getAttribute('data-row-id') || 0);
+      // build2630: 同じキャラは1編成に1体まで。1体選んだら、ほかの個体は選べない表示にする
+      const inParty = selectedPartyIds.includes(id), mine = !row || !window.CharaRows || window.CharaRows.isSelected(id, row);
+      btn.classList.toggle('selected', inParty && mine);
+      btn.classList.toggle('same-chara-locked', inParty && !mine);
     });
     renderShootingPartySlots();
     renderShootingLastClearParty();
@@ -44155,8 +44176,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     pointerY = clamp(lp ? lp.y : e.clientY - r.top, 34, r.height - 38);
   }
 
-  window.selectShootingCharacter = function (id) {
+  window.selectShootingCharacter = function (id, rowId) {
     id = Number(id);
+    rowId = Number(rowId || 0);
 
     // build1080: 固定STORYではロスター操作を受け付けない。
     if (getSelectedStoryFixedPartyIds()) {
@@ -44170,6 +44192,16 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     if (!isAllowedForSelectedStoryParty(id)) return;
 
     const idx = selectedPartyIds.indexOf(id);
+    // build2630: 押したカードの個体を使う。同じキャラの別の個体は、今の1体を外してから選ぶ（1人だけの編成では、そのまま入れ替える）
+    const rows = window.CharaRows;
+    if (rows && rowId && !rows.isSelected(id, rowId)) {
+      if (idx >= 0 && getStagePartySize() > 1) {
+        if (typeof window.showToast === 'function') window.showToast('同じキャラは1体までです。先に編成から外してください');
+        return;
+      }
+      rows.select(id, rowId);
+      if (idx >= 0) { applySelectedCharacterToUi(); return; }
+    } else if (rows && rowId) rows.select(id, rowId); // 代表のままでも「選んだ1体」として残す
     if (idx >= 0) selectedPartyIds.splice(idx, 1);
     else if (selectedPartyIds.length < getStagePartySize()) selectedPartyIds.push(id);
     else if (getStagePartySize() === 1) selectedPartyIds = [id]; // build1661: 単騎は選び直しで入れ替え
@@ -45200,6 +45232,11 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     }
     if (isStoryShootingStage()) ensureStoryEriLeader();
     if (!isShootingPartyReady()) return;
+    if (window.CharaRows && window.CharaRows.pending()) { // build2630: 選んだ個体がまだサーバーに届いていない時だけ、送り終わるのを待つ（最大3秒）
+      const stageBefore = String(selectedStage?.id || '');
+      await window.CharaRows.ready();
+      if (String(selectedStage?.id || '') !== stageBefore || !isShootingPartyReady()) return;
+    }
     if (isRpgEncounterStage()) saveRpgEncounterParty(selectedPartyIds); // build2040
     const towerBattleStart=isResonanceTowerStage() || isPhaseOdysseyStage(); // 二重タップ防止（位相回遊も確認ダイアログを挟む）
     const memoryBattleStart=isMemoryBattleStage();

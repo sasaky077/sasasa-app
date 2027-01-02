@@ -1,0 +1,68 @@
+/* build2631: キャラ一覧・詳細の「1体ずつ」の部品（js/chara_box.js） */
+.cbx-sub{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:2px;height:16px;background:rgba(255,251,240,.9);color:#4a3020;font:700 9px/1 "Noto Serif JP",serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;pointer-events:none}
+.cbx-sub img{width:12px!important;height:12px!important;min-width:0;flex:none;object-fit:contain}
+.cbx-sub b{font-weight:700;color:#8a5a14}
+.cbx-lock{position:absolute;right:4px;bottom:20px;z-index:6;width:18px;height:18px;padding:3px;box-sizing:border-box;border-radius:50%;background:rgba(82,52,22,.86);color:#ffe7ae;pointer-events:none}
+.cbx-lock svg{display:block;width:100%;height:100%}
+.cbx-count{position:absolute;right:4px;bottom:4px;z-index:6;padding:3px 6px;border-radius:9px;background:rgba(82,52,22,.86);color:#fff6df;font:700 11px/1 "Cinzel",serif;pointer-events:none}
+#box-grid .box-carousel-visual .cbx-lock-btn{top:52px;color:#bfa77a}
+#box-grid .box-carousel-visual .cbx-lock-btn.is-on{color:#8f6c2e}
+.cbx-lock-btn svg{width:17px;height:17px}
+
+.cbx-copies{display:flex;gap:7px;max-width:100%;box-sizing:border-box;margin:2px auto 8px;padding:2px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;justify-content:safe center}
+.cbx-copies::-webkit-scrollbar{display:none}
+.cbx-copies button{flex:none;display:flex;align-items:center;gap:6px;min-height:34px;margin:0;padding:0 11px;border:1px solid #b89350;border-radius:4px;background:rgba(255,253,247,.94);color:#58371f;font:700 12px/1 "Cinzel","Noto Serif JP",serif}
+.cbx-copies button.is-on{border-color:#8f6c2e;box-shadow:inset 0 0 0 2px #b8934a;background:#fff0c9}
+.cbx-copies button svg{width:12px;height:12px;color:#8f6c2e}
+.cbx-copies .zcc-lb{gap:4px}.cbx-copies .zcc-lb i{width:6px;height:6px}
+
+#chara-box-bar{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:8px 10px 8px 13px;border:1px solid rgba(184,147,80,.7);border-radius:5px;background:rgba(255,253,247,.86);color:#6b573b;font:700 12px/1 "Cinzel","Noto Serif JP",serif;letter-spacing:.06em}
+#chara-box-bar[hidden]{display:none}
+#chara-box-bar b{flex:1;color:#483023;font-size:17px;letter-spacing:0}
+#chara-box-bar b small{font-size:12px;color:#8d7355}
+#chara-box-bar b.is-full{color:#b23a2a}
+#chara-box-bar button{min-height:34px;margin:0;padding:0 13px;border:1px solid #b89350;border-radius:4px;background:#fffaf0;color:#5d4322;font:700 12.5px/1 "Noto Serif JP",serif}
+
+.lb-pick{margin:12px 0 0}
+.lb-pick-title{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px;color:#5d4322;font:700 14px/1.3 "Noto Serif JP",serif}
+.lb-pick-title small{font-weight:500;font-size:12px;color:#8d7355}
+.lb-pick-cell{position:relative;min-width:0}
+.lb-pick-cell .zcc-card{width:100%}
+.lb-pick-cell .cbx-sub{bottom:auto;top:3px;left:24px;right:3px;height:15px;font-size:0}
+.lb-pick-cell .cbx-sub b{font-size:9px}
+.lb-pick-cell.is-used .zcc-card{filter:grayscale(.6);opacity:.55}
+#limitbreak-modal .lb-execute-pick-btn:disabled{opacity:.5}
+.cbx-warn{margin:8px 0;padding:10px 12px;border:1px solid #c4684f;border-radius:5px;background:#fff3ee;color:#a5321d;font:700 13px/1.5 "Noto Serif JP",serif;text-align:left}
+.cbx-warn ul{margin:5px 0 0;padding:0 0 0 18px;font-weight:500;font-size:12.5px;max-height:96px;overflow:auto}
+
+#cbx-expand{z-index:2147482500}
+.cbx-ex-cap{margin:10px 0 14px;text-align:center;color:#6b573b;font:700 20px/1 "Cinzel",serif}
+.cbx-ex-cap i{font-style:normal;margin:0 8px;color:#b89350}.cbx-ex-cap b{font-size:27px;color:#483023}
+.cbx-ex-step{display:flex;align-items:center;justify-content:center;gap:7px}
+.cbx-ex-step button{min-width:44px;height:42px;margin:0;padding:0 6px;border:1px solid #b89350;border-radius:4px;background:#fffaf0;color:#5d4322;font:700 15px/1 "Noto Serif JP",serif}
+.cbx-ex-step strong{min-width:88px;text-align:center;color:#483023;font:700 17px/1 "Noto Serif JP",serif}
+.cbx-ex-cost{display:flex;align-items:center;justify-content:center;gap:6px;margin:15px 0;color:#483023;font:700 18px/1 "Cinzel","Noto Serif JP",serif}
+.cbx-ex-cost img{width:24px;height:24px;object-fit:contain}.cbx-ex-cost small{font-size:12px;font-weight:500;color:#8d7355}
+.cbx-ex-foot{display:flex;gap:10px}.cbx-ex-foot button{flex:1}
+#screen-zukan.is-primoa-detail #chara-box-bar{display:none}
+.lb-pick{margin-top:2px;margin-bottom:14px}
+.lb-execute-pick{position:sticky;bottom:0;z-index:5;padding:10px 0 4px;background:linear-gradient(rgba(250,245,233,0),#faf5e9 22%)}
+/* 閉じている検索欄が空けていた所に、BOXの枠を入れる */
+#screen-zukan.is-primoa-index #zukan-name-search:not(.open):has(+ #chara-box-bar:not([hidden])){height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
+
+/* build2632: 売却・鍵のまとめ選び */
+.cbx-modal{z-index:2147482500}
+.cbx-modal .modal-inner{max-height:84dvh;overflow-y:auto}
+#cbx-foot{position:fixed;left:0;right:0;bottom:0;z-index:2147482000;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(252,247,236,.97);border-top:1px solid #c9ad73;box-shadow:0 -4px 14px rgba(90,64,29,.14)}
+#cbx-foot p{margin:0 0 9px;text-align:center;color:#483023;font:700 14px/1.2 "Noto Serif JP",serif}
+#cbx-foot div{display:flex;gap:9px}#cbx-foot button{flex:1;padding:0 4px;white-space:nowrap}
+#box-grid .primoa-index-card.cbx-picked{border-color:#a8402f!important;box-shadow:0 0 0 3px #a8402f!important}
+#box-grid .primoa-index-card.cbx-picked .zchar-portrait-shell::after{content:"✓";position:absolute;right:4px;top:4px;z-index:9;width:22px;height:22px;border-radius:50%;background:#a8402f;color:#fff;font:900 14px/22px sans-serif;text-align:center}
+.cbx-sell-n{margin:6px 0 10px;text-align:center;color:#6b573b;font:700 15px/1 "Noto Serif JP",serif}.cbx-sell-n b{font-size:28px;color:#483023;margin-right:3px}
+.cbx-sell-get{margin:12px 0;padding:10px 12px;border:1px solid #d8c294;border-radius:5px;background:#fffaf0;color:#483023;font:700 15px/1.3 "Noto Serif JP",serif}
+.cbx-sell-get span{display:block;margin-bottom:6px;font-size:12px;color:#8d7355}
+.cbx-sell-get div{display:flex;align-items:center;gap:8px;min-height:34px}.cbx-sell-get img{width:30px;height:30px;object-fit:contain}.cbx-sell-get b{margin-left:auto;font-size:18px}
+.cbx-sell-note{margin:10px 0 14px;text-align:center;color:#6b573b!important;font:500 12.5px/1.6 "Noto Serif JP",serif}
+.cbx-full-go{display:grid;gap:9px}
+.btn-delete-chara{display:none!important}
+#chara-box-bar{gap:6px}#chara-box-bar button{padding:0 10px}

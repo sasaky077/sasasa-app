@@ -149,7 +149,7 @@
     loaded:false,
     loading:false,
     owned:new Set(),
-    equipped:new Map(),
+    equipped:new Map(), // build2630: 個体のID（collected_characters.id）→ 衣装ID
     publicEquipped:new Map()
   };
 
@@ -201,8 +201,12 @@
     return state.owned.has(key(characterId,skinId));
   }
 
+  // build2630: 着替えは1体ごと。どの個体かは CharaRows が決める（戦闘＝選んだ個体、一覧＝代表の1体、など）
+  function rowOf(characterId){
+    try{ return window.CharaRows ? window.CharaRows.idOf(characterId) : 0; }catch(_){ return 0; }
+  }
   function getEquippedSkinId(characterId){
-    return state.equipped.get(Number(characterId||0)) || 'default';
+    return state.equipped.get(rowOf(characterId)) || 'default';
   }
 
   function getHomeImage(characterId, fallback){
@@ -231,9 +235,7 @@
         sb.from('player_character_skins')
           .select('character_id,skin_id')
           .eq('user_id',userId),
-        sb.from('player_equipped_character_skins')
-          .select('character_id,skin_id')
-          .eq('user_id',userId)
+        sb.rpc('get_my_equipped_skins_v2')
       ]);
 
       if(ownedRes && ownedRes.error) throw ownedRes.error;
@@ -245,11 +247,12 @@
       });
 
       state.equipped.clear();
-      (equippedRes && equippedRes.data || []).forEach(row=>{
-        const charId=Number(row.character_id||0);
+      const equippedRows=typeof (equippedRes && equippedRes.data)==='string' ? JSON.parse(equippedRes.data) : (equippedRes && equippedRes.data);
+      (Array.isArray(equippedRows) ? equippedRows : []).forEach(row=>{
+        const charId=Number(row.character_id||0), rowId=Number(row.character_row_id||0);
         const skinId=String(row.skin_id||'');
-        if(charId && getSkin(charId,skinId) && state.owned.has(key(charId,skinId))){
-          state.equipped.set(charId,skinId);
+        if(rowId && charId && getSkin(charId,skinId) && state.owned.has(key(charId,skinId))){
+          state.equipped.set(rowId,skinId);
         }
       });
 
@@ -272,17 +275,19 @@
     let admin=false; try{ admin=localStorage.getItem('sasaphia_admin_mode_v1')==='1'; }catch(_){}
     const charId=Number(characterId||0);
     if(!admin || !getSkin(charId,skinId)) return false;
-    if(getEquippedSkinId(charId)===skinId){ state.equipped.delete(charId); }
-    else { state.owned.add(key(charId,skinId)); state.equipped.set(charId,skinId); }
+    const rowId=rowOf(charId); if(!rowId) return false;
+    if(getEquippedSkinId(charId)===skinId){ state.equipped.delete(rowId); }
+    else { state.owned.add(key(charId,skinId)); state.equipped.set(rowId,skinId); }
     try{window.dispatchEvent(new CustomEvent('zeraphia:skin-changed',{detail:{characterId:charId,skinId:getEquippedSkinId(charId)}}));}catch(_){}
     if(typeof window.updateMainUI==='function'){ try{window.updateMainUI();}catch(_){} }
     return true;
   }
 
-  async function equip(characterId, skinId){
+  async function equip(characterId, skinId, characterRowId){
     const charId=Number(characterId||0);
     const next=String(skinId||'default');
-    if(!charId) return false;
+    const rowId=Number(characterRowId||0) || rowOf(charId);
+    if(!charId || !rowId) return false;
 
     if(next!=='default' && !isOwned(charId,next)){
       if(typeof window.showToast==='function') window.showToast('この衣装は未所持です');
@@ -294,15 +299,16 @@
     if(!sb || !userId) return false;
 
     try{
-      const res=await sb.rpc('equip_character_skin',{
-        p_user_id:userId,
-        p_character_id:charId,
+      const res=await sb.rpc('equip_character_skin_v2',{
+        p_character_row_id:rowId,
         p_skin_id:next
       });
       if(res && res.error) throw res.error;
+      const reply=typeof (res && res.data)==='string' ? JSON.parse(res.data) : (res && res.data);
+      if(reply && reply.ok===false) throw new Error(reply.message || '衣装変更に失敗しました');
 
-      if(next==='default') state.equipped.delete(charId);
-      else state.equipped.set(charId,next);
+      if(next==='default') state.equipped.delete(rowId);
+      else state.equipped.set(rowId,next);
 
       state.publicEquipped.delete(userId+':'+charId);
 
@@ -391,7 +397,8 @@
     const charId=Number(data && data.id || 0);
     if(!charId || !hasSkins(charId) || !isCharacterOwned(charId)) return '';
 
-    const equipped=getEquippedSkinId(charId);
+    const rowId=Number(data && data.db_id || 0) || rowOf(charId); // build2630: 開いている個体
+    const equipped=state.equipped.get(rowId) || 'default';
     const c=chara(charId) || data || {};
     const normalPanel=defaultPanel(charId,c.panelImg||c.img||'');
     const limited=getSkins(charId)[0];
@@ -401,12 +408,12 @@
       '<div class="detail-shooting-section detail-skin-section">'+
         '<div class="detail-section-title">衣装</div>'+
         '<div class="detail-skin-options">'+
-          '<button type="button" class="detail-skin-card'+(equipped==='default'?' is-selected':'')+'" onclick="CharacterSkins.equip('+charId+',\'default\')">'+
+          '<button type="button" class="detail-skin-card'+(equipped==='default'?' is-selected':'')+'" onclick="CharacterSkins.equip('+charId+',\'default\','+rowId+')">'+
             '<span class="detail-skin-thumb"><img src="'+esc(normalPanel)+'" alt="" onerror="this.style.display=\'none\'"></span>'+
             '<span class="detail-skin-copy"><strong>通常</strong><small>'+(equipped==='default'?'装備中':'変更')+'</small></span>'+
           '</button>'+
           '<button type="button" class="detail-skin-card detail-skin-limited'+(equipped===limited.id?' is-selected':'')+(owned?'':' is-locked')+'" '+
-            (owned ? 'onclick="CharacterSkins.equip('+charId+',\''+esc(limited.id)+'\')"' : 'disabled')+'>'+
+            (owned ? 'onclick="CharacterSkins.equip('+charId+',\''+esc(limited.id)+'\','+rowId+')"' : 'disabled')+'>'+
             '<span class="detail-skin-thumb"><img src="'+esc(limited.panel)+'" alt="" onerror="this.style.display=\'none\'"></span>'+
             '<span class="detail-skin-copy"><strong>'+esc(skinLabel(limited))+'</strong><small>'+(owned ? (equipped===limited.id?'装備中':'変更') : (limited.gift?'未所持・お知らせのプレゼント':'未所持・聖霊花交換'))+'</small></span>'+
           '</button>'+
@@ -571,6 +578,7 @@
     getSkin,
     getSkins,
     getEquippedSkinId,
+    isWorn:(characterId,skinId)=>!!window.CharaRows && window.CharaRows.list(characterId).some(e=>state.equipped.get(window.CharaRows.rowId(e))===skinId), // build2630: どれか1体が着ている
     getHomeImage,
     getPanelImage,
     getPortraitImage,

@@ -272,7 +272,7 @@
         serverLap = Number(data.lap);
         window.__noahLap = serverLap;
       }
-      lastRewardMessage = data.completed_lap != null ? String(data.message || '') : '';
+      lastRewardMessage = data.completed_lap != null ? String((window.CharaBox && window.CharaBox.lapReward(data)) || data.message || '') : '';
       const after = setDisplayPieceCount(data.piece_count);
 
       if (data.granted_noah) {
@@ -283,7 +283,7 @@
           window.showToast(data.message || 'ノアを1体獲得（限界突破に使えます）');
         }
       } else if (data.completed_lap != null && typeof window.showToast === 'function') {
-        window.showToast(data.message || '周回完了');
+        window.showToast(lastRewardMessage || '周回完了');
       } else if (after > before && typeof window.showToast === 'function') {
         window.showToast('ノアの欠片を1つ獲得しました');
       }

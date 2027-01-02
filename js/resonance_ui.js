@@ -417,7 +417,8 @@ function buildBulkLimitBreakSummaryHTML(target, plan){
     return buildEffectRow(step, true);
   }).join('');
 
-  return '<div class="lb-confirm-message lb-confirm-message-strong">一括限界突破を実行しますか？</div>' +
+  return '<div class="lb-confirm-message lb-confirm-message-strong">' + (plan.count > 1 ? '一括限界突破' : '限界突破') + 'を実行しますか？</div>' +
+    (plan.picked ? window.CharaBox.warnHTML(plan.picked, '素材') : '') +
     '<div class="lb-next-bonus lb-bulk-next-bonus">' +
       '<div class="lb-next-bonus-label">今回解放される限界突破効果</div>' +
       '<div class="lb-bulk-next-fixed">' + fixedEffectRows + '</div>' +
@@ -430,11 +431,53 @@ function buildBulkLimitBreakSummaryHTML(target, plan){
     '<div class="lb-confirm-warning">実行後に消費素材を元へ戻すことはできません。</div>';
 }
 
+// build2631: 素材にする同キャラは、自分で選ぶ（選んだ数だけ突破する）
+var lbPickedRows = [];
+function getLimitBreakCandidates(target){
+  return box.filter(function(b){ return b && Number(b.id) === Number(target.id) && !!b.db_id && Number(b.db_id) !== Number(target.db_id); })
+    .sort(function(a, b){ return Number(a.limitBreak || 0) - Number(b.limitBreak || 0) || Number(a.characterLevel || 1) - Number(b.characterLevel || 1) || Number(a.db_id) - Number(b.db_id); });
+}
+function buildLimitBreakPickHTML(target, max){
+  var R = window.CharaRows, CC = window.CharaCard, list = getLimitBreakCandidates(target);
+  var chara = (window.CHARACTERS || []).find(function(c){ return Number(c.id) === Number(target.id); }) || target;
+  return '<div class="lb-pick"><div class="lb-pick-title">素材にするキャラ<small>' + (max > 0 ? '最大' + max + '体' : '') + '</small></div>' +
+    '<div class="zcc-grid">' + list.map(function(e){
+      var use = R.useLabel(e), picked = lbPickedRows.indexOf(Number(e.db_id)) >= 0;
+      return '<div class="lb-pick-cell' + (use ? ' is-used' : '') + '">' + CC.cardHTML(chara, { row:Number(e.db_id), pick:picked, now:use || '' }) + window.CharaBox.subHTML(e) + '</div>';
+    }).join('') + '</div></div>';
+}
+function refreshLimitBreakPick(target, max){
+  var area = document.querySelector('#lb-material-list .lb-pick'); if(!area) return;
+  area.querySelectorAll('[data-row-id]').forEach(function(b){ b.setAttribute('aria-pressed', String(lbPickedRows.indexOf(Number(b.dataset.rowId)) >= 0)); });
+  var btn = document.querySelector('#lb-material-list .lb-execute-pick-btn'), n = lbPickedRows.length;
+  if(btn){ btn.disabled = !n; btn.textContent = n ? '限界突破する（共鳴Lv ' + Number(target.limitBreak || 0) + ' → ' + (Number(target.limitBreak || 0) + n) + '）' : '素材を選んでください'; }
+}
+function bindLimitBreakPick(target, max){
+  var area = document.querySelector('#lb-material-list .lb-pick'); if(!area) return;
+  window.CharaCard.fillImages(area);
+  area.addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-row-id]'); if(!b) return;
+    var row = Number(b.dataset.rowId), e = window.CharaRows.find(target.id, row), use = e && window.CharaRows.useLabel(e), at = lbPickedRows.indexOf(row);
+    if(use){ showToast(use === '鍵' ? '鍵がかかっています。素材にするには、先に鍵を外してください' : use + 'に使っています。素材にするには、先に外してください'); return; }
+    if(at >= 0) lbPickedRows.splice(at, 1);
+    else if(max <= 1) lbPickedRows = [row];
+    else if(lbPickedRows.length >= max){ showToast('今ある素材で選べるのは' + max + '体までです'); return; }
+    else lbPickedRows.push(row);
+    refreshLimitBreakPick(target, max);
+  });
+  refreshLimitBreakPick(target, max);
+}
+
 function confirmBulkLimitBreak(){
   var target = currentDetailData;
   if(!target) return;
 
   var plan = getBulkLimitBreakPlan(target, selectedLimitBreakSoulVesselId);
+  var picked = isStoryLimitBreakCharacter(target) ? null : lbPickedRows.map(function(row){ return window.CharaRows.find(target.id, row); }).filter(Boolean);
+  if(picked){
+    if(!picked.length || picked.length > plan.count){ showToast('素材を選び直してください'); return; }
+    plan = { steps:plan.steps.slice(0, picked.length), fromLb:plan.fromLb, toLb:plan.fromLb + picked.length, canExecute:true, count:picked.length, picked:picked };
+  }
   if(!plan || !plan.canExecute){
     showToast('一括で限界突破できる素材がありません');
     return;
@@ -443,7 +486,7 @@ function confirmBulkLimitBreak(){
   document.getElementById('lb-confirm-text').innerHTML = buildBulkLimitBreakSummaryHTML(target, plan);
 
   var okBtn = document.getElementById('lb-confirm-ok-btn');
-  okBtn.textContent = 'Lv.' + plan.toLb + ' まで一括強化';
+  okBtn.textContent = plan.count > 1 ? 'Lv.' + plan.toLb + ' まで一括強化' : 'はい';
   okBtn.onclick = async function(){
     okBtn.disabled = true;
 
@@ -457,7 +500,7 @@ function confirmBulkLimitBreak(){
 
     for(var i = 0; i < plan.steps.length; i++){
       var step = plan.steps[i];
-      var material = isStoryLimitBreakCharacter(target) ? null : getAutoLimitBreakMaterial(target);
+      var material = isStoryLimitBreakCharacter(target) ? null : plan.picked[i];
       var ok = await executeLimitBreak(target, material, step.soulVesselId, { silent:true, bulk:true });
       if(!ok) break;
       completed++;
@@ -505,6 +548,7 @@ async function openLimitBreakModal(target){
   if(selectedLimitBreakTargetKey !== targetKey || validVesselIds.indexOf(selectedLimitBreakSoulVesselId) === -1){
     selectedLimitBreakSoulVesselId = resolveLimitBreakSoulVesselId(target, selectedLimitBreakSoulVesselId);
   }
+  if(selectedLimitBreakTargetKey !== targetKey) lbPickedRows = [];
   selectedLimitBreakTargetKey = targetKey;
 
   var status = getLimitBreakMaterialStatus(target, selectedLimitBreakSoulVesselId);
@@ -537,7 +581,13 @@ async function openLimitBreakModal(target){
     listEl.innerHTML += '<div class="lb-no-material">限界突破LvはすでにMAXです</div>';
   } else if(status.canLimitBreak){
     var bulkPlan = getBulkLimitBreakPlan(target, selectedLimitBreakSoulVesselId);
-    listEl.innerHTML +=
+    var pickMax = bulkPlan ? bulkPlan.count : 0;
+    if(!isStoryLimitBreakCharacter(target)){
+      lbPickedRows = lbPickedRows.filter(function(row){ var e = window.CharaRows.find(target.id, row); return e && !window.CharaRows.useLabel(e) && Number(row) !== Number(target.db_id); }).slice(0, pickMax);
+      listEl.innerHTML = buildLimitBreakPickHTML(target, pickMax) + listEl.innerHTML +
+        '<div class="lb-execute-area lb-execute-pick"><button type="button" class="btn-pay lb-execute-btn lb-execute-single-btn lb-execute-pick-btn" disabled onclick="confirmBulkLimitBreak()">素材を選んでください</button></div>';
+      bindLimitBreakPick(target, pickMax);
+    } else listEl.innerHTML +=
       '<div class="lb-execute-area">' +
         (bulkPlan && bulkPlan.count >= 2
           ? '<button type="button" class="btn-pay lb-execute-btn lb-execute-bulk-btn" onclick="confirmBulkLimitBreak()">' +
@@ -553,6 +603,7 @@ async function openLimitBreakModal(target){
       '</div>';
   } else {
     listEl.innerHTML += buildLimitBreakLackHTML(target);
+    if(!isStoryLimitBreakCharacter(target) && getLimitBreakCandidates(target).length){ lbPickedRows = []; listEl.innerHTML += buildLimitBreakPickHTML(target, 0); window.CharaCard.fillImages(listEl); }
   }
 
   document.getElementById('limitbreak-modal').classList.add('active');

@@ -73,7 +73,7 @@
       name:'聖霊花(R)',
       img:'images/item_flower_r.webp',
       kicker:'SPIRIT FLOWER',
-      desc:'Rキャラクターが完凸後に重複した際、代わりに獲得する交換素材。',
+      desc:'Rキャラクターの売却などで手に入る交換素材。',
       tag:'交換素材'
     },
     {
@@ -82,7 +82,7 @@
       name:'聖霊花(SR)',
       img:'images/item_flower_sr.webp',
       kicker:'SPIRIT FLOWER',
-      desc:'SRキャラクターが完凸後に重複した際、代わりに獲得する交換素材。',
+      desc:'SRキャラクターの売却などで手に入る交換素材。',
       tag:'交換素材'
     }
   ];
@@ -445,7 +445,7 @@
         const c=charas.find(x=>x&&Number(x.id)===Number(characterId));
         const cname=(c&&c.name)||'';
         const hasChara=!!(api.isCharacterOwned && api.isCharacterOwned(characterId));
-        const wearing=hasChara && api.getEquippedSkinId && api.getEquippedSkinId(characterId)===skin.id;
+        const wearing=hasChara && api.isWorn && api.isWorn(characterId,skin.id);
         const status=!hasChara
           ? '<span class="item-skin-status is-locked">'+escapeHtml(cname)+'を入手すると着替えられます</span>'
           : (wearing
@@ -1218,6 +1218,7 @@
   }
   async function useSRTicket(){
     if(state.exchanging||Number(state.items.sr_guaranteed_ticket||0)<1)return;
+    if(window.CharaBox&&window.CharaBox.isFull()){window.CharaBox.openFull();return;}
     if(!window.confirm('SR確定ガチャTICKETを1枚使って恒常SRを1体獲得しますか？'))return;
     state.exchanging=true;
     try{
@@ -1233,7 +1234,8 @@
       render();
       try{window.dispatchEvent(new CustomEvent('sasaphia:growth-resources-changed'))}catch(_){}
       toast(data.converted?'SR確定：'+data.character_name+'（完凸分を聖霊花(SR)へ変換）':'SR確定：'+data.character_name+' を獲得！');
-    }catch(err){console.error('[ItemManagement] SR ticket use failed',err);toast(err&&err.message||'チケットを使用できませんでした');}
+      if(window.CharaBox)window.CharaBox.reload();
+    }catch(err){console.error('[ItemManagement] SR ticket use failed',err);if(window.CharaBox&&/box_full/.test(String(err&&err.message)))window.CharaBox.openFull();else toast(err&&err.message||'チケットを使用できませんでした');}
     finally{state.exchanging=false;render();}
   }
 

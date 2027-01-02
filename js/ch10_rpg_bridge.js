@@ -159,7 +159,7 @@
      </div>`;
    // 本編のカードを流用（ストーリー加入キャラだけ・本編の選択処理は外す）
    const roster=partyRoot.querySelector('.zpf-roster');
-   const tmp=document.createElement('div'); tmp.innerHTML=M.getShootingRosterHtml();
+   const tmp=document.createElement('div'); tmp.innerHTML=M.getShootingRosterHtml({single:true});
    storyIds.forEach(id=>{ const w=tmp.querySelector(`[data-character-wrap-id="${id}"]`); if(!w) return;
      w.querySelectorAll('[onclick]').forEach(el=>el.removeAttribute('onclick')); roster.appendChild(w); });
    const slots=partyRoot.querySelector('.zpf-slots');

@@ -481,3 +481,6 @@ html body.ssl-frame-on #sub-shot-lab.is-top .ssl-home3{padding-top:0}
 #sub-shot-lab .ssl-sheet .ssl-btn:disabled{opacity:.45}
 #sub-shot-lab .ssl-tk-used{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:12px;color:#8a6f42}
 #sub-shot-lab .ssl-tk-used img{width:22px;height:22px}
+
+/* build2630: 同じキャラを2体以上持っている時、どの1体かを名前の下に出す */
+.ssl-who-row{display:block;margin-top:2px;font-size:11px;font-weight:500;opacity:.78;letter-spacing:.02em}

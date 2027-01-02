@@ -58,12 +58,14 @@
     Array.from(roster.querySelectorAll('.shooting-character-option-wrap')).forEach(wrap=>{
       const btn=wrap.querySelector('[data-character-id]');
       if(!btn)return;
-      const id=Number(btn.dataset.characterId),c=getData(id);
+      const id=Number(btn.dataset.characterId),c=getData(id),row=Number(wrap.dataset.rowId||0);
+      // build2630: 1体ずつ並ぶので、Lv・凸はそのカードの個体のもの
+      const at=fn=>row&&window.CharaRows?window.CharaRows.withRow(id,row,fn):fn();
       const ok=(!query||normalize(c.name||'').includes(query))&&
         (!state.elements.length||state.elements.includes(elem(c.element)))&&
         (!state.rarities.length||state.rarities.includes(rarity(c.rarity)))&&
         (!state.shotTypes.length||state.shotTypes.includes(shot(c.shotType||c.mainShot?.type)))&&
-        (!state.limitBreaks.length||(()=>{const lb=ownedLb(id);return lb!=null&&state.limitBreaks.includes(String(lb));})())&&
+        (!state.limitBreaks.length||(()=>{const lb=at(()=>ownedLb(id));return lb!=null&&state.limitBreaks.includes(String(lb));})())&&
         (state.pierce==='all'||(state.pierce==='yes')===pierces(id))&&
         (!state.favOnly||isFav(id))&&
         ultOk(id);
@@ -75,11 +77,11 @@
       wrap.classList.toggle('zpf-filtered-out',!ok);
       wrap.setAttribute('aria-hidden',ok?'false':'true');
       if(ok)visible++;
-      entries.push({wrap,id,c});
+      entries.push({wrap,id,c,lv:at(()=>ownedLevel(id)),order:Number(wrap.dataset.rowOrder||0)});
     });
     entries.sort((a,b)=>{
       if(state.sort==='level'){
-        const diff=ownedLevel(b.id)-ownedLevel(a.id);
+        const diff=b.lv-a.lv;
         if(diff)return diff;
       }else if(state.sort==='element'){
         const diff=elementOrder.indexOf(elem(a.c.element))-elementOrder.indexOf(elem(b.c.element));
@@ -92,15 +94,15 @@
         const elemDiff=elementOrder.indexOf(elem(a.c.element))-elementOrder.indexOf(elem(b.c.element));
         if(elemDiff)return elemDiff;
       }
-      return rank(a.id)-rank(b.id)||a.id-b.id;
+      return rank(a.id)-rank(b.id)||a.id-b.id||a.order-b.order;
     });
     // Move existing nodes; never redraw panels or rebind their long-press handlers.
     entries.forEach(({wrap})=>roster.appendChild(wrap));
     let empty=roster.querySelector('.zpf-filter-empty');
     if(!empty){empty=document.createElement('p');empty.className='zpf-filter-empty';empty.textContent='条件に一致する仲間はいません';roster.appendChild(empty);}
     empty.hidden=visible>0;
-    const count=tools.querySelector('.zpf-filter-count');if(count)count.textContent=visible+'人';
-    const hit=document.querySelector('#shooting-party-filter-layer .zcf-hit-count');if(hit)hit.textContent=visible+'人';
+    const count=tools.querySelector('.zpf-filter-count');if(count)count.textContent=visible+'体';
+    const hit=document.querySelector('#shooting-party-filter-layer .zcf-hit-count');if(hit)hit.textContent=visible+'体';
     const filterButton=tools.querySelector('.zpf-filter-button');
     if(filterButton){filterButton.classList.toggle('is-filtered',!!isActive());filterButton.setAttribute('aria-pressed',isActive()?'true':'false');}
   }
