@@ -1,8 +1,5 @@
 /* build2631: キャラ一覧・詳細の「1体ずつ」の部品（js/chara_box.js） */
 .cbx-sub{display:flex;align-items:center;justify-content:center;gap:2px;height:17px;color:#4a3020;font:700 9px/1 "Noto Serif JP",serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;pointer-events:none}
-/* 1行の中でカードの高さをそろえる（サブのないカードは名前を中央に） */
-html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid.primoa-index-grid > .zchar-card{align-self:stretch !important}
-html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid.primoa-index-grid .zchar-card .zchar-meta{flex:1 0 auto !important}
 .cbx-sub img{width:12px!important;height:12px!important;min-width:0;flex:none;object-fit:contain}
 .cbx-sub b{font-weight:700;color:#8a5a14}
 .cbx-lock{position:absolute;right:2px;bottom:2px;z-index:6;width:18px;height:18px;padding:3px;box-sizing:border-box;border-radius:50%;background:rgba(82,52,22,.86);color:#ffe7ae;pointer-events:none}

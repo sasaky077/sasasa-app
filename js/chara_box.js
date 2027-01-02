@@ -17,8 +17,8 @@
     return chara.__count > 1 ? `<span class="cbx-count">×${chara.__count}</span>` : '';
   }
 
-  // 一覧：イラストの下に置くサブショット（なければ空）
-  const cardSub = (chara, e) => chara.__single ? subHTML(e) : '';
+  // 一覧：イラストの下に置くサブショット。なくても同じ高さを空けて、名前の位置をそろえる
+  const cardSub = (chara, e) => chara.__single ? subHTML(e) || '<span class="cbx-sub" aria-hidden="true"></span>' : '';
 
   // 詳細：鍵のボタン（お気に入り★の下）
   const lockButtonHTML = e => `<button type="button" class="cd-fav-toggle cbx-lock-btn${e.isLocked ? ' is-on' : ''}" aria-pressed="${!!e.isLocked}" aria-label="鍵をかける" onclick="event.stopPropagation();CharaBox.toggleLock(${Number(e.id)},${R.rowId(e)})">${KEY(e.isLocked)}</button>`;
