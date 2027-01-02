@@ -71,7 +71,7 @@
       if ((m = id.match(/^shooting_tower_(\d+)$/))) raise(rec, 'tower', m[1]);
       else if ((m = id.match(/^shooting_despair_tower_(\d+)$/))) raise(rec, 'despair', m[1]);
       else if ((m = id.match(/^shooting_memory_(\d+)$/))) rec.bosses.add(Number(m[1]));
-      else rec.stages.add(id);
+      else rec.stages.add(id.split(':')[0]); // build2642: 星降ル夜は「ステージ:星座」で残る
     });
     try {
       const po = window.PhaseOdyssey;
