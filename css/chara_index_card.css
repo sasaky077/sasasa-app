@@ -1,0 +1,57 @@
+/* =========================================================
+   build2661: キャラ一覧のカード（レアリティ別の枠・限界突破の宝石・ボタンの枠）
+   ・枠は images/cl_frame_r.webp / cl_frame_sr.webp を border-image で重ねる（カードの大きさが変わっても角は伸びない）
+   ・宝石は images/cl_gems.webp の5段（0〜4凸）から1段を見せる。完凸だけ <i> の光が流れる
+   ========================================================= */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid.primoa-index-grid{gap:9px 7px!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card{padding:5px!important;border:0!important;border-radius:6px!important;background:linear-gradient(180deg,#fffdf8 0,#fffaf1 56%,#f8ecd9 100%)!important;box-shadow:0 2px 5px rgba(90,64,29,.2)!important;transition:transform .14s ease!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card.rarity-sr{background:linear-gradient(180deg,#fffdfb 0,#fff8f6 56%,#f6ecf6 100%)!important;box-shadow:0 2px 6px rgba(132,92,168,.26)!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card::before{inset:0!important;z-index:7!important;border:solid transparent!important;border-width:22px!important;border-radius:0!important;border-image:url(../images/cl_frame_r.webp) 88 / 22px stretch!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card.rarity-sr::before{border-image-source:url(../images/cl_frame_sr.webp)!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card::after{content:none!important;display:none!important}
+
+/* 絵は必ず正方形。切り取らない・伸ばさない */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-portrait{aspect-ratio:1/1!important;border-radius:3px!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-image{object-fit:contain!important;object-position:50% 50%!important}
+
+/* レアリティ：右上の小さな札 */
+#box-grid .cl-rare{position:absolute;right:-1px;top:-1px;z-index:9;box-sizing:border-box;min-width:19px;height:15px;padding:0 5px 0 6px;border-bottom:1px solid #c49a50;border-left:1px solid #c49a50;border-bottom-left-radius:8px;background:linear-gradient(180deg,rgba(255,254,249,.97),rgba(252,241,220,.95));color:#5a3a18;font:700 10px/14px "Cinzel","Noto Serif JP",serif;letter-spacing:.02em;text-align:center;pointer-events:none}
+#box-grid .rarity-sr .cl-rare{min-width:24px;border-color:#c9a3dc;background:linear-gradient(100deg,rgba(255,240,249,.97),rgba(255,252,238,.97) 45%,rgba(232,244,255,.97));color:#5b3470}
+/* 印：育成の赤い点は枠の外の角、お気に入りの★は札の下 */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-notice{top:-9px!important;right:-9px!important}
+#box-grid#box-grid .primoa-index-card .zchar-fav-star{right:2px;top:17px;z-index:6;font-size:14px}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-attribute{top:-5px!important;left:-5px!important;width:clamp(21px,5.9vw,27px)!important;height:clamp(21px,5.9vw,27px)!important}
+#box-grid .cbx-lock{z-index:8;right:1px;bottom:1px;width:19px;height:19px;box-shadow:0 0 0 1px #d9b46a,0 1px 3px rgba(60,38,14,.45)}
+
+/* 下段：どのカードも同じ高さ */
+#box-grid .cbx-sub{height:15px;margin:1px -2px 0}
+#box-grid .cbx-sub.is-long{gap:1px;font-size:8.400px;letter-spacing:-.045em}#box-grid .cbx-sub.is-xlong{gap:0;font-size:7.600px;letter-spacing:-.06em}#box-grid .cbx-sub.is-xlong img{width:10px!important;height:10px!important}
+/* 売却で選んだカード：赤い枠と、絵の真ん中のしるし */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid > .zchar-card.cbx-picked{box-shadow:0 0 0 3px #a8402f,0 3px 9px rgba(168,64,47,.45)!important}
+#box-grid#box-grid .primoa-index-card.cbx-picked .zchar-portrait-shell::after{right:auto;top:50%;left:50%;z-index:10;width:34px;height:34px;transform:translate(-50%,-50%);font-size:20px;line-height:34px;box-shadow:0 0 0 2px #fff4e6,0 2px 7px rgba(80,24,14,.5)}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-meta{min-height:0!important;padding:3px 0 2px!important;gap:2px!important;border-top:1px solid rgba(196,154,80,.5)!important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-level{line-height:1.05!important}
+
+/* 限界突破の宝石 */
+#box-grid .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp) 0 0/100% 500% no-repeat;pointer-events:none}
+#box-grid .cl-gems.lb-1{background-position:0 25%}#box-grid .cl-gems.lb-2{background-position:0 50%}#box-grid .cl-gems.lb-3{background-position:0 75%}#box-grid .cl-gems.lb-4{background-position:0 100%}
+/* 完凸：5秒に1回、左から右へ光が通る（宝石の形の中だけ。見えているカードだけ動く） */
+#box-grid .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp) 0 0/100% 100% no-repeat}
+#box-grid .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4) 32%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.4) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
+#box-grid .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
+@keyframes clShine{0%,78%{transform:translateX(-110%)}97%,100%{transform:translateX(400%)}}
+@media (prefers-reduced-motion:reduce){#box-grid .cl-gems.lb-4 i{display:none}}
+
+/* 売却する・BOX拡張、検索・メニュー：同じ金の枠 */
+#screen-zukan #chara-box-bar button{height:44px;border:solid transparent;border-width:14px;padding:0;border-radius:0;border-image:url(../images/cl_button.webp) 56 fill/14px stretch;background:none;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px rgba(90,64,29,.18))}
+#screen-zukan #chara-box-bar button:active{background:none;filter:brightness(.95)}
+html body:not(.ui-immersive) #screen-zukan.zchar-redesign.is-primoa-index .zukan-header-actions.zukan-header-actions{gap:6px!important;min-width:82px!important;border:0!important;background:none!important;box-shadow:none!important}
+html body:not(.ui-immersive) #screen-zukan.zchar-redesign.is-primoa-index .zukan-header-actions.zukan-header-actions .zukan-header-switch.zukan-header-switch{flex:0 0 38px!important;width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;border:solid transparent!important;border-width:12px!important;border-image:url(../images/cl_button.webp) 56 fill/12px stretch!important}
+#screen-zukan.zchar-redesign.is-primoa-index .zukan-header-actions .zukan-search-glyph.zukan-search-glyph{flex:none!important;box-sizing:border-box!important;width:17px!important;height:17px!important;min-width:17px!important}
+@media (max-width:375px){
+  #box-grid .cbx-sub{font-size:8.400px}#box-grid .cbx-sub.is-long{font-size:7.600px;letter-spacing:-.06em}#box-grid .cbx-sub.is-xlong{font-size:6.900px}#box-grid .cbx-sub img{width:10px!important;height:10px!important}
+}
+@media (max-width:360px){
+  #box-grid .cl-rare{height:13px;font-size:9px;line-height:12px}
+  #screen-zukan #chara-box-bar button{font-size:13.5px}
+}

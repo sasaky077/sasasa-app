@@ -9,7 +9,7 @@
 
   // 個体のサブショット（なければ空）
   const subOf = e => window.SubShotLab && window.SubShotLab.getLearnedSub && window.SubShotLab.hasSubRow(R.rowId(e)) ? R.withRow(e.id, R.rowId(e), () => window.SubShotLab.getSubBadge(Number(e.id))) : null;
-  const subHTML = e => { const s = subOf(e); return s ? `<span class="cbx-sub"><img src="images/type_${s.icon}.webp" alt="">${s.type}<b>${s.pct}%</b></span>` : ''; };
+  const subHTML = e => { const s = subOf(e); return s ? `<span class="cbx-sub${s.type.length > 8 ? ' is-xlong' : s.type.length > 5 ? ' is-long' : ''}"><img src="images/type_${s.icon}.webp" alt="">${s.type}<b>${s.pct}%</b></span>` : ''; };
 
   // 一覧のカードに重ねる印
   function cardMarks(chara, e){

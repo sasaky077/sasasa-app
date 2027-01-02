@@ -102,7 +102,7 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_
     RHYTHM_GATE_ADVANCED: 'shooting_rhythm_gate_advanced', // build1637 上級（2PHASE）
     // build1643: ボス「オーバーシア」と、その配下「監視の眼」（STORY CH08-04・位相回遊）
     PO_OVERSEER: 'shooting_po_overseer',
-    MULTI_ECLIPSE: 'shooting_multi_eclipse_boss', // build2603: 2人用
+    MULTI_PIECE: 'shooting_multi_eclipse_piece', MULTI_ECLIPSE: 'shooting_multi_eclipse_boss', // build2603: 2人用
     PO_WATCHER: 'shooting_po_watcher',
     PO_ECLIPSE: 'shooting_po_eclipse',                 // build1681: 位相回遊 100F・150F・200F…の確定ボス
     PO_ECLIPSE_SCALE_LIGHT: 'shooting_po_eclipse_scale_light',
@@ -518,6 +518,11 @@ NEWYEAR_MAGDALENA: 'shooting_newyear_magdalena', NEWYEAR_MAG: 'shooting_newyear_
     //  ・壊れた天秤は8秒後に復活。天秤は盤面をうろつき、ときどき自機へ突進（突進中だけ接触ダメージ）
     //  ・本体：光の矢（金・速い直線）／闇の環（紫・遅い全方位）、PHASE3 蝕の手
     // ------------------------------------------------------------
+    // build2659: 盤面の駒（js/coop_battle.js duel）。動かない・撃たない・壊れない
+    [SHOOTING_ENEMY_ID.MULTI_PIECE]: Object.freeze({
+      id: SHOOTING_ENEMY_ID.MULTI_PIECE, kind: 'normal', implemented: true, name: '駒', displayName: '駒', element: 'neutral', attackType: 'none',
+      image: 'images/chara_62_piece_light.webp', hp: 1000000000, moveSpeed: 0, scoreValue: 0, behavior: 'verdant_seed_v1', uiScale: 1,
+    }),
     [SHOOTING_ENEMY_ID.MULTI_ECLIPSE]: Object.freeze({
       id: SHOOTING_ENEMY_ID.MULTI_ECLIPSE, kind: 'boss', implemented: true, name: 'エクリプス', displayName: 'THE ECLIPSE　エクリプス',
       image: 'images/multi_eclipse.webp', element: 'dark', gaugeHps: Object.freeze([9000, 10000, 11000]), gauges: 3,

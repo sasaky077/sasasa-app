@@ -152,7 +152,7 @@
       .shooting-nina-electric-network.is-output-max .shooting-nina-electric-hit{
         stroke-width:3;
       }
-      /* build2055: ID113 ディノヴァ通常PLASMA。screen合成だと明るい戦闘背景で赤がピンクに飛ぶため、
+      /* build2055: ID113 デイノヴァ通常PLASMA。screen合成だと明るい戦闘背景で赤がピンクに飛ぶため、
          通常合成＋暗い深紅の縁取りで「赤い電撃」として見せる（白い芯は細く残してプラズマ感を維持） */
       .shooting-nina-electric-network.is-deinova{
         mix-blend-mode:normal;
@@ -4589,7 +4589,7 @@
         }
       }
 
-      // build2057: 特別巡行ディノヴァのドロップ。ランク判定・抽選・付与はすべてサーバー（同じrun tokenで確定済みのスコアを使う）。
+      // build2057: 特別巡行デイノヴァのドロップ。ランク判定・抽選・付与はすべてサーバー（同じrun tokenで確定済みのスコアを使う）。
       let deinovaDrop = null;
       if (win && isDeinovaStage()) deinovaDrop = await claimDeinovaSpecialDrop(sb, runToken);
       // build2150: イベント「パラレル・ソワレ」のパネル・ビンゴ・衣装（判定はサーバー。同じrun tokenのスコアを使う）
@@ -4637,7 +4637,7 @@
     }
   }
 
-  // 獲得したディノヴァをローカルの所持一覧へ反映（ノアの解放と同じ手順）。
+  // 獲得したデイノヴァをローカルの所持一覧へ反映（ノアの解放と同じ手順）。
   async function syncDroppedDeinovaToLocal(sb, characterRowId) {
     try {
       const rowRes = await sb.from('collected_characters').select('*').eq('id', Number(characterRowId)).maybeSingle();
@@ -13122,6 +13122,7 @@
     if (BOSS && BOSS.meilinMechanics) return ['fire']; // build2542: メイリンは火の属性バリア（水属性のみ有効）
     if (BOSS && BOSS.azuraMechanics) return ['light']; // build2361: アジュラは光の属性結界（闇属性のみ有効）
     if (isCosmosStage()) { const be = COSMOS_SIGN_BARRIER[cosmosSign()]; return be ? [be] : []; } // build2566: 星座の結界（出撃ごとに変わるのでキャッシュしない）
+    if (coop() && coop().mode) return [coop().mode]; // build2659: マルチのエクリプスは、駒で光と闇の結界が入れ替わる
     if (weaknessBarrierElementCacheStage === selectedStage) {
       return weaknessBarrierElementCache;
     }
@@ -19557,6 +19558,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     // build1643: イノリの鳥居も通常敵として扱う（自機弾・ULTが当たる）。召喚は updateInoriMechanics が管理。
     if (isInoriBattle()) return true;
     if (isEclipseBattle()) return true; // build1681: エクリプスの天秤
+    if (coop() && coop().mode) return true; // build2659: マルチの駒
     if (getMemoryGuardianRule()) return true; // build1759: 記憶決戦の守護者
     if (isHazeBattle()) return true; // build1866: 陽炎の分身
     if (isNerisaBattle()) return true; // build2125: ネリサの分裂体
@@ -22929,7 +22931,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
   function damageNormalEnemy(enemy, amount, now, big, elementReaction = '', suppressVisual = false) {
     if (!enemy || enemy.hp <= 0) return 0;
-    // build2060: ディノヴァULTの放電コア（味方の設置物）は撃破数・スコアに数えない
+    if (enemy.coopPiece) { enemy.hp = enemy.hpMax; return 0; } // build2659: マルチの駒は壊れない。当たった攻撃を受け止めるだけ
+    // build2060: デイノヴァULTの放電コア（味方の設置物）は撃破数・スコアに数えない
     if (enemy.deinovaUltCore) return damageDeinovaUltCore(enemy, amount, Number(now || performance.now()), big, elementReaction, suppressVisual);
     // build1761: HIT数で倒す敵（記憶決戦の守護者）。威力に関係なく、通った攻撃1回＝1ダメージ。
     // 属性結界などで0になった攻撃は数えない。連射の速いショットや多段ULTが有利。
@@ -26826,7 +26829,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     if (isNewYearExStage()) return; // build2480: 黒き鎌は js/newyear_ex.js の攻撃のみ
     // build2125: ネリサは雫に散っている間は撃たない
     if (isNerisaBattle() && isNerisaLiquid(now)) return;
-    // build2057: ディノヴァはPLASMA（扇状＋狙い撃ち）のみ。突進中は撃たない。
+    // build2057: デイノヴァはPLASMA（扇状＋狙い撃ち）のみ。突進中は撃たない。
     if (BOSS && BOSS.behavior === 'deinova_v1') { fireDeinovaBoss(now); return; }
     // WARNING攻撃は必ず先に処理する。レイド軽量化で危険攻撃を消さない。
     if (handleBossDangerAttack(now)) return;
@@ -28608,7 +28611,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       const hitEnemy = state.normalEnemies.find(enemy => {
         if (!enemy || !enemy.el || enemy.hp <= 0) return false;
         if (enemy.def?.behavior === 'verdant_seed_v1') return false; // build1663
-        if (enemy.deinovaUltCore) return false; // build2060: ディノヴァULTの放電コア
+        if (enemy.deinovaUltCore) return false; // build2060: デイノヴァULTの放電コア
+        if (enemy.coopPiece) return false; // build2659: マルチの駒は触れてもダメージなし
         // Dedicated CHARGE zako only deals contact damage while actually dashing.
         if (
           enemy.def?.behavior === 'generic_element_charge_v1' &&
@@ -28654,7 +28658,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     }
 
     // build1663: 樹獣の森（ボス戦）は配下の接触も有効（樹獣は突進中のみ）。従来はボス戦で配下の接触判定がなく、突進が素通りしていた。
-    // build2058: ディノヴァ戦の紅雷のレムナント（突進中）も同じ扱い。放電コアは接触なし
+    // build2058: デイノヴァ戦の紅雷のレムナント（突進中）も同じ扱い。放電コアは接触なし
     if (selectedStage && (selectedStage.verdant || selectedStage.deinova) && hasBossAdds()) {
       const hitAdd = (state.normalEnemies || []).find(enemy => enemy && enemy.el && enemy.hp > 0 &&
         enemy.def?.behavior !== 'verdant_seed_v1' && enemy.def?.behavior !== 'deinova_core_v1' && !enemy.deinovaUltCore &&
@@ -31822,7 +31826,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
   // ============================================================
   // ============================================================
-  // build2060: ディノヴァ（ID113）ULT「ラプトプラズム」
+  // build2060: デイノヴァ（ID113）ULT「ラプトプラズム」
   //  アルノ型の時間停止＋連打斬撃のあと、斬った敵（いちばん多く斬った相手）の左右に放電コアを2つ設置する。
   //  コアは敵に付いて動く「味方の設置物」。通常敵の枠（state.normalEnemies）に入れるので、
   //  弾・PLASMA・レーザー・ULTなど、こちらのどの攻撃でも壊せる。撃破数・スポーン数には数えない。
@@ -32015,7 +32019,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   //  ・plasmaレール … 盤面に回廊を作る。触れると500ダメージ＋1.2秒無敵＋回廊の内側へ押し戻し。自機弾は素通り。
   //                   形は railPatternMs ごとに変わる（直線→S字→ジグザグ→横レール）。切替の1秒前に点線で予告。
   //  ・突進＋PLASMA … ボスの基本攻撃（updateDeinovaBossMovement / fireDeinovaBoss）。
-  //  ・超放電 … ディノヴァに与えたダメージで放電GAUGEが溜まる。行動停止・時間停止・スタン・捕縛中は溜まらない。
+  //  ・超放電 … デイノヴァに与えたダメージで放電GAUGEが溜まる。行動停止・時間停止・スタン・捕縛中は溜まらない。
   //             満タンで 3・2・1 → 操作中キャラ即死。カウント中は時間停止（アルノ型ULT・PAUSE）だけが止められる。
   //             放電の瞬間、操作中キャラが無敵（invincibleUntil）なら防げる。被弾後の短い無敵は対象外。
   //  時刻は *At / *Until の名前で持つので、PAUSE・アルノ型ULTの時間停止明けに自動でずれる（shiftPausedTimestamps）。
@@ -32233,7 +32237,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     dn.coresSpawned = true;
   }
 
-  // 放電コアを全部壊した：放電中止＋ディノヴァがダウン
+  // 放電コアを全部壊した：放電中止＋デイノヴァがダウン
   function breakDeinovaDischarge(now, cfg) {
     const dn = state.deinova;
     dn.dischargeAt = 0;
@@ -39533,9 +39537,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     byOwner('eltenaBlackHole', () => updateEltenaBlackHole(dt, ts));
     byOwner('gojoPurpleField', () => updateGojoPurpleField(dt, ts));
 
-    // build2057: ディノヴァ（plasmaレール・超放電）
+    // build2057: デイノヴァ（plasmaレール・超放電）
     updateDeinovaMechanics(dt, ts);
-    updateDeinovaUltCores(ts); // build2060: ディノヴァULTの放電コア（どのステージでも）
+    updateDeinovaUltCores(ts); // build2060: デイノヴァULTの放電コア（どのステージでも）
 
     byOwner('chihayaInk', () => updateChihayaInk(dt, ts)); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
     updateEclipseDuality(ts); // build2652
@@ -42886,12 +42890,12 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           }
           return;
         }
-        // build2057: ディノヴァのドロップ表示（Sランク確定／Aランク50%。結果はサーバーが正）
+        // build2057: デイノヴァのドロップ表示（Sランク確定／Aランク50%。結果はサーバーが正）
         const dnDrop = isDeinovaStage() && finalized ? finalized.deinovaDrop : null;
         if (dnDrop && list && list.isConnected) {
           if (dnDrop.dropped) {
             const charaDrop = {
-              type: 'material', name: 'ディノヴァ', amount: 1,
+              type: 'material', name: 'デイノヴァ', amount: 1,
               detail: dnDrop.ownedCount > 1 ? `${dnDrop.ownedCount}体目（限界突破に使用できます）` : '新たな仲間',
               image: 'images/chara_113_panel.webp',
             };
@@ -42900,7 +42904,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
           } else if (dnDrop.error) {
             const warn = document.createElement('div');
             warn.style.cssText = 'grid-column:1/-1;padding:8px 12px;border:1px solid #bc685a;background:#fff0ed;color:#892f2f;font:700 11px/1.5 sans-serif;text-align:center';
-            warn.textContent = 'ディノヴァの抽選結果を確認できませんでした。';
+            warn.textContent = 'デイノヴァの抽選結果を確認できませんでした。';
             list.appendChild(warn);
           }
         }
@@ -46022,6 +46026,19 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     },
     // 仲間の弾・設置物の見た目に要る準備（自分がそのキャラでなくても要る）
     prepPeers() { [ensureConjureVisualStyles, ensureWisteriaStyles, ensureBombVisualStyles, ensureRemnaTrapVisualStyles, ensureBoomerangStyle, ensureSubShotStyles, ensureChargeWaveStyle, ensureClusterRichStyle].forEach(f => { try { f(); } catch (_) {} }); },
+    // build2659: マルチのエクリプス。光と闇の結界と、盤面の駒（壊れない敵として置く：弾を止め、自動で狙う攻撃を引きつける）
+    setMode(el) { if (!state || !state.boss) return; state.boss.element = el; state.boss.lyuneBarrierRemoved = false; state.boss.paintBarrierElement = ''; ensureBossWeaknessBarrier(); syncBossWeaknessBarrierPosition(state.boss.x, state.boss.y); renderHud(); },
+    putPiece(p, W, H) {
+      if (!state || state.ended) return; let e = (state.normalEnemies || []).find(q => q && q.coopPiece);
+      if (e && (!p || e.coopPiece !== p.n || !e.el.isConnected)) { state.normalEnemies = state.normalEnemies.filter(q => q !== e); [e.el, e.hpEl, e.elementEl, e.weaknessBarrierEl].forEach(x => x?.remove()); e = null; }
+      if (!p || state.finishing) return;
+      if (!e) {
+        const def = getShootingEnemy(window.ShootingEnemies.SHOOTING_ENEMY_ID.MULTI_PIECE); e = def && createNormalEnemy(def, performance.now()); if (!e) return;
+        e.coopPiece = p.n; e.hpMax = 1e9; e.hpEl?.remove(); e.elementEl?.remove(); e.hpEl = e.elementEl = null; e.el.src = `images/chara_62_piece_${p.k}.webp`; e.el.classList.add('coop-piece'); state.normalEnemies.push(e);
+      }
+      e.hp = e.hpMax; e.x = e.baseX = p.x * W; e.y = e.baseY = p.y * H; positionUnit(e.el, e.x, e.y);
+    },
+    onPiece() { const e = (state && state.normalEnemies || []).find(q => q && q.coopPiece); return !!e && Math.abs(e.x - state.player.x) < 34 && Math.abs(e.y - (state.player.y + Number(playerCoreDy || 0))) < 40; },
     boomerang(cls) { const el = document.createElement('i'); el.className = cls; el.innerHTML = '<img class="bm-sp" alt="">'; el.firstChild.src = getBoomerangArt((cls.match(/shooting-bullet-(fire|aqua|wood|dark|light)\b/) || [])[1] || 'light').blade; return el; },
     // 自分の設置物：[元の物, 種類（1砲台 2光線の大砲 3蜘蛛 4設置弾 5サブの光線）, x, y, 向き, 付加]
     props() {
@@ -48713,7 +48730,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   // ============================================================
-  // build2626: 「時間を止めて連打で斬る」ULT（アルノ・アリス・ディノヴァ）の見せ方。自分の画面と、マルチの仲間の画面で共通
+  // build2626: 「時間を止めて連打で斬る」ULT（アルノ・アリス・デイノヴァ）の見せ方。自分の画面と、マルチの仲間の画面で共通
   //  ・斬るたびに、残像を残して敵の左右へ飛ぶ（見た目だけ。自機の座標・当たり判定・ダメージは今まで通り）
   // ============================================================
   const SlashFx = (() => {
@@ -49031,7 +49048,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         }
       });
     }
-    // build2060: ディノヴァは麻痺の代わりに、斬った敵の左右へ放電コアを設置（壊すとダメージ＋麻痺）
+    // build2060: デイノヴァは麻痺の代わりに、斬った敵の左右へ放電コアを設置（壊すとダメージ＋麻痺）
     if (state.deinovaUltCoreCfg) placeDeinovaUltCores(now, recoveryUntil);
     state.deinovaUltCoreCfg = null;
     state.arnoSlashParalyzeMs = 0;
@@ -49064,7 +49081,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     state.arnoSlashLastTapAt = -9999;
     state.arnoSlashCount = 0;
     state.arnoSlashTargetKey = '';
-    // build2056: 麻痺つき（ID113 ディノヴァ）。斬った敵を覚えておき、ULT終了後に行動不能にする
+    // build2056: 麻痺つき（ID113 デイノヴァ）。斬った敵を覚えておき、ULT終了後に行動不能にする
     state.arnoSlashParalyzeMs = Math.max(0, Number(c.arnoSlashParalyzeMs || 0));
     state.deinovaUltCoreCfg = getDeinovaUltCoreConfigFromCharacter(c); // build2060
     state.arnoSlashHitTargets = [];
@@ -52755,6 +52772,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     st.textContent = `#shooting-arena .ecl-piece{position:absolute;left:0;top:0;width:0;height:0;z-index:12;pointer-events:none}
       #shooting-arena .ecl-piece i{position:absolute;left:-26px;top:14px;width:52px;height:20px;border-radius:50%;border:2px solid rgba(var(--ec),.95);background:radial-gradient(closest-side,rgba(var(--ec),.55),rgba(var(--ec),.08));box-shadow:0 0 10px rgba(var(--ec),.8)}
       #shooting-arena .ecl-piece img{position:absolute;left:-17px;top:-34px;width:34px;height:auto;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 7px rgba(var(--ec),1));animation:eclFloat 1.5s ease-in-out infinite alternate}
+      #shooting-arena .ecl-piece.ecl-piece{--ec:72,160,255}
       #shooting-arena .ecl-piece b{position:absolute;left:0;top:0;width:0;height:0;animation:eclIn .38s ease-out both}
       #shooting-arena .is-light{--ec:255,205,96}#shooting-arena .is-dark{--ec:156,88,232}
       @keyframes eclFloat{to{transform:translateY(-7px)}}@keyframes eclIn{0%{opacity:0;transform:scale(.3)}70%{opacity:1;transform:scale(1.15)}100%{transform:none}}
@@ -52778,7 +52796,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     const arena = document.getElementById('shooting-arena'); if (!arena) return;
     const w = arena.clientWidth, h = arena.clientHeight, s = getChapter4ShrinkBounds(now, w), l = 46 + Number(s.left || 0), r = Math.max(l + 20, w - 46 - Number(s.right || 0));
     let best = null; // 今いる所のすぐ横には出さない。10回ためして、一番離れた所にはせず、離れていれば決める
-    for (let i = 0; i < 10; i++) { const x = l + Math.random() * (r - l), y = h * (.3 + Math.random() * .44), d = Math.hypot(x - state.player.x, y - state.player.y); if (!best || d > best.d) best = { x, y, d }; if (d > 130) { best = { x, y, d }; break; } }
+    for (let i = 0; i < 10; i++) { const x = l + Math.random() * (r - l), y = h * (.3 + Math.random() * .44), d = Math.hypot(x - state.player.x, y - state.player.y); if (!best || d > best.d) best = { x, y, d }; if (d > 130 && !(state.normalEnemies || []).some(e => e && e.coopPiece && Math.hypot(e.x - x, e.y - y) < 100)) { best = { x, y, d }; break; } }
     p.x = best.x; p.y = best.y; positionUnit(p.el, p.x, p.y);
   }
   // 毎フレーム：駒・バインドの手
@@ -52824,7 +52842,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       ensureChihayaInkStyle(); applyBossStun(ms, 'ult'); state.eclipseMarkUntil = now + ms;
       if (!coopGhost) { const m = getPartyMember(c.id); if (m) m.eclipseBindUntil = now + ms; }
       (state.eclipseBinds || []).forEach(b => b.el.remove());
-      const list = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0).map(t => [t, 0]);
+      const list = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0 && !e.coopPiece).map(t => [t, 0]);
       if (!isNormalBattle() && state.boss && state.boss.hp > 0) list.push([state.boss, 1]);
       list.forEach(([t]) => applyInkWeak(t, now, weak));
       state.eclipseBinds = arena ? list.slice(-12).map(([t, boss]) => { const el = document.createElement('div'); el.className = 'ecl-bind'; el.innerHTML = boss ? '<img src="images/eclipse_hand_l.webp" alt=""><img src="images/eclipse_hand_r.webp" alt="">' : '<i></i>'; arena.appendChild(el); positionUnit(el, t.x, t.y); return { t, el }; }) : null;
