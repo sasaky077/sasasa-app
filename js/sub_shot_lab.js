@@ -578,13 +578,14 @@
   // --- 再構成 ---
   // build2559: 並べ替え・サブの属性の絞り込み・名前検索。結果の後は、同じキャラで続けて引ける／一覧の元の場所へ戻れる
   const RR_SORT_KEY = 'zs_sublab_rr_sort_v1';
-  const RR_SORTS = [['chara', 'キャラ順'], ['low', '威力が低い順'], ['high', '威力が高い順']];
+  const RR_SORTS = [['chara', '基本'], ['low', '威力が低い順'], ['high', '威力が高い順']];
   const rr = { sort: 'chara', el: '', q: '', top: 0, last: 0 };
   try { const v = localStorage.getItem(RR_SORT_KEY); if (RR_SORTS.some(x => x[0] === v)) rr.sort = v; } catch(_) {}
   const kana = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/\s/g, '');
+  const rowPos = key => window.CharaRows ? window.CharaRows.list(charaOfKey(key)).findIndex(e => Number(e.db_id) === Number(key)) : 0; // 同じキャラは入手した順（一覧と同じ）
   function rerollIds(){
     const api = charApi(), pw = id => Number(data.subs.get(id).power_pct), q = kana(rr.q);
-    const base = (a, b) => { try { return api.compareShootingBaseOrder({ id: charaOfKey(a) }, { id: charaOfKey(b) }) || a - b; } catch(_) { return a - b; } };
+    const base = (a, b) => { try { return api.compareShootingBaseOrder({ id: charaOfKey(a) }, { id: charaOfKey(b) }) || rowPos(a) - rowPos(b) || a - b; } catch(_) { return a - b; } };
     return Array.from(data.subs.keys()).filter(id => ownsKey(id) && (!rr.el || data.subs.get(id).element === rr.el) && (!q || kana(charaName(charaOfKey(id))).includes(q)))
       .sort((a, b) => (data.rerollPending.has(b) - data.rerollPending.has(a)) || (rr.sort === 'low' ? pw(a) - pw(b) : rr.sort === 'high' ? pw(b) - pw(a) : 0) || base(a, b));
   }

@@ -109,6 +109,24 @@
   }
   const inUse = e => { load(); const r = rid(e); return !!r && (r === S.home || r === S.support); };
 
-  window.CharaRows = Object.freeze({ list, best, current, idOf, find, select, flush, ready, pending:() => S.dirty.size > 0 && S.serverOk, withRow, withBest, overrideOf, home, support, setHome, setSupport, inUse, isMain, useLabel, setLock, rpc, missing, refresh, lvOf, lbOf, rowId:rid, isSelected:(id, row) => idOf(id) === Number(row) });
+  // build2641: 並び順の共通部品。キャラ一覧・編成・加護で同じ名前・同じ並びにする
+  //   sorter(種類, Lvの読み方) … { id, row } を比べる関数（row が無い時は一番育った1体）
+  const SORTS = [['base','基本'],['new','新しい順'],['id','ID'],['element','属性'],['rarity','レアリティ'],['level','レベル']];
+  function sorter(kind, lvOfItem){
+    const rank = id => window.ShootingCharacters ? window.ShootingCharacters.getShootingBaseOrderRank(id) : id;
+    const el = id => Math.floor(rank(id) / 100000);
+    const sr = id => { const c = (window.CHARACTERS || []).find(x => x && Number(x.id) === Number(id)) || window.ShootingCharacters?.SHOOTING_CHARACTERS?.[id]; return String(c && c.rarity || 'r').toLowerCase() === 'sr' ? 0 : 1; };
+    const ent = x => find(x.id, x.row) || best(x.id);
+    const lv = x => lvOfItem ? Number(lvOfItem(x)) || 0 : ent(x) ? lvOf(ent(x)) : 0;
+    const cap = x => String((ent(x) || {}).capturedAt || '');
+    return (a, b) => (kind === 'level' ? lv(b) - lv(a)
+      : kind === 'new' ? cap(b).localeCompare(cap(a)) || rid(ent(b)) - rid(ent(a))
+      : kind === 'id' ? Number(a.id) - Number(b.id)
+      : kind === 'element' ? el(a.id) - el(b.id) || sr(a.id) - sr(b.id)
+      : kind === 'rarity' ? sr(a.id) - sr(b.id) : 0)
+      || rank(a.id) - rank(b.id) || (a.row && b.row && Number(a.id) === Number(b.id) ? byCaptured(ent(a), ent(b)) : 0);
+  }
+
+  window.CharaRows = Object.freeze({ SORTS, sorter, list, best, current, idOf, find, select, flush, ready, pending:() => S.dirty.size > 0 && S.serverOk, withRow, withBest, overrideOf, home, support, setHome, setSupport, inUse, isMain, useLabel, setLock, rpc, missing, refresh, lvOf, lbOf, rowId:rid, isSelected:(id, row) => idOf(id) === Number(row) });
   (function boot(n){ if(uid() && window.zsSupabase){ void refresh(); return; } if(n < 60) setTimeout(() => boot(n + 1), 1000); })(0);
 })();

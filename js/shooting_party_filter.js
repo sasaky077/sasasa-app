@@ -3,7 +3,7 @@
 // remain exclusively owned by shooting_core.js / ResonanceTower.
 (function(){
   'use strict';
-  const state = { query:'', ult:'', elements:[], rarities:[], shotTypes:[], limitBreaks:[], pierce:'all', favOnly:false, sort:'id' }; // build1914: favOnly=お気に入り（★）のみ // build1741: pierce='all'|'yes'|'no'
+  const state = { query:'', ult:'', elements:[], rarities:[], shotTypes:[], limitBreaks:[], pierce:'all', favOnly:false, sort:'base' }; // build1914: favOnly=お気に入り（★）のみ // build1741: pierce='all'|'yes'|'no'
   const isFav=id=>!!(window.CharaFavorites&&window.CharaFavorites.has(id)); // build1914
   const pierces=id=>{const SC=window.ShootingCharacters;return !!(SC&&typeof SC.isShootingCharacterPiercing==='function'&&SC.isShootingCharacterPiercing(id));};
   const elementOrder = ['fire','aqua','wood','light','dark'];
@@ -26,7 +26,7 @@
   function shot(value){const s=String(value||'').toLowerCase();return shotAliases[s]||s;}
   function getData(id){return window.ShootingCharacters?.SHOOTING_CHARACTERS?.[id]||{};}
   function currentRoster(){return document.querySelector(rootSelector+' .shooting-party-roster');}
-  function isActive(){return state.query.trim()||state.ult.trim()||state.elements.length||state.rarities.length||state.shotTypes.length||state.limitBreaks.length||state.pierce!=='all'||state.favOnly||state.sort!=='id';}
+  function isActive(){return state.query.trim()||state.ult.trim()||state.elements.length||state.rarities.length||state.shotTypes.length||state.limitBreaks.length||state.pierce!=='all'||state.favOnly||state.sort!=='base';}
   function ownedLevel(id){
     const guest=window.getStoryGuestSpec?.(id);if(guest)return guest.level; // build2627: STORY専用キャラ
     const data=window.ShootingCharacters?.getOwnedShootingInstance?.(id);
@@ -41,7 +41,6 @@
     return Math.max(0,Math.min(maxLb(),Number(data.limitBreak??data.limit_break??0)||0));
   }
   function lbLabel(k){const n=Number(k);return n<=0?'無凸':n>=maxLb()?'完凸':n+'凸';}
-  function rank(id){const c=getData(id);return window.ShootingCharacters?.getShootingBaseOrderRank?.(c.id)??id;}
   // build2027: ULT検索（ULT名・ULT説明文）。判定は shooting_characters.js の共通関数。
   function ultOk(id){
     const q=state.ult.trim();if(!q)return true;
@@ -77,25 +76,10 @@
       wrap.classList.toggle('zpf-filtered-out',!ok);
       wrap.setAttribute('aria-hidden',ok?'false':'true');
       if(ok)visible++;
-      entries.push({wrap,id,c,lv:at(()=>ownedLevel(id)),order:Number(wrap.dataset.rowOrder||0)});
+      entries.push({wrap,id,row,lv:at(()=>ownedLevel(id)),order:Number(wrap.dataset.rowOrder||0)});
     });
-    entries.sort((a,b)=>{
-      if(state.sort==='level'){
-        const diff=b.lv-a.lv;
-        if(diff)return diff;
-      }else if(state.sort==='element'){
-        const diff=elementOrder.indexOf(elem(a.c.element))-elementOrder.indexOf(elem(b.c.element));
-        if(diff)return diff;
-        const rarityDiff=(rarity(a.c.rarity)==='sr'?0:1)-(rarity(b.c.rarity)==='sr'?0:1);
-        if(rarityDiff)return rarityDiff;
-      }else if(state.sort==='rarity'){
-        const diff=(rarity(a.c.rarity)==='sr'?0:1)-(rarity(b.c.rarity)==='sr'?0:1);
-        if(diff)return diff;
-        const elemDiff=elementOrder.indexOf(elem(a.c.element))-elementOrder.indexOf(elem(b.c.element));
-        if(elemDiff)return elemDiff;
-      }
-      return rank(a.id)-rank(b.id)||a.id-b.id||a.order-b.order;
-    });
+    const by=window.CharaRows.sorter(state.sort,x=>x.lv); // build2641: キャラ一覧と同じ並び
+    entries.sort((a,b)=>by(a,b)||a.order-b.order);
     // Move existing nodes; never redraw panels or rebind their long-press handlers.
     entries.forEach(({wrap})=>roster.appendChild(wrap));
     let empty=roster.querySelector('.zpf-filter-empty');
@@ -151,8 +135,7 @@
     const shots=['all',...shotOrder].map(k=>chip('shotTypes',k,k==='all'?'すべて':shotLabels[k],k==='all'?'':'images/shot_'+(k==='lightning'?'plasma':k)+'.webp')).join('');
     const pierceChips=['all','yes','no'].map(k=>`<button type="button" class="zcf-choice${state.pierce===k?' is-selected':''}" data-pierce="${k}" aria-pressed="${state.pierce===k}"><span class="zcf-choice-label">${{all:'すべて',yes:'貫通あり',no:'貫通なし'}[k]}</span></button>`).join('');
     const favChips=[['all','すべて'],['only','お気に入りのみ']].map(([k,label])=>{const on=k==='only'?state.favOnly:!state.favOnly;return `<button type="button" class="zcf-choice${on?' is-selected':''}${k==='only'?' zcf-fav-only':''}" data-fav="${k}" aria-pressed="${on}">${k==='only'?'<i class="zcf-fav-star" aria-hidden="true">★</i>':''}<span class="zcf-choice-label">${label}</span></button>`;}).join('');
-    const sorts=['id','element','rarity','level'].map(k=>{
-      const label={id:'ID',element:'属性',rarity:'レアリティ',level:'レベル'}[k];
+    const sorts=window.CharaRows.SORTS.map(([k,label])=>{
       return `<button type="button" class="zcf-choice${state.sort===k?' is-selected':''}" data-sort="${k}" aria-pressed="${state.sort===k}"><span class="zcf-choice-label">${label}</span></button>`;
     }).join('');
     layer.innerHTML=`<section class="zcf-dialog" role="dialog" aria-modal="true" aria-label="パーティ編成の絞り込み">
@@ -181,7 +164,7 @@
         layer.querySelector('.zcf-ult-field')?.classList.remove('has-value');syncToolbar();return;
       }
       if(target.hasAttribute('data-reset')){
-        state.ult='';state.elements=[];state.rarities=[];state.shotTypes=[];state.limitBreaks=[];state.pierce='all';state.favOnly=false;state.sort='id';state.query='';
+        state.ult='';state.elements=[];state.rarities=[];state.shotTypes=[];state.limitBreaks=[];state.pierce='all';state.favOnly=false;state.sort='base';state.query='';
         apply();closeDialog();syncToolbar();openDialog();return;
       }
       const group=target.dataset.group,key=target.dataset.key;
@@ -216,7 +199,7 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('shooting-party-filter-layer')){e.stopPropagation();closeDialog();}});
   function reset(){
     closeDialog();
-    state.query='';state.ult='';state.elements=[];state.rarities=[];state.shotTypes=[];state.limitBreaks=[];state.pierce='all';state.favOnly=false;state.sort='id';
+    state.query='';state.ult='';state.elements=[];state.rarities=[];state.shotTypes=[];state.limitBreaks=[];state.pierce='all';state.favOnly=false;state.sort='base';
     const input=document.querySelector('#zpf-filter-toolbar input');
     if(input&&document.activeElement===input)input.blur();
     syncToolbar();

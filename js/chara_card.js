@@ -8,7 +8,7 @@
      .match(chara, filter, words)               … 検索・★・属性に合うか（words＝名前以外に検索する文字）
      .fillImages(root)                          … 絵を入れる（着ている衣装 → 小さい絵 → ふつうの絵）
      .fillBase(root)                            … 同じ。自分の衣装は使わない（フレンドのキャラ用）
-     .owned(first)                              … 所持キャラ（first のキャラ → ★ → キャラ一覧と同じ順）
+     .owned()                                   … 所持キャラ（キャラ一覧と同じ順）
    ========================================================= */
 (function(){
   'use strict';
@@ -82,10 +82,10 @@
       im.src = q.shift();
     });
   }
-  function owned(first){
+  function owned(){
     const ids = new Set((Array.isArray(window.box) ? window.box : []).map(b => Number(b && b.id)).filter(Boolean));
     return (window.CHARACTERS || []).filter(c => c && ids.has(Number(c.id)))
-      .sort((a, b) => (Number(b.id) === first) - (Number(a.id) === first) || isFav(b.id) - isFav(a.id) || (typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id)));
+      .sort((a, b) => typeof window.compareZukanBaseOrder === 'function' ? window.compareZukanBaseOrder(a, b) : Number(a.id) - Number(b.id));
   }
   window.CharaCard = Object.freeze({ growthHTML, cardHTML, rowHTML, toolsHTML, bindTools, match, fillImages, fillBase, owned, panels, isFav, esc });
 })();

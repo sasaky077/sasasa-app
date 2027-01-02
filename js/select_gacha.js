@@ -11,7 +11,7 @@
   let pick = [], dev = false;
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const toast = m => { if(typeof window.showToast === 'function') window.showToast(m); };
-  const ids = () => (window.SELECT_GACHA_IDS || []).map(Number);
+  const ids = () => (window.SELECT_GACHA_IDS || []).map(Number).sort((a, b) => window.compareZukanBaseOrder ? window.compareZukanBaseOrder({ id:a }, { id:b }) : 0); // build2641: キャラ一覧と同じ順
   const chara = id => (window.CHARACTERS || []).find(c => c && Number(c.id) === id) || { id, name:'?' };
   const img = id => { const c = chara(id); return c.panelImg || c.img || 'images/chara_' + String(id).padStart(2, '0') + '_panel.webp'; };
   const ELEMENT = { fire:'火', aqua:'水', water:'水', wood:'木', light:'光', dark:'闇' };

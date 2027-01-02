@@ -434,14 +434,14 @@
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2639-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2641-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2639-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2641-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2639-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2641-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -3599,7 +3599,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
 <link rel="stylesheet" href="css/ch10_rpg_bridge.css?v=2431">
 <script src="js/class_mirror.js?v=2469"></script>
 <script src="js/panel_thumbs.js?v=2576"></script>
-<script src="js/ch10_rpg_bridge.js?v=2630" defer></script>
+<script src="js/ch10_rpg_bridge.js?v=2641" defer></script>
 <style id="deinova-rank-criteria-build2105">
   /* build2112: rank guide is attached to body, above shooting party root (240000). */
   html body > #zss-rank-guide-overlay{z-index:400000!important;box-sizing:border-box;}
@@ -5116,7 +5116,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2639-newyear"></script>
+<script src="js/home_banners.js?v=2641-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -7628,7 +7628,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2639-newyear"></script>
+<script src="js/shooting_resonance.js?v=2641-newyear"></script>
 <script src="js/resonance_system.js?v=2630"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=2631"></script>
@@ -9178,6 +9178,7 @@ document.addEventListener('touchend', function (e) {
       if(!ids.length){
         return '<div class="zgr-empty">現在、対象キャラクターは登場していません</div>';
       }
+      ids = ids.slice().sort(function(a, b){ return window.compareZukanBaseOrder({ id:a }, { id:b }); }); // build2641: 並びをキャラ一覧とそろえる
       return buildGachaCharacterPoolRows(ids, totalRate, limited ? ids : [], rateMap || null);
     }
 
@@ -17252,25 +17253,9 @@ function showTenResult(results){
     return value === 'all' ? selected.length === 0 : selected.indexOf(value) >= 0;
   }
 
-  // build1146: キャラ一覧の基本表示順はパーティセレクトと共通化。
-  // エリ → ジグ → アウラ → ミモザ → レオナクロス → アルノ → ノエル → リズ → リュネ
-  // → その他(ID順) → ルナティア → SIGMA-IX → ノア。
-  var ZUKAN_STORY_FIRST_ORDER = [1, 5, 3, 28, 39, 20, 24, 30, 25];
-  var ZUKAN_LAST_ORDER = [32, 50, 52];
-
+  // build2641: 基本の並び順は js/shooting_characters.js の getShootingBaseOrderRank（属性 → ID）ひとつだけ
   function getZukanBaseOrderRank(charaId){
-    if(window.ShootingCharacters && typeof window.ShootingCharacters.getShootingBaseOrderRank === 'function'){
-      return window.ShootingCharacters.getShootingBaseOrderRank(charaId);
-    }
-
-    var id = Number(charaId || 0);
-    var storyIndex = ZUKAN_STORY_FIRST_ORDER.indexOf(id);
-    if(storyIndex >= 0) return storyIndex;
-
-    var lastIndex = ZUKAN_LAST_ORDER.indexOf(id);
-    if(lastIndex >= 0) return 100000 + lastIndex;
-
-    return 1000 + id;
+    return window.ShootingCharacters && window.ShootingCharacters.getShootingBaseOrderRank ? window.ShootingCharacters.getShootingBaseOrderRank(charaId) : Number(charaId || 0);
   }
 
   function compareZukanBaseOrder(a, b){
@@ -17332,40 +17317,11 @@ function showTenResult(results){
       return true;
     });
 
-    list.sort(function(a, b){
-      if(zukanIndexFilter.sort === 'level'){
-        var al = atZukanRow(a, function(){ return getRepresentativeOwnedInstance(a && a.id); });
-        var bl = atZukanRow(b, function(){ return getRepresentativeOwnedInstance(b && b.id); });
-        var la = al ? Math.max(1, Number(al.characterLevel || 1)) : 0;
-        var lb = bl ? Math.max(1, Number(bl.characterLevel || 1)) : 0;
-        if(la !== lb) return lb - la;
-      }
-      // build2631: 新しい順／基本（属性 → ID → 入手した順）
-      if(zukanIndexFilter.sort === 'new'){
-        var an = atZukanRow(a, function(){ return getRepresentativeOwnedInstance(a.id); }), bn = atZukanRow(b, function(){ return getRepresentativeOwnedInstance(b.id); });
-        return String(bn && bn.capturedAt || '').localeCompare(String(an && an.capturedAt || '')) || Number(b.__row || 0) - Number(a.__row || 0);
-      }
-      if(zukanIndexFilter.sort === 'base'){
-        var ea = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(a.element)), eb = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(b.element));
-        return (ea < 0 ? 9 : ea) - (eb < 0 ? 9 : eb) || Number(a.id) - Number(b.id) || Number(a.__order || 0) - Number(b.__order || 0);
-      }
-      if(zukanIndexFilter.sort === 'element'){
-        var ae = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(a.element));
-        var be = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(b.element));
-        if(ae !== be) return ae - be;
-        var ar = normalizeZukanRarity(a.rarity) === 'sr' ? 0 : 1;
-        var br = normalizeZukanRarity(b.rarity) === 'sr' ? 0 : 1;
-        if(ar !== br) return ar - br;
-      } else if(zukanIndexFilter.sort === 'rarity'){
-        var ar2 = normalizeZukanRarity(a.rarity) === 'sr' ? 0 : 1;
-        var br2 = normalizeZukanRarity(b.rarity) === 'sr' ? 0 : 1;
-        if(ar2 !== br2) return ar2 - br2;
-        var ae2 = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(a.element));
-        var be2 = ZUKAN_ELEMENT_ORDER.indexOf(normalizeZukanElement(b.element));
-        if(ae2 !== be2) return ae2 - be2;
-      }
-      return compareZukanBaseOrder(a, b) || Number(a.__order || 0) - Number(b.__order || 0);
-    });
+    // build2641: 並べ方は共通部品（js/character_rows.js の sorter）
+    if(window.CharaRows){
+      var by = window.CharaRows.sorter(zukanIndexFilter.sort);
+      list.sort(function(a, b){ return by({ id:a.id, row:a.__row }, { id:b.id, row:b.__row }); });
+    } else list.sort(compareZukanBaseOrder);
     return list;
   }
 
@@ -17419,12 +17375,7 @@ function showTenResult(results){
       button('同キャラをまとめる', !!zukanIndexFilter.grouped, "setZukanGrouped(true)", 'zcf-layout-group')
     ].join('');
     var sorts = [
-      button('基本', zukanIndexFilter.sort === 'base', "setZukanSort('base')", 'zcf-sort-base'),
-      button('新しい順', zukanIndexFilter.sort === 'new', "setZukanSort('new')", 'zcf-sort-new'),
-      button('ID', zukanIndexFilter.sort === 'id', "setZukanSort('id')", 'zcf-sort-id'),
-      button('属性', zukanIndexFilter.sort === 'element', "setZukanSort('element')", 'zcf-sort-element'),
-      button('レアリティ', zukanIndexFilter.sort === 'rarity', "setZukanSort('rarity')", 'zcf-sort-rarity'),
-      button('レベル', zukanIndexFilter.sort === 'level', "setZukanSort('level')", 'zcf-sort-level')
+window.CharaRows.SORTS.map(function(x){ return button(x[1], zukanIndexFilter.sort === x[0], "setZukanSort('" + x[0] + "')", 'zcf-sort-' + x[0]); }).join('')
     ].join('');
     return '' +
       '<div class="zcf-dialog" role="dialog" aria-modal="true" aria-label="キャラ一覧の絞り込み" onclick="event.stopPropagation()">' +
@@ -22416,7 +22367,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2639-newyear"></script>
+<script src="js/shooting_characters.js?v=2641-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2628"></script>
@@ -22610,7 +22561,7 @@ function fadeOutOpeningBgm(){
   <link rel="stylesheet" href="css/gacha_confirm_redesign.css?v=1505-ornate-confirm">
 <script src="js/remnant_blessings.js?v=1416-names"></script>
 <!-- ローグライト（新規追加） -->
-<script src="js/shinju.js?v=1790-slot-cost"></script>
+<script src="js/shinju.js?v=2641"></script>
 <!-- ホーム右側アイコン：イベントバナー直下へ自動追従 -->
 <script>
 (function () {
@@ -22680,30 +22631,30 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2639-newyear"></script>
-<script src="js/shooting_party_filter.js?v=2630"></script>
+<script src="js/shooting_event.js?v=2641-newyear"></script>
+<script src="js/shooting_party_filter.js?v=2641"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2639-newyear"></script>
+<script src="js/admin_mode.js?v=2641-newyear"></script>
 <script src="js/coop_battle.js?v=2626" defer></script>
 <script src="js/multi_lobby.js?v=2626" defer></script>
-<script src="js/raid_event.js?v=2639-newyear"></script>
-<script src="js/character_rows.js?v=2631"></script>
-<script src="js/skin_system.js?v=2639-newyear"></script>
+<script src="js/raid_event.js?v=2641-newyear"></script>
+<script src="js/character_rows.js?v=2641"></script>
+<script src="js/skin_system.js?v=2641-newyear"></script>
 <script src="js/skin_everywhere.js?v=2631"></script>
-<script src="js/title_system.js?v=2639-newyear"></script>
-<script src="js/item_tickets.js?v=2639-newyear"></script>
+<script src="js/title_system.js?v=2641-newyear"></script>
+<script src="js/item_tickets.js?v=2641-newyear"></script>
 <script src="js/inori_piece.js?v=2632"></script>
-<script src="js/item_management.js?v=2639-newyear"></script>
+<script src="js/item_management.js?v=2641-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2639-newyear"></script>
-<script src="js/newyear_ex.js?v=2639-newyear"></script>
-<script src="js/meilin_battle.js?v=2639-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2639-newyear"></script>
-<script src="js/select_gacha.js?v=2639-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2639-newyear"></script>
-<script src="js/newyear_fuda.js?v=2639-newyear"></script>
-<script src="js/newyear_event.js?v=2639-newyear"></script>
+<script src="js/newyear_battle.js?v=2641-newyear"></script>
+<script src="js/newyear_ex.js?v=2641-newyear"></script>
+<script src="js/meilin_battle.js?v=2641-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2641-newyear"></script>
+<script src="js/select_gacha.js?v=2641-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2641-newyear"></script>
+<script src="js/newyear_fuda.js?v=2641-newyear"></script>
+<script src="js/newyear_event.js?v=2641-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2382-banner-redraw"></script>
@@ -22732,9 +22683,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2639-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2641-newyear"></script>
 <script src="js/towa_encounter.js?v=2632"></script>
-<script src="js/towa_dawn.js?v=2639-newyear"></script>
+<script src="js/towa_dawn.js?v=2641-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -24276,16 +24227,16 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/chara_card.css?v=2582">
 <link rel="stylesheet" href="css/oshi_title.css?v=2586">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2639-newyear"></script>
-<script src="js/home_v2.js?v=2639"></script>
+<script src="js/home_lines.js?v=2641-newyear"></script>
+<script src="js/home_v2.js?v=2640"></script>
 <script src="js/home_background.js?v=2578"></script>
-<script src="js/chara_card.js?v=2630" defer></script>
+<script src="js/chara_card.js?v=2641" defer></script>
 <link rel="stylesheet" href="css/chara_box.css?v=2638">
 <script src="js/chara_box.js?v=2638" defer></script>
 <script src="js/oshi_title.js?v=2586" defer></script>
-<script src="js/home_chara_picker.js?v=2630" defer></script>
+<script src="js/home_chara_picker.js?v=2641" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2639-newyear"></script>
+<script src="js/friend_support.js?v=2641-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24454,7 +24405,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2639-newyear"></script>
+<script src="js/gacha_trial.js?v=2641-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>

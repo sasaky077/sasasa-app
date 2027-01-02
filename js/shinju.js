@@ -574,7 +574,7 @@
     return Object.values(module.SHOOTING_CHARACTERS)
       .filter(Boolean)
       .filter(c => typeof module.isShootingCharacterOwned !== 'function' || module.isShootingCharacterOwned(c.id))
-      .sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+      .sort(module.compareShootingBaseOrder);
   }
 
   function blessingRateLabel(slot, rate) {
@@ -906,7 +906,7 @@
   //  パーティ編成（shooting_party_filter.js）と同じ見た目・同じ選択肢。表示だけの処理で、
   //  加護の設定・コスト・使用中判定には触らない。ボタンは並べ替え（移動）するだけで作り直さない。
   // ============================================================
-  const pickerFilter = { query:'', elements:[], rarities:[], shotTypes:[], pierce:'all', sort:'id' }; // build1741: pierce='all'|'yes'|'no'
+  const pickerFilter = { query:'', elements:[], rarities:[], shotTypes:[], pierce:'all', sort:'base' }; // build1741: pierce='all'|'yes'|'no'
   function pfPierces(id) { const m = getCharacterModule(); return !!(m && typeof m.isShootingCharacterPiercing === 'function' && m.isShootingCharacterPiercing(id)); }
   const PF_ELEMENTS = ['fire','aqua','wood','light','dark'];
   const PF_ELEMENT_LABELS = { fire:'FIRE', aqua:'AQUA', wood:'WOOD', light:'LIGHT', dark:'DARK' };
@@ -932,8 +932,7 @@
     const d = m && typeof m.getOwnedShootingInstance === 'function' ? m.getOwnedShootingInstance(id) : null;
     return Math.max(0, Number(d && (d.characterLevel ?? d.character_level)) || 0);
   }
-  function pfRank(id) { const m = getCharacterModule(); return (m && typeof m.getShootingBaseOrderRank === 'function') ? m.getShootingBaseOrderRank(id) : id; }
-  function pfActive() { return !!(pickerFilter.query.trim() || pickerFilter.elements.length || pickerFilter.rarities.length || pickerFilter.shotTypes.length || pickerFilter.pierce !== 'all' || pickerFilter.sort !== 'id'); }
+  function pfActive() { return !!(pickerFilter.query.trim() || pickerFilter.elements.length || pickerFilter.rarities.length || pickerFilter.shotTypes.length || pickerFilter.pierce !== 'all' || pickerFilter.sort !== 'base'); }
 
   function applyPickerFilter() {
     const grid = document.getElementById('shinju-blessing-picker-grid');
@@ -954,18 +953,7 @@
       if (ok) visible++;
       entries.push({ btn, id, c });
     });
-    entries.sort((a, b) => {
-      if (pickerFilter.sort === 'level') {
-        const d = pfLevel(b.id) - pfLevel(a.id); if (d) return d;
-      } else if (pickerFilter.sort === 'element') {
-        const d = PF_ELEMENTS.indexOf(pfElem(a.c.element)) - PF_ELEMENTS.indexOf(pfElem(b.c.element)); if (d) return d;
-        const r = (pfRarity(a.c.rarity) === 'sr' ? 0 : 1) - (pfRarity(b.c.rarity) === 'sr' ? 0 : 1); if (r) return r;
-      } else if (pickerFilter.sort === 'rarity') {
-        const d = (pfRarity(a.c.rarity) === 'sr' ? 0 : 1) - (pfRarity(b.c.rarity) === 'sr' ? 0 : 1); if (d) return d;
-        const e = PF_ELEMENTS.indexOf(pfElem(a.c.element)) - PF_ELEMENTS.indexOf(pfElem(b.c.element)); if (e) return e;
-      }
-      return (pfRank(a.id) - pfRank(b.id)) || (a.id - b.id);
-    });
+    entries.sort(window.CharaRows.sorter(pickerFilter.sort, x => pfLevel(x.id))); // build2641: キャラ一覧と同じ並び
     entries.forEach(({ btn }) => grid.appendChild(btn));
     let empty = grid.querySelector('.zpf-filter-empty');
     if (entries.length) {
@@ -985,7 +973,7 @@
   }
   function resetPickerFilter() {
     closePickerFilterDialog();
-    pickerFilter.query = ''; pickerFilter.elements = []; pickerFilter.rarities = []; pickerFilter.shotTypes = []; pickerFilter.pierce = 'all'; pickerFilter.sort = 'id';
+    pickerFilter.query = ''; pickerFilter.elements = []; pickerFilter.rarities = []; pickerFilter.shotTypes = []; pickerFilter.pierce = 'all'; pickerFilter.sort = 'base';
     syncPickerToolbar();
   }
   function pfChip(group, key, label, img) {
@@ -1005,8 +993,7 @@
     const rarities = ['all','sr','r'].map(k => pfChip('rarities', k, k === 'all' ? 'すべて' : k.toUpperCase())).join('');
     const shots = ['all', ...PF_SHOTS].map(k => pfChip('shotTypes', k, k === 'all' ? 'すべて' : PF_SHOT_LABELS[k], k === 'all' ? '' : 'images/shot_' + (k === 'lightning' ? 'plasma' : k) + '.webp')).join('');
     const pierceChips = ['all','yes','no'].map(k => `<button type="button" class="zcf-choice${pickerFilter.pierce === k ? ' is-selected' : ''}" data-pierce="${k}" aria-pressed="${pickerFilter.pierce === k}"><span class="zcf-choice-label">${{ all:'すべて', yes:'貫通あり', no:'貫通なし' }[k]}</span></button>`).join('');
-    const sorts = ['id','element','rarity','level'].map(k => {
-      const label = { id:'ID', element:'属性', rarity:'レアリティ', level:'レベル' }[k];
+    const sorts = window.CharaRows.SORTS.map(([k, label]) => {
       return `<button type="button" class="zcf-choice${pickerFilter.sort === k ? ' is-selected' : ''}" data-sort="${k}" aria-pressed="${pickerFilter.sort === k}"><span class="zcf-choice-label">${label}</span></button>`;
     }).join('');
     layer.innerHTML = `<section class="zcf-dialog" role="dialog" aria-modal="true" aria-label="加護キャラクターの絞り込み">
@@ -1025,7 +1012,7 @@
       if (event.target === layer || (target && target.hasAttribute('data-close'))) { closePickerFilterDialog(); return; }
       if (!target) return;
       if (target.hasAttribute('data-reset')) {
-        pickerFilter.elements = []; pickerFilter.rarities = []; pickerFilter.shotTypes = []; pickerFilter.pierce = 'all'; pickerFilter.sort = 'id'; pickerFilter.query = '';
+        pickerFilter.elements = []; pickerFilter.rarities = []; pickerFilter.shotTypes = []; pickerFilter.pierce = 'all'; pickerFilter.sort = 'base'; pickerFilter.query = '';
         syncPickerToolbar(); openPickerFilterDialog(); return;
       }
       const group = target.dataset.group, key = target.dataset.key;

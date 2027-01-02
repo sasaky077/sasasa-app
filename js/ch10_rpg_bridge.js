@@ -116,7 +116,7 @@
    const M=window.ShootingCharacters;
    if(!M||typeof M.getShootingRosterHtml!=='function') return false;
    if(partyRoot) return true;
-   const storyIds=(M.SHOOTING_STORY_FIRST_ORDER||[]).map(Number);
+   const storyIds=[1,5,3,28,39,20,24,30,25]; // STORY加入キャラ（最初の3人の自動編成はこの順。build2641: 一覧の並びは共通の順）
    const owned=id=>!!M.isShootingCharacterOwned(id);
    let draft=readParty().filter(id=>storyIds.includes(id)&&owned(id)).slice(0,PARTY_MAX);
    if(!draft.length) draft=storyIds.filter(owned).slice(0,PARTY_MAX);

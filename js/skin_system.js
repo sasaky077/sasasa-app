@@ -605,7 +605,7 @@
           if(state.owned.has(key(cid,skin.id))) out.push({characterId:Number(cid),skin});
         });
       });
-      return out;
+      return typeof window.compareZukanBaseOrder === 'function' ? out.sort((a,b)=>window.compareZukanBaseOrder({id:a.characterId},{id:b.characterId})) : out; // build2641: キャラ一覧と同じ順
     },
     isLoaded:()=>state.loaded
   };

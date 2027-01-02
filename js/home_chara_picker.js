@@ -58,7 +58,7 @@
     const friend = mode === 'friend';
     ensureStyle();
     document.getElementById('home-chara-picker')?.remove();
-    const cur = friend ? friendId() : currentId(), all = CC.owned(cur), curRow = rowOf(cur, friend);
+    const cur = friend ? friendId() : currentId(), all = CC.owned(), curRow = rowOf(cur, friend);
     if(!all.length){ say('キャラを読み込み中です。少し待ってからもう一度お試しください'); return; }
     let pick = 0, pickRow = 0;
     const root = document.createElement('div');

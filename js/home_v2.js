@@ -236,7 +236,7 @@
   function loadPartnerArt(img, p){
     var token = ++artToken;
     var number = String(p.id).padStart(2, '0');
-    var homeArt = 'images/chara_' + number + '_home.webp' + ({ '60':'?v=2576', '08':'?v=2624', '02':'?v=2639' }[number] || ''); // build2576: 絵を差し替えたキャラは番号を付ける
+    var homeArt = 'images/chara_' + number + '_home.webp' + ({ '60':'?v=2576', '08':'?v=2624', '02':'?v=2640' }[number] || ''); // build2576: 絵を差し替えたキャラは番号を付ける
     var skins = window.CharacterSkins;
     var skinId = skins && typeof skins.getEquippedSkinId === 'function' ? homeSkinId(skins, p.id) : 'default';
     var skin = skinId !== 'default' && skins && typeof skins.getSkin === 'function' ? skins.getSkin(p.id, skinId) : null;
