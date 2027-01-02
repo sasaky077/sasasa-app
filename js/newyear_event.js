@@ -276,11 +276,11 @@
     let r = $id('newyear-event-screen'); if(r) return r;
     r = document.createElement('div'); r.id = 'newyear-event-screen';
     r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-label', '百八ノ鐘');
-    r.innerHTML = '<div class="pe-bg" aria-hidden="true"></div><div class="pe-scroll"><header class="pe-head">' +
+    r.innerHTML = '<div class="pe-bg" aria-hidden="true"></div><div class="ny-top"><header class="pe-head">' +
       '<img class="pe-banner" src="images/home_banner_newyear.webp" alt="百八ノ鐘" onerror="this.hidden=true;this.nextElementSibling.hidden=false">' +
       '<div class="pe-title" hidden><small>NEW YEAR EVENT</small><b>百八ノ鐘</b></div><p class="pe-period"></p></header>' +
-      '<div class="ny-tabs" role="tablist"><button type="button" data-ny-tab="bingo">ビンゴ</button><button type="button" data-ny-tab="omikuji">おみくじ</button></div>' +
-      '<div class="ny-body"></div><p class="pe-note" hidden></p></div>' +
+      '<div class="ny-tabs" role="tablist"><button type="button" data-ny-tab="bingo">ビンゴ</button><button type="button" data-ny-tab="omikuji">おみくじ</button></div></div>' + // build2643: ここまで固定
+      '<div class="pe-scroll"><div class="ny-body"></div><p class="pe-note" hidden></p></div>' +
       '<footer class="pe-foot"><button type="button" class="pe-close">戻る</button><button type="button" class="pe-go"><b>出撃</b><small></small></button></footer>';
     r.addEventListener('click', onClick);
     document.body.appendChild(r); return r;

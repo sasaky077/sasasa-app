@@ -506,3 +506,20 @@ html body #screen-friend.friend-premium .friend-card-compact > .friend-card-titl
 #screen-friend .friend-card .zfs-with-face small{margin-top:5px;font-size:12px;line-height:1.5;color:#4d3b26}
 html body #screen-friend.friend-premium .friend-card-panel::before{content:none !important}
 html body #screen-friend.friend-premium .friend-card-compact .friend-card-name{display:-webkit-box !important;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal !important;word-break:break-all;letter-spacing:0 !important;font-size:clamp(14px,3.95vw,18px) !important;line-height:1.25 !important}
+
+/* =========================================================
+   build2644 — タブ（一覧／申請／検索／使用キャラ）。見出しとタブは固定し、下だけがスクロール
+   ========================================================= */
+#screen-friend .friend-tabs{flex:none;position:relative;z-index:2;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:14px 14px 10px;border-bottom:1px solid rgba(184,138,60,.45)}
+#screen-friend .friend-tabs button{position:relative;min-width:0;height:42px;margin:0;padding:0 2px;border:1px solid #b89350;border-radius:4px;background:rgba(255,253,247,.9);color:#58371f;font:700 13.5px/1 "Noto Serif JP",serif;letter-spacing:.02em;white-space:nowrap}
+#screen-friend .friend-tabs button[hidden]{display:none}
+#screen-friend .friend-tabs button[aria-selected="true"]{border-color:#8f6c2e;background:#fff0c9;box-shadow:inset 0 0 0 2px #b8934a}
+#screen-friend .friend-tabs button.has-new::after{content:"";position:absolute;top:-5px;right:-4px;width:11px;height:11px;border:2px solid #fffdf5;border-radius:50%;background:#ed3349}
+html body #screen-friend.friend-premium > .app-scroll-region.friend-screen-scroll{padding-top:12px !important;-webkit-mask-image:none !important;mask-image:none !important}
+#screen-friend .friend-screen-scroll > .friend-section{display:none !important}
+#screen-friend [data-fr-view="list"] > .friend-section-list,
+#screen-friend [data-fr-view="requests"] > .friend-section-requests,
+#screen-friend [data-fr-view="search"] > .friend-section-search,
+#screen-friend [data-fr-view="support"] > #friend-my-support{display:block !important}
+/* タブに名前があるので、中の見出しは出さない */
+html body #screen-friend.friend-premium .friend-screen-scroll > .friend-section > .friend-section-title{display:none !important}

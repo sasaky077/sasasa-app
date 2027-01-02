@@ -113,6 +113,11 @@
 @keyframes sslGlow{from{filter:drop-shadow(0 0 4px rgba(255,179,77,.4))}to{filter:drop-shadow(0 0 14px rgba(163,123,255,.7))}}
 
 /* 再構成 */
+#sub-shot-lab .ssl-split{flex:1 1 auto!important;min-height:0;display:flex;flex-direction:column;gap:10px}
+#sub-shot-lab .ssl-split>*{flex:none}
+#sub-shot-lab .ssl-split>.ssl-rrlist{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 0 14px;scrollbar-width:none}
+#sub-shot-lab .ssl-rrlist::-webkit-scrollbar{display:none}
+#sub-shot-lab .ssl-rrlist>*{flex:none}
 #sub-shot-lab .ssl-rrlist{display:flex;flex-direction:column;gap:6px}
 #sub-shot-lab .ssl-rr{appearance:none;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:8px;padding:5px 8px 5px 5px;border:1px solid rgba(183,145,75,.4);background:rgba(255,255,255,.85);cursor:pointer;font-family:inherit;text-align:left}
 #sub-shot-lab .ssl-rr .pic{width:42px;height:42px;object-fit:cover;background:#efe4cf}
@@ -122,7 +127,7 @@
 #sub-shot-lab .ssl-rr .sb b{font-size:14px;color:#9b6a18}
 
 /* build2559: 並べ替え・絞り込み・検索（一覧を送っても上に残る） */
-#sub-shot-lab .ssl-rrtools{position:sticky;top:0;z-index:3;display:grid;gap:6px;padding:6px 0 8px;background:#f8f3e8;box-shadow:0 6px 8px -6px rgba(105,78,37,.3)}
+#sub-shot-lab .ssl-rrtools{display:grid;gap:6px;padding:0 0 10px;border-bottom:1px solid rgba(183,145,75,.5)}
 #sub-shot-lab .ssl-rrsort{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 #sub-shot-lab .ssl-rrfind{display:grid;grid-template-columns:auto 1fr;gap:8px}
 #sub-shot-lab .ssl-rrfind>div{display:flex;gap:4px}

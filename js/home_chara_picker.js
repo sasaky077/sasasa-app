@@ -129,7 +129,9 @@
   function renderFriendCard(){
     const scroll = document.querySelector('#screen-friend .friend-screen-scroll'); if(!scroll) return;
     let box = document.getElementById('friend-my-support');
-    if(!(window.userProfile && window.userProfile.support_ready)){ if(box) box.remove(); return; }
+    const tab = document.querySelector('#screen-friend [data-fr-tab="support"]'), ready = !!(window.userProfile && window.userProfile.support_ready);
+    if(tab) tab.hidden = !ready; // build2644
+    if(!ready){ if(box) box.remove(); return; }
     ensureStyle();
     if(!box){
       box = document.createElement('div'); box.id = 'friend-my-support'; box.className = 'friend-section';

@@ -190,14 +190,16 @@
     const st = document.createElement('style'); st.id = 'cosmos-zodiac-style-v2435';
     const NAVY = 'rgba(11,17,48,.82)';
     st.textContent = `
-#${ROOT_ID}{position:fixed;inset:0;z-index:2147482000;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;opacity:0;transition:opacity .25s;color:#eef0fb;font-family:"Noto Serif JP",serif;
+#${ROOT_ID}{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;overflow:hidden;opacity:0;transition:opacity .25s;color:#eef0fb;font-family:"Noto Serif JP",serif;
   background:#070b22;-webkit-user-select:none;user-select:none}
 #${ROOT_ID}::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 46% 17% at 20% 7%,rgba(92,104,226,.5),transparent),radial-gradient(ellipse 34% 13% at 96% 12%,rgba(140,84,214,.5),transparent),radial-gradient(ellipse 40% 12% at 72% 25%,rgba(74,88,206,.45),transparent),radial-gradient(ellipse 60% 14% at 10% 100%,rgba(116,70,190,.4),transparent),linear-gradient(180deg,rgba(7,11,34,.42) 0,rgba(7,11,34,.66) 34%,rgba(6,10,32,.88) 62%,rgba(6,9,30,.7)),url(images/cosmos_bg.webp) center top/cover no-repeat}
 #${ROOT_ID}.show{opacity:1}
 #${ROOT_ID} button{font:inherit;color:inherit;margin:0;min-width:0;border-radius:0;-webkit-appearance:none;appearance:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #${ROOT_ID} .cz-star{flex:none;width:13px;height:13px;fill:#ffeab8;filter:drop-shadow(0 0 3px rgba(255,214,130,.9))}
 #${ROOT_ID} .cz-sky{position:absolute;left:0;right:0;top:0;width:100%;height:auto;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 78%);mask-image:linear-gradient(180deg,#000 45%,transparent 78%)}
-#${ROOT_ID} .cz-in{position:relative;box-sizing:border-box;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 10px calc(env(safe-area-inset-bottom,0px) + 124px)}
+#${ROOT_ID} .cz-in{position:relative;flex:none;box-sizing:border-box;width:100%;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 10px 0}
+#${ROOT_ID} .cz-list{position:relative;flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-sizing:border-box;width:100%;max-width:480px;margin:0 auto;padding:4px 10px 18px;scrollbar-width:none}
+#${ROOT_ID} .cz-list::-webkit-scrollbar{display:none}
 #${ROOT_ID} .cz-close{position:fixed;top:calc(env(safe-area-inset-top,0px) + 9px);right:max(9px,calc(50% - 232px));z-index:4;width:40px;height:40px;border:0;padding:0;background:url(images/button_close.webp) center/contain no-repeat}
 #${ROOT_ID} .cz-side{display:flex;align-items:center;justify-content:center;gap:9px}
 #${ROOT_ID} .cz-side::before,#${ROOT_ID} .cz-side::after{content:"";flex:0 1 46px;height:1px;background:linear-gradient(90deg,transparent,#d9bd80)}
@@ -256,7 +258,7 @@
 #${ROOT_ID} .cz-card.tip{margin-top:24px;padding-bottom:7px;color:#e3e7fa}
 #${ROOT_ID} .cz-card.tip p{margin:3px 0;font-size:12.5px;line-height:1.6}
 
-#${ROOT_ID} .cz-foot{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:20px 10px calc(env(safe-area-inset-bottom,0px) + 10px);background:linear-gradient(180deg,rgba(6,9,30,0),rgba(6,9,30,.97) 20px,#070a20)}
+#${ROOT_ID} .cz-foot{position:relative;flex:none;z-index:3;padding:12px 10px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid rgba(216,189,132,.35);background:#070a20}
 #${ROOT_ID} .cz-foot .row{display:flex;align-items:center;gap:13px;max-width:460px;margin:0 auto}
 #${ROOT_ID} .cz-go{position:relative;flex:1.68;height:52px;padding:0 0 0 .2em;border:1.5px solid #e6cb92;border-radius:27px!important;color:#1c2148!important;font-size:21px!important;font-weight:600!important;letter-spacing:.2em;
   background:radial-gradient(ellipse 62% 90% at 50% 46%,#fffdf8 0,#f3eef0 52%,#c8c6dc 100%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.55),inset 0 0 0 4px rgba(190,170,130,.6),0 0 18px rgba(255,226,170,.5)}
@@ -284,6 +286,7 @@
 #${ROOT_ID} .cz-reveal .ttl b{display:block;font-size:26px;letter-spacing:.16em;color:#fff;text-shadow:0 0 16px rgba(170,190,255,.7)}
 #${ROOT_ID} .cz-reveal .ttl span{display:block;margin-top:8px;font-size:13px;color:#ffe9a8}
 #${ROOT_ID} .cz-reveal .tap{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);font-size:11px;color:#8e98c4;letter-spacing:.2em;opacity:0;animation:czUp .4s ease-out 2.4s forwards}
+@media(max-height:760px){#${ROOT_ID} .cz-head p,#${ROOT_ID} .cz-rule,#${ROOT_ID} .cz-head .cz-star.top{display:none}#${ROOT_ID} .cz-head h2{margin:5px 0 2px;font-size:26px}#${ROOT_ID} .cz-count b{font-size:24px}#${ROOT_ID} .cz-tonight{min-height:82px}#${ROOT_ID} .cz-tonight > svg{flex-basis:64px;width:64px;height:64px}}
 @keyframes czUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 `;
     document.head.appendChild(st);
@@ -303,6 +306,8 @@
           <div class="cz-rule">${star()}</div><div class="cz-count"><b>${n}</b><span>/ 12</span></div></div>
         <section class="cz-tonight">${svgOf(tn, true)}<div><div class="cz-pill">${star()}<span>${have.has(tn.id) ? '獲得済み・報酬なし' : `クリアで結晶 ×${GEM_PER_STAR}`}</span>${star()}</div><b>${tn.sym} ${esc(tn.name)}</b><p>${esc(tn.rule)}</p></div></section>
         <div class="cz-hint">${side('挑む星座をタップして選べます')}</div>
+      </div>
+      <div class="cz-list">
         <div class="cz-grid">${cells}</div>
         <section class="cz-card">${side('REWARD')}<ul>
           <li>${gem}<span class="tx">各星座 初回クリア　<b>結晶 ×${GEM_PER_STAR}</b></span></li>
@@ -355,7 +360,7 @@
       root.addEventListener('click', e => {
         if(e.target.closest('.cz-reveal')) return;
         if(e.target.closest('[data-close]')) close();
-        else if(e.target.closest('[data-pick]')){ const y = root.scrollTop; setPick(e.target.closest('[data-pick]').dataset.pick); render(root); root.scrollTop = y; }
+        else if(e.target.closest('[data-pick]')){ const y = root.querySelector('.cz-list').scrollTop; setPick(e.target.closest('[data-pick]').dataset.pick); render(root); root.querySelector('.cz-list').scrollTop = y; }
         else if(e.target.closest('[data-go]')) startBattle(false);
         else if(e.target.closest('[data-gate]')) startBattle(true);
       });

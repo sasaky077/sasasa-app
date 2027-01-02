@@ -429,19 +429,19 @@
   <link rel="stylesheet" href="css/resonance_tower.css?v=1715-despair-title-fix">
   <link rel="stylesheet" href="css/phase_odyssey.css?v=2469-perf">
   <link rel="stylesheet" href="css/memory_battle.css?v=2469-perf">
-  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2630">
+  <link rel="stylesheet" href="css/sub_shot_lab.css?v=2643">
   <link rel="stylesheet" href="css/towa_encounter.css?v=1553-rates-visible">
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2642-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2644-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2642-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2644-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2642-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2644-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -4579,19 +4579,8 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
     <div id="zukan-header-back" class="app-page-action"></div>
   </header>
 
-  <div class="app-page-content app-scroll-region zukan-screen-scroll">
-    <!-- キャラ一覧を直接表示。編成メニュー/パーティ編成画面は削除。 -->
-    <div id="zukan-sub-box">
-<div class="zukan-stats" id="zukan-stats">
-        <div class="stat-card stat-card-total">
-          <div class="stat-card-val">
-            <span id="stat-current">0</span>
-            <span class="stat-total-slash"> / </span>
-            <span id="stat-max">150</span>
-          </div>
-          <div class="stat-card-label">COLLECTION</div>
-        </div>
-      </div>
+  <!-- build2643: 検索とBOXの帯は動かない。スクロールするのは一覧だけ -->
+  <div class="zukan-fixed-tools">
       <div id="zukan-name-search" class="zukan-name-search" aria-hidden="true">
         <form class="zukan-name-search-form" role="search" onsubmit="event.preventDefault()">
           <span class="zukan-name-search-icon" aria-hidden="true"></span>
@@ -4611,6 +4600,20 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
         </form>
       </div>
       <div id="chara-box-bar"></div>
+  </div>
+  <div class="app-page-content app-scroll-region zukan-screen-scroll">
+    <!-- キャラ一覧を直接表示。編成メニュー/パーティ編成画面は削除。 -->
+    <div id="zukan-sub-box">
+<div class="zukan-stats" id="zukan-stats">
+        <div class="stat-card stat-card-total">
+          <div class="stat-card-val">
+            <span id="stat-current">0</span>
+            <span class="stat-total-slash"> / </span>
+            <span id="stat-max">150</span>
+          </div>
+          <div class="stat-card-label">COLLECTION</div>
+        </div>
+      </div>
       <div id="box-grid" class="zukan-grid" style="padding-bottom:100px"></div>
       <div id="zukan-grid" class="zukan-grid" style="display:none;padding-bottom:100px"></div>
     </div>
@@ -4624,7 +4627,14 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
     <div class="app-page-heading"><h1 class="app-page-title">フレンド</h1></div>
     <div class="app-page-action"></div>
   </header>
-  <div class="app-page-content app-scroll-region friend-screen-scroll">
+  <!-- build2644: タブは固定。選んだ1つだけを下に出す -->
+  <div class="friend-tabs" role="tablist" aria-label="フレンド">
+    <button type="button" role="tab" data-fr-tab="list" aria-selected="true" onclick="setFriendTab('list')">一覧</button>
+    <button type="button" role="tab" data-fr-tab="requests" aria-selected="false" onclick="setFriendTab('requests')">申請</button>
+    <button type="button" role="tab" data-fr-tab="search" aria-selected="false" onclick="setFriendTab('search')">検索</button>
+    <button type="button" role="tab" data-fr-tab="support" aria-selected="false" onclick="setFriendTab('support')">使用キャラ</button>
+  </div>
+  <div class="app-page-content app-scroll-region friend-screen-scroll" data-fr-view="list">
 
     <!-- 申請受信 -->
     <div class="friend-section friend-section-requests">
@@ -5116,7 +5126,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2642-newyear"></script>
+<script src="js/home_banners.js?v=2644-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -7628,7 +7638,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2642-newyear"></script>
+<script src="js/shooting_resonance.js?v=2644-newyear"></script>
 <script src="js/resonance_system.js?v=2630"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=2631"></script>
@@ -11612,6 +11622,22 @@ startTitleBgm();
 
   // ─── フレンド機能 ───────────────────────────
 
+  // build2644: フレンド画面のタブ
+  function setFriendTab(name){
+    var view = document.querySelector('#screen-friend .friend-screen-scroll');
+    if(!view) return;
+    view.setAttribute('data-fr-view', name);
+    view.scrollTop = 0;
+    document.querySelectorAll('#screen-friend [data-fr-tab]').forEach(function(b){ b.setAttribute('aria-selected', String(b.getAttribute('data-fr-tab') === name)); });
+  }
+  window.setFriendTab = setFriendTab;
+  function markFriendRequests(count){
+    var b = document.querySelector('#screen-friend [data-fr-tab="requests"]');
+    if(!b) return;
+    b.classList.toggle('has-new', count > 0);
+    b.textContent = count > 0 ? '申請 ' + count : '申請';
+  }
+
   async function loadFriendScreen(){
     // 自分のID表示
     var myIdEl = document.getElementById('friend-my-id');
@@ -11625,6 +11651,7 @@ startTitleBgm();
       .eq('status', 'pending');
 
     var reqList = document.getElementById('friend-requests-list');
+    markFriendRequests(reqRes.data ? reqRes.data.length : 0);
     if(reqRes.data && reqRes.data.length > 0){
       reqList.innerHTML = '';
       for(var req of reqRes.data){
@@ -13689,7 +13716,7 @@ function goHome(){
     } else {
       document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
       if(name === 'zukan') switchZukanMainTab('box');
-      if(name === 'friend') loadFriendScreen();
+      if(name === 'friend'){ setFriendTab('list'); loadFriendScreen(); }
       document.getElementById('screen-'+name).classList.add('active');
 
       // v425: setting opens at its true resting top position.
@@ -22367,7 +22394,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2642-newyear"></script>
+<script src="js/shooting_characters.js?v=2644-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2628"></script>
@@ -22506,7 +22533,7 @@ function fadeOutOpeningBgm(){
   <link rel="stylesheet" href="css/content_lock.css?v=1843-lock-tower">
   <link rel="stylesheet" href="css/notice_redesign.css?v=1453-notice-mock">
   <link rel="stylesheet" href="css/item_redesign.css?v=2618">
-  <link rel="stylesheet" href="css/friend_redesign.css?v=2592">
+  <link rel="stylesheet" href="css/friend_redesign.css?v=2644">
   <link rel="stylesheet" href="css/chara_detail_redesign.css?v=1481-dps">
   <link rel="stylesheet" href="css/zukan_detail_scroll_lock.css?v=1500-portrait-fixed">
 <!-- build1501: キャラ詳細の上部は完全固定。触れた位置からのページスクロールを遮断する。 -->
@@ -22631,34 +22658,34 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2642-newyear"></script>
+<script src="js/shooting_event.js?v=2644-newyear"></script>
 <script src="js/shooting_party_filter.js?v=2641"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2642-newyear"></script>
+<script src="js/admin_mode.js?v=2644-newyear"></script>
 <script src="js/coop_battle.js?v=2626" defer></script>
 <script src="js/multi_lobby.js?v=2626" defer></script>
-<script src="js/raid_event.js?v=2642-newyear"></script>
+<script src="js/raid_event.js?v=2644-newyear"></script>
 <script src="js/character_rows.js?v=2641"></script>
-<script src="js/skin_system.js?v=2642-newyear"></script>
+<script src="js/skin_system.js?v=2644-newyear"></script>
 <script src="js/skin_everywhere.js?v=2631"></script>
-<script src="js/title_system.js?v=2642-newyear"></script>
-<script src="js/item_tickets.js?v=2642-newyear"></script>
+<script src="js/title_system.js?v=2644-newyear"></script>
+<script src="js/item_tickets.js?v=2644-newyear"></script>
 <script src="js/inori_piece.js?v=2632"></script>
-<script src="js/item_management.js?v=2642-newyear"></script>
+<script src="js/item_management.js?v=2644-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2642-newyear"></script>
-<script src="js/newyear_ex.js?v=2642-newyear"></script>
-<script src="js/meilin_battle.js?v=2642-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2642-newyear"></script>
-<script src="js/select_gacha.js?v=2642-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2642-newyear"></script>
-<script src="js/newyear_fuda.js?v=2642-newyear"></script>
-<script src="js/newyear_event.js?v=2642-newyear"></script>
+<script src="js/newyear_battle.js?v=2644-newyear"></script>
+<script src="js/newyear_ex.js?v=2644-newyear"></script>
+<script src="js/meilin_battle.js?v=2644-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2644-newyear"></script>
+<script src="js/select_gacha.js?v=2644-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2644-newyear"></script>
+<script src="js/newyear_fuda.js?v=2644-newyear"></script>
+<script src="js/newyear_event.js?v=2644-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
-<script src="js/origin_event.js?v=2382-banner-redraw"></script>
-<script src="js/cosmos_zodiac.js?v=2588"></script>
+<script src="js/origin_event.js?v=2643"></script>
+<script src="js/cosmos_zodiac.js?v=2643"></script>
 
 <script id="zeraphia-service-worker-register-v1">
 (function(){
@@ -22683,9 +22710,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2642-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2644-newyear"></script>
 <script src="js/towa_encounter.js?v=2632"></script>
-<script src="js/towa_dawn.js?v=2642-newyear"></script>
+<script src="js/towa_dawn.js?v=2644-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -24227,16 +24254,16 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/chara_card.css?v=2582">
 <link rel="stylesheet" href="css/oshi_title.css?v=2586">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2642-newyear"></script>
+<script src="js/home_lines.js?v=2644-newyear"></script>
 <script src="js/home_v2.js?v=2640"></script>
 <script src="js/home_background.js?v=2578"></script>
 <script src="js/chara_card.js?v=2641" defer></script>
-<link rel="stylesheet" href="css/chara_box.css?v=2638">
-<script src="js/chara_box.js?v=2638" defer></script>
+<link rel="stylesheet" href="css/chara_box.css?v=2643">
+<script src="js/chara_box.js?v=2643" defer></script>
 <script src="js/oshi_title.js?v=2586" defer></script>
-<script src="js/home_chara_picker.js?v=2641" defer></script>
+<script src="js/home_chara_picker.js?v=2644" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2642-newyear"></script>
+<script src="js/friend_support.js?v=2644-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24405,7 +24432,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2642-newyear"></script>
+<script src="js/gacha_trial.js?v=2644-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>

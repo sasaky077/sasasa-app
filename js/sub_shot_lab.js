@@ -610,7 +610,7 @@
     if (!keepPlace) { rr.el = ''; rr.q = ''; rr.top = 0; rr.last = 0; }
     view = 'reroll'; setBack(true); setCloseVisible(true);
     const b = body();
-    b.innerHTML = `
+    b.innerHTML = `<div class="ssl-split">
       <div class="ssl-stats is-small"><div><small>再構成pt</small><b>${data.points}</b></div><div><small>1回</small><b>${REROLL_COST}<em>pt</em></b></div></div>
       <p class="ssl-note">威力だけを70〜130%で引き直します。属性とショット種は変わりません。結果を見て、新しい値と元の値を選べます（ptは戻りません）。</p>
       <div class="ssl-rrtools">
@@ -618,14 +618,14 @@
         <div class="ssl-rrfind"><div role="group" aria-label="サブの属性で絞り込み"><button type="button" data-ssl-rrel="">全</button>${ELEMENTS.map(e => `<button type="button" data-ssl-rrel="${e}" aria-label="${ELEMENT_LABEL[e]}属性のサブ">${elementIcon(e)}</button>`).join('')}</div>
         <input type="search" class="ssl-rrq" placeholder="名前で検索" aria-label="キャラの名前で検索" autocomplete="off" value="${esc(rr.q)}"></div>
       </div>
-      <div class="ssl-rrlist"></div>`;
+      <div class="ssl-rrlist"></div></div>`; // build2643: 上は固定、一覧だけがスクロール
     updateRerollList();
     const q = b.querySelector('.ssl-rrq');
     q.addEventListener('input', () => { rr.q = q.value; updateRerollList(); });
-    b.scrollTop = keepPlace ? rr.top : 0;
+    const l = b.querySelector('.ssl-rrlist'); b.scrollTop = 0; l.scrollTop = keepPlace ? rr.top : 0;
     // 並びが変わって、今引いたキャラが画面の外に出た時は、見える所まで動かす
     const last = keepPlace && b.querySelector('.ssl-rr.is-last');
-    if (last) { const y = last.getBoundingClientRect(), v = b.getBoundingClientRect(); if (y.top < v.top + 96 || y.bottom > v.bottom) b.scrollTop += y.top - v.top - v.height / 2; }
+    if (last) { const y = last.getBoundingClientRect(), v = l.getBoundingClientRect(); if (y.top < v.top || y.bottom > v.bottom) l.scrollTop += y.top - v.top - v.height / 2; }
   }
   // 値を決めた後：同じキャラで続けるか、一覧へ戻るか
   function renderRerollAfter(key, keep){
@@ -692,7 +692,7 @@
   }
 
   function rerender(){
-    if (view === 'reroll') { rr.top = body().scrollTop; renderReroll(true); }
+    if (view === 'reroll') { rr.top = body().querySelector('.ssl-rrlist')?.scrollTop || 0; renderReroll(true); }
     else if (view === 'rates') renderRates();
     else renderTop();
   }
@@ -736,7 +736,7 @@
     const re = t.closest('[data-ssl-rrel]');
     if (re) { rr.el = re.dataset.sslRrel; updateRerollList(); return; }
     const row = t.closest('[data-ssl-rr]');
-    if (row) { rr.top = body().scrollTop; rr.last = Number(row.dataset.sslRr); await doReroll(rr.last); return; }
+    if (row) { rr.top = body().querySelector('.ssl-rrlist')?.scrollTop || 0; rr.last = Number(row.dataset.sslRr); await doReroll(rr.last); return; }
     const act = t.closest('[data-ssl-act]');
     if (!act || busy) return;
     const a = act.dataset.sslAct;

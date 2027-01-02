@@ -187,12 +187,13 @@
     if(document.getElementById('origin-event-style-v2373')) return;
     const st = document.createElement('style'); st.id = 'origin-event-style-v2373';
     st.textContent = `
-#${ROOT_ID}{position:fixed;inset:0;z-index:2147482000;overflow-y:auto;-webkit-overflow-scrolling:touch;opacity:0;transition:opacity .25s;
+#${ROOT_ID}{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;overflow:hidden;opacity:0;transition:opacity .25s;
   background:radial-gradient(ellipse at 50% 0%,#55555c 0%,#2a2a30 45%,#18181c 100%);color:#ececf0;font-family:"Noto Serif JP",serif;-webkit-user-select:none;user-select:none}
 #${ROOT_ID}.show{opacity:1}
-#${ROOT_ID} .oe-in{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 110px)}
+#${ROOT_ID} .oe-in{flex:none;box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0}
+#${ROOT_ID} .oe-list{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 110px);border-top:1px solid rgba(255,255,255,.2);scrollbar-width:none}
 #${ROOT_ID} .oe-close{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:3;width:42px;height:42px;border:0;padding:0;background:url(images/button_close.webp) center/contain no-repeat;cursor:pointer}
-#${ROOT_ID} .oe-banner{display:block;width:100%;height:auto;border:1px solid rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(0,0,0,.5)}
+#${ROOT_ID} .oe-banner{display:block;width:auto;max-width:100%;max-height:26vh;margin:0 auto;height:auto;border:1px solid rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(0,0,0,.5)}
 #${ROOT_ID} .oe-catch{text-align:center;margin:16px 0 2px;font-size:17px;letter-spacing:.24em;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.35)}
 #${ROOT_ID} .oe-period{text-align:center;font-size:11px;letter-spacing:.08em;color:#b9b9c2;margin-bottom:14px}
 #${ROOT_ID} .oe-card{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);padding:14px 14px 12px;margin-bottom:12px}
@@ -261,6 +262,7 @@
         <img class="oe-banner" src="images/home_banner_origin.webp" alt="期間限定イベント オリジン">
         <div class="oe-catch">― 全てを捨てて、挑め。</div>
         <div class="oe-period">${esc(period)}</div>
+      </div><div class="oe-list">
         <section class="oe-card">
           <div class="oe-head"><small>BEST RECORD</small><span style="font-size:11px;color:#a9a9b4">今回の開催の最高記録</span></div>
           <div class="oe-best">${best.toFixed(1)}<i>%</i></div>
