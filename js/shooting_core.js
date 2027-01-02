@@ -3647,7 +3647,8 @@
 
     if (coopPick && coopPick.ban) roster.querySelectorAll('[data-character-id]').forEach(el => { // build2654: マルチは同じキャラ1人まで
       if (!coopPick.ban.includes(Number(el.getAttribute('data-character-id')))) return;
-      el.closest('.shooting-character-option-wrap')?.classList.add('coop-used-character'); el.disabled = true; el.setAttribute('aria-disabled', 'true');
+      const wrap = el.closest('.shooting-character-option-wrap'), name = SHOOTING_CHARACTERS[Number(el.getAttribute('data-character-id'))]?.name || '';
+      if (wrap) { wrap.classList.add('coop-used-character'); wrap.onclick = () => window.showToast?.(`他プレイヤーが「${name}」を使用しています。\n別のキャラクターで参加してください。`); } el.disabled = true; el.setAttribute('aria-disabled', 'true');
     });
 
     if (isResonanceTowerStage()) {
