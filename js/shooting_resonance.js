@@ -13,7 +13,7 @@
     memory_fragment: Object.freeze({
       id: 'memory_fragment', name: '記憶の欠片', shortName: '記憶の欠片',
       img: 'images/item_wing.webp',
-      desc: 'ストーリーで仲間になるキャラクター共通の限界突破素材。'
+      desc: 'エリの限界突破素材。STORYの2章・4章・7章・9章をクリアすると手に入る。'
     }),
     kyoumei_stone: Object.freeze({
       id: 'kyoumei_stone',

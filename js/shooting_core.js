@@ -3615,9 +3615,16 @@
         el.removeAttribute('aria-disabled');
         el.setAttribute('aria-label', `${c?.name || 'キャラクター'}・ストーリー参加`);
         const levelLabel = wrap?.querySelector('.shooting-character-level-label');
-        if (levelLabel && !isShootingCharacterOwned(id)) levelLabel.textContent = 'STORY';
+        const guest = getStoryGuestSpec(id);
+        if (levelLabel && guest) levelLabel.textContent = `Lv.${guest.level}`;
         const portrait = wrap?.querySelector('.shooting-character-portrait img:not(.shooting-character-element-icon)');
         if (portrait && c?.name) portrait.alt = c.name;
+        // build2627: 未所持でも属性マークを出す（弱点で仲間を選べるように）
+        const portraitBox = wrap?.querySelector('.shooting-character-portrait');
+        if (portraitBox && !portraitBox.querySelector('.shooting-character-element-icon')) {
+          const iconSrc = getShootingPartySlotElementIconSrc(c?.element);
+          if (iconSrc) portraitBox.insertAdjacentHTML('beforeend', `<img class="shooting-character-element-icon" src="${iconSrc}" alt="" aria-hidden="true" draggable="false">`);
+        }
       });
     }
 
@@ -4787,13 +4794,27 @@
     return key === 'shooting_ch06_03';
   }
 
-  function isStoryLevel30Guest(id) {
-    return isChapter04LyuneGuest(id) || isChapter06VeronicaGuest(id);
+  // build2627: STORY専用キャラ。初回のSTORYは、BOXの育成（Lv・凸・サブショット）を使わず章ごとの決まった強さで戦う。
+  //  Lvはその凸の上限（SR 40〜60 / R 30〜50）。再挑戦は手持ちの強さ（物語の固定枠で未所持の時だけ専用キャラ）。
+  const STORY_GUEST_IDS = Object.freeze([1, 3, 5, 17, 20, 22, 25, 28, 37, 39]);
+  const STORY_GUEST_LIMIT_BREAK_BY_CHAPTER = Object.freeze({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 1, 6: 1, 7: 2, 8: 3, 9: 4 });
+  function getStoryGuestSpec(id) {
+    const numericId = Number(id);
+    if (!STORY_GUEST_IDS.includes(numericId) || !isStoryShootingStage()) return null;
+    const rarity = String(SHOOTING_CHARACTERS[numericId]?.rarity || 'r').toLowerCase() === 'sr' ? 'sr' : 'r';
+    // CH04-04リュネ・CH06-03ベロニカは無凸Lv30の貸し出しのまま。
+    if (isChapter04LyuneGuest(numericId) || isChapter06VeronicaGuest(numericId)) return { limitBreak: 0, level: 30, rarity };
+    if (isStoryReplayBattle() && isShootingCharacterOwned(numericId)) return null;
+    const m = String(selectedStage.id || '').match(/ch(\d{2})_/i);
+    const limitBreak = STORY_GUEST_LIMIT_BREAK_BY_CHAPTER[Number(m && m[1])];
+    if (limitBreak == null) return null;
+    return { limitBreak, level: (rarity === 'sr' ? 40 : 30) + limitBreak * 5, rarity };
   }
+  window.getStoryGuestSpec = getStoryGuestSpec; // 編成画面の絞り込み・並べ替え用
 
   function getShootingResonanceLevel(id) {
-    // CH04-04リュネ・CH06-03ベロニカは無凸Lv30で貸し出す。
-    if (isStoryLevel30Guest(id)) return 0;
+    const storyGuest = getStoryGuestSpec(id);
+    if (storyGuest) return storyGuest.limitBreak;
     try {
       const owned = typeof getOwnedShootingInstance === 'function'
         ? getOwnedShootingInstance(Number(id))
@@ -4822,6 +4843,7 @@
       }
       return preview;
     }
+    const storyGuest = getStoryGuestSpec(numericId);
     const lb = getShootingResonanceLevel(numericId);
     let profile = base;
 
@@ -4837,12 +4859,11 @@
       const owned = typeof getOwnedShootingInstance === 'function'
         ? getOwnedShootingInstance(numericId)
         : null;
-      const isLevel30Guest = isStoryLevel30Guest(numericId);
-      const level = isLevel30Guest
-        ? 30
+      const level = storyGuest
+        ? storyGuest.level
         : Math.max(1, Number(owned && (owned.characterLevel != null ? owned.characterLevel : owned.character_level) || 1));
-      const rarity = isLevel30Guest
-        ? (profile.rarity || base.rarity || 'r')
+      const rarity = storyGuest
+        ? storyGuest.rarity
         : ((owned && owned.rarity) || profile.rarity || base.rarity || 'r');
       if (window.CharacterLeveling && typeof window.CharacterLeveling.applyToProfile === 'function') {
         profile = window.CharacterLeveling.applyToProfile(profile, rarity, lb, level) || profile;
@@ -4868,7 +4889,7 @@
 
     // build2382: サブショット厳選で習得したサブ（ノアは元のサブより優先）
     try {
-      const learned = window.SubShotLab && typeof window.SubShotLab.getLearnedSub === 'function'
+      const learned = !storyGuest && window.SubShotLab && typeof window.SubShotLab.getLearnedSub === 'function'
         ? window.SubShotLab.getLearnedSub(numericId) : null;
       const slot = learned && window.ShootingCharacters && typeof window.ShootingCharacters.buildLearnedSubShot === 'function'
         ? window.ShootingCharacters.buildLearnedSubShot(learned) : null;
@@ -6642,7 +6663,7 @@
       } else {
         const selectableStoryParty = getSelectedStorySelectablePartyConfig();
         ruleText.textContent = selectableStoryParty
-          ? `STORY指定${selectableStoryParty.allowedIds.length}人から${selectableStoryParty.requiredSize}人選択`
+          ? `STORY専用の仲間 · ${selectableStoryParty.allowedIds.length}人から${selectableStoryParty.requiredSize}人選択`
           : (isStoryShootingStage()
             ? '最大3人 · 1人から出撃可能'
             : '最大3人 · 1人から出撃可能');
@@ -45596,7 +45617,9 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     // 戦闘開始後のCLEAR更新で初回攻略が再挑戦へ変化しないよう固定。
     const normalizedStoryStageId = String(selectedStage?.baseStageId || selectedStage?.id || '')
       .replace(/^shooting_beginner_/, 'shooting_');
-    storyReplayStageId = (isStoryShootingStage() &&
+    // build2627: アドレスの末尾に ?story_first=1 を付けて開いた時は、クリア済みでも初回と同じ編成・強さで戦える（強さの確認用）
+    const storyFirstTest = /[?&]story_first=1(?:&|$)/.test(window.location.search);
+    storyReplayStageId = (!storyFirstTest && isStoryShootingStage() &&
       ((options && options.storyReplay === true) || hasClearedStoryShootingStage(selectedStage)))
       ? normalizedStoryStageId : '';
     selectedRaidContext = options && options.raidContext ? { ...options.raidContext } : null;

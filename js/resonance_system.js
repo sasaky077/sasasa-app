@@ -207,7 +207,8 @@ function resolveLimitBreakSoulVesselId(target, preferredId){
 }
 
 
-var STORY_LIMIT_BREAK_CHARACTER_IDS = [1,3,5,17,20,22,25,28,37,39];
+// build2628: 記憶の欠片で突破するのはエリだけ。ほかの旧STORYキャラは、ガチャのキャラと同じく同キャラを素材にする。
+var STORY_LIMIT_BREAK_CHARACTER_IDS = [1];
 function isStoryLimitBreakCharacter(target){
   return !!target && STORY_LIMIT_BREAK_CHARACTER_IDS.indexOf(Number(target.id)) !== -1;
 }
@@ -227,7 +228,7 @@ function getLimitBreakRecipe(target, preferredSoulVesselId){
 
   return {
     nextLb: nextLb,
-    // ストーリー加入キャラ（エリを含む）は、重複キャラの代わりに「記憶の欠片」を1個使用する。
+    // エリは、重複キャラの代わりに「記憶の欠片」を1個使用する。
     sameChara: isStoryLimitBreakCharacter(target) ? 0 : 1,
     specialMaterialId: isStoryLimitBreakCharacter(target) ? 'memory_fragment' : '',
     specialMaterialCount: isStoryLimitBreakCharacter(target) ? 1 : 0,

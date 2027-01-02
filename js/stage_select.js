@@ -305,7 +305,7 @@
   }
 
   function isStoryMemoryFragmentChapter(chapter) {
-    return [4,7,10,13,16,19,22,25,28,30].includes(Number(chapter));
+    return [2,4,7,9].includes(Number(chapter)); // build2628: エリの完凸に必要な4個だけ
   }
 
   function getStoryBonusRewardItems(stageDef, mode, category) {
@@ -316,12 +316,8 @@
     if (category === 'first') {
       // STORY初回クリア時: 結晶5個。章末は章クリア報酬を別フレームに表示。
       const items = [{ name:'初回クリア：結晶 ×5', image:'images/icon_gem.webp', amount:'×5' }];
-      if (isChapterFinal) items.push({ name:'章クリア：記憶の欠片 ×1', image:'images/item_memory.webp', amount:'×1' });
+      if (isChapterFinal && isStoryMemoryFragmentChapter(chapter)) items.push({ name:'章クリア：記憶の欠片 ×1', image:'images/item_memory.webp', amount:'×1' });
       return items;
-    }
-    // 現行実装で独立したSランク報酬が存在するのは、対象章の最終ステージのみ。
-    if (category === 's' && isChapterFinal && isStoryMemoryFragmentChapter(chapter)) {
-      return [{ name:'Sランククリア：記憶の欠片 ×1', image:'images/item_memory.webp' }];
     }
     // build1468: ステージ定義の sRankBonusRewards（Sランククリアで毎回もらえる報酬）。通常モードのみ。
     if (category === 's' && mode === 'normal' && stageDef && Array.isArray(stageDef.sRankBonusRewards) && stageDef.sRankBonusRewards.length) {

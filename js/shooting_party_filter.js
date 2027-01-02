@@ -28,12 +28,14 @@
   function currentRoster(){return document.querySelector(rootSelector+' .shooting-party-roster');}
   function isActive(){return state.query.trim()||state.ult.trim()||state.elements.length||state.rarities.length||state.shotTypes.length||state.limitBreaks.length||state.pierce!=='all'||state.favOnly||state.sort!=='id';}
   function ownedLevel(id){
+    const guest=window.getStoryGuestSpec?.(id);if(guest)return guest.level; // build2627: STORY専用キャラ
     const data=window.ShootingCharacters?.getOwnedShootingInstance?.(id);
     return Math.max(0,Number(data?.characterLevel??data?.character_level??0)||0);
   }
   // build2251: 凸数（所持していなければ null）
   function maxLb(){return (typeof MAX_LIMIT_BREAK!=='undefined'&&MAX_LIMIT_BREAK>0)?Number(MAX_LIMIT_BREAK):4;}
   function ownedLb(id){
+    const guest=window.getStoryGuestSpec?.(id);if(guest)return guest.limitBreak;
     const data=window.ShootingCharacters?.getOwnedShootingInstance?.(id);
     if(!data)return null;
     return Math.max(0,Math.min(maxLb(),Number(data.limitBreak??data.limit_break??0)||0));
