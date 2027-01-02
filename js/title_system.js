@@ -166,6 +166,17 @@
     out.titleId = id; out.level = lv;
     return out;
   }
+  // build2648: 戦闘開始の帯に出す短い説明
+  function getEffectSummary(titleId, level){
+    const t = getTitle(titleId), e = t && t.effect;
+    if(!e) return null;
+    return { kind:e.kind, text:e.kind === 'ult_start' ? '先頭のキャラのULT ' + effectPercent(titleId, level) + '%' : effectText(titleId, level).replace(/（.*$/, '') };
+  }
+  // build2647: 「全員のATK」の称号なら、その倍率。ほかの称号は1（マルチで仲間の称号を見る時に使う）
+  function getPartyAtkMultiplier(titleId, level){
+    const t = getTitle(titleId);
+    return t && t.effect && t.effect.kind === 'atk' ? 1 + effectPercent(titleId, Math.max(1, Number(level) || 1)) / 100 : 1;
+  }
   function esc(v){
     return String(v==null?'':v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   }
@@ -541,6 +552,8 @@
     effectPercent,
     effectText,
     getBattleMultipliers,
+    getPartyAtkMultiplier,
+    getEffectSummary,
     getLevel: id => state.owned.get(String(id || '')) || 0,
     isOwned: id => state.owned.has(String(id || '')),
     getPublicTitles,

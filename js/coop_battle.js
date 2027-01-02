@@ -41,8 +41,11 @@
     if(rest){ if(done.length) m.no = done; viaServer(m); }
   }
   function sendTo(p, type, d){ const m = wire(type, d); m.to = p.id || p; viaServer(m); }
+  // build2647: 付けている称号も伝える。「全員のATK」は、メンバーの中で一番高い1つだけが全員に効く
+  const myTitle = () => { const Z = window.ZeraphiaTitles, ti = Z ? String(Z.getEquipped() || '') : ''; return { ti, tl:ti ? Z.getLevel(ti) : 0 }; };
+  const partyAtk = () => { const Z = window.ZeraphiaTitles; if(!Z || !Z.getPartyAtkMultiplier) return null; return [{ c:S.card, n:S.name }, ...live().map(p => ({ c:p.c, n:p.name }))].map(x => ({ mul:Math.min(1.2, Z.getPartyAtkMultiplier(x.c.ti, x.c.tl)), ti:x.c.ti, tl:x.c.tl, name:x.n })).reduce((a, b) => b.mul > a.mul ? b : a); };
   const card = () => ({ v:VER, name:S.name, c:S.card });
-  function cardOf(d){ const c = d.c || {}; return { name:String(d.name || '仲間').slice(0, 10), c:{ id:num(c.id, 1, 9999, 1), n:String(c.n || '').slice(0, 20), lv:num(c.lv, 1, 99, 1), el:COLOR[c.el] ? c.el : 'neutral', img:pic(c.img, 'images/chara_01_battle_back.webp'), cut:pic(c.cut, 'images/chara_01_cutin.webp'), ult:String(c.ult || 'ULT').slice(0, 40), type:String(c.type || 'parallel'), lb:num(c.lb, 0, 4, 0), sk:/^\w{1,24}$/.test(String(c.sk || '')) ? String(c.sk) : '' } }; }
+  function cardOf(d){ const c = d.c || {}; return { name:String(d.name || '仲間').slice(0, 10), c:{ id:num(c.id, 1, 9999, 1), n:String(c.n || '').slice(0, 20), lv:num(c.lv, 1, 99, 1), el:COLOR[c.el] ? c.el : 'neutral', img:pic(c.img, 'images/chara_01_battle_back.webp'), cut:pic(c.cut, 'images/chara_01_cutin.webp'), ult:String(c.ult || 'ULT').slice(0, 40), type:String(c.type || 'parallel'), lb:num(c.lb, 0, 4, 0), sk:/^\w{1,24}$/.test(String(c.sk || '')) ? String(c.sk) : '', ti:/^\w{1,40}$/.test(String(c.ti || '')) ? String(c.ti) : '', tl:num(c.tl, 0, 99, 0) } }; }
   // 装備中の衣装（ふつうの衣装なら空）
   const mySkin = id => { try{ const k = window.CharacterSkins, s = k.getEquippedSkinId(id); return s && s !== 'default' && k.isOwned(id, s) ? s : ''; }catch(_){ return ''; } };
   function addPeer(id, slot, d){
@@ -181,7 +184,7 @@
     Object.assign(S, { holds:new Set(), map:new Map(), no:0, orbs:[], orbNo:0, orbAt:0, dealt:0, hpSet:null, hostHp:null, hostAck:0, cutPos:null, me:{ bound:0, down:false, cut:0, cutBy:new Set(), rev:0 }, defNo:new Map(), shotNo:0, itemNo:0, n:{ up:0, free:0, down:0 }, t0:0, sec:0, bp:[], aimSlot:0, aimAt:0, posAt:0, inkQ:[], res:null, win:false, hand:null, handAtT:0, handNo:0, handPos:null });
     all().forEach(P => Object.assign(P, { hp:1, ug:0, bound:0, cut:0, bindAt:-1e9, freeAt:-1e9, down:false, buf:[], rev:0, dealt:0, done:0, sign:null, bOn:false, bOff:0, dash:null, shown:null, at:null, over:false, stop:false, aura:0, body:null, ready:P.ready === g ? g : '', again:false, res:null, defs:new Map(), pshots:new Map(), props:new Map(), ink:[], fire:false, y:.8, x:[0, .5, .22, .78][P.slot], seen:now() })); K().resetPeer(); S.sign = null;
     K().cover(true); C.active = true; C.host = S.host; S.root.classList.add('is-play'); // 開幕の絵が出るまで、戦闘画面は見せない
-    const ok = await K().start(S.boss, S.card.id, all().length >= 2 ? HP3 : 1); if(!S || S.g !== g) return; if(!ok){ K().cover(false); status('始められませんでした'); S.root.classList.remove('is-play'); return; }
+    const ok = await K().start(S.boss, S.card.id, all().length >= 2 ? HP3 : 1, partyAtk()); if(!S || S.g !== g) return; if(!ok){ K().cover(false); status('始められませんでした'); S.root.classList.remove('is-play'); return; }
     dress(); K().prepPeers(); K().measure(); { const st = K().state, z = K().size(); S.hpMax = st.boss.hpMax; st.player.x = z.w * (all().length >= 2 ? [0, .5, .22, .78] : [0, .32, .68, .68])[S.slot]; } S.playing = true; S.ready = true; send('ready', { g }); tryGo();
   }
   function tryGo(){ if(!S.host || !S.ready || S.going) return; const l = live(); if(!l.length || l.some(p => p.ready !== S.g)) return; S.going = true; send('go', { g:S.g }); setTimeout(() => S && K().go(), Math.min(200, Math.max(...l.map(lag)))); }
@@ -231,6 +234,7 @@
     seed:1,
     onUlt(){ if(!S || !S.playing) return; C.seed = (Math.random() * 4294967296) >>> 0; send('ult', { g:S.g, s:C.seed }); },
     // 仲間の体（ソロの処理が「自機」として読む）・キャラ・撃っているか・弾
+    spots(){ if(!S) return []; const z = K().size(); return live().map(P => [P.x * z.w, P.y * z.h]); }, // 仲間が立っている所
     body(pid){ const P = S && S.playing && bySlot(pid); if(!P) return null; const z = K().size(); if(!P.body) P.body = { invulnUntil:0, hitInvulnUntil:0 }; P.body.x = P.x * z.w; P.body.y = P.y * z.h; return P.body; },
     ghostChar(pid){ const P = S && bySlot(pid); return P && P.ghost; },
     peerFiring(pid){ const P = S && bySlot(pid); return !!(P && P.fire && !P.down && !P.left && !(P.bound > now())); },
@@ -667,7 +671,7 @@ html body #shooting-event-root #shooting-result.is-coop-result .coop-res{width:1
       <section class="mt-pn"><h3><i></i>参加メンバー<b></b><i></i></h3><div class="mt-vs"></div><p class="mt-status" aria-live="polite"></p></section>
       <div class="mt-bt">${opts.host ? '<button type="button" class="go" data-start disabled>バトル開始</button><button type="button" class="ln" data-line><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3f9a35" d="M12 2.500c5.500 0 10 3.600 10 8.100 0 4.600-5.500 8.600-10.400 11.100-.7.300-.9 0-.8-.6l.3-2.300C5.900 18.300 2 14.900 2 10.600c0-4.500 4.500-8.100 10-8.100z"/><g fill="#fff"><circle cx="7.800" cy="10.700" r="1.300"/><circle cx="12" cy="10.700" r="1.300"/><circle cx="16.200" cy="10.700" r="1.300"/></g></svg>LINEで呼ぶ</button>' : ''}<button type="button" class="ex" data-close>部屋を出る</button></div></div>`;
     document.body.appendChild(root);
-    S = { root, opts, peers:new Map(), id:Math.random().toString(36).slice(2, 10), seq:0, name, host:!!opts.host, slot:opts.host ? 1 : 0, boss:BOSSES[0].id, code:String(opts.room), g:'', openedAt:now(), card:{ lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), id, n:p.name, lv, el:p.element, img:pic(K().image(p), ''), cut:pic(K().cutin(p), ''), ult:p.ultName, type:p.shotType, sk:mySkin(id) } };
+    S = { root, opts, peers:new Map(), id:Math.random().toString(36).slice(2, 10), seq:0, name, host:!!opts.host, slot:opts.host ? 1 : 0, boss:BOSSES[0].id, code:String(opts.room), g:'', openedAt:now(), card:{ lb:Math.max(0, Math.min(4, Number(own.limitBreak ?? own.limit_break) || 0)), id, n:p.name, lv, el:p.element, img:pic(K().image(p), ''), cut:pic(K().cutin(p), ''), ult:p.ultName, type:p.shotType, sk:mySkin(id), ...myTitle() } };
     root.addEventListener('click', e => { const q = s => e.target.closest(s); if(q('[data-close]')) quit(); else if(q('[data-start]')) hostStart(); else if(q('[data-line]')) window.open('https://line.me/R/share?text=' + encodeURIComponent('ゼラフィアで待ってるよ！「巡行」→「マルチプレイ」→「エクリプス」→「参加する」から来てね'), '_blank'); });
     document.addEventListener('visibilitychange', onVisible); room(); connect(); S.lobbyT = setInterval(lobbyTick, 2000); loop(); return true;
   }
