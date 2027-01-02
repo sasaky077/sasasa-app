@@ -4925,7 +4925,13 @@
   }
 
   // build2145: 称号の効果。装備中の1つだけ・バトル開始時に固定（途中で付け替えても変わらない）。
+  let coopPartyAtk = null; // build2647: マルチで、仲間の称号も含めた「全員のATK」の倍率（一番高い1つ）
   function readTitleBattleMultipliers() {
+    const mul = readOwnTitleMultipliers();
+    if (coopPartyAtk && coopPartyAtk.mul > mul.atk) { mul.atk = coopPartyAtk.mul; mul.party = coopPartyAtk; } // party＝仲間の称号が効いている
+    return mul;
+  }
+  function readOwnTitleMultipliers() {
     // build2202: lethalGuard＝即死攻撃を無効にする確率（0〜1）。称号「華麗なる一族」で0.3（build2567）
     // build2252: titleId・level も持つ（発動時にどの称号の効果かを表示するため）
     // build2583: charaId・charaAtk＝推し称号。そのキャラ1人のATKだけに掛ける（スコアアタックでは無効）
@@ -4958,7 +4964,11 @@
     if (!(chance > 0) || Math.random() >= chance) return false;
     if (state.player) state.player.invulnUntil = Math.max(Number(state.player.invulnUntil || 0), now + 1150);
     state.titleLethalGuarded = (state.titleLethalGuarded || 0) + 1;
-    showTitleLethalGuardBanner(state.titleBattleMul);
+    showTitleBanner([{ id: state.titleBattleMul.titleId, level: state.titleBattleMul.level, text: '即死攻撃を無効化' }]);
+    flashTitlePlayer();
+    return true;
+  }
+  function flashTitlePlayer() {
     if (!document.getElementById('title-lethal-guard-style-2202')) {
       const st = document.createElement('style');
       st.id = 'title-lethal-guard-style-2202';
@@ -4973,11 +4983,11 @@
       player.classList.add('title-lethal-guard');
       setTimeout(() => player.classList.remove('title-lethal-guard'), 900);
     }
-    return true;
   }
   // build2252: 即死を防いだ時の表示。どの称号が効いたか分かるよう、称号のバッジ（名前）と「即死攻撃を無効化」を
   //  画面中ほどの帯で約1.8秒表示（旧：小さな「NOBLE GRACE／即死を華麗に退けた」）。
-  function showTitleLethalGuardBanner(mul) {
+  //  build2648: 戦闘開始の時も同じ帯を使う。list＝[{ id, level, text, from（マルチで仲間の称号なら名前） }]
+  function showTitleBanner(list, atStart) {
     const arena = document.getElementById('shooting-arena');
     if (!arena) return;
     if (!document.getElementById('title-guard-banner-style-2252')) {
@@ -4993,6 +5003,10 @@
         '#shooting-arena .title-guard-banner .tgb-badge{font-size:15px;line-height:1.2;max-width:92%}' +
         '#shooting-arena .title-guard-banner .tgb-name{font:700 16px/1.2 "Noto Serif JP",serif;letter-spacing:.12em;color:#fff3d2;text-shadow:0 0 8px rgba(246,215,122,.7)}' +
         '#shooting-arena .title-guard-banner strong{font:600 14px/1.2 "Noto Serif JP",serif;letter-spacing:.16em;color:#fff;text-shadow:0 0 10px rgba(255,214,120,.85),0 1px 2px rgba(0,0,0,.6)}' +
+        '#shooting-arena .title-guard-banner em{margin-left:8px;font:500 11.5px/1 "Noto Serif JP",serif;letter-spacing:0;color:#e9dcc0}' +
+        '#shooting-arena .title-guard-banner.is-start{top:23%;z-index:60;animation-duration:2.4s;padding:13px 12px 14px;gap:8px}' +
+        '#shooting-arena .title-guard-banner.is-start .tgb-badge{zoom:1.4}' +
+        '#shooting-arena .title-guard-banner.is-start.n2{top:20%;gap:5px;padding:9px 12px 10px}#shooting-arena .title-guard-banner.is-start.n2 .tgb-badge{zoom:1.2}' +
         '@keyframes titleGuardBanner{0%{opacity:0;transform:translateX(-18px) scaleY(.6)}12%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateX(12px)}}';
       document.head.appendChild(st);
     }
@@ -5000,30 +5014,27 @@
     const el = document.createElement('div');
     el.className = 'title-guard-banner';
     el.setAttribute('aria-live', 'polite');
+    if (atStart) el.classList.add('is-start', 'n' + list.length);
     const T = window.ZeraphiaTitles;
-    const id = String(mul && mul.titleId || '');
-    const t = id && T && typeof T.getTitle === 'function' ? T.getTitle(id) : null;
-    let badge = '';
-    try { badge = t && typeof T.badgeHTML === 'function' ? T.badgeHTML(id, Number(mul.level) || 1) : ''; } catch (_) { badge = ''; }
     const small = document.createElement('small');
     small.textContent = 'TITLE SKILL';
     el.appendChild(small);
-    if (badge) {
-      const wrap = document.createElement('div');
-      wrap.className = 'tgb-badge';
-      wrap.innerHTML = badge;
-      el.appendChild(wrap);
-    } else {
+    list.forEach(x => {
+      const id = String(x.id || '');
+      const t = id && T && typeof T.getTitle === 'function' ? T.getTitle(id) : null;
+      let badge = '';
+      try { badge = t && typeof T.badgeHTML === 'function' ? T.badgeHTML(id, Number(x.level) || 1) : ''; } catch (_) { badge = ''; }
       const name = document.createElement('div');
-      name.className = 'tgb-name';
-      name.textContent = (t && t.name) || '華麗なる一族';
+      if (badge) { name.className = 'tgb-badge'; name.innerHTML = badge; }
+      else { name.className = 'tgb-name'; name.textContent = (t && t.name) || ''; }
       el.appendChild(name);
-    }
-    const strong = document.createElement('strong');
-    strong.textContent = '即死攻撃を無効化';
-    el.appendChild(strong);
+      const strong = document.createElement('strong');
+      strong.textContent = x.text;
+      el.appendChild(strong);
+      if (x.from) { const em = document.createElement('em'); em.textContent = x.from + 'の称号'; strong.appendChild(em); }
+    });
     arena.appendChild(el);
-    setTimeout(() => el.remove(), 1850);
+    setTimeout(() => el.remove(), atStart ? 2450 : 1850);
   }
   function applyTitleEffectToProfile(profile, mul, charaId) {
     if (!profile || !mul) return profile;
@@ -5045,6 +5056,66 @@
     if (!(need > 0)) return;
     member.burst = Math.max(Number(member.burst || 0), need * rate);
     if (member.burst >= need) member.ultReadyNotified = true;
+  }
+  // build2648: 戦闘開始（3・2・1 の「3」）で、効いている称号の帯を出し、効果を受けるキャラを光らせる。
+  //  「華麗なる一族」は即死を防いだ時に出るので、ここでは出さない。位相回遊は1階層目だけ。中断からの再開では出さない
+  function showTitleStartEffect() {
+    const m = state && state.titleBattleMul, T = window.ZeraphiaTitles;
+    if (!m || !T || typeof T.getEffectSummary !== 'function' || Number(state.resumeElapsedMsPending || 0) > 0) return;
+    if (isPhaseOdysseyStage() && Number(selectedStage?.stageNo || 0) !== 1) return;
+    const own = T.getEffectSummary(m.titleId, m.level), list = [], hits = [];
+    const lead = state.party && state.party[0] ? Number(state.party[0].id) : 0, everyone = (state.party || []).map(x => Number(x.id));
+    if (own && own.kind !== 'lethal_guard' && !(own.kind === 'chara_atk' && !everyone.includes(Number(m.charaId))) && !(m.party && own.kind === 'atk') &&
+        !(own.kind === 'ult_start' && (isOriginStage() || isChapter101TutorialStage())) && !(own.kind === 'ult' && isOriginStage())) {
+      list.push({ id: m.titleId, level: m.level, text: own.text });
+      hits.push({ kind: own.kind, ids: own.kind === 'chara_atk' ? [Number(m.charaId)] : own.kind === 'ult_start' ? [lead] : everyone });
+    }
+    if (m.party) {
+      const p = T.getEffectSummary(m.party.ti, m.party.tl);
+      if (p) { list.push({ id: m.party.ti, level: m.party.tl, text: p.text, from: m.party.name }); hits.push({ kind: 'atk', ids: everyone }); }
+    }
+    if (!list.length) return;
+    showTitleBanner(list, true);
+    const active = Number(state.activeCharacterId);
+    setTimeout(() => {
+      if (!state || state.ended) return;
+      const on = hits.filter(h => h.ids.includes(active)).map(h => h.kind);
+      if (on.length) { flashTitlePlayer(); spawnTitleBoost(Number(state.player.x), Number(state.player.y), on); }
+      const peers = coop(); // 「全員のATK」は、仲間も光る
+      if (peers && peers.spots && hits.some(h => h.kind === 'atk')) peers.spots().forEach(s => spawnTitleBoost(s[0], s[1], ['atk']));
+      document.querySelectorAll('#' + ROOT_ID + ' .shooting-switch-btn[data-switch-id]').forEach(b => {
+        if (!hits.some(h => h.ids.includes(Number(b.getAttribute('data-switch-id'))))) return;
+        b.classList.remove('title-boost-bench'); void b.offsetWidth; b.classList.add('title-boost-bench');
+        setTimeout(() => b.classList.remove('title-boost-bench'), 1100);
+      });
+    }, 350);
+  }
+  const TITLE_BOOST = Object.freeze({ atk: ['ATK UP', '255,176,84'], chara_atk: ['ATK UP', '255,176,84'], hp: ['HP UP', '140,226,160'], ult: ['ULT UP', '150,186,255'], ult_start: ['ULT 100%', '150,186,255'] });
+  // 足もとから光の輪と筋が立ちのぼり、効果の名前が浮かぶ（約1.2秒）
+  function spawnTitleBoost(x, y, kinds) {
+    const arena = document.getElementById('shooting-arena');
+    if (!arena) return;
+    if (!document.getElementById('title-boost-style')) {
+      const st = document.createElement('style'); st.id = 'title-boost-style';
+      st.textContent = `#shooting-arena .title-boost{position:absolute;left:0;top:0;width:0;height:0;z-index:44;pointer-events:none}
+        #shooting-arena .title-boost i{position:absolute;left:-46px;top:30px;width:92px;height:30px;border:3px solid rgba(var(--tb),1);border-radius:50%;box-shadow:0 0 12px rgba(var(--tb),.9),inset 0 0 10px rgba(var(--tb),.6);animation:titleBoostRing 1.1s ease-out both}
+        #shooting-arena .title-boost i+i{animation-delay:.16s}
+        #shooting-arena .title-boost s{position:absolute;top:-34px;width:3px;height:74px;border-radius:3px;background:linear-gradient(0deg,rgba(var(--tb),0),rgba(var(--tb),.95),#fff);animation:titleBoostRay .9s ease-out both}
+        #shooting-arena .title-boost b{position:absolute;left:-70px;width:140px;text-align:center;font:800 18px/1 "Cinzel","Noto Serif JP",serif;letter-spacing:.06em;color:#fff;-webkit-text-stroke:3px rgba(40,26,14,.85);paint-order:stroke fill;text-shadow:0 0 10px rgba(var(--tb),1),0 0 4px rgba(var(--tb),1);animation:titleBoostText 1.3s ease-out both}
+        @keyframes titleBoostRing{0%{opacity:0;transform:scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-66px) scale(1.15)}}
+        @keyframes titleBoostRay{0%{opacity:0;transform:translateY(46px) scaleY(.3)}35%{opacity:1}100%{opacity:0;transform:translateY(-46px) scaleY(1)}}
+        @keyframes titleBoostText{0%{opacity:0;transform:translateY(12px)}18%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+        #shooting-event-root .title-boost-bench{animation:titleBoostBench 1.1s ease-out both}
+        @keyframes titleBoostBench{0%,100%{filter:none}30%{filter:brightness(1.35) drop-shadow(0 0 9px rgba(255,214,120,1))}}`;
+      document.head.appendChild(st);
+    }
+    const list = kinds.filter((k, i) => TITLE_BOOST[k] && kinds.findIndex(q => TITLE_BOOST[q] && TITLE_BOOST[q][0] === TITLE_BOOST[k][0]) === i);
+    if (!list.length) return;
+    const el = document.createElement('div'); el.className = 'title-boost';
+    el.style.setProperty('--tb', TITLE_BOOST[list[0]][1]);
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    el.innerHTML = '<i></i><i></i>' + [-30, -12, 8, 27].map((dx, i) => `<s style="left:${dx}px;animation-delay:${i * .07}s"></s>`).join('') + list.map((k, i) => `<b style="top:${-90 - i * 23}px;--tb:${TITLE_BOOST[k][1]}">${TITLE_BOOST[k][0]}</b>`).join('');
+    arena.appendChild(el); setTimeout(() => el.remove(), 1500);
   }
   function getTitleUltGainMultiplier() {
     const m = state && state.titleBattleMul;
@@ -40804,6 +40875,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       countdown.classList.remove('chapter4-rule-phase', 'chapter4-rule-first', 'ready-phase', 'number-phase', 'start-phase');
       countdown.classList.add(step.phase);
       if (step.phase === 'number-phase') hidePhaseOdysseyVarietyBanner(); // build1686: 3・2・1の前に消す
+      if (step.text === '3') { try { showTitleStartEffect(); } catch (err) { console.warn('[title] start effect skipped', err); } } // build2648
       if (isChapter04Stage() && i === 0) countdown.classList.add('chapter4-rule-first');
       if (typeof step.onShow === 'function') { try { step.onShow(); } catch (err) { console.warn('[countdown] step effect skipped', err); } } // build2373
 
@@ -45851,10 +45923,10 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       if (o.last && isShootingCharacterAvailableForCurrentParty(Number(o.last))) { selectedPartyIds = [Number(o.last)]; selectedCharacterId = Number(o.last); applySelectedCharacterToUi(); }
     },
     // 出撃：編成画面は出さず、選んだ1人で始める。準備ができたら ready、go() でカウントダウン
-    async start(stageId, charaId, hpScale) {
+    async start(stageId, charaId, hpScale, partyAtk) {
       window.openShootingEvent({ stageId });
       selectedPartyIds = [Number(charaId)]; selectedCharacterId = Number(charaId); selectedBlessingId = null;
-      clearEltenaBlackHole(); resetState(); clearProjectiles(); applySelectedCharacterToUi();
+      clearEltenaBlackHole(); coopPartyAtk = partyAtk || null; try { resetState(); } finally { coopPartyAtk = null; } clearProjectiles(); applySelectedCharacterToUi();
       if (hpScale > 1 && state && Array.isArray(state.boss.gaugeHps)) { const b = state.boss; b.gaugeHps = b.gaugeHps.map(v => Math.round(v * hpScale)); b.hp = b.hpMax = b.gaugeHps.reduce((x, y) => x + y, 0); b.gaugeHp = Math.round(Number(b.gaugeHp || 0) * hpScale); } // build2605: 3人の時
       setCharacterSelectVisible(false); setBattleHudVisible(true); applyShootingUiLayout(shootingUiLayoutType); setShootingHeaderMenuMode(true); ensureShootingPauseMenu();
       const boss = document.getElementById(BOSS_ID), player = document.getElementById(PLAYER_ID);
