@@ -8,7 +8,7 @@
   'use strict';
 
   const CHARACTER_ID = Object.freeze({
-    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, CHIHAYA: 61, ECLIPSE: 62, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
+    CONJURER: 40, CAMILLA: 102, SHIEN: 55, NERISA: 60, CHIHAYA: 61, ECLIPSE: 62, GHOST: 63, // build2267: シエン／build2468: ネリサ（レイドボスのプレイアブル）
     NINA: 36,
     ERI: 1,
     NEM: 26,
@@ -112,6 +112,7 @@
     55: 'sr',  // シエン（build2267・レイド欠片で交換）
     60: 'sr',  // ネリサ（build2468・レイド欠片で交換）
     61: 'sr',  // チハヤ（build2531・新年の限定SR）
+    63: 'r',   // レヴィ（build2657・恒常R）
     62: 'sr',  // エクリプス（build2652・マルチのSランクで33%）
     41: 'sr',  // シャオラン
     42: 'r', 43: 'r', 44: 'r', 45: 'r', 46: 'r',
@@ -1095,6 +1096,17 @@
     "portraitImage": "images/chara_61.webp", "homeImage": "images/chara_61_cut.webp",
     "upImage": "images/chara_61_up.webp", "homeScale": 0.86,
     "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2026-12-31T15:00:00+09:00"
+  },
+  // build2657: 恒常R 水属性（ID63）。性能はレオナクロスの水版、ULTは「かごめ爆弾」
+  "63": {
+    "id": 63, "name": "レヴィ", "element": "aqua", "hp": 590, "atk": 270,
+    "image": "images/chara_63_battle_back.webp",
+    "panelImage": "images/chara_63_panel.webp",
+    "cutinImage": "images/chara_63_cutin.webp",
+    "uiScale": {"panel": 1, "battleBack": 1.2, "battleUp": 1},
+    "portraitImage": "images/chara_63.webp", "homeImage": "images/chara_63_cut.webp",
+    "upImage": "images/chara_63_up.webp", "homeScale": 0.86,
+    "homeOffsetX": 0, "homeOffsetY": -18, "hidden": false, "publishAt": "2099-01-01T00:00:00+09:00"
   },
   // build2652: エクリプス（マルチのボス）。公開前は publishAt が未来の時刻なので、DEVにだけ見える
   "62": {
@@ -3245,7 +3257,17 @@
   });
 
   // build2535: 公開日時つきのキャラ（master.publishAt）。その時刻になると、読み込み直さなくても自動で出る。DEV（管理者）には先に見せる
+  // build2658: サーバーが公開したキャラ（get_character_box_status の published_characters）。時刻ではなく、サーバーの準備ができた時に出す
+  const PUBLISHED_KEY = 'zeraphia_published_characters_v1';
+  let publishedByServer = [];
+  try { publishedByServer = (JSON.parse(localStorage.getItem(PUBLISHED_KEY)) || []).map(Number); } catch (_) {}
+  window.setPublishedCharacters = function (ids) {
+    const next = (Array.isArray(ids) ? ids : []).map(Number).filter(n => n > 0); if (next.length === publishedByServer.length && next.every(n => publishedByServer.includes(n))) return;
+    publishedByServer = next; try { localStorage.setItem(PUBLISHED_KEY, JSON.stringify(next)); } catch (_) {}
+    window.dispatchEvent(new CustomEvent('zeraphia:characters-published'));
+  };
   function isCharacterPublished(id) {
+    if (publishedByServer.includes(Number(id)) && SHOOTING_CHARACTER_MASTER[String(id)]) return true;
     const m = SHOOTING_CHARACTER_MASTER[String(id)] || SHOOTING_CHARACTER_MASTER[id];
     if (!m) return false;
     if (!m.publishAt || Date.now() >= Date.parse(m.publishAt)) return true;
@@ -3468,6 +3490,25 @@
     inkWeakMs: 5000, inkWeakTakenMultiplier: 1.25, inkWeakAttackMultiplier: 0.75,
   });
 
+  // build2657: 恒常R 水属性（63）。通常ショットはレオナクロスと同じTRAP（属性と見た目だけ違う）。ULTは shooting_core.js useBombRingUlt
+  SHOOTING_CHARACTERS[CHARACTER_ID.GHOST] = buildShootingCharacter({
+    ...ERI_BASE_PROFILE,
+    id: CHARACTER_ID.GHOST,
+    effectKey: 'ghost',
+    label: 'TRAP / BOMB RING',
+    description: '水属性の設置型TRAPで敵を迎撃するテクニカル型。最大3基まで設置可能。ULTは敵を爆弾でぐるりと囲んで逃げ道をふさぎ、まとめて爆発させる。',
+    ultName: 'かごめ・おばけ爆弾',
+    ultBaseType: 'bind', ultAddons: ['damage'], ultType: 'bomb_ring',
+    moveSpeed: 400,
+    shotType: 'trap', shotStyle: 'remna', shotElement: 'aqua',
+    shotPowerRate: 0.95, shotOffsetY: 30,
+    trapMaxPlaced: 3, trapCountdownMs: 3000, trapExplosionRadius: 88,
+    trapPreDeployDamageRate: 0.50, trapThrowSpeed: 560, trapPlaceOffsetY: 146,
+    trapObjectImage: 'images/chara_63_battle_object.webp?v=2658',
+    ringBombCount: 8, ringRadius: 92, ringFuseMs: 2000, // 爆弾1個の威力は通常ショット（TRAP）の爆発と同じ
+    burstNeed: 32, ultGainPerHit: 1.0,
+  });
+
   // build2652: エクリプス（62）。闇でただ1人の支え役。盤面の駒を拾うたびに光と闇が入れ替わり、ULTもその姿のものになる。
   // 処理は shooting_core.js の eclipseView / updateEclipseDuality / useEclipseUlt
   SHOOTING_CHARACTERS[CHARACTER_ID.ECLIPSE] = buildShootingCharacter({
@@ -3592,6 +3633,8 @@
         return '盤面の横幅いっぱいの斬撃を前方へ飛ばし、通過した敵全員に' + atk(c.shienUltDamageAtkMultiplier, 3.0) + 'のダメージ。斬った敵は出血：4〜8秒間（凸段階で変動）、' + sec(c.shienBleedTickMs, 2000) + 'ごとに最大HPの' + pct(c.shienBleedZakoHpRate, 0.02) + 'のダメージ（ボスにも同じ割合）、攻撃力' + pct(1 - num(c.shienBleedEnemyAtkMultiplier, 0.5), 0.5) + 'ダウン。' + note('属性で無効になった敵は出血しない');
       case 'chihaya_ink':
         return '時間停止（射出・移動・攻撃・効果発動）。' + sec(c.inkDrawMs, 3500) + '間、指でなぞった所に墨の壁を描く（墨の量は、画面を横一直線に引けるまで）。墨は' + sec(c.inkWallMs, 3000) + '間その場に残り、敵の通常弾を消し、敵も自分も通り抜けられない。触れた敵に0.5秒ごとに' + atk(c.inkDamageAtkMultiplier, 0.6) + 'のダメージと、弱体化：' + sec(c.inkWeakMs, 5000) + '間、受けるダメージ25%アップ・攻撃力25%ダウン。' + note('即死弾・流星・レーザーなどは防げない。自分の弾は貫通するものだけ墨を通る');
+      case 'bomb_ring':
+        return '敵のまわりを爆弾' + String(num(c.ringBombCount, 8)) + '個で囲み、中の敵の移動を止める。' + sec(c.ringFuseMs, 2000) + '後に一斉に爆発し、1個ごとに通常ショットと同じ' + atk(c.shotPowerRate, 0.95) + 'のダメージ（全段で' + atk(num(c.shotPowerRate, 0.95) * num(c.ringBombCount, 8)) + '）。' + note('囲まれた敵も攻撃はしてくる');
       case 'eclipse_duality':
         return CLEAR + '光の姿「白蝕」：回復ハートを' + String(num(c.ultHeartCount, 3)) + '個出現。拾うと最大HPの' + pct(c.ultHeartHealPercent, 0.3) + 'を回復。／闇の姿「黒蝕」：' + ACTION_STOP + '＋弱体化（受けるダメージ' + pct(num(c.eclipseWeakTakenMultiplier, 1.25) - 1, 0.25) + 'アップ・攻撃力' + pct(1 - num(c.eclipseWeakAttackMultiplier, 0.75), 0.25) + 'ダウン）：' + sec(c.eclipseBindMs, 5000) + '間。' + note('発動した時の姿で決まる。黒蝕の間はULTゲージが溜まらない');
       case 'nerisa_torrent':

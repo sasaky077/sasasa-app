@@ -246,6 +246,23 @@
         { type:'profileSet', field:'trapMaxPlaced', value:4 }
       ])
     }),
+    // build2657: 恒常R 水属性（ID63）— レヴィと同じ
+    63: Object.freeze({
+      1: bonus('基礎共鳴', 'HP・ATK +4%\nTRAP起爆 3秒→2秒', 'レヴィの基礎HPとATKが4%上昇し、TRAPが設置から2秒で爆発するようになる。', [
+        { type:'statRate', hp:0.04, atk:0.04 },
+        { type:'profileSet', field:'trapCountdownMs', value:2000 }
+      ]),
+      2: bonus('射撃増幅', '通常攻撃ダメージ +30%', 'TRAPの通常攻撃ダメージを30%強化する。', [
+        { type:'profileMultiply', field:'shotPowerRate', multiplier:1.30 }
+      ]),
+      3: bonus('広域起爆', 'TRAP爆発範囲 150%', 'TRAPの爆発範囲を1.5倍に拡大する。', [
+        { type:'profileMultiply', field:'trapExplosionRadius', multiplier:1.50 }
+      ]),
+      4: bonus('深層同調', 'ULTゲージ獲得量 +20%\nTRAP設置数 3→4', '命中時のULTゲージ獲得量を20%増加し、同時に置けるTRAPが4個になる。', [
+        { type:'profileMultiply', field:'ultGainPerHit', multiplier:1.20 },
+        { type:'profileSet', field:'trapMaxPlaced', value:4 }
+      ])
+    }),
     // build2398: オリビア — 汎用効果（Lv.1〜4）はそのままに、Lv.3 で砲台の最大数を2→3基に。
     40: Object.freeze({
       1: bonus('基礎共鳴', 'HP・ATK +4%', 'オリビアの基礎HPとATKが4%上昇する。', [

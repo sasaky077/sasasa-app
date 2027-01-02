@@ -8264,7 +8264,7 @@
       state.camillaWebUlt?.overlay?.remove();state.camillaWebUlt=null;
       state.nerisaTorrent=null;
       clearWisteriaField();
-      clearChihayaInk(); clearEclipseDuality();
+      clearChihayaInk(); clearEclipseDuality(); clearBombRing();
       state.wolfAtkField = null;
       state.suiTimeDomainEl = null;
       state.bossDangerWarningEl = null;
@@ -12619,6 +12619,21 @@
         background:#8054ae!important;
         box-shadow:0 0 5px rgba(180,139,212,.82),0 0 10px rgba(128,84,174,.52)!important;
       }
+      .shooting-remna-trap.trap-flying.trap-element-aqua{
+        border-color:rgba(200,240,255,.8)!important;background:#4fb6e6!important;
+        box-shadow:0 0 6px rgba(99,194,255,.86),0 0 10px rgba(63,150,220,.5)!important;
+      }
+      .shooting-remna-trap-object.is-obake{filter:drop-shadow(0 0 1px #4a2f7a) drop-shadow(0 0 1px #4a2f7a) drop-shadow(0 0 5px rgba(112,62,196,.75))}
+      .ring-bomb{position:absolute;left:0;top:0;width:0;height:0;z-index:10;pointer-events:none}
+      .ring-bomb>div{position:absolute;left:-27px;top:-27px;width:54px;height:54px;animation:ringBombIn .22s cubic-bezier(.3,1.6,.6,1) both}
+      .shooting-remna-trap-countdown.in-mouth{top:66%;font-size:13px;color:#4a2f7a;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px #fff}
+      .ring-bomb .shooting-remna-trap-countdown{font-size:12px}
+      .ring-bomb.is-hot>div{animation:ringBombHot .13s linear infinite alternate}
+      .ring-bomb-line{position:absolute;left:0;top:0;width:0;height:0;z-index:9;pointer-events:none}
+      .ring-bomb-line i{position:absolute;border-radius:50%;border:3px dashed rgba(120,222,255,.95);box-shadow:0 0 12px rgba(90,200,255,.8),inset 0 0 16px rgba(90,200,255,.35);animation:ringBombSpin 3.2s linear infinite}
+      @keyframes ringBombIn{0%{opacity:0;transform:translateY(-34px) scale(.4)}100%{opacity:1;transform:none}}
+      @keyframes ringBombHot{to{transform:scale(1.2);filter:brightness(1.5)}}
+      @keyframes ringBombSpin{to{transform:rotate(360deg)}}
       .shooting-remna-trap.trap-flying::before,
       .shooting-remna-trap.trap-flying::after{content:none!important;display:none!important}
       /* 設置成立後にだけ専用オブジェクトへ展開。 */
@@ -12884,9 +12899,9 @@
     p.el.innerHTML = '';
 
     const img = document.createElement('img');
-    img.className = 'shooting-remna-trap-object';
+    img.className = 'shooting-remna-trap-object' + (trapBase.includes('chara_63') ? ' is-obake' : '');
     // build1705: 衣装を装備中なら衣装版の設置物（読込失敗時は通常版へ戻す）
-    const trapBase = 'images/chara_39_battle_object.webp';
+    const trapBase = String(getBattleCharacter(Number(p.ownerId || 39))?.trapObjectImage || 'images/chara_39_battle_object.webp'); // build2657: 置き物の絵はキャラごと
     let trapSrc = trapBase;
     try {
       const skins = window.CharacterSkins;
@@ -12900,7 +12915,7 @@
     p.el.appendChild(img);
 
     const countdown = document.createElement('span');
-    countdown.className = 'shooting-remna-trap-countdown';
+    countdown.className = 'shooting-remna-trap-countdown' + (trapBase.includes('chara_63') ? ' in-mouth' : '');
     // build1640: 爆発までの秒数（限界突破Lv1で2秒）に合わせて初期表示する。
     const trapStartCount = Math.max(1, Math.min(3, Math.ceil(Math.max(500, Number(p.trapCountdownMs || 3000)) / 1000)));
     countdown.textContent = String(trapStartCount);
@@ -13001,6 +13016,7 @@
     const chara = getBattleCharacter(ownerId) || getCurrentCharacter();
     state.shotsHit = Number(state.shotsHit || 0) + hits;
     for (let i = 0; i < hits; i++) registerComboHit(ownerId, now);
+    if (p.noUltGain) return; // build2657: ULTの爆弾ではゲージが溜まらない
     const gainUnits = REMNA_TRAP_EXPLOSION_FIRST_HIT_GAIN + REMNA_TRAP_EXPLOSION_EXTRA_HIT_GAIN * (hits - 1);
     grantUltGaugeForHits(chara, 1, ownerId, gainUnits);
   }
@@ -22213,13 +22229,13 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     };
     for (const e of (state.normalEnemies || [])) {
       if (!e) continue;
-      if (e.el && Number(e.hp) > 0 && now < Number(e.camillaWebRootUntil || 0)) {
+      if (e.el && Number(e.hp) > 0 && now < Number(e.camillaWebRootUntil || 0) && !(now < Number(e.ringRootUntil || 0))) { // build2657: 爆弾の囲みは、巣を描かない
         add(e, Math.max(52, Math.max(Number(e._hw || 0), Number(e._hh || 0)) * 2 * 1.25 || 72));
       } else if (e.camWebAt) e.camWebAt = 0;
     }
     const boss = state.boss;
     if (boss) {
-      if (!isNormalBattle() && Number(boss.hp) > 0 && now < Number(boss.camillaWebRootUntil || 0)) {
+      if (!isNormalBattle() && Number(boss.hp) > 0 && now < Number(boss.camillaWebRootUntil || 0) && !(now < Number(boss.ringRootUntil || 0))) {
         add(boss, Math.max(90, getBossHalfWidthFast(now) / 0.32 * 0.95));
       } else if (boss.camWebAt) boss.camWebAt = 0;
     }
@@ -39523,6 +39539,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
 
     byOwner('chihayaInk', () => updateChihayaInk(dt, ts)); // build2531: チハヤの墨（敵の移動がすべて終わったあと）
     updateEclipseDuality(ts); // build2652
+    byOwner('bombRing', () => updateBombRing(ts)); // build2657
 
     // 敵の位置更新後、当たり判定で使うDOM矩形を一度だけまとめて取得。
     // contact/projectileの間でDOM read/writeを往復させない。
@@ -52666,6 +52683,59 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
   }
 
   // ============================================================
+  // build2657: ULT「爆弾で囲む」（63）
+  //  ・ボスがいればボス、いなければ一番敵が集まっている所を、爆弾の輪で囲む
+  //  ・輪の中の敵は、爆発まで移動できない（攻撃はしてくる。カミラの蜘蛛の糸と同じ仕組み）
+  //  ・爆弾1個の威力は、通常ショット（TRAP）の爆発と同じ。中心の敵には全部当たる
+  // ============================================================
+  function clearBombRing() {
+    document.querySelectorAll('#shooting-arena :is(.ring-bomb,.ring-bomb-line)').forEach(el => el.remove());
+    if (state) state.bombRing = null;
+  }
+  function getBombRingCenter(R) {
+    if (!isNormalTargetMode() && state.boss && state.boss.hp > 0) return { x: Number(state.boss.x), y: Number(state.boss.y) };
+    const list = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0).concat((state.facelessObjects || []).filter(o => o && o.el && o.hp > 0));
+    let best = null; list.forEach(e => { const n = list.filter(q => Math.hypot(q.x - e.x, q.y - e.y) <= R).length; if (!best || n > best.n) best = { x: Number(e.x), y: Number(e.y), n }; });
+    return best || { x: Number(state.player.x), y: Math.max(90, Number(state.player.y) - 260) };
+  }
+  function useBombRingUlt(c) {
+    if (!state || state.ended || state.finishing) return;
+    const arena = document.getElementById('shooting-arena'), now = performance.now(); if (!arena) return;
+    if (state.bombRing) fireBombRing(state.bombRing, now); // 前の輪が残っていたら、先に爆発させる
+    if (!state || state.ended || state.finishing) return;
+    showUltCut(c.ultName, c.effectKey, c); ultScreenFlash('ult-flash-mimosa', c); ensureBombVisualStyles(); ensureRemnaTrapVisualStyles();
+    const n = Math.max(3, Math.floor(Number(c.ringBombCount || 8))), R = Number(c.ringRadius || 92), fuse = Number(c.ringFuseMs || 2000), at = getBombRingCenter(R), until = now + fuse;
+    const line = document.createElement('div'); line.className = 'ring-bomb-line'; line.innerHTML = `<i style="left:${-R}px;top:${-R}px;width:${R * 2}px;height:${R * 2}px"></i>`; arena.appendChild(line); positionUnit(line, at.x, at.y);
+    const src = String(c.trapObjectImage || 'images/chara_39_battle_object.webp'), sec = Math.max(1, Math.ceil(fuse / 1000));
+    const bombs = Array.from({ length: n }, (_, i) => {
+      const a = -Math.PI / 2 + i / n * Math.PI * 2, x = at.x + Math.cos(a) * R, y = at.y + Math.sin(a) * R, el = document.createElement('div');
+      el.className = 'ring-bomb'; el.innerHTML = `<div style="animation-delay:${i * 45}ms"><img class="shooting-remna-trap-object${src.includes('chara_63') ? ' is-obake' : ''}" src="${src}" alt=""><span class="shooting-remna-trap-countdown${src.includes('chara_63') ? ' in-mouth' : ''}">${sec}</span></div>`; arena.appendChild(el); positionUnit(el, x, y); return { el, x, y };
+    });
+    state.bombRing = { x: at.x, y: at.y, R, bombs, line, until, sec, damage: getRemnaTrapPlacementDamage(c, now), element: normalizeCombatElement(c.shotElement ?? c.element) || 'neutral', ownerId: c.id };
+    holdBombRing(state.bombRing, now);
+    state.ultLockUntil = Math.max(Number(state.ultLockUntil || 0), now + 250); renderHud();
+  }
+  // 輪の中にいる敵の移動を止める（あとから入った敵も）
+  function holdBombRing(r, now) {
+    const lock = t => { if (!t || !(t.hp > 0) || Math.hypot(t.x - r.x, t.y - r.y) > r.R) return; t.camillaWebRootUntil = Math.max(Number(t.camillaWebRootUntil || 0), r.until); t.ringRootUntil = r.until; };
+    (state.normalEnemies || []).forEach(lock); if (!isNormalBattle()) lock(state.boss);
+  }
+  function updateBombRing(now) {
+    const r = state && state.bombRing; if (!r) return;
+    if (state.ended || state.finishing) { clearBombRing(); return; }
+    if (now >= r.until) { fireBombRing(r, now); return; }
+    holdBombRing(r, now);
+    const s = Math.max(1, Math.ceil((r.until - now) / 1000)), hot = r.until - now < 520;
+    if (s !== r.sec) { r.sec = s; r.bombs.forEach(b => { b.el.querySelector('span').textContent = s; }); }
+    if (hot && !r.hot) { r.hot = true; r.bombs.forEach(b => b.el.classList.add('is-hot')); }
+  }
+  function fireBombRing(r, now) {
+    state.bombRing = null; r.line.remove(); r.bombs.forEach(b => b.el.remove());
+    for (const b of r.bombs) { if (!state || state.ended || state.finishing) break; explodeRemnaTrap({ x: b.x, y: b.y, trapExplosionRadius: r.R + 22, trapExplosionDamage: r.damage, attackElement: r.element, ownerId: r.ownerId, noUltGain: true }, now); }
+    createGenericBombExplosionEffect(r.x, r.y, r.element, r.R * 1.35, 'L'); triggerPlayerHitScreenShake();
+  }
+
+  // ============================================================
   // build2652: エクリプス（62）「光と闇」
   //  ・いつも駒が1つだけ出ている。拾うと姿が変わり、次は反対の色の駒が別の場所に出る。開幕は闇
   //  ・姿が変わると、攻撃の属性・レーザーの色・ULTが変わる。受ける時の属性は闇のまま（キャラの属性は闇）
@@ -53885,6 +53955,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     else if (c.ultType === 'camilla_crimson_web') useCamillaCrimsonWebUlt(c);
     else if (c.ultType === 'shien_purple_smoke') useShienPurpleSmokeUlt(c); // build2267
     else if (c.ultType === 'nerisa_torrent') useNerisaTorrentUlt(c); // build2468
+    else if (c.ultType === 'bomb_ring') useBombRingUlt(c); // build2657
     else if (c.ultType === 'eclipse_duality') useEclipseUlt(eclipseView(c)); // build2652
     else if (c.ultType === 'chihaya_ink') useChihayaInkUlt(c); // build2531: チハヤ
     else if (c.ultType === 'conjure_homing_battery') useConjureUlt(c);

@@ -51,6 +51,7 @@
     asked = Date.now();
     try{
       const d = await R.rpc('get_character_box_status'); if(!d || d.ok !== true) return;
+      if(Array.isArray(d.published_characters)) window.setPublishedCharacters?.(d.published_characters); // build2658: サーバーが公開した新キャラ
       const first = d.released === true && !released(), n = Number(d.owned);
       st = d;
       // サーバーの所持数と違う時は、所持キャラを読み直して合わせる（おみくじ・交換・チケットの後など）

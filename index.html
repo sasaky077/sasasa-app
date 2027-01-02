@@ -434,14 +434,14 @@
   <link rel="stylesheet" href="css/towa_dark_gacha.css?v=1552">
   <link rel="stylesheet" href="css/towa_notice.css?v=1556">
   <link rel="stylesheet" href="css/towa_preflight.css?v=1548-towa-black-burgundy">
-  <link rel="stylesheet" href="css/shooting_event.css?v=2656-newyear">
+  <link rel="stylesheet" href="css/shooting_event.css?v=2658-newyear">
   <link rel="stylesheet" href="css/shot_fx.css?v=1557-shot-fx">
   <link rel="stylesheet" href="css/tower15_boss.css?v=1485-tower15">
   <link rel="stylesheet" href="css/daily_stage_select.css?v=1816-daily-left">
   <link rel="stylesheet" href="css/raid_event.css?v=852-raid-glass-canonical">
-  <link rel="stylesheet" href="css/raid_theme.css?v=2656-newyear">
+  <link rel="stylesheet" href="css/raid_theme.css?v=2658-newyear">
   <link rel="stylesheet" href="css/party_event.css?v=2204-no-best">
-  <link rel="stylesheet" href="css/newyear_event.css?v=2656-newyear">
+  <link rel="stylesheet" href="css/newyear_event.css?v=2658-newyear">
   <link rel="stylesheet" href="css/item_management.css?v=2237-piece-other">
   <link rel="stylesheet" href="css/skin_system.css?v=1069-skin-controls-fullscreen">
   <link rel="stylesheet" href="css/score_attack_chrome.css?v=696-score-self-badge-corner">
@@ -5127,7 +5127,7 @@ html:not(.hv2-home) body #global-user-frame .hv2-face {
   <img id="chara-image-viewer-img" src="" alt="">
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="js/home_banners.js?v=2656-newyear"></script>
+<script src="js/home_banners.js?v=2658-newyear"></script>
 <script id="sasaphia-notices-inline-v9">
 // =========================================================
 // Zeraphia Notices
@@ -5154,6 +5154,15 @@ window.NOTICE_ITEMS = [
     body: 'ご要望にお応えして、ホームの背景を選べるようにしました！\n新しい背景を8枚追加しています。\n\n【選べる背景】\n・暁の浮遊都市（今までの背景）\n・黄昏の鐘楼\n・蒼天の水都\n・銀雪の廃都\n・星月夜の都\n・宵闇の庭\n・夜桜の庭\n・月影の都\n・紅蓮の谷\n\n【変え方】\n1. ホームの左上のアイコンを押して、プロフィールを開く\n2. いちばん下の「HOME DESIGN」を押す\n3. 好きな背景を選ぶ\n\nどれも最初から使えます。\n\n【ホームのキャラも変えられます】\nプロフィールのキャラアイコンを押すと、ホームに出すキャラをすぐに選べます。\n\nお気に入りのキャラに似合う背景を見つけてください！',
     link: { label: '背景を選ぶ', target: 'home_background' },
     hidden: false
+  },
+  {
+    // build2658: レヴィ（恒常R）。サーバーがガチャに入れた時に、自動で出る
+    id: 'notice_levi_2658',
+    date: '2027.01.02',
+    title: '新キャラ「レヴィ」登場！',
+    body: '水属性のRキャラ「レヴィ」が、邂逅に登場！\n\nいたずら好きのおばけの女の子。おばけの爆弾を置いて、敵を待ち伏せします。\n\n【ショット】\n爆弾を最大3個まで置けます。置いてから3秒で爆発！\n\n【ULT「かごめ・おばけ爆弾」】\n敵のまわりを8個の爆弾で囲んで、逃げ道をふさぎます。2秒後に、まとめてドカン！\n\n通常・特別・限定の、どの邂逅からも出ます。Rキャラ全体の確率は変わりません。',
+    link: { label: '邂逅を見る', target: 'gacha_permanent' },
+    get hidden(){ return !(typeof window.isCharacterPublished === 'function' && window.isCharacterPublished(63)); }
   },
   {
     // build2632: 同キャラ複数所持。サーバーの released が true になったら出す（zeraphia:same-chara-release）
@@ -6723,6 +6732,11 @@ window.NOTICE_ITEMS = [
     },
     // build2535: チハヤ。特別邂逅（gacha_04）を選んだ状態で邂逅画面を開く
     special_raid_meilin: function () { if (typeof window.openSpecialRaid === 'function') window.openSpecialRaid({}); }, // build2553
+    gacha_permanent: function () {
+      try { if (typeof currentGachaId !== 'undefined') currentGachaId = 'gacha_02'; } catch (_) {}
+      if (typeof window.showMainTab === 'function') window.showMainTab('summon');
+      else if (typeof showMainTab === 'function') showMainTab('summon');
+    },
     gacha_chihaya: function () {
       try { if (typeof currentGachaId !== 'undefined') currentGachaId = 'gacha_04'; } catch (_) {}
       if (typeof window.showMainTab === 'function') window.showMainTab('summon');
@@ -6771,7 +6785,7 @@ window.NOTICE_ITEMS = [
       return;
     }
     // 邂逅が未解放（CH03-04未クリア）なら、お知らせを閉じずに案内だけ出す
-    if ((target === 'gacha_nightshade' || target === 'gacha_lexia' || target === 'gacha_wisteria' || target === 'gacha_chihaya') && typeof isGachaUnlocked === 'function' && !isGachaUnlocked()) {
+    if ((target === 'gacha_nightshade' || target === 'gacha_lexia' || target === 'gacha_wisteria' || target === 'gacha_chihaya' || target === 'gacha_permanent') && typeof isGachaUnlocked === 'function' && !isGachaUnlocked()) {
       if (typeof window.showChapter03ContentLockMessage === 'function') window.showChapter03ContentLockMessage();
       else if (typeof window.showToast === 'function') window.showToast('CHAPTER03-04をクリアすると邂逅が解放されます');
       return;
@@ -7639,7 +7653,7 @@ window.NOTICE_ITEMS = [
 
 </script>
 <!-- SHOOTING共鳴：Strategy/Battle32には依存しない -->
-<script src="js/shooting_resonance.js?v=2656-newyear"></script>
+<script src="js/shooting_resonance.js?v=2658-newyear"></script>
 <script src="js/resonance_system.js?v=2651"></script>
 <link rel="stylesheet" href="css/limitbreak_fx.css?v=1559-lbx">
 <script src="js/resonance_ui.js?v=2651"></script>
@@ -8613,6 +8627,12 @@ document.addEventListener('touchend', function (e) {
     try{ if(typeof window.refreshNewGachaDots === 'function') window.refreshNewGachaDots(); }catch(_){}
   }
 
+  // build2657: 恒常R 水属性（63）。公開時刻（shooting_characters.js の publishAt）から、全部のガチャの恒常Rに足す。R全体の割合は変えない
+  function applyGhostGacha(){
+    if(GACHA_R_IDS.indexOf(63) >= 0 || typeof window.isCharacterPublished !== 'function' || !window.isCharacterPublished(63)) return;
+    GACHA_R_IDS.push(63); GACHA_R_IDS.sort(function(a, b){ return a - b; });
+  }
+
   // build2632: 同キャラ複数所持の公開（サーバーの released が true になった時に1回だけ）
   //  恒常SRに アルノ・ミモザ、恒常Rに 7体を足す。SR・R・素材の全体の割合は変えない
   var sameCharaGachaApplied = false;
@@ -8644,14 +8664,15 @@ document.addEventListener('touchend', function (e) {
     if(typeof window.refreshVisibleGachaForRelease === 'function') window.refreshVisibleGachaForRelease();
   }
   window.refreshVisibleGachaForRelease = function(){ if(document.getElementById('screen-summon')?.classList.contains('active') && !isSummoning) renderSummonBanners(); };
+  window.addEventListener('zeraphia:characters-published', function(){ applyGhostGacha(); window.refreshVisibleGachaForRelease(); try{ updateNoticeBadge(); }catch(_){} try{ renderNoticeList(); }catch(_){} });
   window.addEventListener('zeraphia:same-chara-release', function(){
-    applyChihayaGacha(); applySameCharaGacha();
+    applyChihayaGacha(); applySameCharaGacha(); applyGhostGacha();
     var notice = (window.NOTICE_ITEMS || []).find(function(x){ return x && x.id === 'notice_same_chara_2632'; });
     if(notice){ notice.hidden = false; try{ updateNoticeBadge(); }catch(_){} try{ renderNoticeList(); }catch(_){} }
   });
 
   function getVisibleGachaBanners(){
-    applyChihayaGacha();
+    applyChihayaGacha(); applyGhostGacha();
     var used = userProfile.used_gachas || [];
     return GACHA_BANNERS.filter(function(gacha){
       if(gacha.hidden === true) return false;
@@ -22364,7 +22385,7 @@ function fadeOutOpeningBgm(){
 
 
 
-<script src="js/shooting_characters.js?v=2656-newyear"></script>
+<script src="js/shooting_characters.js?v=2658-newyear"></script>
 <script src="js/story_scenario.js?v=1742-ch08-09-scenes"></script>
 <script src="js/story_novel.js?v=2273-event-label"></script>
 <script src="js/stage_select.js?v=2628"></script>
@@ -22628,30 +22649,30 @@ window.returnToTitleScreen = function(){
   window.location.reload();
 };
 </script>
-<script src="js/shooting_event.js?v=2656-newyear"></script>
+<script src="js/shooting_event.js?v=2658-newyear"></script>
 <script src="js/shooting_party_filter.js?v=2641"></script>
 <script src="js/disc_passion.js?v=2454-boz"></script>
 <script src="js/notes_of_zeraphia.js?v=2466-howto"></script>
-<script src="js/admin_mode.js?v=2656-newyear"></script>
+<script src="js/admin_mode.js?v=2658-newyear"></script>
 <script src="js/coop_battle.js?v=2656" defer></script>
 <script src="js/multi_lobby.js?v=2654" defer></script>
-<script src="js/raid_event.js?v=2656-newyear"></script>
+<script src="js/raid_event.js?v=2658-newyear"></script>
 <script src="js/character_rows.js?v=2641"></script>
-<script src="js/skin_system.js?v=2656-newyear"></script>
+<script src="js/skin_system.js?v=2658-newyear"></script>
 <script src="js/skin_everywhere.js?v=2631"></script>
-<script src="js/title_system.js?v=2656-newyear"></script>
-<script src="js/item_tickets.js?v=2656-newyear"></script>
+<script src="js/title_system.js?v=2658-newyear"></script>
+<script src="js/item_tickets.js?v=2658-newyear"></script>
 <script src="js/inori_piece.js?v=2632"></script>
-<script src="js/item_management.js?v=2656-newyear"></script>
+<script src="js/item_management.js?v=2658-newyear"></script>
 <script src="js/party_event.js?v=2567-party"></script>
-<script src="js/newyear_battle.js?v=2656-newyear"></script>
-<script src="js/newyear_ex.js?v=2656-newyear"></script>
-<script src="js/meilin_battle.js?v=2656-newyear"></script>
-<script src="js/meilin_omikuji.js?v=2656-newyear"></script>
-<script src="js/select_gacha.js?v=2656-newyear"></script>
-<script src="js/newyear_omikuji.js?v=2656-newyear"></script>
-<script src="js/newyear_fuda.js?v=2656-newyear"></script>
-<script src="js/newyear_event.js?v=2656-newyear"></script>
+<script src="js/newyear_battle.js?v=2658-newyear"></script>
+<script src="js/newyear_ex.js?v=2658-newyear"></script>
+<script src="js/meilin_battle.js?v=2658-newyear"></script>
+<script src="js/meilin_omikuji.js?v=2658-newyear"></script>
+<script src="js/select_gacha.js?v=2658-newyear"></script>
+<script src="js/newyear_omikuji.js?v=2658-newyear"></script>
+<script src="js/newyear_fuda.js?v=2658-newyear"></script>
+<script src="js/newyear_event.js?v=2658-newyear"></script>
 <script src="js/xmas_event.js?v=2448-rpgonly"></script>
 <script src="js/xmas_shooting.js?v=2440-shoot"></script>
 <script src="js/origin_event.js?v=2643"></script>
@@ -22680,9 +22701,9 @@ window.returnToTitleScreen = function(){
 <script src="js/resonance_tower.js?v=2106-tower-save-retry"></script>
 <script src="js/phase_odyssey.js?v=2430-partydetail"></script>
 <script src="js/memory_battle.js?v=2469-perf"></script>
-<script src="js/sub_shot_lab.js?v=2656-newyear"></script>
+<script src="js/sub_shot_lab.js?v=2658-newyear"></script>
 <script src="js/towa_encounter.js?v=2632"></script>
-<script src="js/towa_dawn.js?v=2656-newyear"></script>
+<script src="js/towa_dawn.js?v=2658-newyear"></script>
 <script src="js/towa_notice.js?v=1554"></script>
 <script src="js/towa_dark_gacha.js?v=1560-soul-flame"></script>
 
@@ -24224,16 +24245,16 @@ html body #global-user-frame .hud-sweep-line-player::after{
 <link rel="stylesheet" href="css/chara_card.css?v=2582">
 <link rel="stylesheet" href="css/oshi_title.css?v=2586">
 <link rel="stylesheet" href="css/filter_compact.css?v=2251-limitbreak">
-<script src="js/home_lines.js?v=2656-newyear"></script>
+<script src="js/home_lines.js?v=2658-newyear"></script>
 <script src="js/home_v2.js?v=2640"></script>
 <script src="js/home_background.js?v=2578"></script>
 <script src="js/chara_card.js?v=2650" defer></script>
 <link rel="stylesheet" href="css/chara_box.css?v=2649">
-<script src="js/chara_box.js?v=2646" defer></script>
+<script src="js/chara_box.js?v=2658" defer></script>
 <script src="js/oshi_title.js?v=2586" defer></script>
 <script src="js/home_chara_picker.js?v=2644" defer></script>
 <script src="js/chara_favorites.js?v=1910-fav"></script>
-<script src="js/friend_support.js?v=2656-newyear"></script>
+<script src="js/friend_support.js?v=2658-newyear"></script>
 <script src="js/notice_dot.js?v=1618-notice-dot"></script>
 <script src="js/back_gesture.js?v=2405-party"></script>
 
@@ -24402,7 +24423,7 @@ html body #global-user-frame .hud-sweep-line-player::after{
 })();
 </script>
 
-<script src="js/gacha_trial.js?v=2656-newyear"></script>
+<script src="js/gacha_trial.js?v=2658-newyear"></script>
 <script src="js/bgm_guard.js?v=1997-webaudio-bgm"></script>
 <script src="js/bgm_battle_recovery.js?v=1918-bgm-recovery"></script>
 <script src="js/wake_lock.js?v=1643-wake-lock"></script>
