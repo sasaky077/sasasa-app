@@ -1,8 +1,11 @@
 /* build2631: キャラ一覧・詳細の「1体ずつ」の部品（js/chara_box.js） */
-.cbx-sub{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:2px;height:16px;background:rgba(255,251,240,.9);color:#4a3020;font:700 9px/1 "Noto Serif JP",serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;pointer-events:none}
+.cbx-sub{display:flex;align-items:center;justify-content:center;gap:2px;height:17px;color:#4a3020;font:700 9px/1 "Noto Serif JP",serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;pointer-events:none}
+/* 1行の中でカードの高さをそろえる（サブのないカードは名前を中央に） */
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid.primoa-index-grid > .zchar-card{align-self:stretch !important}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid.primoa-index-grid .zchar-card .zchar-meta{flex:1 0 auto !important}
 .cbx-sub img{width:12px!important;height:12px!important;min-width:0;flex:none;object-fit:contain}
 .cbx-sub b{font-weight:700;color:#8a5a14}
-.cbx-lock{position:absolute;right:4px;bottom:20px;z-index:6;width:18px;height:18px;padding:3px;box-sizing:border-box;border-radius:50%;background:rgba(82,52,22,.86);color:#ffe7ae;pointer-events:none}
+.cbx-lock{position:absolute;right:2px;bottom:2px;z-index:6;width:18px;height:18px;padding:3px;box-sizing:border-box;border-radius:50%;background:rgba(82,52,22,.86);color:#ffe7ae;pointer-events:none}
 .cbx-lock svg{display:block;width:100%;height:100%}
 .cbx-count{position:absolute;right:4px;bottom:4px;z-index:6;padding:3px 6px;border-radius:9px;background:rgba(82,52,22,.86);color:#fff6df;font:700 11px/1 "Cinzel",serif;pointer-events:none}
 #box-grid .box-carousel-visual .cbx-lock-btn{top:52px;color:#bfa77a}
@@ -20,10 +23,10 @@
 .lb-pick{margin:12px 0 0}
 .lb-pick-title{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px;color:#5d4322;font:700 14px/1.3 "Noto Serif JP",serif}
 .lb-pick-title small{font-weight:500;font-size:12px;color:#8d7355}
-.lb-pick-cell{position:relative;min-width:0}
-.lb-pick-cell .zcc-card{width:100%}
-.lb-pick-cell .cbx-sub{bottom:auto;top:3px;left:24px;right:3px;height:15px;font-size:0}
-.lb-pick-cell .cbx-sub b{font-size:9px}
+.lb-pick-cell{align-self:start;position:relative;min-width:0}
+html body #limitbreak-modal#limitbreak-modal .lb-pick-cell .zcc-card.zcc-card.zcc-card{display:block;width:100%;margin:0!important;vertical-align:top}
+
+
 .lb-pick-cell.is-used .zcc-card{filter:grayscale(.6);opacity:.55}
 #limitbreak-modal .lb-execute-pick-btn:disabled{opacity:.5}
 .cbx-warn{margin:8px 0;padding:10px 12px;border:1px solid #c4684f;border-radius:5px;background:#fff3ee;color:#a5321d;font:700 13px/1.5 "Noto Serif JP",serif;text-align:left}

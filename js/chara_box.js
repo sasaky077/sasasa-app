@@ -13,9 +13,12 @@
 
   // 一覧のカードに重ねる印
   function cardMarks(chara, e){
-    if(chara.__single) return (e.isLocked ? `<span class="cbx-lock" aria-label="鍵あり">${KEY(true)}</span>` : '') + subHTML(e);
+    if(chara.__single) return (e.isLocked ? `<span class="cbx-lock" aria-label="鍵あり">${KEY(true)}</span>` : '');
     return chara.__count > 1 ? `<span class="cbx-count">×${chara.__count}</span>` : '';
   }
+
+  // 一覧：イラストの下に置くサブショット（なければ空）
+  const cardSub = (chara, e) => chara.__single ? subHTML(e) : '';
 
   // 詳細：鍵のボタン（お気に入り★の下）
   const lockButtonHTML = e => `<button type="button" class="cd-fav-toggle cbx-lock-btn${e.isLocked ? ' is-on' : ''}" aria-pressed="${!!e.isLocked}" aria-label="鍵をかける" onclick="event.stopPropagation();CharaBox.toggleLock(${Number(e.id)},${R.rowId(e)})">${KEY(e.isLocked)}</button>`;
@@ -216,6 +219,6 @@
     draw(); document.body.appendChild(el);
   }
 
-  window.CharaBox = Object.freeze({ cardMarks, lockButtonHTML, toggleLock, show, warnHTML, subHTML, renderBar, openExpand, setMode, isFull, openFull, lapReward, released, status:() => st, reload:loadStatus });
+  window.CharaBox = Object.freeze({ cardMarks, cardSub, lockButtonHTML, toggleLock, show, warnHTML, subHTML, renderBar, openExpand, setMode, isFull, openFull, lapReward, released, status:() => st, reload:loadStatus });
   window.addEventListener('zeraphia:rows-loaded', () => void loadStatus());
 })();
