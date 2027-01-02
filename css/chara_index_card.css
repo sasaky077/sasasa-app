@@ -17,10 +17,11 @@ html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar
 /* レアリティ：右上の小さな札 */
 #box-grid .cl-rare{position:absolute;right:-1px;top:-1px;z-index:9;box-sizing:border-box;min-width:19px;height:15px;padding:0 5px 0 6px;border-bottom:1px solid #c49a50;border-left:1px solid #c49a50;border-bottom-left-radius:8px;background:linear-gradient(180deg,rgba(255,254,249,.97),rgba(252,241,220,.95));color:#5a3a18;font:700 10px/14px "Cinzel","Noto Serif JP",serif;letter-spacing:.02em;text-align:center;pointer-events:none}
 #box-grid .rarity-sr .cl-rare{min-width:24px;border-color:#c9a3dc;background:linear-gradient(100deg,rgba(255,240,249,.97),rgba(255,252,238,.97) 45%,rgba(232,244,255,.97));color:#5b3470}
-/* 印：育成の赤い点は枠の外の角、お気に入りの★は札の下 */
+/* 印：育成の赤い点は枠の外の角、お気に入りは絵の左下 */
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-notice{top:-9px!important;right:-9px!important}
-#box-grid#box-grid .primoa-index-card .zchar-fav-star{right:2px;top:17px;z-index:6;font-size:14px}
-html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-attribute{top:-5px!important;left:-5px!important;width:clamp(21px,5.9vw,27px)!important;height:clamp(21px,5.9vw,27px)!important}
+/* お気に入り：絵の左下のリボン（登録したカードだけ）。右下の鍵と下端をそろえる */
+#box-grid#box-grid .primoa-index-card .zchar-fav-star{left:1px;right:auto;top:auto;bottom:0;z-index:8;width:14px;height:17px;font-size:0;line-height:0;text-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 34'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%238a5c1e'/%3E%3Cstop offset='.16' stop-color='%23e3bd6c'/%3E%3Cstop offset='.42' stop-color='%23c0893a'/%3E%3Cstop offset='.74' stop-color='%23a06c27'/%3E%3Cstop offset='1' stop-color='%236f4613'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3c9'/%3E%3Cstop offset='.5' stop-color='%23dcae5a'/%3E%3Cstop offset='1' stop-color='%23f6dc9a'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fbeec9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1.500 1.500H26.500V32.300L14 25.300 1.500 32.300Z' fill='url(%23a)' stroke='%235f3a0e' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M2.700 2.700H25.300V30.200L14 23.900 2.700 30.200Z' fill='none' stroke='url(%23b)' stroke-width='1.300' stroke-linejoin='round'/%3E%3Cpath d='M4 4H24V6.200H4Z' fill='%23fff6d6' opacity='.4'/%3E%3Cpath d='M14 6 16.300 11 21.700 11.600 17.700 15.300 18.800 20.700 14 18 9.200 20.700 10.300 15.300 6.300 11.600 11.700 11Z' fill='url(%23c)' stroke='%237a4d16' stroke-width='.9' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;filter:drop-shadow(0 1px 1.500px rgba(60,38,14,.45))}
+html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-attribute{top:-4px!important;left:-4px!important;width:clamp(18px,5.05vw,23px)!important;height:clamp(18px,5.05vw,23px)!important}
 #box-grid .cbx-lock{z-index:8;right:1px;bottom:1px;width:19px;height:19px;box-shadow:0 0 0 1px #d9b46a,0 1px 3px rgba(60,38,14,.45)}
 
 /* 下段：どのカードも同じ高さ */
@@ -33,11 +34,11 @@ html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar
 html body #screen-zukan.zchar-redesign.is-primoa-index #box-grid#box-grid .zchar-card .zchar-level{line-height:1.05!important}
 
 /* 限界突破の宝石 */
-#box-grid .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp) 0 0/100% 500% no-repeat;pointer-events:none}
+#box-grid .cl-gems{position:relative;display:block;flex:none;width:calc(100% + 4px);max-width:96px;aspect-ratio:86/21;margin:0 -2px 1px;z-index:8;background:url(../images/cl_gems.webp?v=2664) 0 0/100% 500% no-repeat;pointer-events:none}
 #box-grid .cl-gems.lb-1{background-position:0 25%}#box-grid .cl-gems.lb-2{background-position:0 50%}#box-grid .cl-gems.lb-3{background-position:0 75%}#box-grid .cl-gems.lb-4{background-position:0 100%}
 /* 完凸：5秒に1回、左から右へ光が通る（宝石の形の中だけ。見えているカードだけ動く） */
-#box-grid .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp) 0 0/100% 100% no-repeat}
-#box-grid .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4) 32%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.4) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
+#box-grid .cl-gems.lb-4 i{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat;mask:url(../images/cl_gem_mask.webp?v=2664) 0 0/100% 100% no-repeat}
+#box-grid .cl-gems.lb-4 i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:26%;background:linear-gradient(100deg,transparent,rgba(255,253,246,.2) 32%,rgba(255,253,246,.6) 50%,rgba(255,253,246,.2) 68%,transparent);transform:translateX(-110%);animation:clShine 5s linear infinite;animation-delay:inherit;animation-play-state:paused}
 #box-grid .cl-gems.lb-4.is-seen i::before{animation-play-state:running}
 @keyframes clShine{0%,78%{transform:translateX(-110%)}97%,100%{transform:translateX(400%)}}
 @media (prefers-reduced-motion:reduce){#box-grid .cl-gems.lb-4 i{display:none}}
