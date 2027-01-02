@@ -40,7 +40,7 @@
     if(!data)return null;
     return Math.max(0,Math.min(maxLb(),Number(data.limitBreak??data.limit_break??0)||0));
   }
-  function lbLabel(k){const n=Number(k);return n<=0?'無凸':n>=maxLb()?'完凸':n+'凸';}
+  function lbLabel(k){const n=Number(k);return n<=0?'0凸':n>=maxLb()?'完凸':n+'凸';}
   // build2027: ULT検索（ULT名・ULT説明文）。判定は shooting_characters.js の共通関数。
   function ultOk(id){
     const q=state.ult.trim();if(!q)return true;

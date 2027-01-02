@@ -3529,7 +3529,7 @@
     eclipseUltNames: { light: '白蝕', dark: '黒蝕' },
     ultHeartCount: 3, ultHeartHealPercent: 0.30,                                     // 光：アンジェと同じハート
     eclipseBindMs: 5000, eclipseWeakTakenMultiplier: 1.25, eclipseWeakAttackMultiplier: 0.75, // 闇：チハヤと同じ弱体化
-    burstNeed: 32, ultGainPerHit: 0.32, // 当て続けて約19秒（テストは約9秒）。黒蝕の間はゲージが溜まらない
+    burstNeed: 32, ultGainPerHit: 0.32, // 当て続けて約19秒（テストは約9秒）
   });
 
   // build1326: ULT説明の共通テンプレート。個別の固有名・他キャラへの参照を入れず、
@@ -3638,7 +3638,7 @@
       case 'bomb_ring':
         return '敵のまわりを爆弾' + String(num(c.ringBombCount, 8)) + '個で囲み、中の敵の移動を止める。' + sec(c.ringFuseMs, 2000) + '後に一斉に爆発し、1個ごとに通常ショットと同じ' + atk(c.shotPowerRate, 0.95) + 'のダメージ（全段で' + atk(num(c.shotPowerRate, 0.95) * num(c.ringBombCount, 8)) + '）。' + note('囲まれた敵も攻撃はしてくる');
       case 'eclipse_duality':
-        return CLEAR + '光の姿「白蝕」：回復ハートを' + String(num(c.ultHeartCount, 3)) + '個出現。拾うと最大HPの' + pct(c.ultHeartHealPercent, 0.3) + 'を回復。／闇の姿「黒蝕」：' + ACTION_STOP + '＋弱体化（受けるダメージ' + pct(num(c.eclipseWeakTakenMultiplier, 1.25) - 1, 0.25) + 'アップ・攻撃力' + pct(1 - num(c.eclipseWeakAttackMultiplier, 0.75), 0.25) + 'ダウン）：' + sec(c.eclipseBindMs, 5000) + '間。' + note('発動した時の姿で決まる。黒蝕の間はULTゲージが溜まらない');
+        return CLEAR + '光の姿「白蝕」：回復ハートを' + String(num(c.ultHeartCount, 3)) + '個出現。拾うと最大HPの' + pct(c.ultHeartHealPercent, 0.3) + 'を回復。／闇の姿「黒蝕」：' + ACTION_STOP + '＋弱体化（受けるダメージ' + pct(num(c.eclipseWeakTakenMultiplier, 1.25) - 1, 0.25) + 'アップ・攻撃力' + pct(1 - num(c.eclipseWeakAttackMultiplier, 0.75), 0.25) + 'ダウン）：' + sec(c.eclipseBindMs, 5000) + '間。' + note('発動した時の姿で決まる');
       case 'nerisa_torrent':
         return '画面の下から上へ、横幅いっぱいの濁流が' + sec(c.nerisaTorrentDurationMs, 3000) + '間流れる。流れに触れた敵弾は消え、敵を上へ押し流して合計' + atk(c.nerisaTorrentAtkMultiplier, 3.5) + 'のダメージ。当たった敵は水浸し：' + sec(c.nerisaSoakMs, 6000) + '間、水属性から受けるダメージが' + mul(c.nerisaSoakAquaMultiplier, 1.2) + '。' + note('ボスは押し流せない');
       case 'camilla_crimson_web':

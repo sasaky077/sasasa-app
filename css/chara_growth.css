@@ -1,0 +1,245 @@
+/* =========================================================
+   build2682: 育成まわりの3画面の見た目
+   ・レベルアップ（#character-levelup-modal .gl）
+   ・キャラクター詳細のモーダル（#detail-modal .modal。素材の詳細 is-gacha-material-result は前のまま）
+   ・キャラ詳細の画面（#box-grid .gd-page）
+   共通の部品：gd-panel（金の枠）／gd-rows（1行＝名前と値）／gd-rule（区切り）／gd-name（名前）／gd-bar（EXP）／gl-btn（ボタン）／detail-section-title（六角の札）
+   絵は images/gd_*.webp。--u が1px分（幅401を基準）
+   ========================================================= */
+:root{--gd-dia:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 19 10 10 19 1 10Z' fill='%23c9994b' stroke='%238c6227'/%3E%3Cpath d='M10 3 17 10H10Z' fill='%23fff1c8' opacity='.8'/%3E%3Cpath d='M10 17 3 10H10Z' fill='%237b531c' opacity='.3'/%3E%3C/svg%3E")}
+
+/* ---------- 共通の部品 ---------- */
+.gd-panel{position:relative;box-sizing:border-box;border:0;background:none}
+.gd-panel::before{content:"";position:absolute;inset:0;z-index:0;border:0 solid transparent;border-width:22px;border-image:url(../images/gd_panel.webp) 66 fill/22px stretch;filter:drop-shadow(0 2px 4px rgba(120,86,36,.13));pointer-events:none}
+.gd-panel>*{position:relative}
+.gd-rule{height:9px;background:var(--gd-dia) 50%/9px 9px no-repeat,linear-gradient(90deg,transparent,#cda55c 30% calc(50% - 9px),transparent calc(50% - 9px) calc(50% + 9px),#cda55c calc(50% + 9px) 70%,transparent) 50%/100% 1px no-repeat}
+.gd-name{display:flex!important;align-items:center;justify-content:center;gap:14px;color:#2b190b;font:700 24px/1.3 "Noto Serif JP",serif;letter-spacing:.14em;text-align:center}
+.gd-name::before,.gd-name::after{content:"";flex:none;width:46px;height:9px;background:var(--gd-dia) 100%/9px 9px no-repeat,linear-gradient(90deg,transparent,#cda55c) 0 50%/calc(100% - 10px) 1px no-repeat}
+.gd-name::before{margin-right:-.06em}.gd-name::after{transform:scaleX(-1);margin-left:-.14em}
+.gd-bar{position:relative;display:block;height:10px;overflow:hidden;border:1px solid #b98d45;border-radius:9px;background:linear-gradient(180deg,#e2d3b6,#f6ecd9);box-shadow:0 0 0 1.5px #fffaf0,0 0 0 2.300px rgba(201,160,90,.55),0 2px 4px rgba(110,76,24,.18)}
+.gd-bar b,.gd-bar i{position:absolute;left:0;top:0;bottom:0;display:block}
+.gd-bar b{background:linear-gradient(180deg,#f8dd94 0%,#dba93e 32%,#b27b1e 72%,#cf9a35 100%)}
+.gd-bar i{background:repeating-linear-gradient(115deg,rgba(226,176,80,.9) 0 5px,rgba(250,226,166,.95) 5px 10px);animation:gdGain 1.100s ease-in-out infinite alternate}
+@keyframes gdGain{from{opacity:.55}to{opacity:1}}
+/* 名前と値の行 */
+.gd-rows{padding:5px 17px}
+.gd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:29px;padding:3px 1px;border-bottom:1px solid rgba(190,158,106,.5);color:#45301a}
+.gd-row:last-child{border-bottom:0}
+.gd-row>span{flex:none;font:600 13.5px/1.4 "Noto Serif JP",serif;letter-spacing:.04em}
+.gd-row>b{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:0 8px;min-width:0;text-align:right;color:#3a2613;font:600 14.5px/1.4 "Cinzel","Noto Serif JP",serif}
+.gd-row>b em{min-width:40px;font-style:normal;text-align:right}
+html body :is(#detail-modal,#x) .gd-row .cl-gems.cl-gems{flex:none;width:146px;max-width:none;margin:-5px -8px -5px 0}
+.gd-row>b.is-long{font-size:12.5px}
+.gd-row .detail-type-icon-wrap,.gd-sum-el .detail-type-icon-wrap{display:flex!important;align-items:center;gap:9px;margin:0!important;padding:0!important}
+html body .gd-row img.detail-element-type-icon.detail-element-type-icon{width:30px!important;height:30px!important;max-width:none!important;margin:-1px 0!important;filter:drop-shadow(0 1px 2px rgba(70,46,14,.35))!important}
+.gd-row .detail-element-type-label,.gd-sum-el .detail-element-type-label{color:#7d6a52!important;font:600 14px/1 "Cinzel",serif!important;letter-spacing:.12em!important}
+
+/* ---------- ボタン ---------- */
+html body button.gl-btn.gl-btn.gl-btn{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0 solid transparent!important;border-width:0 16px!important;border-radius:0!important;border-image:url(../images/gd_btn.webp) 0 48 fill/0 16px stretch!important;background:none!important;box-shadow:none!important;filter:drop-shadow(0 2px 3px rgba(110,76,24,.2));color:#43270f!important;-webkit-text-fill-color:currentColor!important;font:700 17px/1 "Noto Serif JP",serif!important;letter-spacing:.06em!important;text-indent:0!important;text-shadow:0 1px 0 rgba(255,255,255,.75)!important;white-space:nowrap!important;opacity:1!important;cursor:pointer}
+html body button.gl-btn.gl-btn.gl-btn::before,html body button.gl-btn.gl-btn.gl-btn::after{content:none!important}
+html body button.gl-btn.gl-btn.is-main,html body button.gl-btn.gl-btn.gl-go:not(:disabled){border-image-source:url(../images/gd_btn_on.webp)!important;color:#fffaf0!important;text-shadow:0 1px 2px rgba(66,40,6,.75)!important}
+html body button.gl-btn.gl-btn.gl-go:disabled{border-image-source:url(../images/gd_btn_off.webp)!important;color:#a79c8c!important;text-shadow:0 1px 0 rgba(255,255,255,.7)!important}
+html body button.gl-btn.gl-btn.is-max{border-image-source:url(../images/gd_btn_max.webp)!important;color:#77654d!important;cursor:default}
+html body button.gl-btn.gl-btn:not(:disabled):active{transform:translateY(1px)!important;filter:brightness(.95)}
+
+/* =========================================================
+   レベルアップ
+   ========================================================= */
+html body #character-levelup-modal#character-levelup-modal{--u:min(calc(100vw / 401),calc(100dvh / 652),1.1px);padding:0!important;background:rgba(247,243,235,.66)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#character-levelup-modal .gl{position:relative;box-sizing:border-box;width:calc(366*var(--u));padding:calc(19*var(--u)) calc(17*var(--u)) calc(22*var(--u));color:#43270f;font-family:"Noto Serif JP",serif;text-align:center;filter:drop-shadow(0 10px 22px rgba(74,50,16,.3))}
+#character-levelup-modal .gl::before{content:"";position:absolute;inset:0;z-index:0;border:0 solid transparent;border-width:calc(40*var(--u));border-image:url(../images/gd_frame.webp) 120 fill/calc(40*var(--u)) stretch;background:none}
+#character-levelup-modal .gl::after{content:"";position:absolute;inset:calc(-1*var(--u)) 0;background:var(--gd-dia) 50% 0/calc(11*var(--u)) calc(11*var(--u)) no-repeat,var(--gd-dia) 50% 100%/calc(11*var(--u)) calc(11*var(--u)) no-repeat;pointer-events:none}
+#character-levelup-modal .gl>*{position:relative;z-index:1}
+html body #character-levelup-modal .gl>button.gl-close{position:absolute!important;right:calc(14*var(--u))!important;top:calc(14*var(--u))!important;z-index:3;width:calc(32*var(--u))!important;height:calc(32*var(--u))!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M20 3H44L61 20V44L44 61H20L3 44V20Z' fill='%23fffaf0' stroke='%23c0934c' stroke-width='3'/%3E%3Cpath d='M22 8H42L56 22V42L42 56H22L8 42V22Z' fill='none' stroke='%23e0c48c' stroke-width='1.5'/%3E%3Cpath d='M21 21 43 43M43 21 21 43' stroke='%233a2210' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") 50%/contain no-repeat!important;box-shadow:none!important;filter:drop-shadow(0 2px 3px rgba(110,76,24,.28))}
+#character-levelup-modal .gl>button.gl-close::after{content:"";position:absolute;inset:-8px}
+.gl-kicker{display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));color:#97691f;font:600 calc(9.5*var(--u))/1 "Cinzel",serif;letter-spacing:.24em}
+.gl-kicker::before,.gl-kicker::after{content:"";width:calc(40*var(--u));height:calc(7*var(--u));background:var(--gd-dia) 100%/calc(7*var(--u)) calc(7*var(--u)) no-repeat,linear-gradient(90deg,transparent,#cda55c) 0 50%/calc(100% - 7px) 1px no-repeat}
+.gl-kicker::after{transform:scaleX(-1);margin-left:-.24em}
+html body #character-levelup-modal .gl-title{display:flex!important;align-items:center;justify-content:center;gap:calc(3*var(--u));margin:calc(4*var(--u)) 0 calc(7*var(--u))!important;padding:0!important;border:0!important;background:none!important;color:#3a2110!important;font:700 calc(21.5*var(--u))/1.25 "Noto Serif JP",serif!important;letter-spacing:.02em!important;text-indent:0!important;text-shadow:none!important}
+.gl-title::before,.gl-title::after{content:"";width:calc(41*var(--u));height:calc(17*var(--u));background:url(../images/gd_flourish.webp) 50%/contain no-repeat}
+.gl-title::after{transform:scaleX(-1)}
+#character-levelup-modal .gd-name{margin:calc(6*var(--u)) 0 0;font-size:calc(22*var(--u));line-height:1.35}
+.gl-level{display:flex;align-items:center;justify-content:center;gap:calc(20*var(--u));height:calc(38*var(--u));color:#7c5114;font:700 calc(28*var(--u))/1 "Cinzel","Noto Serif JP",serif;letter-spacing:0;white-space:nowrap}
+.gl-level span{background:linear-gradient(180deg,#a8761f,#6e450d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.gl-level img{width:calc(84*var(--u));height:calc(26*var(--u));filter:drop-shadow(0 2px 2px rgba(90,60,14,.3))}
+.gl-exp{margin:calc(1*var(--u)) 0 calc(5*var(--u));color:#5f4a31;font:600 calc(11.5*var(--u))/1.2 "Cinzel","Noto Serif JP",serif;letter-spacing:.08em}
+#character-levelup-modal .gd-bar{width:calc(298*var(--u));height:calc(9*var(--u));margin:0 auto calc(10*var(--u))}
+/* 素材 */
+.gl-materials{display:grid;gap:calc(8*var(--u));margin:calc(7*var(--u)) 0 calc(11*var(--u))}
+.gl-mat{display:flex;align-items:center;gap:calc(9*var(--u));height:calc(60*var(--u));padding:0 calc(8*var(--u));box-sizing:border-box;border:1px solid #e2cfa9;border-radius:calc(7*var(--u));background:linear-gradient(180deg,#fffdf8,#fcf5e9);box-shadow:inset 0 0 0 1.5px #fff,0 1px 4px rgba(120,86,36,.18);text-align:left}
+.gl-mat-img{flex:none;width:calc(50*var(--u));height:calc(50*var(--u));box-sizing:border-box;padding:calc(3*var(--u));border:1px solid #d3b274;border-radius:calc(3*var(--u));background:radial-gradient(circle at 50% 42%,#fffdf6,#f6ead2);box-shadow:inset 0 0 0 1.5px #fffaf0,inset 0 0 0 2.200px rgba(211,178,116,.55)}
+.gl-mat-img img{display:block;width:100%;height:100%;object-fit:contain}
+.gl-mat-info{flex:1;min-width:0}
+.gl-mat-info strong{display:block;color:#3a2110;font:700 calc(14.5*var(--u))/1.3 "Noto Serif JP",serif;letter-spacing:.02em;white-space:nowrap}
+.gl-mat-info p{display:flex;align-items:center;gap:calc(8*var(--u));margin:calc(4*var(--u)) 0 0;white-space:nowrap}
+.gl-mat-info em{padding:calc(2*var(--u)) calc(5*var(--u));border:1px solid #d3b274;border-radius:3px;background:#fdf3dd;color:#7c5114;font:600 calc(10*var(--u))/1.2 "Cinzel","Noto Serif JP",serif}
+.gl-mat-info p span{color:#6b5436;font:500 calc(10.5*var(--u))/1 "Noto Serif JP",serif}.gl-mat-info p b{color:#2b190b;font:700 calc(12.5*var(--u))/1 "Cinzel",serif}
+.gl-step{display:flex;flex:none;gap:calc(5*var(--u))}
+html body #character-levelup-modal .gl-step button,.gl-step span{display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:calc(36*var(--u))!important;height:calc(33*var(--u))!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:1px solid #c79f58!important;border-radius:calc(4*var(--u))!important;background:linear-gradient(180deg,#fffdf7,#f6e9cf)!important;box-shadow:inset 0 0 0 1.5px #fffaf0,0 1px 2px rgba(110,76,24,.16)!important;color:#5d3d12!important;-webkit-text-fill-color:currentColor!important;font:400 calc(21*var(--u))/1 "Noto Serif JP",serif!important;text-shadow:none!important;touch-action:manipulation}
+html body #character-levelup-modal .gl-step span{width:calc(35*var(--u))!important;color:#a5977f!important;font:700 calc(17*var(--u))/1 "Cinzel",serif!important}
+html body #character-levelup-modal .gl-step span.is-picked{color:#2b190b!important}
+html body #character-levelup-modal .gl-step button:disabled{border-color:#c6bcab!important;background:linear-gradient(180deg,#d9d1c5,#c9c0b3)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)!important;color:#f4efe6!important;opacity:1!important}
+html body #character-levelup-modal .gl-step button:not(:disabled):active{transform:scale(.95);filter:brightness(.95)}
+/* 上限まで */
+html body #character-levelup-modal button.gl-btn.gl-max.gl-max{height:calc(36*var(--u))!important;font-size:calc(15.5*var(--u))!important}
+.gl-max span{display:flex;align-items:center;gap:calc(22*var(--u))}
+.gl-max span::before,.gl-max span::after{content:"";width:calc(40*var(--u));height:7px;background:var(--gd-dia) 100%/7px 7px no-repeat,linear-gradient(90deg,transparent,#cda55c) 0 50%/calc(100% - 8px) 1px no-repeat}
+.gl-max span::after{transform:scaleX(-1)}
+html body #character-levelup-modal button.gl-btn.gl-max.gl-max:disabled{opacity:.62!important;color:#a89a83!important}
+/* 強化後 */
+.gl-sum{margin:calc(10*var(--u)) 0 calc(12*var(--u));padding:calc(10*var(--u)) calc(16*var(--u)) calc(9*var(--u))}
+.gl-target{display:grid;grid-template-columns:auto 1fr;align-items:center;min-height:calc(46*var(--u));padding-bottom:calc(5*var(--u));border-bottom:1px dashed rgba(201,160,90,.6);text-align:left}
+.gl-target>span{display:flex;align-items:center;gap:calc(5*var(--u));color:#6e450d;font:700 calc(14*var(--u))/1.2 "Noto Serif JP",serif}
+.gl-target>span::before{content:"";width:calc(10*var(--u));height:calc(11*var(--u));background:var(--gd-dia) 50%/contain no-repeat}
+.gl-target>strong{display:flex;align-items:center;justify-content:flex-end;gap:calc(8*var(--u));color:#43270f;font:700 calc(18.5*var(--u))/1 "Cinzel","Noto Serif JP",serif;white-space:nowrap}
+.gl-target em{width:calc(15*var(--u));height:calc(9*var(--u));overflow:hidden;text-indent:-99px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'%3E%3Cpath d='M1 9H28M20 2 28 9 20 16' fill='none' stroke='%23b98b43' stroke-width='2.400'/%3E%3C/svg%3E") 50%/contain no-repeat}
+.gl-target ins{color:#2b190b;text-decoration:none}
+#character-levelup-modal.is-level-gain .gl-target ins{color:#a2690a}
+.gl-target sup{align-self:center;margin-left:calc(-2*var(--u));padding:calc(3*var(--u)) calc(5*var(--u));border-radius:3px;background:linear-gradient(180deg,#d9b056,#a87726);color:#fffaf0;font:700 calc(10.5*var(--u))/1 "Cinzel",serif;text-shadow:0 1px 1px rgba(66,40,6,.5)}
+.gl-target>small{grid-column:1/-1;display:flex;align-items:center;gap:calc(3*var(--u));color:#ad2418;font:600 calc(11*var(--u))/1.3 "Noto Serif JP",serif}
+.gl-target>small::before{content:"";width:calc(12*var(--u));height:calc(11*var(--u));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 1 23 21H1Z' fill='%23ad2418'/%3E%3Cpath d='M12 8v6' stroke='%23fff' stroke-width='2.400' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17.600' r='1.400' fill='%23fff'/%3E%3C/svg%3E") 50%/contain no-repeat}
+.gl-cost{display:flex;align-items:center;justify-content:space-between;padding-top:calc(8*var(--u));color:#5f4a31;font:600 calc(12*var(--u))/1 "Noto Serif JP",serif;white-space:nowrap}
+.gl-cost b{color:#7c5114;font:700 calc(14.5*var(--u))/1 "Cinzel",serif}
+.gl-cost .lv-cost-coin{display:flex;align-items:center;gap:calc(5*var(--u))}.gl-cost .lv-cost-coin b{color:#2b190b}
+.gl-cost .lv-cost-coin img{width:calc(18*var(--u));height:calc(18*var(--u))}
+.gl-cost small{color:#8d7a61;font:500 calc(11.5*var(--u))/1 "Cinzel",serif}
+.gl-cost .is-short,.gl-cost .is-short b{color:#ad2418!important}
+.gl-actions{display:grid;grid-template-columns:150fr 170fr;gap:calc(12*var(--u))}
+html body #character-levelup-modal .gl-actions button.gl-btn.gl-btn{height:calc(44*var(--u))!important;font-size:calc(16.5*var(--u))!important}
+
+/* =========================================================
+   能力の中身（モーダルと画面で同じ）
+   ========================================================= */
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-section-title{display:flex!important;align-items:center!important;justify-content:center!important;height:26px!important;min-height:0!important;margin:13px 0 7px!important;padding:0!important;border:0!important;box-shadow:none!important;background:url(../images/gd_tag.webp) 50%/160px 26px no-repeat,linear-gradient(90deg,transparent,#cda55c 14% calc(50% - 79px),transparent calc(50% - 79px) calc(50% + 79px),#cda55c calc(50% + 79px) 86%,transparent) 50%/100% 1px no-repeat!important;color:#4a3118!important;font:700 13.5px/1 "Noto Serif JP",serif!important;letter-spacing:.06em!important;text-shadow:none!important}
+html body :is(#detail-modal#detail-modal #detail-opts,#box-grid#box-grid .gd-scroll) .detail-section-title:is(::before,::after){content:none!important;display:none!important}
+html body :is(#detail-modal#detail-modal #detail-opts,#box-grid#box-grid .gd-scroll) .detail-section-title::before,html body :is(#detail-modal#detail-modal #detail-opts,#box-grid#box-grid .gd-scroll) .detail-section-title::after{content:none!important;display:none!important}
+.gd-rows+.gd-rows{margin-top:7px}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-shooting-note{margin:8px 4px 0!important;padding:0!important;color:#7d6a52!important;font:500 10.5px/1.6 "Noto Serif JP",serif!important;text-align:left!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-shooting-section{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+/* ULT・フレンドスキル・凸の効果も同じ金の枠 */
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) :is(.detail-shooting-card,.lb-bonus-box){position:relative!important;display:block!important;margin:0!important;padding:12px 16px 13px!important;border:0 solid transparent!important;border-radius:0!important;border-image:none!important;background:none!important;box-shadow:none!important;text-align:left!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) :is(.detail-shooting-card,.lb-bonus-box)::before{content:""!important;position:absolute!important;inset:0!important;z-index:0;display:block!important;width:auto!important;height:auto!important;border:0 solid transparent!important;border-width:22px!important;border-image:url(../images/gd_panel.webp) 66 fill/22px stretch!important;background:none!important;filter:drop-shadow(0 2px 4px rgba(120,86,36,.13));pointer-events:none}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) :is(.detail-shooting-card,.lb-bonus-box)>*{position:relative!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-shooting-ult-head{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;margin:0 0 8px!important;padding:0 0 7px!important;border:0!important;border-bottom:1px solid rgba(190,158,106,.5)!important;color:#3a2110!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-shooting-ult-head :is(strong,b){color:#3a2110!important;font:700 15.5px/1.35 "Noto Serif JP",serif!important;letter-spacing:.03em!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-ult-element-icon{width:22px!important;height:22px!important;margin:0!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .detail-shooting-desc{margin:0!important;padding:0!important;color:#4f3c27!important;font:500 12.5px/1.75 "Noto Serif JP",serif!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-row{display:flex!important;align-items:center!important;gap:11px!important;min-height:36px!important;margin:0!important;padding:5px 0!important;border:0!important;border-bottom:1px solid rgba(190,158,106,.5)!important;border-radius:0!important;background:none!important;box-shadow:none!important;opacity:1!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-row:last-child{border-bottom:0!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-row:is(.next,.locked,.unlocked)::before{content:none!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-level{display:block!important;flex:none!important;width:38px!important;min-width:0!important;height:auto!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#8a5d17!important;font:700 13.5px/1.3 "Noto Serif JP",serif!important;text-align:left!important;text-shadow:none!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-body{flex:1!important;min-width:0!important;margin:0!important;padding:0!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-summary{color:#3a2613!important;font:600 12.5px/1.45 "Noto Serif JP",serif!important;text-align:left!important}
+html body :is(#detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-state{flex:none!important;padding:0!important;border:0!important;background:none!important;color:#97866d!important;font:600 11px/1 "Noto Serif JP",serif!important}
+html body :is(#detail-modal#detail-modal #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-row.unlocked .lb-bonus-state{color:#96600f!important}
+html body :is(#detail-modal#detail-modal #detail-opts,#box-grid#box-grid .gd-scroll) .lb-bonus-row:not(.unlocked) :is(.lb-bonus-level,.lb-bonus-summary){opacity:.6!important}
+
+/* =========================================================
+   キャラクター詳細（モーダル）：枠と見出しは動かず、中だけ動く
+   ========================================================= */
+.gd-head{display:none}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result){--m:max(20px,calc(env(safe-area-inset-top) + 8px));--mb:max(20px,calc(env(safe-area-inset-bottom) + 8px));align-items:stretch!important;justify-content:center!important;padding:var(--m) 0 var(--mb)!important;box-sizing:border-box!important;background:rgba(48,42,34,.66)!important;overflow:hidden!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result)>.modal{position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;width:min(calc(100vw - 20px),410px)!important;max-width:none!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important;padding:0 11px 18px!important;border:solid transparent!important;border-width:11px!important;border-radius:0!important;border-image:url(../images/gd_frame.webp) 120 fill/40px stretch!important;background:none!important;box-shadow:none!important;filter:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;color:#45301a!important;text-align:center}
+html body #detail-modal#detail-modal>.modal::-webkit-scrollbar{display:none}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result)>.modal::before,html body #detail-modal#detail-modal:not(.is-gacha-material-result)>.modal::after{content:none!important;display:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result).active::before,html body #detail-modal#detail-modal:not(.is-gacha-material-result).active::after{content:""!important;position:absolute!important;left:50%!important;right:auto!important;top:calc(var(--m) - 1px)!important;bottom:auto!important;z-index:2002!important;display:block!important;width:12px!important;height:12px!important;margin-left:-6px!important;border:0!important;background:var(--gd-dia) 50%/contain no-repeat!important;opacity:1!important;transform:none!important;pointer-events:none}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result).active::after{top:auto!important;bottom:calc(var(--mb) - 1px)!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) :is(.detail-modal-back-btn,.detail-modal-gacha-close,#btn-detail-close,.gacha-pickup-title-name,#detail-stat-table){display:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .gd-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:center;height:46px;margin:0 -11px 8px;padding-top:2px;background:linear-gradient(180deg,#fbf6ee 84%,rgba(251,246,238,0));clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%,0 18px)}
+html body #detail-modal#detail-modal .gd-head h2{position:relative;margin:0!important;padding:0 0 8px!important;border:0!important;color:#3f2813!important;font:700 17.5px/1.3 "Noto Serif JP",serif!important;letter-spacing:.06em!important;text-shadow:none!important}
+html body #detail-modal#detail-modal .gd-head h2::after{content:"";position:absolute;left:50%;bottom:0;width:250px;height:9px;transform:translateX(-50%);background:var(--gd-dia) 50%/9px 9px no-repeat,linear-gradient(90deg,transparent,#b98d45 12% calc(50% - 9px),transparent calc(50% - 9px) calc(50% + 9px),#b98d45 calc(50% + 9px) 88%,transparent) 50%/100% 1px no-repeat}
+html body #detail-modal#detail-modal .gd-head h2::before{content:none!important}
+html body #detail-modal#detail-modal .gd-head button{position:absolute!important;right:7px!important;top:3px!important;width:40px!important;height:40px!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M13 13 27 27M27 13 13 27' stroke='%234a3018' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E") 50%/contain no-repeat!important;box-shadow:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-header{display:block!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-chara-visual{display:block!important;width:min(calc(100% - 16px),calc(100dvh - 520px))!important;min-width:236px!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0 auto!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-visual-wrap{position:relative!important;display:block!important;width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:0 2px 7px rgba(90,64,29,.18)!important;overflow:visible!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-visual-wrap::before{content:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-visual-wrap::after{content:""!important;position:absolute!important;inset:0!important;z-index:2;display:block!important;width:auto!important;height:auto!important;border:0 solid transparent!important;border-width:28px!important;border-image:url(../images/gd_photo.webp) 120/28px stretch!important;background:none!important;box-shadow:none!important;opacity:1!important;pointer-events:none}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-main-img{position:absolute!important;inset:3px!important;display:block!important;width:calc(100% - 6px)!important;height:calc(100% - 6px)!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;object-fit:cover!important;object-position:50% 12%!important;box-shadow:none!important;transform:none!important;filter:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .detail-visual-wrap>.detail-element-img{display:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-name{display:flex!important;align-items:center;justify-content:center;gap:12px;position:static!important;width:auto!important;margin:9px 0 0!important;padding:0!important;border:0!important;background:none!important;color:#2b190b!important;font:700 19px/1.3 "Noto Serif JP",serif!important;letter-spacing:.1em!important;text-align:center!important;text-shadow:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-name::before,html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-name::after{content:""!important;flex:none;display:block!important;position:static!important;width:42px!important;height:8px!important;margin:0!important;border:0!important;opacity:1!important;background:var(--gd-dia) 100%/8px 8px no-repeat,linear-gradient(90deg,transparent,#cda55c) 0 50%/calc(100% - 9px) 1px no-repeat!important;transform:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-name::after{transform:scaleX(-1)!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-rank{display:block!important;margin:4px 0 0!important;padding:0!important;border:0!important;background:none!important;color:#7d6a52!important;font:600 11.5px/1.3 "Noto Serif JP",serif!important;letter-spacing:.04em!important;text-align:center!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-rank:empty{display:none!important}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .btn-set-home{position:relative!important;align-items:center!important;justify-content:center!important;width:272px!important;max-width:100%!important;height:38px!important;min-height:0!important;margin:10px auto 0!important;padding:0!important;border:0 solid transparent!important;border-width:0 32px!important;border-radius:0!important;border-image:url(../images/gd_hex.webp) 0 108 fill/0 31px stretch!important;background:none!important;box-shadow:none!important;filter:drop-shadow(0 3px 4px rgba(110,76,24,.28));color:#43270f!important;-webkit-text-fill-color:#43270f!important;font:700 15.5px/38px "Noto Serif JP",serif!important;letter-spacing:.04em!important;text-shadow:0 1px 0 rgba(255,246,216,.75)!important;white-space:nowrap!important}
+.btn-set-home>span{display:inline-flex;align-items:center;gap:11px}
+.btn-set-home>span::before{content:"";width:18px;height:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 34'%3E%3Cpath d='M18 1 35 17H30V33H22V22H14V33H6V17H1Z' fill='%234a2d10'/%3E%3C/svg%3E") 50%/contain no-repeat}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) #detail-opts{width:auto!important;margin:11px 0 0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible!important}
+/* 提供割合から開いた時：レア度の札と、凸の段階の切り替え */
+#detail-chara-visual{position:relative}
+#detail-modal .gd-rarity{right:1%;top:auto;bottom:2%;width:26%}
+html body #detail-modal#detail-modal .gacha-resonance-switch{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:5px!important;margin:0 0 8px!important;padding:0!important;border:0!important;background:none!important}
+html body #detail-modal#detail-modal .gacha-resonance-tab{height:31px!important;min-width:0!important;margin:0!important;padding:0!important;border:1px solid #d3b274!important;border-radius:4px!important;background:linear-gradient(180deg,#fffdf8,#f8eed9)!important;box-shadow:inset 0 0 0 1.5px #fffaf0!important;color:#7d6a52!important;font:700 13px/1 "Noto Serif JP",serif!important;text-shadow:none!important}
+html body #detail-modal#detail-modal .gacha-resonance-tab.active{border-color:#8c6329!important;background:linear-gradient(180deg,#d9b56c,#a67a35)!important;box-shadow:inset 0 0 0 1px rgba(255,240,196,.6)!important;color:#fffaf0!important;text-shadow:0 1px 1px rgba(66,40,6,.6)!important}
+html body #detail-modal#detail-modal .gacha-resonance-current{margin:0!important;padding:10px 14px!important;border:1px solid #dcc08a!important;border-radius:4px!important;background:#fdf6e6!important;box-shadow:none!important;text-align:center!important}
+html body #detail-modal#detail-modal .gacha-resonance-current b{display:block!important;color:#6e450d!important;font:700 13.5px/1.4 "Noto Serif JP",serif!important}
+html body #detail-modal#detail-modal .gacha-resonance-current span{display:block!important;margin-top:4px!important;color:#5f4a31!important;font:500 12px/1.6 "Noto Serif JP",serif!important}
+#detail-opts .lb-bonus-box+.gd-rows{margin-top:10px}
+html body #detail-modal#detail-modal:not(.is-gacha-material-result) .btn-delete-chara{width:auto!important;height:auto!important;margin:16px auto 0!important;padding:10px 14px!important;border:0!important;background:none!important;box-shadow:none!important;color:#97866d!important;-webkit-text-fill-color:#97866d!important;font:500 11.5px/1 "Noto Serif JP",serif!important;text-decoration:underline!important;text-underline-offset:3px}
+
+/* =========================================================
+   キャラ詳細（画面）：額縁から下が1本で動き、下の2つのボタンだけ固定
+   ========================================================= */
+html body #screen-zukan.is-primoa-detail #zukan-header-title{position:relative;color:#33200f!important;font:700 19px/1.3 "Noto Serif JP",serif!important;letter-spacing:.12em!important;opacity:1!important;overflow:visible!important}
+html body #screen-zukan.is-primoa-detail #zukan-header-title::after{content:"";position:absolute;left:50%;bottom:-11px;width:172px;height:9px;transform:translateX(-50%);background:var(--gd-dia) 50%/9px 9px no-repeat,linear-gradient(90deg,transparent,#cda55c 20% calc(50% - 8px),transparent calc(50% - 8px) calc(50% + 8px),#cda55c calc(50% + 8px) 80%,transparent) 50%/100% 1px no-repeat}
+html body #box-grid#box-grid.primoa-detail-page{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible!important}
+html body #box-grid#box-grid.primoa-detail-page::before,html body #box-grid#box-grid.primoa-detail-page::after{content:none!important}
+html body #screen-zukan.is-primoa-detail .zukan-fixed-tools{display:none!important}
+html body #screen-zukan.is-primoa-detail>.zukan-screen-scroll.zukan-screen-scroll{padding:0 0 4px!important}
+.gd-page{display:flex;flex-direction:column;height:100%;min-height:0;color:#45301a}
+#box-grid .gd-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;padding:10px 16px 14px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 9px calc(100% - 14px),transparent);mask-image:linear-gradient(180deg,transparent,#000 9px calc(100% - 14px),transparent)}
+#box-grid .gd-scroll::-webkit-scrollbar{display:none}
+/* 額縁 */
+.gd-visual{position:relative;width:clamp(150px,min(76vw,calc(100dvh - 592px)),306px);aspect-ratio:1/1;margin:2px auto 0;filter:drop-shadow(0 5px 10px rgba(110,78,30,.2));-webkit-tap-highlight-color:transparent}
+.gd-visual[role=button]{cursor:pointer}
+.gd-visual::before{content:"";position:absolute;inset:3%;background:linear-gradient(180deg,#fffcf6,#f7eddc)}
+.gd-visual::after{content:"";position:absolute;inset:0;z-index:2;background:url(../images/gd_portrait_r.webp) 50%/100% 100% no-repeat;pointer-events:none}
+.gd-visual.is-sr::after{background-image:url(../images/gd_portrait_sr.webp)}
+.gd-visual-img{position:absolute;inset:5%;width:90%;height:90%;object-fit:cover;object-position:50% 20%}
+.gd-visual.is-unowned .gd-visual-img{filter:grayscale(1) opacity(.5)}
+.gd-medal{position:absolute;left:3.5%;top:4%;z-index:3;width:19%;aspect-ratio:60/64;background:url(../images/gd_medal.webp) 50%/contain no-repeat}
+.gd-medal img{position:absolute;left:19.5%;top:21.500%;width:61%;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:50%}
+.gd-rarity{position:absolute;right:1.5%;top:4.500%;z-index:3;width:27%;height:auto;filter:drop-shadow(0 2px 3px rgba(90,60,14,.28))}
+.gd-unowned{position:absolute;left:50%;bottom:9%;z-index:3;transform:translateX(-50%);padding:6px 16px;border:1px solid #c9a055;border-radius:3px;background:rgba(255,250,240,.94);color:#5d4322;font:700 13px/1 "Noto Serif JP",serif}
+/* お気に入りと鍵：キャラ一覧と同じ印（--fav-mark・cbx-lock）を大きく。外している時は色を抜く */
+html body #box-grid .gd-visual button.cd-fav-toggle.cd-fav-toggle{position:absolute!important;left:6.5%!important;right:auto!important;top:auto!important;bottom:6.500%!important;z-index:3!important;display:block!important;width:28px!important;height:34px!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;filter:drop-shadow(0 2px 3px rgba(60,38,14,.4));opacity:1!important}
+html body #box-grid .gd-visual button.cd-fav-toggle.cbx-lock-btn{left:auto!important;right:6.5%!important;width:33px!important;height:33px!important}
+.gd-visual .cd-fav-toggle .fav-mark{display:block;width:100%;height:100%}
+html body #box-grid .gd-visual .cbx-lock-btn .cbx-lock{position:absolute;inset:0;width:100%;height:100%;padding:7px;box-shadow:0 0 0 1.5px #d9b46a}
+html body #box-grid .gd-visual .cbx-lock-btn .cbx-lock svg{width:100%;height:100%}
+.gd-visual .cd-fav-toggle:not(.is-on) :is(.fav-mark,.cbx-lock){filter:grayscale(1) brightness(1.35);opacity:.62}
+.gd-visual button.cd-fav-toggle::after{content:"";position:absolute;inset:-7px}
+.gd-page .gd-name{margin:9px 0 7px;font-size:23px}
+html body #box-grid .gd-page button.gd-setting{display:flex!important;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:170px!important;height:33px!important;min-height:0!important;margin:0 auto 11px!important;padding:0!important;border:0!important;border-radius:0!important;background:url(../images/gd_pill.webp) 50%/100% 100% no-repeat!important;box-shadow:none!important;filter:drop-shadow(0 2px 3px rgba(110,76,24,.18));color:#4f3112!important;font:700 13.5px/1 "Noto Serif JP",serif!important;letter-spacing:.03em!important;white-space:nowrap}
+.gd-setting::before{content:"";width:17px;height:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%238f6425' fill-rule='evenodd' d='M10 1h4l.6 3 2 .9L19.200 3.200 21.800 6 20.100 8.500l.8 2 3.100.6v3.800l-3.100.6-.8 2 1.700 2.500-2.600 2.800-2.600-1.700-2 .9L14 25h-4l-.6-3-2-.9-2.600 1.700L2.200 20l1.700-2.500-.8-2L0 14.900v-3.800l3.100-.6.8-2L2.200 6 4.800 3.200 7.400 4.900l2-.9ZM12 8.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9Z' transform='translate(0 -1)'/%3E%3C/svg%3E") 50%/contain no-repeat}
+/* 能力の1枚 */
+.gd-sum{padding:19px 21px 14px}
+.gd-sum::after{content:"";position:absolute;left:50%;top:5px;width:112px;height:7px;transform:translateX(-50%);background:var(--gd-dia) 50%/7px 7px no-repeat,linear-gradient(90deg,transparent,#cda55c calc(50% - 9px),transparent calc(50% - 9px) calc(50% + 9px),#cda55c calc(50% + 9px),transparent) 50%/100% 1px no-repeat}
+.gd-sum-lv{display:flex;align-items:center;gap:17px;padding:0 3px 11px}
+.gd-sum-lv strong{flex:none;color:#24140a;font:700 23px/1 "Cinzel","Noto Serif JP",serif;white-space:nowrap}.gd-sum-lv strong small{font-size:.86em}.gd-sum-lv strong i{font-style:normal;font-weight:400}
+.gd-sum-lv .gd-bar{flex:1;height:9px}
+.gd-sum-lb{display:flex;align-items:center;height:48px;padding:0 4px 0 12px;border:solid rgba(201,164,95,.6);border-width:1px 0}
+.gd-sum-lb>span:first-child{position:relative;z-index:1;flex:none;margin-right:-22px;color:#6b5436;font:600 14.5px/1 "Noto Serif JP",serif;letter-spacing:.08em}
+html body #box-grid .gd-sum-lb .cl-gems.cl-gems{flex:none;width:172px;max-width:none;margin:0 auto}
+.gd-sum-lb>b{position:relative;z-index:1;flex:none;min-width:62px;margin-left:-20px;padding:7px 0 7px 8px;border-left:1px solid rgba(201,164,95,.7);color:#6b5436;text-align:center;font:600 14px/1 "Cinzel","Noto Serif JP",serif;letter-spacing:.05em}
+.gd-sum-st{display:flex;align-items:center;padding-top:10px}
+.gd-sum-el{flex:0 0 41%;display:flex;justify-content:center;box-sizing:border-box;min-height:54px;border-right:1px solid rgba(201,164,95,.7)}
+html body #box-grid .gd-sum-el img.detail-element-type-icon.detail-element-type-icon{width:40px!important;height:40px!important;max-width:none!important;filter:drop-shadow(0 2px 3px rgba(70,46,14,.3))!important}
+.gd-sum-el .detail-element-type-label{letter-spacing:.14em!important}
+.gd-sum-st>div{flex:1;min-width:0;padding-left:15px}
+.gd-sum-st p{display:flex;align-items:center;justify-content:space-between;margin:0;padding:5px 7px 5px 4px}
+.gd-sum-st p+p{border-top:1px dashed rgba(201,160,90,.7)}
+.gd-sum-st p span{display:flex;align-items:center;gap:9px;color:#7c5114;font:600 13.5px/1 "Cinzel",serif;letter-spacing:.06em}
+.gd-sum-st p span::before{content:"";width:6px;height:6px;transform:rotate(45deg);background:#c0934c}
+.gd-sum-st p b{color:#24140a;font:700 18px/1 "Cinzel",serif}
+/* 下に固定のボタン */
+.gd-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:5px 20px 13px}
+html body #box-grid .gd-actions button.gl-btn.gl-btn{height:47px!important;font-size:16px!important}
+html body #box-grid .gd-actions .gd-dot{position:absolute;right:-13px;top:-3px;width:12px;height:12px;border:2px solid #fffaf0;border-radius:50%;background:#d3342c;box-shadow:0 1px 3px rgba(80,20,10,.4)}
+@media (max-height:740px){
+  .gd-page .gd-name{margin:6px 0 5px;font-size:20px}html body #box-grid .gd-page button.gd-setting{margin-bottom:8px!important}
+  .gd-sum{padding:16px 19px 10px}.gd-sum-lv{padding-bottom:8px}.gd-sum-lb{height:42px}.gd-sum-st{padding-top:6px}
+  .gd-actions{padding-bottom:8px}html body #box-grid .gd-actions button.gl-btn.gl-btn{height:42px!important;font-size:15px!important}
+}
+@media (prefers-reduced-motion:reduce){.gd-bar i{animation:none}}

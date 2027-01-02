@@ -6303,7 +6303,6 @@
 
     const member = getPartyMember(resolvedOwnerId);
     if (!member) return;
-    if (performance.now() < Number(member.eclipseBindUntil || 0)) return; // build2653: 黒蝕の間はゲージが溜まらない
 
     // build1097: CH01-01は撃破タイミングで1/3 → MAXへ固定する。
     // 通常HIT由来のゲージ増加はチュートリアル中だけ停止。
@@ -19501,7 +19500,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
   // 残響の塔13F限定：三頭狼は群れに参加せず、画面上部を左右に往復し5WAYを2秒ごとに放つ。
   // CH07-02に登場する同一画像の三頭狼の挙動は変えない。
-  function updateTower13GuardEnemy(enemy, now, w, h) {
+  function updateTower13GuardEnemy(enemy, now, w, h, dt) {
     const cfg = getSwarmBattleConfig();
     if (!cfg || cfg.guardAi !== 'tower13_upper_spread5') return;
 
@@ -19512,6 +19511,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     enemy.x = clamp(w * .5 + Math.sin(age * Number(cfg.guardMoveAngularSpeed || .92)) * amplitude,
       sideMargin, Math.max(sideMargin, w - sideMargin));
     enemy.y = clamp(h * Number(cfg.guardTopYRate || .20), 86, Math.max(86, h * .28));
+    holdEnemyPosition(enemy, dt, now); // build2679
 
     const fireInterval = Math.max(200, Number(cfg.guardShotIntervalMs || 2000));
     if (now - Number(enemy.lastShotAt || now) < fireInterval) return;
@@ -22502,7 +22502,8 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
   function updateCamillaRootedEnemies(dt, now) {
     const tracked = (state?.normalEnemies || []).filter(e=>e&&e.el&&e.hp>0&&now<Number(e.camillaWebRootUntil||0))
       .map(e=>({e,x:e.x,y:e.y,baseX:e.baseX,baseY:e.baseY}));
-    updateNormalEnemies(dt,now);
+    tracked.forEach(t=>{t.e.rootPos=t;});
+    try { updateNormalEnemies(dt,now); } finally { tracked.forEach(t=>{t.e.rootPos=null;}); }
     tracked.forEach(({e,x,y,baseX,baseY})=>{
       if(!e.el || e.hp<=0)return;
       e.x=x;e.y=y;
@@ -22629,7 +22630,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
 
       // 13Fの三頭狼は上部を往復して5WAY射撃。蜘蛛の群れAIには入れない。
       if (enemy.swarmRole === 'guard' && getSwarmBattleConfig()?.guardAi === 'tower13_upper_spread5') {
-        updateTower13GuardEnemy(enemy, now, w, h);
+        updateTower13GuardEnemy(enemy, now, w, h, dt);
         smoothEnemyMotionResume(enemy, now);
         positionUnit(enemy.el, enemy.x, enemy.y);
         positionMiniEnemyHp(enemy);
@@ -22791,6 +22792,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
       }
 
       smoothEnemyMotionResume(enemy, now);
+      holdEnemyPosition(enemy, dt, now); // build2679: 糸・爆弾の輪・墨で止まった場所から攻撃させる
       positionUnit(enemy.el, enemy.x, enemy.y);
       positionMiniEnemyHp(enemy);
       fireNormalEnemy(enemy, now);
@@ -27575,6 +27577,7 @@ const f = (n, v) => cv.style.setProperty(n, v, 'important'); // 戦闘画面のC
     positionUnit(player, state.player.x, state.player.y);
     if (boss && !isNormalBattle()) {
       if (!isNoahPatternStage() && !isChapter04BossStage()) smoothBossMotionResume(now);
+      holdUnitByInk(state.boss, true, dt, now); // build2679: 墨で止まった場所から攻撃させる
       positionUnit(boss, state.boss.x, state.boss.y);
     }
   }
@@ -43446,6 +43449,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
         // ベールを後からゆっくり外すことで、ノベル→RESULTを標準で滑らかにつなぐ。
         result.classList.add('show');
         result.setAttribute('aria-hidden', 'false');
+        window.ResultReveal?.solo(result, postResultTransitionArmed ? 900 : 350); // build2678: 上から順番に開く（js/result_reveal.js。マルチと共通）
       }
       if (postResultTransitionArmed) {
         releasePostResultTransition();
@@ -46362,6 +46366,7 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       }
       if (towaDawnHit) {
         try {
+          window.ResultReveal?.all();
           await window.TowaDawn.playCrash({ resultEl: resultElBeforeClose, cutBgm: () => fadeOutShootingBattleBgm(90, true) });
         } catch (err) { console.warn('[TowaDawn] crash fx failed', err); await playShootingResultExitFade(); }
       } else {
@@ -52626,6 +52631,25 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
     return q;
   }
 
+  // build2679: 敵・ボスが動いた直後、攻撃する前に呼ぶ。墨で止まる位置を先に決める
+  //  （前は攻撃のあとで墨の中へ戻していたので、墨が無かった時の位置＝墨の外から弾が出ていた）
+  function inkUnitRadius(u, boss, now) { return boss ? clamp(getBossHalfWidthFast(now) * .8, 26, 46) : clamp(Number(u._hw || 20) * .8, 12, 30); }
+  function holdUnitByInk(u, boss, dt, now) {
+    if (!state || !u || !(u.hp > 0) || !(state.chihayaInk || state.chihayaInkHeld)) return;
+    if (state.ended || state.finishing || state.koTransition || state.phaseTransition) return;
+    if (boss ? (isNormalTargetMode() || isNoahPatternStage() || isBossPassThrough()) : !canNerisaTorrentPush(u)) return;
+    const ink = state.chihayaInk && now < state.chihayaInk.until ? state.chihayaInk : null, memo = u.inkMemo || (u.inkMemo = { id: 0 });
+    if (!ink && !memo.held) return;
+    const arena = document.getElementById('shooting-arena'); if (!arena) return;
+    const { w, h } = getCachedArenaSize(arena), r = inkUnitRadius(u, boss, now);
+    const q = inkMoveUnit(ink, memo, Number(u.x), Number(u.y), r, { x0: Math.min(r, 30), x1: w - Math.min(r, 30), y0: 34, y1: h - 40 }, dt, 330);
+    u.x = q.x; u.y = q.y; memo.doneAt = now;
+  }
+  function holdEnemyPosition(e, dt, now) {
+    if (e.rootPos) { e.x = e.rootPos.x; e.y = e.rootPos.y; } // カミラの糸・爆弾の輪
+    holdUnitByInk(e, false, dt, now);
+  }
+
   // 自機（updateMovement の位置決めの最後から呼ぶ）。赤い点の位置で判定する
   function resolveInkPlayer(dt, minX, maxX, minY, maxY) {
     if (!state || !state.player) return;
@@ -52703,7 +52727,8 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       let anyHeld = false, killed = false;
       const move = (u, r, boss) => {
         const memo = u.inkMemo || (u.inkMemo = { id: 0 });
-        if (!ink && !memo.held) return false;
+        if (!ink && !memo.held && memo.doneAt !== now) return false;
+        if (memo.doneAt === now && Number(u.x) === memo.x && Number(u.y) === memo.y) { if (memo.held) anyHeld = true; return true; } // 攻撃の前に決めてある
         const q = inkMoveUnit(ink, memo, Number(u.x), Number(u.y), r, { x0: Math.min(r, 30), x1: w - Math.min(r, 30), y0: 34, y1: h - 40 }, dt, 330);
         if (Math.abs(q.x - u.x) > .05 || Math.abs(q.y - u.y) > .05) {
           u.x = q.x; u.y = q.y;
@@ -52726,14 +52751,14 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       const enemies = isNormalTargetMode() ? (state.normalEnemies || []) : getBossAddUltTargets();
       enemies.forEach(e => {
         if (!e || !e.el || e.hp <= 0) return;
-        const r = clamp(Number(e._hw || 20) * .8, 12, 30);
+        const r = inkUnitRadius(e, false, now);
         if (canNerisaTorrentPush(e)) move(e, r, false); // 位置が決まっている敵は動かさず、ダメージだけ
         touch('enemy', e, r);
       });
       (state.facelessObjects || []).forEach(o => { if (o && o.el && o.hp > 0) touch('faceless', o, 20); });
       const B = state.boss;
       if (!isNormalTargetMode() && B && B.hp > 0 && !isBossPassThrough()) {
-        const r = clamp(getBossHalfWidthFast(now) * .8, 26, 46);
+        const r = inkUnitRadius(B, true, now);
         if (!isNoahPatternStage()) move(B, r, true);
         touch('boss', B, r);
       }
@@ -52888,7 +52913,6 @@ html body #shooting-event-root[data-shooting-stage^="shooting_rpg_ch10_"] #shoot
       const ms = Number(c.eclipseBindMs || 5000), arena = document.getElementById('shooting-arena');
       const weak = { weakMs: ms, takenMul: Number(c.eclipseWeakTakenMultiplier || 1.25), atkMul: Number(c.eclipseWeakAttackMultiplier || .75) };
       ensureChihayaInkStyle(); applyBossStun(ms, 'ult'); state.eclipseMarkUntil = now + ms;
-      if (!coopGhost) { const m = getPartyMember(c.id); if (m) m.eclipseBindUntil = now + ms; }
       (state.eclipseBinds || []).forEach(b => b.el.remove());
       const list = (state.normalEnemies || []).filter(e => e && e.el && e.hp > 0 && !e.coopPiece).map(t => [t, 0]);
       if (!isNormalBattle() && state.boss && state.boss.hp > 0) list.push([state.boss, 1]);

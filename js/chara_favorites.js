@@ -50,7 +50,7 @@
     var on = has(id);
     return '<button type="button" class="cd-fav-toggle' + (on ? ' is-on' : '') + '" data-chara-id="' + Number(id) + '"' +
       ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="お気に入り"' +
-      ' onclick="event.stopPropagation();CharaFavorites.onDetailTap(this)">' + (on ? '★' : '☆') + '</button>';
+      ' onclick="event.stopPropagation();CharaFavorites.onDetailTap(this)"><i class="fav-mark"></i></button>';
   }
 
   // ---- 表示の更新 ----
@@ -66,7 +66,6 @@
     if(!btn) return;
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? '★' : '☆';
     btn.classList.remove('is-pop'); void btn.offsetWidth; btn.classList.add('is-pop');
   }
 
@@ -79,7 +78,7 @@
       el.setAttribute('role', 'status');
       document.body.appendChild(el);
     }
-    el.textContent = text;
+    el.innerHTML = (/追加/.test(text) ? '<i class="fav-mark"></i> ' : '') + text;
     el.classList.remove('is-show'); void el.offsetWidth; el.classList.add('is-show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ el.classList.remove('is-show'); }, 1300);
@@ -87,7 +86,7 @@
 
   function afterChange(id, on){
     refreshCard(id, on);
-    toast(on ? '★ お気に入りに追加しました' : 'お気に入りを解除しました');
+    toast(on ? 'お気に入りに追加しました' : 'お気に入りを解除しました');
     // 「お気に入りのみ」表示中に外したら一覧から消す
     try {
       if(!on && window.zukanIndexFilter && zukanIndexFilter.favOnly && window.currentZukanDetailCharaId == null && typeof renderBox === 'function'){

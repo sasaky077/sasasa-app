@@ -82,7 +82,7 @@
   // 同じキャラを2体以上持っている時だけ、どの1体かを名前の下に出す
   function rowLabel(charaId, key){
     const R = window.CharaRows; if (!R || byChara() || R.list(charaId).length < 2) return '';
-    const e = R.find(charaId, key); return e ? `<small class="ssl-who-row">Lv.${R.lvOf(e)} / ${R.lbOf(e)}凸</small>` : '';
+    const e = R.find(charaId, key); return e ? `<small class="ssl-who-row">Lv.${R.lvOf(e)} ${window.CharaCard ? window.CharaCard.gemsHTML(R.lbOf(e)) : ''}</small>` : '';
   }
   function charaThumb(id){
     const c = charaOf(id);

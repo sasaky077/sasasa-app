@@ -21,7 +21,7 @@
   const cardSub = (chara, e) => chara.__single ? subHTML(e) || '<span class="cbx-sub" aria-hidden="true"></span>' : '';
 
   // 詳細：鍵のボタン（お気に入り★の下）
-  const lockButtonHTML = e => `<button type="button" class="cd-fav-toggle cbx-lock-btn${e.isLocked ? ' is-on' : ''}" aria-pressed="${!!e.isLocked}" aria-label="鍵をかける" onclick="event.stopPropagation();CharaBox.toggleLock(${Number(e.id)},${R.rowId(e)})">${KEY(e.isLocked)}</button>`;
+  const lockButtonHTML = e => `<button type="button" class="cd-fav-toggle cbx-lock-btn${e.isLocked ? ' is-on' : ''}" aria-pressed="${!!e.isLocked}" aria-label="鍵をかける" onclick="event.stopPropagation();CharaBox.toggleLock(${Number(e.id)},${R.rowId(e)})"><span class="cbx-lock">${KEY(e.isLocked)}</span></button>`;
   let busy = false;
   async function toggleLock(id, row){
     const e = R.find(id, row); if(!e || busy) return;

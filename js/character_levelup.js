@@ -336,22 +336,18 @@
     } catch(_) {}
   }
 
-  function materialRow(mat){
+  function materialRow(mat, full){
     const owned = getOwnedCount(mat.id);
     const count = Math.max(0, Number(selected[mat.id] || 0));
-    return '' +
-      '<div class="chara-level-material-row">' +
-        '<div class="chara-level-material-icon tone-' + mat.tone + '"><img src="' + mat.img + '" alt=""></div>' +
-        '<div class="chara-level-material-info">' +
-          '<strong>' + mat.name + '</strong>' +
-          '<span class="chara-level-material-meta"><em>EXP +' + mat.exp.toLocaleString() + '</em><i>所持 <b>' + owned.toLocaleString() + '</b></i></span>' +
-        '</div>' +
-        '<div class="chara-level-material-stepper">' +
-          '<button type="button" onclick="CharacterLeveling.stepMaterial(\'' + mat.id + '\',-1)" ' + (count<=0?'disabled':'') + '>−</button>' +
-          '<span class="' + (count > 0 ? 'is-picked' : '') + '">' + count + '</span>' +
-          '<button type="button" onclick="CharacterLeveling.stepMaterial(\'' + mat.id + '\',1)" ' + (count>=owned?'disabled':'') + '>＋</button>' +
-        '</div>' +
-      '</div>';
+    return '<div class="gl-mat">' +
+      '<span class="gl-mat-img"><img src="' + mat.img + '" alt=""></span>' +
+      '<div class="gl-mat-info"><strong>' + mat.name + '</strong><p><em>EXP +' + mat.exp.toLocaleString() + '</em><span>所持 <b>' + owned.toLocaleString() + '</b></span></p></div>' +
+      '<div class="gl-step">' +
+        '<button type="button" aria-label="' + mat.name + 'を減らす" onclick="CharacterLeveling.stepMaterial(\'' + mat.id + '\',-1)" ' + (count<=0?'disabled':'') + '>−</button>' +
+        '<span class="' + (count > 0 ? 'is-picked' : '') + '">' + count + '</span>' +
+        '<button type="button" aria-label="' + mat.name + 'を増やす" onclick="CharacterLeveling.stepMaterial(\'' + mat.id + '\',1)" ' + (full || count>=owned?'disabled':'') + '>＋</button>' +
+      '</div>' +
+    '</div>';
   }
 
   function render(){
@@ -375,7 +371,7 @@
     const maxButton = modal.querySelector('[data-levelup-max]');
 
     if(title) title.textContent = target.name || 'キャラクター';
-    if(level) level.textContent = 'Lv.' + st.level + ' / ' + st.cap + (st.level >= st.cap ? '　MAX' : '');
+    if(level) level.innerHTML = '<span>Lv.' + st.level + ' / ' + st.cap + '</span>' + (st.level >= st.cap ? '<img src="images/gd_max.webp" alt="MAX">' : '');
     if(exp) exp.textContent = st.level >= st.cap ? 'EXP　MAX' : ('EXP　' + st.exp.toLocaleString() + ' / ' + currentNeed.toLocaleString());
     // build1479: EXPバー（現在値＋今回選択分のプレビュー）
     const expbar = modal.querySelector('[data-levelup-expbar]');
@@ -389,7 +385,7 @@
       if(gain){ gain.style.left = nowPct.toFixed(1) + '%'; gain.style.width = gainPct.toFixed(1) + '%'; }
       expbar.classList.toggle('is-max', isMax);
     }
-    if(materials) materials.innerHTML = MATERIALS.map(materialRow).join('');
+    if(materials) materials.innerHTML = MATERIALS.map(mat => materialRow(mat, busy || st.level >= st.cap)).join('');
     const levelGain = result.level - st.level;
     modal.classList.toggle('is-level-gain', levelGain > 0);
     if(targetLevel) targetLevel.innerHTML = '<span>強化後</span><strong>Lv.' + st.level + ' <em aria-hidden="true">→</em> <ins>Lv.' + result.level + '</ins>' +
@@ -403,7 +399,7 @@
     }
     if(maxButton){
       maxButton.disabled = busy || st.level >= st.cap;
-      maxButton.textContent = st.level >= st.cap ? 'MAX' : '上限まで';
+      maxButton.innerHTML = '<span>' + (st.level >= st.cap ? 'MAX' : '上限まで') + '</span>';
     }
     modal.classList.toggle('is-coin-short', !enoughCoin);
   }
@@ -623,8 +619,8 @@
       .zeraphia-levelup-tutorial-focus{position:fixed;z-index:390003;border:2px solid rgba(196,154,76,.98);box-shadow:0 0 0 3px rgba(255,250,232,.70),0 0 25px rgba(184,140,55,.48);pointer-events:none;animation:zeraphiaLevelupTutorialPulse 1s ease-in-out infinite alternate}
       .zeraphia-levelup-tutorial-highlight{position:relative!important;outline:2px solid rgba(186,145,68,.95)!important;outline-offset:4px!important}
       @keyframes zeraphiaLevelupTutorialPulse{from{filter:brightness(1)}to{filter:brightness(1.09)}}
-      body.zeraphia-levelup-tutorial-modal #character-levelup-modal .modal-close-btn,
-      body.zeraphia-levelup-tutorial-modal #character-levelup-modal .character-levelup-cancel{pointer-events:none!important;opacity:.30!important}
+      body.zeraphia-levelup-tutorial-modal #character-levelup-modal .gl-close,
+      body.zeraphia-levelup-tutorial-modal #character-levelup-modal .gl-cancel{pointer-events:none!important;opacity:.30!important}
       @media (max-width:360px){.zeraphia-levelup-tutorial-rewards{grid-template-columns:1fr}.zeraphia-levelup-tutorial-card{padding:18px 16px 15px}}
     `;
     document.head.appendChild(style);
@@ -800,7 +796,7 @@
           waitForLevelupTutorialTarget(findEriTutorialCard, '「エリ」をタップしてください。', function(){
             levelupTutorialStep = 'open-levelup';
             setTimeout(function(){
-              waitForLevelupTutorialTarget('.box-carousel-levelup-btn', '「レベルアップ」をタップしてください。', function(){
+              waitForLevelupTutorialTarget('.gd-levelup', '「レベルアップ」をタップしてください。', function(){
                 // build1152: openイベントの発火順に依存せず、実際にモーダルが開いたDOMを追跡して次へ進む。
                 levelupTutorialStep = 'select-max';
                 document.body.classList.add('zeraphia-levelup-tutorial-modal');

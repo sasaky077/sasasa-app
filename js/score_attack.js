@@ -273,7 +273,7 @@ function openRankingCharacter(row,idx){
  const char=master[id]||{};
  const name=char.name||char.displayName||('CHARACTER '+String(id).padStart(2,'0'));
  const level=d&&Number.isFinite(Number(d.level))&&d.level!==null?'Lv.'+Number(d.level):'Lv. 記録なし';
- const lb=d&&Number.isFinite(Number(d.limitBreak))&&d.limitBreak!==null?'凸'+Number(d.limitBreak):'限界突破 記録なし';
+ const lb=d&&Number.isFinite(Number(d.limitBreak))&&d.limitBreak!==null?(window.CharaCard?window.CharaCard.gemsHTML(d.limitBreak):''):'限界突破 記録なし';
  document.getElementById('score-attack-character-overlay')?.remove();
  const overlay=document.createElement('div');overlay.id='score-attack-character-overlay';
  overlay.className='score-attack-character-overlay';
@@ -282,7 +282,7 @@ function openRankingCharacter(row,idx){
  '<div class="score-attack-character-kicker">BEST RECORD / PARTY</div>'+
  '<div class="score-attack-character-picture"><img src="'+esc(panelSrc(id))+'" alt=""></div>'+
  '<div class="score-attack-character-name">'+esc(name)+'</div>'+
- '<div class="score-attack-character-values"><span>'+esc(level)+'</span><i></i><span>'+esc(lb)+'</span></div>'+
+ '<div class="score-attack-character-values"><span>'+esc(level)+'</span><i></i><span>'+lb+'</span></div>'+
  // build2382: サブショット（今のサブ）
  (window.SubShotLab&&typeof window.SubShotLab.subLineHTML==='function'?window.SubShotLab.subLineHTML(row.user_id,id,null):'')+
  '<div class="score-attack-character-score">BEST SCORE <b>'+Number(row.best_score||0).toLocaleString('ja-JP')+'</b></div>'+
@@ -317,7 +317,7 @@ function renderRows(rows,scope){
        // build1712: 装備中の称号
        (row.title_id?'<span class="zt-block-title" data-title-id="'+esc(row.title_id)+'" data-title-level="'+esc(row.title_level||1)+'"></span>':(row.user_id?'<span class="zt-block-title" data-title-user="'+esc(row.user_id)+'"></span>':''))+
        partyHtml(row.party_ids,false).replace('<div class="score-attack-party"','<div class="score-attack-party" data-score-party="'+i+'"')+
-       (Array.isArray(row.party_details)&&row.party_details.length?'<div class="score-attack-party-levels">'+row.party_details.map(d=> d&&d.level!=null&&d.limitBreak!=null?'<span>Lv.'+Number(d.level)+' <em>凸'+Number(d.limitBreak)+'</em></span>':'<span>—</span>').join('')+'</div>':'')+
+       (Array.isArray(row.party_details)&&row.party_details.length?'<div class="score-attack-party-levels">'+row.party_details.map(d=> d&&d.level!=null&&d.limitBreak!=null?'<span>Lv.'+Number(d.level)+(window.CharaCard?window.CharaCard.gemsHTML(d.limitBreak):'')+'</span>':'<span>—</span>').join('')+'</div>':'')+
      '</div>'+
      '<div class="score-attack-score"><small class="score-attack-best-label">'+(me?'自己ベスト':'ベスト')+'</small><strong>'+Number(row.best_score||0).toLocaleString('ja-JP')+'</strong><small class="score-attack-row-more" aria-hidden="true">詳細 ›</small></div>'+
    '</div>';
@@ -585,7 +585,7 @@ window.addEventListener('shooting-stage-result',ev=>{const d=ev&&ev.detail;if(d&
 .score-attack-character-picture img{width:100%;height:100%;object-fit:cover}
 .score-attack-character-name{font-size:19px;font-weight:700;letter-spacing:.07em}
 .score-attack-character-values{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:13px;font-size:13px}
-.score-attack-character-values i{height:14px;width:1px;background:#d0c3a9}
+.score-attack-character-values>i{height:14px;width:1px;background:#d0c3a9}
 .score-attack-character-score{margin-top:21px;border-top:1px solid #dfd3bd;padding-top:14px;font:10px Cinzel,serif;letter-spacing:.1em;color:#8a7c62}
 .score-attack-character-score b{display:block;font-size:24px;color:#24243e;letter-spacing:.02em;margin-top:4px}
 .score-attack-character-note{margin-top:9px;font-size:10px;color:#8d8578}

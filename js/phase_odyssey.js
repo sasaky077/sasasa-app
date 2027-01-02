@@ -1789,9 +1789,9 @@
       card.append(el('strong', 'po-ranking-party-unit-name', String((ch && ch.name) || ('ID ' + id))));
       const d = details[i];
       const valid = d && Number(d.id) === Number(id) && d.level != null && d.limitBreak != null;
-      card.append(el('span', 'po-ranking-party-unit-stats', valid
-        ? 'Lv.' + Math.max(1, Number(d.level)) + ' / 凸' + Math.max(0, Number(d.limitBreak))
-        : '育成記録なし'));
+      const stats = el('span', 'po-ranking-party-unit-stats', valid ? 'Lv.' + Math.max(1, Number(d.level)) : '育成記録なし');
+      if (valid && window.CharaCard) stats.insertAdjacentHTML('beforeend', '<br>' + window.CharaCard.gemsHTML(d.limitBreak)); // build2683: 凸は全画面で宝石
+      card.append(stats);
       // build2430: サブはカードに出さない（タップしたキャラ詳細で見る）
       units.append(card);
     });

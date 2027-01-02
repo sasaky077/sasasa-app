@@ -112,7 +112,7 @@
       const ch=chars.find(x=>Number(x.id)===Number(id));
       const detail=saved&&Array.isArray(saved.party_details)?saved.party_details[index]:null;
       const stats=detail&&Number(detail.id)===Number(id)&&Number.isFinite(Number(detail.level))&&Number.isFinite(Number(detail.limitBreak))
-        ? `Lv.${Math.max(1,Number(detail.level))} / 凸${Math.max(0,Number(detail.limitBreak))}` : '育成記録なし';
+        ? `Lv.${Math.max(1,Number(detail.level))}<br>${window.CharaCard?window.CharaCard.gemsHTML(detail.limitBreak):''}` : '育成記録なし'; // build2683: 凸は全画面で宝石
       // build2382: サブショット（記録した時のサブがあればそれ、無ければ今のサブ）
       // build2430: カードをタップすると、このプレイヤーのキャラ詳細（記録した時のLv・凸・サブ）を開く（js/sub_shot_lab.js）
       const okDetail=detail&&Number(detail.id)===Number(id);
@@ -120,7 +120,7 @@
         +(okDetail&&Number.isFinite(Number(detail.level))?` data-party-level="${Number(detail.level)}"`:'')
         +(okDetail&&Number.isFinite(Number(detail.limitBreak))?` data-party-lb="${Number(detail.limitBreak)}"`:'')
         +(okDetail&&detail.sub?` data-party-sub="${esc(JSON.stringify(detail.sub))}"`:'');
-      return `<div class="dr-party-unit"${partyAttrs}><img src="${esc(getCharacterPanelById(id))}" alt=""><span>${esc(ch&&ch.name||'ID '+id)}</span><small class="dr-party-stats">${esc(stats)}</small></div>`; // build2430: サブはカードに出さない（タップしたキャラ詳細で見る）
+      return `<div class="dr-party-unit"${partyAttrs}><img src="${esc(getCharacterPanelById(id))}" alt=""><span>${esc(ch&&ch.name||'ID '+id)}</span><small class="dr-party-stats">${stats}</small></div>`; // build2430: サブはカードに出さない（タップしたキャラ詳細で見る）
     }).join('');
     modal.innerHTML=`<div class="dr-party-sheet"><div class="dr-party-top"><div><div class="dr-party-kicker">DAILY RAID / BEST PARTY</div><div class="dr-party-owner">${esc(member&&member.display_name||memberId)}</div></div><button type="button" class="dr-party-close" aria-label="閉じる">×</button></div><div class="dr-party-score"><small>BEST DAMAGE</small>${fmt(member&&member.best_damage)}</div>${saved&&cards?`<div class="dr-party-units">${cards}</div><p class="dr-party-note">このスコアを記録した時点の編成です。キャラをタップすると、キャラ詳細が見られます。</p>`:`<p class="dr-party-note">編成記録はありません。新機能導入後のBEST更新から表示されます。</p>`}</div>`;
     const close=()=>modal.remove();modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.dr-party-close'))close();});
